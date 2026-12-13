@@ -196,3 +196,16 @@ Feature: Verification gates on agent steps
     Then the exit code is 1
     And the output contains "aipr.toml"
     And the output contains "steps"
+
+  @GAT-010
+  Scenario: A judge command with an unclosed quote is rejected
+    Given the procedure "summary" has aipr.toml:
+      """
+      [steps.summarise]
+      checks = ["scripts/short.py"]
+      judge = "python 'x"
+      """
+    When I run "aipr validate summary"
+    Then the exit code is 1
+    And the output contains "aipr.toml"
+    And the output contains "judge"
