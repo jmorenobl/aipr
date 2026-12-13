@@ -1,6 +1,6 @@
 """Unit tests of the gates, with an in-memory fake of the script port."""
 
-from aipr.gates import checks_gate, judge_gate, run_gates, type_gate
+from aipr.gates import checks_gate, judge_gate, run_gates, type_gate, unexpected_field
 from aipr.model import Field, JsonObject
 from aipr.ports import ScriptResult
 
@@ -16,6 +16,20 @@ class FakeScripts:
 
 
 TONE = Field("tone", "choice", labels=("angry", "calm"))
+
+
+def test_unexpected_field_rejects_a_field_the_type_lacks() -> None:
+    answer: JsonObject = {"tone": {"value": "calm", "noul": 0.9}}
+    assert unexpected_field([TONE], answer) == "tone: unexpected field 'noul'"
+
+
+def test_unexpected_field_accepts_a_field_the_type_has() -> None:
+    answer: JsonObject = {"tone": {"value": "calm", "confidence": 0.9}}
+    assert unexpected_field([TONE], answer) is None
+
+
+def test_unexpected_field_ignores_plain_values() -> None:
+    assert unexpected_field([TONE], {"tone": "calm"}) is None
 
 
 def test_type_gate_accepts_a_valid_label() -> None:

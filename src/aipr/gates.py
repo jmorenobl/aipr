@@ -30,6 +30,25 @@ def _reject_field(field: Field, output: JsonObject) -> str | None:
     return None
 
 
+_ANSWER_FIELDS: dict[str, tuple[str, ...]] = {
+    "true_or_false": ("value", "confidence", "noul"),
+    "choice": ("value", "confidence", "probabilities"),
+}
+
+
+def unexpected_field(fields: Sequence[Field], output: JsonObject) -> str | None:
+    """The rejection for the first answer-object field its type does not have."""
+    for field in fields:
+        value = output.get(field.name)
+        allowed = _ANSWER_FIELDS.get(field.type)
+        if allowed is None or not isinstance(value, dict):
+            continue
+        for name in value:
+            if name not in allowed:
+                return f"{field.name}: unexpected field {name!r}"
+    return None
+
+
 def type_gate(fields: Sequence[Field]) -> Gate:
     """Every produced key is present with the declared type or label."""
 

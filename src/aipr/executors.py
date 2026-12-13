@@ -6,7 +6,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
 from aipr.errors import StepFailedError, UsageError
-from aipr.gates import Gate, checks_gate, judge_gate, run_gates, type_gate
+from aipr.gates import Gate, checks_gate, judge_gate, run_gates, type_gate, unexpected_field
 from aipr.jsonio import parse_agent_answer
 from aipr.model import Config, JsonObject, JsonValue, Step
 from aipr.ports import AgentPort, ScriptPort
@@ -151,7 +151,7 @@ class ScriptExecutor:
             raise StepFailedError(step.name, f"{step.script} did not produce: {', '.join(missing)}")
         kept = _kept_answers(step, printed)
         values = {name: _answer_value(value) for name, value in kept.items()}
-        rejection = type_gate(step.produces)(state, values)
+        rejection = type_gate(step.produces)(state, values) or unexpected_field(step.produces, kept)
         if rejection:
             raise StepFailedError(step.name, rejection)
         return StepOutcome(kept, step.next_step)
