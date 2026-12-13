@@ -168,22 +168,28 @@ def _flow_edges(procedure: Procedure) -> list[tuple[str, str]]:
     return edges
 
 
+def _predecessors(procedure: Procedure) -> dict[str, list[str]]:
+    """For each step, the steps that flow into it."""
+    incoming: dict[str, list[str]] = {step.name: [] for step in procedure.steps}
+    for source, target in _flow_edges(procedure):
+        incoming.get(target, []).append(source)
+    return incoming
+
+
 def _guaranteed_keys(procedure: Procedure) -> dict[str, set[str]]:
     """Keys written on every path that reaches each step (fixpoint over the flow)."""
-    names = [step.name for step in procedure.steps]
-    edges = [(a, b) for a, b in _flow_edges(procedure) if a in names and b in names]
+    incoming = _predecessors(procedure)
     made = {step.name: {field.name for field in step.produces} for step in procedure.steps}
     every = set().union(*made.values())
-    available = {name: set(every) for name in names}
-    available[names[0]] = set()
+    available = {name: set(every) for name in incoming}
+    available[procedure.steps[0].name] = set()
     changed = True
     while changed:
         changed = False
-        for name in names[1:]:
-            incoming = [a for a, b in edges if b == name]
-            if not incoming:
+        for name, sources in list(incoming.items())[1:]:
+            if not sources:
                 continue
-            value = set.intersection(*(available[a] | made[a] for a in incoming))
+            value = set.intersection(*(available[a] | made[a] for a in sources))
             if value != available[name]:
                 available[name] = value
                 changed = True
