@@ -366,3 +366,37 @@ Feature: Run a procedure with an orchestrator in control
     Then the exit code is 0
     And the output contains "The tone is angry."
     And the output contains "not a JSON object"
+
+  @RUN-021
+  Scenario: An agent answer written as an answer object counts by its value
+    Given a test agent that answers step "classify" with:
+      """
+      {"tone": {"value": "angry"}}
+      """
+    When I run the procedure "triage" with inputs:
+      """
+      {"message": "Charged twice!"}
+      """
+    Then the exit code is 0
+    And the script "scripts/escalate.py" received a JSON object whose "state" is:
+      """
+      {"message": "Charged twice!", "tone": "angry"}
+      """
+
+  @RUN-022
+  Scenario: An agent answer object with a measured field is rejected
+    Given a test agent that answers step "classify" first with:
+      """
+      {"tone": {"value": "angry", "confidence": 0.9}}
+      """
+    And then with:
+      """
+      {"tone": "angry"}
+      """
+    When I run the procedure "triage" with inputs:
+      """
+      {"message": "Charged twice!"}
+      """
+    Then the exit code is 0
+    And the test agent was called 2 times for step "classify"
+    And the second prompt for step "classify" contains "tone: unexpected field 'confidence'"
