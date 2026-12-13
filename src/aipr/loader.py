@@ -11,6 +11,8 @@ from aipr.validator import (
     validate_config,
     validate_reachable,
     validate_reads,
+    validate_safe_checks,
+    validate_safe_paths,
     validate_unique_names,
 )
 
@@ -46,6 +48,7 @@ def _require_checks(folder: Path, config: Config) -> None:
 def load_folder(folder: Path) -> tuple[Procedure, Config]:
     """Parse and validate procedure.aip and the optional aipr.toml of a folder."""
     parsed = parse_procedure(_read_text(folder / "procedure.aip"))
+    validate_safe_paths(parsed)
     procedure = replace(parsed, steps=tuple(_attach_files(folder, step) for step in parsed.steps))
     validate_unique_names(procedure)
     validate_reachable(procedure)
@@ -54,5 +57,6 @@ def load_folder(folder: Path) -> tuple[Procedure, Config]:
     toml_path = folder / "aipr.toml"
     config = parse_config(_read_text(toml_path)) if toml_path.is_file() else Config()
     validate_config(procedure, config)
+    validate_safe_checks(config)
     _require_checks(folder, config)
     return procedure, config

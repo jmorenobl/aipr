@@ -7,8 +7,28 @@ from aipr.validator import (
     validate_config,
     validate_reachable,
     validate_reads,
+    validate_safe_checks,
+    validate_safe_paths,
     validate_unique_names,
 )
+
+
+@pytest.mark.parametrize("path", ["../outside.py", "/etc/x.py", "a/../../x.py", "C:\\x.py"])
+def test_unsafe_script_path_is_rejected(path: str) -> None:
+    procedure = Procedure("p", (Step("a", "script", script=path),))
+    with pytest.raises(ProcedureError, match="unsafe_path"):
+        validate_safe_paths(procedure)
+
+
+def test_relative_script_path_is_accepted() -> None:
+    validate_safe_paths(Procedure("p", (Step("a", "script", script="scripts/x.py"),)))
+
+
+def test_unsafe_check_path_is_rejected() -> None:
+    config = Config((("a", StepConfig(checks=("../c.py",))),))
+    with pytest.raises(ProcedureError, match="unsafe_path"):
+        validate_safe_checks(config)
+
 
 PROCEDURE = Procedure("p", (Step("a", "agent"), Step("s", "start")))
 

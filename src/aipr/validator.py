@@ -1,5 +1,7 @@
 """Cross-checks between procedure.aip and aipr.toml; pure, no I/O."""
 
+from pathlib import PurePosixPath, PureWindowsPath
+
 from aipr.errors import ProcedureError
 from aipr.model import Config, Procedure, Step
 
@@ -85,6 +87,40 @@ def validate_branches(procedure: Procedure) -> None:
                 raise ProcedureError(
                     f"procedure.aip:{step.reads_line}: error missing_branch: {step.name} "
                     f"has no branch for {', '.join(missing)} of {key}"
+                )
+
+
+def _is_unsafe(path: str) -> bool:
+    posix = PurePosixPath(path)
+    windows = PureWindowsPath(path)
+    return (
+        posix.is_absolute()
+        or windows.is_absolute()
+        or bool(windows.drive)
+        or ".." in posix.parts
+        or ".." in windows.parts
+    )
+
+
+def validate_safe_paths(procedure: Procedure) -> None:
+    """Refuse a script, prompt or Use path that is absolute or climbs out with '..'."""
+    for step in procedure.steps:
+        for path in (step.script, step.prompt_file, *step.uses):
+            if path and _is_unsafe(path):
+                raise ProcedureError(
+                    f"procedure.aip: error unsafe_path: {path} in {step.name} "
+                    "must be relative to the procedure folder"
+                )
+
+
+def validate_safe_checks(config: Config) -> None:
+    """Refuse a check path that is absolute or climbs out with '..'."""
+    for name, settings in config.steps:
+        for check in settings.checks:
+            if _is_unsafe(check):
+                raise ProcedureError(
+                    f"aipr.toml: error unsafe_path: {check} in {name} "
+                    "must be relative to the procedure folder"
                 )
 
 

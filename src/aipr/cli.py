@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 import uuid
 from pathlib import Path
 from typing import NoReturn
@@ -105,11 +106,14 @@ def _graph(args: argparse.Namespace) -> int:
 
 def _diagnostic(error: ProcedureError) -> JsonObject:
     """Split a message shaped "<severity> <code>: <text>" into its parts."""
-    head, _, text = str(error).partition(": ")
-    severity, _, code = head.partition(" ")
-    if not code:
+    found = re.search(r"\b(error|warning) (\w+): ", str(error))
+    if found is None:
         return {"severity": "error", "code": "invalid", "message": str(error)}
-    return {"severity": severity, "code": code, "message": text}
+    return {
+        "severity": found.group(1),
+        "code": found.group(2),
+        "message": str(error)[found.end() :],
+    }
 
 
 def _validate(args: argparse.Namespace) -> int:
