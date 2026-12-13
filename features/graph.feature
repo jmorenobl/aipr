@@ -75,3 +75,52 @@ Feature: Show the graph of a procedure
     When I run "aipr graph broken"
     Then the exit code is 1
     And the output contains "error missing_end"
+
+  @GRA-004
+  Scenario: The Mermaid graph draws the end as a node labelled end, never with the id end
+    When I run "aipr graph triage --format mermaid"
+    Then the exit code is 0
+    And the output contains the line "escalate --> End"
+    And the output contains the line "reply --> End"
+    And the output contains the line "End([end])"
+    And the output does not contain "--> end"
+
+  @GRA-005
+  Scenario: A Route branch that goes straight to the end points at the same end node
+    Given a procedure folder "gate" with procedure.aip:
+      """
+      Procedure gate "Answer angry messages with a closing note, stop on calm ones."
+
+      Start "Input." {
+        message: string "A message."
+        Next_Step classify
+      }
+
+      Task_Agent classify "Classify {message}." {
+        Read message
+        Produce tone: choice [angry, calm] "The tone."
+        Next_Step by_tone
+      }
+
+      Route On by_tone "Branch on tone." {
+        Read tone
+        angry -> end_note
+        calm  -> end
+      }
+
+      Task_Agent end_note "Write a closing note for {message}." {
+        Read message
+        Produce note: string "The note."
+        Next_Step end
+      }
+
+      End "The tone, and the note if there is one." {
+        Read tone
+      }
+      """
+    When I run "aipr graph gate --format mermaid"
+    Then the exit code is 0
+    And the output contains the line "by_tone -->|angry| end_note"
+    And the output contains the line "end_note --> End"
+    And the output contains the line "by_tone -->|calm| End"
+    And the output contains the line "End([end])"
