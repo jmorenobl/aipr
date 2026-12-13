@@ -155,6 +155,57 @@ def validate_reads(procedure: Procedure) -> None:
                 )
 
 
+def _flow_edges(procedure: Procedure) -> list[tuple[str, str]]:
+    """Every transition, including the points where a Loop Until may end the loop."""
+    edges = [(step.name, target) for step in procedure.steps for target in _successors(step)]
+    by_name = {step.name: step for step in procedure.steps}
+    for loop in procedure.loops:
+        edges.extend(
+            (name, loop.exit)
+            for name in loop.steps
+            if any(field.name == loop.until for field in by_name[name].produces)
+        )
+    return edges
+
+
+def _guaranteed_keys(procedure: Procedure) -> dict[str, set[str]]:
+    """Keys written on every path that reaches each step (fixpoint over the flow)."""
+    names = [step.name for step in procedure.steps]
+    edges = [(a, b) for a, b in _flow_edges(procedure) if a in names and b in names]
+    made = {step.name: {field.name for field in step.produces} for step in procedure.steps}
+    every = set().union(*made.values())
+    available = {name: set(every) for name in names}
+    available[names[0]] = set()
+    changed = True
+    while changed:
+        changed = False
+        for name in names[1:]:
+            incoming = [a for a, b in edges if b == name]
+            if not incoming:
+                continue
+            value = set.intersection(*(available[a] | made[a] for a in incoming))
+            if value != available[name]:
+                available[name] = value
+                changed = True
+    return available
+
+
+def validate_reads_available(procedure: Procedure) -> None:
+    """Refuse a read of a key that some path to the step leaves unwritten."""
+    if not procedure.steps:
+        return
+    available = _guaranteed_keys(procedure)
+    for step in procedure.steps:
+        if step.kind == "end":
+            continue
+        for key in step.reads:
+            if key not in available[step.name]:
+                raise ProcedureError(
+                    f"procedure.aip:{step.reads_line}: error unavailable_key: {key} "
+                    f"is read in {step.name} but not every path to it produces it"
+                )
+
+
 RESERVED_KEYS = frozenset({"index", "iterations"})
 
 

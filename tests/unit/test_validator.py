@@ -11,6 +11,7 @@ from aipr.validator import (
     validate_no_cycle_without_loop,
     validate_reachable,
     validate_reads,
+    validate_reads_available,
     validate_reserved_keys,
     validate_safe_checks,
     validate_safe_paths,
@@ -193,6 +194,49 @@ def test_route_covering_every_label_is_accepted() -> None:
 def test_route_missing_a_label_is_refused_naming_it() -> None:
     with pytest.raises(ProcedureError, match=r"error missing_branch: by_tone .*calm"):
         validate_branches(_routing((("angry", "end"),)))
+
+
+def _loop_then_read(key: str) -> Procedure:
+    check = Step(
+        "check",
+        "agent",
+        produces=(Field("passed", "true_or_false"),),
+        next_step="fix",
+        loop="l",
+    )
+    fix = Step(
+        "fix",
+        "agent",
+        produces=(Field("note", "string"),),
+        loop="l",
+        loop_entry="check",
+        loop_exit="publish",
+    )
+    publish = Step("publish", "agent", reads=(key,), reads_line=26, next_step="end")
+    return Procedure(
+        "p",
+        (
+            Step("start", "start", produces=(Field("draft", "string"),), next_step="check"),
+            check,
+            fix,
+            publish,
+            Step("end", "end", reads=("note",)),
+        ),
+        (Loop("l", "passed", 3, False, ("check", "fix"), "publish", 20, 8),),
+    )
+
+
+def test_key_written_after_a_possible_loop_exit_is_unavailable_after_the_loop() -> None:
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:26: error unavailable_key: note"):
+        validate_reads_available(_loop_then_read("note"))
+
+
+def test_key_written_before_every_loop_exit_is_available_after_the_loop() -> None:
+    validate_reads_available(_loop_then_read("draft"))
+
+
+def test_an_empty_procedure_has_no_unavailable_reads() -> None:
+    validate_reads_available(Procedure("p", ()))
 
 
 def test_reading_an_unproduced_key_is_refused_with_its_line() -> None:
