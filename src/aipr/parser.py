@@ -69,6 +69,7 @@ class _Draft:
     prompt_file: str = ""
     next_line: int = 0
     continues: bool = False
+    branch_lines: list[int] = field(default_factory=list)
 
     def freeze(self) -> Step:
         return Step(
@@ -84,6 +85,7 @@ class _Draft:
             uses=tuple(self.uses),
             prompt_file=self.prompt_file,
             next_line=self.next_line,
+            branch_lines=tuple(self.branch_lines),
         )
 
 
@@ -180,7 +182,10 @@ def _split_variables(text: str) -> tuple[str, dict[str, str]]:
 def _apply_numbered_line(draft: _Draft, number: int, line: str) -> None:
     if _BLOCK.match(line) or _LOOP_LIKE.match(line):
         raise _unclosed(draft, number)
+    branch_count = len(draft.branches)
     _apply_line(draft, line)
+    if len(draft.branches) > branch_count:
+        draft.branch_lines.append(number)
     if _READ.match(line):
         draft.reads_line = number
     if _NEXT.match(line):

@@ -5,6 +5,7 @@ from aipr.model import Config, Field, Loop, Procedure, Step, StepConfig
 from aipr.validator import (
     validate_branches,
     validate_config,
+    validate_loop_entry,
     validate_loop_flow,
     validate_reachable,
     validate_reads,
@@ -43,6 +44,23 @@ def _looped(target: str) -> Procedure:
 def test_step_going_outside_its_loop_is_rejected() -> None:
     with pytest.raises(ProcedureError, match=r"procedure.aip:12: error flow_leaves_body"):
         validate_loop_flow(_looped("publish"))
+
+
+def _jumper(target: str) -> Procedure:
+    outside = Step("route", "route", branches=(("true", target),), branch_lines=(11,))
+    body = (Step("check", "agent", loop="l"), Step("fix", "agent", loop="l"))
+    return Procedure(
+        "p", (outside, *body), (Loop("l", "ok", 3, False, ("check", "fix"), "end", 20, 8),)
+    )
+
+
+def test_branch_into_the_middle_of_a_body_is_rejected() -> None:
+    with pytest.raises(ProcedureError, match=r"procedure.aip:11: error jump_into_body"):
+        validate_loop_entry(_jumper("fix"))
+
+
+def test_branch_to_the_first_step_of_a_body_is_accepted() -> None:
+    validate_loop_entry(_jumper("check"))
 
 
 def test_step_going_to_a_sibling_in_its_loop_is_accepted() -> None:

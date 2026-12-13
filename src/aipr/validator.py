@@ -51,6 +51,24 @@ def validate_loop_flow(procedure: Procedure) -> None:
                 )
 
 
+def validate_loop_entry(procedure: Procedure) -> None:
+    """Refuse a step outside a loop that jumps into its body past the first step."""
+    owner = {name: loop for loop in procedure.loops for name in loop.steps}
+    for step in procedure.steps:
+        jumps = [(step.next_step, step.next_line)]
+        jumps += [
+            (target, line)
+            for (_, target), line in zip(step.branches, step.branch_lines, strict=False)
+        ]
+        for target, line in jumps:
+            loop = owner.get(target)
+            if loop and step.loop != loop.name and target != loop.steps[0]:
+                raise ProcedureError(
+                    f"procedure.aip:{line}: error jump_into_body: {step.name} "
+                    f"goes to {target}, which is inside Loop {loop.name}"
+                )
+
+
 def validate_reachable(procedure: Procedure) -> None:
     """Refuse a step that no path from the first step reaches."""
     if not procedure.steps:

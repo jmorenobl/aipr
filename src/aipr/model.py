@@ -40,6 +40,7 @@ class Step:
     """For a step that ends a pass with Continue: the loop's first step and where the loop exits."""
     loop: str = ""
     """The name of the Loop whose body holds this step, empty outside loops."""
+    branch_lines: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
