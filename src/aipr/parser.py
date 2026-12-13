@@ -69,6 +69,7 @@ class _Draft:
     prompt_file: str = ""
     next_line: int = 0
     continues: bool = False
+    continue_line: int = 0
     branch_lines: list[int] = field(default_factory=list)
 
     def freeze(self) -> Step:
@@ -190,6 +191,8 @@ def _apply_numbered_line(draft: _Draft, number: int, line: str) -> None:
         draft.reads_line = number
     if _NEXT.match(line):
         draft.next_line = number
+    if _CONTINUE.match(line):
+        draft.continue_line = number
 
 
 @dataclass
@@ -237,7 +240,10 @@ class _Reader:
             _apply_numbered_line(draft, number, line)
             return
         if draft.continues and self.loop is None:
-            raise ProcedureError(f"procedure.aip:{number}: error unknown_key: Continue")
+            raise ProcedureError(
+                f"procedure.aip:{draft.continue_line}: error continue_outside_loop: "
+                f"Continue in step {draft.name} is outside a Loop body"
+            )
         step = draft.freeze()
         if draft.continues and self.loop is not None:
             entry = (

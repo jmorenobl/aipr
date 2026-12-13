@@ -199,6 +199,12 @@ def test_continue_step_knows_loop_entry_and_exit() -> None:
     assert (fix.loop_entry, fix.loop_exit) == ("check", "end")
 
 
+def test_continue_outside_a_loop_is_reported_on_its_own_line() -> None:
+    text = 'Procedure p "d."\n\nTask_Agent a "A." {\n  Continue\n}\n'
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:4: error continue_outside_loop"):
+        parse_procedure(text)
+
+
 def test_other_loop_form_is_unsupported() -> None:
     with pytest.raises(ProcedureError, match="unsupported"):
         parse_procedure(LOOP_SOURCE.replace("Until ok, At_Most 3, Else_Fail", "Times 3"))
@@ -230,7 +236,7 @@ def test_line_between_loop_steps_is_unknown_key() -> None:
 
 def test_continue_outside_a_loop_is_refused() -> None:
     text = SOURCE.replace("  Read text\n", "  Read text\n  Continue\n")
-    with pytest.raises(ProcedureError, match="unknown_key: Continue"):
+    with pytest.raises(ProcedureError, match="error continue_outside_loop"):
         parse_procedure(text)
 
 
