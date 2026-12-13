@@ -234,25 +234,31 @@ def parse_config(text: str) -> Config:
     return Config(tuple((name, _step_config(table)) for name, table in steps.items()))
 
 
+def _judge_command(table: dict[str, object]) -> str | None:
+    judge = table.get("judge")
+    if judge is None:
+        return None
+    if not isinstance(judge, str):
+        raise ProcedureError("error unknown_key: aipr.toml: judge must be a command string")
+    try:
+        shlex.split(judge)
+    except ValueError as error:
+        raise ProcedureError(
+            f"error invalid_command: aipr.toml: judge is not a valid command: {error}"
+        ) from error
+    return judge
+
+
 def _step_config(table: dict[str, object]) -> StepConfig:
     checks = table.get("checks", [])
     attempts = table.get("max_attempts")
     if not isinstance(checks, list) or not all(isinstance(item, str) for item in checks):
         raise ProcedureError("error unknown_key: aipr.toml: checks must be a list of paths")
-    judge = table.get("judge")
-    if judge is not None and not isinstance(judge, str):
-        raise ProcedureError("error unknown_key: aipr.toml: judge must be a command string")
-    if isinstance(judge, str):
-        try:
-            shlex.split(judge)
-        except ValueError as error:
-            raise ProcedureError(
-                f"error invalid_command: aipr.toml: judge is not a valid command: {error}"
-            ) from error
+    judge = _judge_command(table)
     criteria = table.get("criteria", "")
     return StepConfig(
         checks=tuple(str(item) for item in checks),
         max_attempts=attempts if isinstance(attempts, int) else None,
-        judge=judge if isinstance(judge, str) else None,
+        judge=judge,
         criteria=criteria if isinstance(criteria, str) else "",
     )

@@ -186,6 +186,11 @@ def test_config_with_a_judge_with_an_unclosed_quote_is_refused() -> None:
         parse_config('[steps.a]\njudge = "python \'x"\n')
 
 
+def test_config_keeps_a_valid_judge_command() -> None:
+    step = parse_config('[steps.a]\njudge = "python judge.py"\n').for_step("a")
+    assert step.judge == "python judge.py"
+
+
 def test_config_with_a_steps_value_that_is_not_a_table_is_refused() -> None:
     with pytest.raises(ProcedureError, match="steps"):
         parse_config("steps = 3\n")
