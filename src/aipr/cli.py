@@ -3,6 +3,7 @@
 import argparse
 import json
 import re
+import shlex
 import uuid
 from pathlib import Path
 from typing import NoReturn
@@ -36,6 +37,10 @@ class _Parser(argparse.ArgumentParser):
 def _command(text: str) -> str:
     if not text.strip():
         raise argparse.ArgumentTypeError("the agent command must not be empty")
+    try:
+        shlex.split(text)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(f"--agent-cmd is not a valid command: {error}") from None
     return text
 
 
