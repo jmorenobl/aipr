@@ -122,6 +122,12 @@ def test_next_step_to_nowhere_is_refused() -> None:
         parse_procedure(text)
 
 
+def test_next_step_to_nowhere_reports_its_line() -> None:
+    text = 'Procedure p "x"\nStart "i" {\n  Next_Step nowhere\n}\nEnd "e" {\n}\n'
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:3: error unknown_step: nowhere"):
+        parse_procedure(text)
+
+
 def test_unsupported_keyword_is_refused() -> None:
     with pytest.raises(ProcedureError, match="unsupported"):
         parse_procedure('Procedure p "x"\nLoop again "x" {\n}\n')

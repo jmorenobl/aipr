@@ -56,6 +56,7 @@ class _Draft:
     reads_line: int = 0
     uses: list[str] = field(default_factory=list)
     prompt_file: str = ""
+    next_line: int = 0
 
     def freeze(self) -> Step:
         return Step(
@@ -70,6 +71,7 @@ class _Draft:
             reads_line=self.reads_line,
             uses=tuple(self.uses),
             prompt_file=self.prompt_file,
+            next_line=self.next_line,
         )
 
 
@@ -172,6 +174,8 @@ def _read_steps(lines: list[tuple[int, str]], variables: dict[str, str]) -> list
             _apply_line(draft, line)
             if _READ.match(line):
                 draft.reads_line = number
+            if _NEXT.match(line):
+                draft.next_line = number
     return steps
 
 
@@ -181,7 +185,9 @@ def _check_graph(steps: list[Step]) -> None:
         raise ProcedureError("error missing_end: the procedure has no End")
     for step in steps:
         if step.next_step and step.next_step not in names | {"end"}:
-            raise ProcedureError(f"error unknown_step: {step.next_step}")
+            raise ProcedureError(
+                f"procedure.aip:{step.next_line}: error unknown_step: {step.next_step}"
+            )
         for _label, target in step.branches:
             if target not in names | {"end"}:
                 raise ProcedureError(f"error unknown_step: {target}")

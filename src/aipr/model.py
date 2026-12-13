@@ -34,6 +34,7 @@ class Step:
     uses: tuple[str, ...] = ()
     prompt_file: str = ""
     assets: tuple[tuple[str, str], ...] = ()
+    next_line: int = 0
 
 
 @dataclass(frozen=True)
