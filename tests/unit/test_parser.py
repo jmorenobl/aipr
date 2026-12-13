@@ -96,6 +96,16 @@ def test_unknown_step_lookup_is_an_error() -> None:
         parse_procedure(SOURCE).step("nope")
 
 
+def test_short_aliases_are_accepted() -> None:
+    text = (
+        'Procedure p "x"\nStart "i" {\n  Next hello\n}\n'
+        'Task hello "Say hi." {\n  Reads name\n  Produce greeting: string "g"\n'
+        '  Next end\n}\nEnd "e" {\n}\n'
+    )
+    step = parse_procedure(text).step("hello")
+    assert (step.kind, step.reads, step.next_step) == ("agent", ("name",), "end")
+
+
 def test_missing_header_is_refused() -> None:
     with pytest.raises(ProcedureError, match="missing_procedure"):
         parse_procedure("Start {\n}\n")

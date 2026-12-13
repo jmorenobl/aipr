@@ -11,6 +11,7 @@ from aipr.model import Config, Field, Procedure, Step, StepConfig
 KINDS = {
     "start": "start",
     "task_agent": "agent",
+    "task": "agent",
     "execute": "script",
     "route": "route",
     "end": "end",
@@ -29,9 +30,9 @@ _VARIABLE = re.compile(
 )
 _USE = re.compile(r"^use\s+(?P<paths>.+)$", re.IGNORECASE)
 _PROMPT = re.compile(r"^prompt\s+(?P<path>\S+)$", re.IGNORECASE)
-_READ = re.compile(r"^read\s+(?P<keys>.+)$", re.IGNORECASE)
-_NEXT = re.compile(r"^next_step\s+(?P<name>\S+)$", re.IGNORECASE)
-_PRODUCE = re.compile(r"^produce\s+(?P<field>.+)$", re.IGNORECASE)
+_READ = re.compile(r"^reads?\s+(?P<keys>.+)$", re.IGNORECASE)
+_NEXT = re.compile(r"^next(?:_step)?\s+(?P<name>\S+)$", re.IGNORECASE)
+_PRODUCE = re.compile(r"^produces?\s+(?P<field>.+)$", re.IGNORECASE)
 _SCRIPT = re.compile(r"^run_script\s+(?P<path>\S+)$", re.IGNORECASE)
 _BRANCH = re.compile(r"^(?P<label>\w+)\s*->\s*(?P<target>\S+)$")
 _FIELD = re.compile(
