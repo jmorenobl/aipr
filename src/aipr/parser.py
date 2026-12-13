@@ -148,7 +148,11 @@ def _step_config(table: dict[str, object]) -> StepConfig:
     attempts = table.get("max_attempts")
     if not isinstance(checks, list) or not all(isinstance(item, str) for item in checks):
         raise ProcedureError("error unknown_key: aipr.toml: checks must be a list of paths")
+    judge = table.get("judge")
+    criteria = table.get("criteria", "")
     return StepConfig(
         checks=tuple(str(item) for item in checks),
         max_attempts=attempts if isinstance(attempts, int) else None,
+        judge=judge if isinstance(judge, str) else None,
+        criteria=criteria if isinstance(criteria, str) else "",
     )

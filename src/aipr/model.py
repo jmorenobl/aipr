@@ -50,6 +50,8 @@ class StepConfig:
 
     checks: tuple[str, ...] = ()
     max_attempts: int | None = None
+    judge: str | None = None
+    criteria: str = ""
 
 
 @dataclass(frozen=True)

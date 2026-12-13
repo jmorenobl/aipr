@@ -1,6 +1,6 @@
 """Unit tests of the gates, with an in-memory fake of the script port."""
 
-from aipr.gates import checks_gate, run_gates, type_gate
+from aipr.gates import checks_gate, judge_gate, run_gates, type_gate
 from aipr.model import Field, JsonObject
 from aipr.ports import ScriptResult
 
@@ -58,6 +58,38 @@ def test_checks_gate_sends_state_and_output() -> None:
     scripts = FakeScripts(ScriptResult(True, ""))
     checks_gate(scripts, ["a.py"])({"k": 1}, {"o": 2})
     assert scripts.calls == [("a.py", {"state": {"k": 1}, "output": {"o": 2}})]
+
+
+class FakeJudge:
+    def __init__(self, answer: str) -> None:
+        self.answer = answer
+        self.prompts: list[str] = []
+
+    def ask(self, prompt: str) -> str:
+        self.prompts.append(prompt)
+        return self.answer
+
+
+def test_judge_gate_passes_and_sends_the_criteria() -> None:
+    judge = FakeJudge('{"pass": true, "reason": "ok"}')
+    assert judge_gate(judge, "mentions the cat")({}, {"s": "cat"}) is None
+    assert "mentions the cat" in judge.prompts[0]
+
+
+def test_judge_gate_returns_the_reason_when_it_rejects() -> None:
+    gate = judge_gate(FakeJudge('{"pass": false, "reason": "no cat"}'), "c")
+    assert gate({}, {}) == "no cat"
+
+
+def test_judge_gate_rejects_an_answer_that_is_not_json() -> None:
+    assert judge_gate(FakeJudge("hmm"), "c")({}, {}) == "the judge answer is not a JSON object"
+
+
+def test_judge_does_not_run_when_a_check_rejects() -> None:
+    judge = FakeJudge('{"pass": true}')
+    gates = [checks_gate(FakeScripts(ScriptResult(False, "bad")), ["a.py"]), judge_gate(judge, "c")]
+    assert run_gates(gates, {}, {}) == "bad"
+    assert judge.prompts == []
 
 
 def test_run_gates_stops_at_the_first_rejection() -> None:

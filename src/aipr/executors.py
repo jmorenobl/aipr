@@ -6,7 +6,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
 from aipr.errors import StepFailedError, UsageError
-from aipr.gates import Gate, checks_gate, run_gates, type_gate
+from aipr.gates import Gate, checks_gate, judge_gate, run_gates, type_gate
 from aipr.jsonio import parse_agent_answer
 from aipr.model import Config, JsonObject, Step
 from aipr.ports import AgentPort, ScriptPort
@@ -64,6 +64,7 @@ class AgentExecutor:
     scripts: ScriptPort
     config: Config
     default_attempts: int
+    judges: Callable[[str], AgentPort] | None = None
 
     def __call__(self, step: Step, state: JsonObject) -> StepOutcome:
         settings = self.config.for_step(step.name)
@@ -71,6 +72,8 @@ class AgentExecutor:
             type_gate(step.produces),
             checks_gate(self.scripts, settings.checks),
         ]
+        if settings.judge and self.judges is not None:
+            gates.append(judge_gate(self.judges(settings.judge), settings.criteria))
         limit = settings.max_attempts or self.default_attempts
         rejection: str | None = None
         for attempt in range(1, limit + 1):
@@ -86,11 +89,15 @@ class AgentExecutor:
 
 
 def build_registry(
-    agent: AgentPort, scripts: ScriptPort, config: Config, default_attempts: int
+    agent: AgentPort,
+    scripts: ScriptPort,
+    config: Config,
+    default_attempts: int,
+    judges: Callable[[str], AgentPort] | None = None,
 ) -> Mapping[str, Executor]:
     """The strategy table the runner dispatches on."""
     return {
         "start": execute_start,
-        "agent": AgentExecutor(agent, scripts, config, default_attempts),
+        "agent": AgentExecutor(agent, scripts, config, default_attempts, judges),
         "end": execute_end,
     }

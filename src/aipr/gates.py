@@ -1,9 +1,11 @@
 """Gates an agent answer must pass, run as a chain: type check first, then the checks."""
 
+import json
 from collections.abc import Callable, Sequence
 
+from aipr.jsonio import parse_agent_answer
 from aipr.model import Field, JsonObject, JsonValue
-from aipr.ports import ScriptPort
+from aipr.ports import AgentPort, ScriptPort
 
 type Gate = Callable[[JsonObject, JsonObject], str | None]
 """Takes (state, output) and returns a rejection reason, or None when it passes."""
@@ -48,6 +50,29 @@ def checks_gate(scripts: ScriptPort, checks: Sequence[str]) -> Gate:
             if not result.ok:
                 return result.output.strip() or f"{check} failed"
         return None
+
+    return gate
+
+
+def judge_gate(judge: AgentPort, criteria: str) -> Gate:
+    """The judge accepts the answer against the criteria; it runs after the checks."""
+
+    def gate(state: JsonObject, output: JsonObject) -> str | None:
+        prompt = "\n".join(
+            [
+                "Judge whether the answer meets the criteria.",
+                f"Criteria: {criteria}",
+                f"State: {json.dumps(state, sort_keys=True)}",
+                f"Answer: {json.dumps(output, sort_keys=True)}",
+                'Reply with one JSON object: {"pass": true or false, "reason": "..."}',
+            ]
+        )
+        verdict = parse_agent_answer(judge.ask(prompt))
+        if verdict is None:
+            return "the judge answer is not a JSON object"
+        if verdict.get("pass") is True:
+            return None
+        return str(verdict.get("reason") or "the judge rejected the answer")
 
     return gate
 
