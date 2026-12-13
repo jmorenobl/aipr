@@ -93,10 +93,21 @@ class AgentExecutor:
         raise StepFailedError(step.name, f"rejected after {limit} attempts: {rejection}", log)
 
 
+def _plain_answer(value: JsonValue) -> JsonValue:
+    """An answer object that only carries its value is stored as the plain value."""
+    if isinstance(value, dict) and set(value) == {"value"}:
+        return value["value"]
+    return value
+
+
+def _answer_value(value: JsonValue) -> JsonValue:
+    return value["value"] if isinstance(value, dict) and "value" in value else value
+
+
 def execute_route(step: Step, state: JsonObject) -> StepOutcome:
-    """Follow the branch whose label equals the plain value of the key the step reads."""
+    """Follow the branch whose label equals the value of the key the step reads."""
     for key in step.reads:
-        value = state.get(key)
+        value = _answer_value(state.get(key))
         label = json.dumps(value) if isinstance(value, bool) else str(value)
         for branch_label, target in step.branches:
             if branch_label == label:
@@ -123,7 +134,12 @@ class ScriptExecutor:
         missing = [item.name for item in step.produces if item.name not in printed]
         if missing:
             raise StepFailedError(step.name, f"{step.script} did not produce: {', '.join(missing)}")
-        kept = {item.name: printed[item.name] for item in step.produces}
+        kept = {
+            item.name: _plain_answer(printed[item.name])
+            if item.type in ("choice", "true_or_false")
+            else printed[item.name]
+            for item in step.produces
+        }
         return StepOutcome(kept, step.next_step)
 
 
