@@ -172,7 +172,7 @@ def test_config_for_a_step_without_settings_is_empty() -> None:
 
 
 def test_config_with_bad_checks_is_refused() -> None:
-    with pytest.raises(ProcedureError, match="unknown_key"):
+    with pytest.raises(ProcedureError, match="invalid_config"):
         parse_config("[steps.a]\nchecks = 3\n")
 
 

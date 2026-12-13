@@ -230,7 +230,9 @@ def parse_config(text: str) -> Config:
         raise ProcedureError(f"error invalid_toml: aipr.toml: {error}") from error
     steps = data.get("steps", {})
     if not isinstance(steps, dict) or not all(isinstance(table, dict) for table in steps.values()):
-        raise ProcedureError("error unknown_key: aipr.toml: steps must be a table of step tables")
+        raise ProcedureError(
+            "aipr.toml: error invalid_config: steps must be a table of step tables"
+        )
     return Config(tuple((name, _step_config(table)) for name, table in steps.items()))
 
 
@@ -239,12 +241,12 @@ def _judge_command(table: dict[str, object]) -> str | None:
     if judge is None:
         return None
     if not isinstance(judge, str):
-        raise ProcedureError("error unknown_key: aipr.toml: judge must be a command string")
+        raise ProcedureError("aipr.toml: error invalid_config: judge must be a command string")
     try:
         shlex.split(judge)
     except ValueError as error:
         raise ProcedureError(
-            f"error invalid_command: aipr.toml: judge is not a valid command: {error}"
+            f"aipr.toml: error invalid_config: judge is not a valid command: {error}"
         ) from error
     return judge
 
@@ -253,7 +255,7 @@ def _step_config(table: dict[str, object]) -> StepConfig:
     checks = table.get("checks", [])
     attempts = table.get("max_attempts")
     if not isinstance(checks, list) or not all(isinstance(item, str) for item in checks):
-        raise ProcedureError("error unknown_key: aipr.toml: checks must be a list of paths")
+        raise ProcedureError("aipr.toml: error invalid_config: checks must be a list of paths")
     judge = _judge_command(table)
     criteria = table.get("criteria", "")
     return StepConfig(
