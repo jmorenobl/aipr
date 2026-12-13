@@ -7,6 +7,7 @@ from aipr.validator import (
     validate_config,
     validate_loop_entry,
     validate_loop_flow,
+    validate_loop_until,
     validate_no_cycle_without_loop,
     validate_reachable,
     validate_reads,
@@ -40,6 +41,17 @@ def _looped(target: str) -> Procedure:
         (body, Step("fix", "agent", loop="l")),
         (Loop("l", "ok", 3, False, ("check", "fix"), "end", 20, 8),),
     )
+
+
+def test_loop_until_a_key_nothing_produces_is_rejected_at_the_loop_line() -> None:
+    with pytest.raises(ProcedureError, match=r"procedure.aip:8: error unknown_key: ok"):
+        validate_loop_until(_looped("fix"))
+
+
+def test_loop_until_a_produced_key_is_accepted() -> None:
+    procedure = _looped("fix")
+    producer = Step("check", "agent", produces=(Field("ok", "true_or_false"),), loop="l")
+    validate_loop_until(Procedure("p", (producer,), procedure.loops))
 
 
 def test_step_going_outside_its_loop_is_rejected() -> None:

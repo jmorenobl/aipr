@@ -134,6 +134,17 @@ def validate_reads(procedure: Procedure) -> None:
                 )
 
 
+def validate_loop_until(procedure: Procedure) -> None:
+    """Refuse a loop whose Until key no step of the procedure produces."""
+    produced = {field.name for step in procedure.steps for field in step.produces}
+    for loop in procedure.loops:
+        if loop.until not in produced:
+            raise ProcedureError(
+                f"procedure.aip:{loop.line}: error unknown_key: {loop.until} "
+                f"is the Until of Loop {loop.name} but no step produces it"
+            )
+
+
 def _choice_labels(procedure: Procedure) -> dict[str, tuple[str, ...]]:
     return {
         field.name: field.labels

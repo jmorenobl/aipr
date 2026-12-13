@@ -11,6 +11,7 @@ from aipr.validator import (
     validate_config,
     validate_loop_entry,
     validate_loop_flow,
+    validate_loop_until,
     validate_no_cycle_without_loop,
     validate_reachable,
     validate_reads,
@@ -58,6 +59,7 @@ def load_folder(folder: Path) -> tuple[Procedure, Config]:
     validate_loop_entry(procedure)
     validate_reachable(procedure)
     validate_no_cycle_without_loop(procedure)
+    validate_loop_until(procedure)
     validate_reads(procedure)
     validate_branches(procedure)
     toml_path = folder / "aipr.toml"
