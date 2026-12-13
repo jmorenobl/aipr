@@ -8,8 +8,14 @@ from dataclasses import dataclass, field
 from aipr.errors import ProcedureError
 from aipr.model import Config, Field, Procedure, Step, StepConfig
 
-KINDS = {"start": "start", "task_agent": "agent", "end": "end"}
-UNSUPPORTED = {"decide", "aggregate", "for", "loop", "execute", "route"}
+KINDS = {
+    "start": "start",
+    "task_agent": "agent",
+    "execute": "script",
+    "route": "route",
+    "end": "end",
+}
+UNSUPPORTED = {"decide", "aggregate", "for", "loop"}
 
 _HEADER = re.compile(r"^procedure\s+(?P<name>\S+)", re.IGNORECASE)
 _BLOCK = re.compile(
@@ -19,6 +25,8 @@ _BLOCK = re.compile(
 _READ = re.compile(r"^read\s+(?P<keys>.+)$", re.IGNORECASE)
 _NEXT = re.compile(r"^next_step\s+(?P<name>\S+)$", re.IGNORECASE)
 _PRODUCE = re.compile(r"^produce\s+(?P<field>.+)$", re.IGNORECASE)
+_SCRIPT = re.compile(r"^run_script\s+(?P<path>\S+)$", re.IGNORECASE)
+_BRANCH = re.compile(r"^(?P<label>\w+)\s*->\s*(?P<target>\S+)$")
 _FIELD = re.compile(
     r"^(?P<name>\w+)\s*:\s*(?P<type>\w+)\s*(?:\[(?P<labels>[^\]]*)\])?"
     r'\s*(?:"(?P<desc>[^"]*)")?$'
@@ -35,6 +43,8 @@ class _Draft:
     reads: list[str] = field(default_factory=list)
     produces: list[Field] = field(default_factory=list)
     next_step: str = ""
+    script: str = ""
+    branches: list[tuple[str, str]] = field(default_factory=list)
 
     def freeze(self) -> Step:
         return Step(
@@ -44,6 +54,8 @@ class _Draft:
             reads=tuple(self.reads),
             produces=tuple(self.produces),
             next_step=self.next_step,
+            script=self.script,
+            branches=tuple(self.branches),
         )
 
 
@@ -71,7 +83,17 @@ def _on_input(draft: _Draft, found: re.Match[str]) -> None:
     draft.produces.append(_parse_field(found.string))
 
 
+def _on_script(draft: _Draft, found: re.Match[str]) -> None:
+    draft.script = found["path"]
+
+
+def _on_branch(draft: _Draft, found: re.Match[str]) -> None:
+    draft.branches.append((found["label"], found["target"]))
+
+
 _LINE_RULES: tuple[tuple[re.Pattern[str], Callable[[_Draft, re.Match[str]], None]], ...] = (
+    (_SCRIPT, _on_script),
+    (_BRANCH, _on_branch),
     (_READ, _on_read),
     (_NEXT, _on_next),
     (_PRODUCE, _on_produce),
@@ -120,6 +142,9 @@ def _check_graph(steps: list[Step]) -> None:
     for step in steps:
         if step.next_step and step.next_step not in names | {"end"}:
             raise ProcedureError(f"error unknown_step: {step.next_step}")
+        for _label, target in step.branches:
+            if target not in names | {"end"}:
+                raise ProcedureError(f"error unknown_step: {target}")
 
 
 def parse_procedure(text: str) -> Procedure:

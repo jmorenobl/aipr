@@ -10,6 +10,7 @@ from aipr.adapters.processes import SubprocessAgent, SubprocessScripts
 from aipr.adapters.store import FileRunStore
 from aipr.errors import AiprError, ProcedureError, UsageError
 from aipr.executors import build_registry
+from aipr.graph import render_text_graph
 from aipr.jsonio import parse_object
 from aipr.model import Config, JsonObject, Procedure
 from aipr.parser import parse_config, parse_procedure
@@ -39,7 +40,15 @@ def _build_parser() -> argparse.ArgumentParser:
     run.add_argument("--max-attempts", type=int, default=DEFAULT_MAX_ATTEMPTS)
     validate = commands.add_parser("validate", help="validate a procedure folder")
     validate.add_argument("folder", type=Path)
+    graph = commands.add_parser("graph", help="print the flow graph of a procedure folder")
+    graph.add_argument("folder", type=Path)
     return parser
+
+
+def _graph(args: argparse.Namespace) -> int:
+    procedure, _config = _load(args.folder)
+    print(render_text_graph(procedure))
+    return EXIT_OK
 
 
 def _read_text(path: Path) -> str:
@@ -98,6 +107,8 @@ def main(argv: list[str] | None = None) -> int:
         args = _build_parser().parse_args(argv)
         if args.command == "validate":
             return _validate(args)
+        if args.command == "graph":
+            return _graph(args)
         result = _run(args)
     except AiprError as error:
         print(error)

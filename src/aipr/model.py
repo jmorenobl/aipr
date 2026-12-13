@@ -28,6 +28,8 @@ class Step:
     reads: tuple[str, ...] = ()
     produces: tuple[Field, ...] = ()
     next_step: str = ""
+    script: str = ""
+    branches: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
