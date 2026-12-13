@@ -301,3 +301,32 @@ Feature: Run a procedure with an orchestrator in control
     Then the exit code is 0
     And the output contains the line "classify agent failed attempts=2"
     And the output contains "not one of the labels"
+
+  @RUN-017
+  Scenario: An agent command with an unclosed quote is a usage error
+    When I run the procedure "triage" with inputs and "--agent-cmd python\'x":
+      """
+      {"message": "Charged twice!"}
+      """
+    Then the exit code is 3
+    And the output contains "--agent-cmd"
+    And the folder ".runs" does not exist
+
+  @RUN-018
+  Scenario: A runs folder that cannot be created is a usage error
+    Given a file "blocker" with:
+      """
+      not a folder
+      """
+    And a test agent that answers step "classify" with:
+      """
+      {"tone": "calm"}
+      """
+    When I run the procedure "triage" with inputs and "--runs-dir blocker/runs":
+      """
+      {"message": "Charged twice!"}
+      """
+    Then the exit code is 3
+    And the output contains "blocker"
+    And the test agent was never called
+    And the file "blocker" still contains "not a folder"

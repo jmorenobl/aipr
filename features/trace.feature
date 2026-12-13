@@ -89,3 +89,27 @@ Feature: Trace a run
     When I run "aipr trace ../triage"
     Then the exit code is 3
     And the output contains "../triage"
+
+  @TRA-006
+  Scenario: A run file outside the runs folder is never read, even when it exists
+    Given a file "stolen.json" with:
+      """
+      {"run_id": "stolen", "status": "done", "done": true, "result": {}, "state": {},
+       "trace": [{"step": "leaked", "kind": "start", "status": "ok", "attempts": 1}]}
+      """
+    When I run "aipr trace ../stolen --runs-dir .runs"
+    Then the exit code is 3
+    And the output contains "../stolen"
+    And the output does not contain "leaked"
+
+  @TRA-007
+  Scenario: A run id with a folder separator is an error, even inside the runs folder
+    Given a file ".runs/sub/inner.json" with:
+      """
+      {"run_id": "inner", "status": "done", "done": true, "result": {}, "state": {},
+       "trace": [{"step": "leaked", "kind": "start", "status": "ok", "attempts": 1}]}
+      """
+    When I run "aipr trace sub/inner --runs-dir .runs"
+    Then the exit code is 3
+    And the output contains "sub/inner"
+    And the output does not contain "leaked"

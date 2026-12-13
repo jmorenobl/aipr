@@ -95,3 +95,23 @@ Feature: Make a procedure from a description
     Then the exit code is 3
     And the test agent was never called
     And the file "greet/notes.txt" still contains "keep me"
+
+  @MAK-009
+  Scenario: An output path that is a file is refused before calling the agent
+    Given a file "greet" with:
+      """
+      keep me
+      """
+    And a test agent that answers step "make" with the files of fixture "greet-valid"
+    When I run make with the description "Greet a person by name" into "greet"
+    Then the exit code is 3
+    And the test agent was never called
+    And the output contains "greet"
+    And the file "greet" still contains "keep me"
+
+  @MAK-010
+  Scenario: An agent command with an unclosed quote is a usage error
+    When I run make with "--agent-cmd python\'x", the description "Greet a person by name" into "greet"
+    Then the exit code is 3
+    And the output contains "--agent-cmd"
+    And the folder "greet" does not exist
