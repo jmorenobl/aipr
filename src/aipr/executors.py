@@ -89,7 +89,7 @@ class AgentExecutor:
             if rejection is None:
                 kept = {item.name: answer[item.name] for item in step.produces}
                 return StepOutcome(kept, step.next_step, attempt, attempt_log=log)
-        raise StepFailedError(step.name, f"rejected after {limit} attempts: {rejection}")
+        raise StepFailedError(step.name, f"rejected after {limit} attempts: {rejection}", log)
 
 
 def execute_route(step: Step, state: JsonObject) -> StepOutcome:

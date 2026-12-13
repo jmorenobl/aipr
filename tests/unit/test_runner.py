@@ -88,6 +88,22 @@ def test_run_fails_after_the_last_attempt() -> None:
     assert (result.done, result.failed_step, len(agent.prompts)) == (False, "summarise", 3)
 
 
+def test_failed_step_keeps_every_attempt_in_the_run_file() -> None:
+    store = FakeStore()
+    _run(FakeAgent('{"summary": "long"}'), FakeScripts(ok=False, output="too long"), store)
+    attempt = {"answer": {"summary": "long"}, "rejection": "too long"}
+    failed = {
+        "step": "summarise",
+        "kind": "agent",
+        "status": "failed",
+        "attempts": 3,
+        "log": [attempt, attempt, attempt],
+    }
+    trace = store.saved[-1]["trace"]
+    assert isinstance(trace, list)
+    assert trace[-1] == failed
+
+
 def test_answer_that_is_not_json_is_a_rejected_attempt() -> None:
     agent = FakeAgent("no json", '{"summary": "ok"}')
     result = _run(agent, FakeScripts(), FakeStore())

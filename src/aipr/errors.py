@@ -1,5 +1,10 @@
 """The aipr exception hierarchy; only the CLI turns these into messages and exit codes."""
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from aipr.model import JsonValue
+
 
 class AiprError(Exception):
     """Base class of every error aipr raises on purpose."""
@@ -20,7 +25,10 @@ class MakeFailedError(AiprError):
 class StepFailedError(AiprError):
     """A step ran out of attempts or crashed (exit code 2)."""
 
-    def __init__(self, step: str, reason: str) -> None:
+    def __init__(
+        self, step: str, reason: str, attempt_log: "list[JsonValue] | None" = None
+    ) -> None:
         super().__init__(f"step {step} failed: {reason}")
         self.step = step
         self.reason = reason
+        self.attempt_log: list[JsonValue] = attempt_log or []

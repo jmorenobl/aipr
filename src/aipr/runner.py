@@ -57,7 +57,10 @@ def run_procedure(
         try:
             outcome = executors[step.kind](step, state)
         except StepFailedError as failure:
-            trace.append(_entry(step.name, step.kind, "failed", 0))
+            failed = _entry(step.name, step.kind, "failed", len(failure.attempt_log))
+            if failure.attempt_log and isinstance(failed, dict):
+                failed["log"] = failure.attempt_log
+            trace.append(failed)
             store.save(run_id, _record(run_id, "failed", state, trace))
             return RunResult(run_id, False, {}, step.name, failure.reason)
         state.update(outcome.updates)
