@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 
 from aipr.cli import main
@@ -11,6 +13,19 @@ def test_empty_agent_command_is_a_usage_error(
 
     assert code == 3
     assert "--agent-cmd" in capsys.readouterr().out
+
+
+def test_make_into_an_existing_file_is_a_usage_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    target = tmp_path / "greet"
+    target.write_text("keep me")
+
+    code = main(["make", "describe", "--out", str(target), "--agent-cmd", "x"])
+
+    assert code == 3
+    assert "greet" in capsys.readouterr().out
+    assert target.read_text() == "keep me"
 
 
 @pytest.mark.parametrize("value", ["0", "-2", "many"])

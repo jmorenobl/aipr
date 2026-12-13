@@ -134,6 +134,8 @@ def _validate(args: argparse.Namespace) -> int:
 
 def _make(args: argparse.Namespace) -> int:
     out: Path = args.out
+    if out.is_file():
+        raise UsageError(f"{out} already exists and is not a directory")
     if out.exists() and any(out.iterdir()):
         raise UsageError(f"{out} already exists and is not empty")
     context = [_read_context(path) for path in args.context]
