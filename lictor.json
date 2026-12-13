@@ -31,5 +31,10 @@
       "mode": "block",
       "min_score": 85
     }
-  ]
+  ],
+  "blind_spots": {
+    "accepted": [
+      "tests/architecture/test_architecture_rules.py"
+    ]
+  }
 }
