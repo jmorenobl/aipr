@@ -54,6 +54,26 @@ def validate_reads(procedure: Procedure) -> None:
                 )
 
 
+def validate_branches(procedure: Procedure) -> None:
+    """Refuse a Route that leaves a label of the choice it reads without a branch."""
+    labels: dict[str, tuple[str, ...]] = {}
+    for step in procedure.steps:
+        for field in step.produces:
+            if field.type == "choice":
+                labels[field.name] = field.labels
+    for step in procedure.steps:
+        if step.kind != "route":
+            continue
+        covered = {label for label, _ in step.branches}
+        for key in step.reads:
+            missing = [label for label in labels.get(key, ()) if label not in covered]
+            if missing:
+                raise ProcedureError(
+                    f"procedure.aip:{step.reads_line}: error missing_branch: {step.name} "
+                    f"has no branch for {', '.join(missing)} of {key}"
+                )
+
+
 def validate_config(procedure: Procedure, config: Config) -> None:
     """Refuse an aipr.toml that configures a step that is not a Task_Agent."""
     agents = {step.name for step in procedure.steps if step.kind == "agent"}

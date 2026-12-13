@@ -2,7 +2,7 @@ import pytest
 
 from aipr.errors import ProcedureError
 from aipr.model import Config, Field, Procedure, Step, StepConfig
-from aipr.validator import validate_config, validate_reachable, validate_reads
+from aipr.validator import validate_branches, validate_config, validate_reachable, validate_reads
 
 PROCEDURE = Procedure("p", (Step("a", "agent"), Step("s", "start")))
 
@@ -49,6 +49,30 @@ def test_a_step_nothing_reaches_is_refused() -> None:
     with_orphan = Procedure("p", (*flow.steps, Step("orphan", "agent", next_step="end")))
     with pytest.raises(ProcedureError, match="error unreachable_step: orphan"):
         validate_reachable(with_orphan)
+
+
+def _routing(branches: tuple[tuple[str, str], ...]) -> Procedure:
+    return Procedure(
+        "p",
+        (
+            Step(
+                "triage",
+                "agent",
+                produces=(Field("tone", "choice", labels=("angry", "calm")),),
+                next_step="by_tone",
+            ),
+            Step("by_tone", "route", reads=("tone",), reads_line=4, branches=branches),
+        ),
+    )
+
+
+def test_route_covering_every_label_is_accepted() -> None:
+    validate_branches(_routing((("angry", "end"), ("calm", "end"))))
+
+
+def test_route_missing_a_label_is_refused_naming_it() -> None:
+    with pytest.raises(ProcedureError, match=r"error missing_branch: by_tone .*calm"):
+        validate_branches(_routing((("angry", "end"),)))
 
 
 def test_reading_an_unproduced_key_is_refused_with_its_line() -> None:
