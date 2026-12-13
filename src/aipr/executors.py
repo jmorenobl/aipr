@@ -88,6 +88,40 @@ class AgentExecutor:
         raise StepFailedError(step.name, f"rejected after {limit} attempts: {rejection}")
 
 
+def execute_route(step: Step, state: JsonObject) -> StepOutcome:
+    """Follow the branch whose label equals the plain value of the key the step reads."""
+    for key in step.reads:
+        value = state.get(key)
+        label = json.dumps(value) if isinstance(value, bool) else str(value)
+        for branch_label, target in step.branches:
+            if branch_label == label:
+                return StepOutcome(next_step=target)
+    raise StepFailedError(step.name, f"no branch matches {[state.get(k) for k in step.reads]}")
+
+
+@dataclass(frozen=True)
+class ScriptExecutor:
+    """Runs the step script with the keys it reads and keeps what it prints."""
+
+    scripts: ScriptPort
+
+    def __call__(self, step: Step, state: JsonObject) -> StepOutcome:
+        payload: JsonObject = {
+            "state": {key: state[key] for key in step.reads if key in state},
+            "assets": {},
+            "expects": {item.name: item.type for item in step.produces},
+        }
+        result = self.scripts.run(step.script, payload)
+        printed = parse_agent_answer(result.output) if result.ok else None
+        if printed is None:
+            raise StepFailedError(step.name, f"{step.script} did not print a JSON object")
+        missing = [item.name for item in step.produces if item.name not in printed]
+        if missing:
+            raise StepFailedError(step.name, f"{step.script} did not produce: {', '.join(missing)}")
+        kept = {item.name: printed[item.name] for item in step.produces}
+        return StepOutcome(kept, step.next_step)
+
+
 def build_registry(
     agent: AgentPort,
     scripts: ScriptPort,
@@ -99,5 +133,7 @@ def build_registry(
     return {
         "start": execute_start,
         "agent": AgentExecutor(agent, scripts, config, default_attempts, judges),
+        "route": execute_route,
+        "script": ScriptExecutor(scripts),
         "end": execute_end,
     }

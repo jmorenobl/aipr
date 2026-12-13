@@ -1,0 +1,62 @@
+import pytest
+
+from aipr.errors import StepFailedError
+from aipr.executors import ScriptExecutor, execute_route
+from aipr.model import Field, JsonObject, Step
+from aipr.ports import ScriptResult
+
+
+class FakeScripts:
+    def __init__(self, result: ScriptResult) -> None:
+        self.result = result
+        self.payloads: list[JsonObject] = []
+
+    def run(self, _script: str, payload: JsonObject) -> ScriptResult:
+        self.payloads.append(payload)
+        return self.result
+
+
+ROUTE = Step(
+    "by_tone", "route", reads=("tone",), branches=(("angry", "escalate"), ("calm", "reply"))
+)
+SCRIPT = Step(
+    "escalate",
+    "script",
+    reads=("message",),
+    produces=(Field("ticket_id", "integer"),),
+    next_step="end",
+    script="scripts/escalate.py",
+)
+
+
+def test_route_follows_the_branch_of_the_plain_value() -> None:
+    assert execute_route(ROUTE, {"tone": "calm"}).next_step == "reply"
+
+
+def test_route_follows_a_boolean_branch() -> None:
+    step = Step("r", "route", reads=("ok",), branches=(("true", "a"), ("false", "b")))
+    assert execute_route(step, {"ok": True}).next_step == "a"
+
+
+def test_route_fails_when_no_branch_matches() -> None:
+    with pytest.raises(StepFailedError):
+        execute_route(ROUTE, {"tone": "furious"})
+
+
+def test_script_keeps_only_the_produced_keys_and_sends_the_contract() -> None:
+    scripts = FakeScripts(ScriptResult(True, '{"ticket_id": 7, "extra": 1}'))
+    outcome = ScriptExecutor(scripts)(SCRIPT, {"message": "hi", "other": 2})
+    assert outcome.updates == {"ticket_id": 7}
+    assert scripts.payloads == [
+        {"state": {"message": "hi"}, "assets": {}, "expects": {"ticket_id": "integer"}}
+    ]
+
+
+def test_script_fails_when_it_exits_with_an_error() -> None:
+    with pytest.raises(StepFailedError):
+        ScriptExecutor(FakeScripts(ScriptResult(False, "")))(SCRIPT, {})
+
+
+def test_script_fails_when_a_produced_key_is_missing() -> None:
+    with pytest.raises(StepFailedError):
+        ScriptExecutor(FakeScripts(ScriptResult(True, "{}")))(SCRIPT, {})
