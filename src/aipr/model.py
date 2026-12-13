@@ -35,6 +35,9 @@ class Step:
     prompt_file: str = ""
     assets: tuple[tuple[str, str], ...] = ()
     next_line: int = 0
+    loop_entry: str = ""
+    loop_exit: str = ""
+    """For a step that ends a pass with Continue: the loop's first step and where the loop exits."""
 
 
 @dataclass(frozen=True)
