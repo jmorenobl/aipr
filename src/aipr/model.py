@@ -38,6 +38,22 @@ class Step:
     loop_entry: str = ""
     loop_exit: str = ""
     """For a step that ends a pass with Continue: the loop's first step and where the loop exits."""
+    loop: str = ""
+    """The name of the Loop whose body holds this step, empty outside loops."""
+
+
+@dataclass(frozen=True)
+class Loop:
+    """A Loop block: not a step, it owns the steps of its body."""
+
+    name: str
+    until: str
+    at_most: int
+    else_exit: bool
+    steps: tuple[str, ...]
+    exit: str
+    exit_line: int
+    line: int
 
 
 @dataclass(frozen=True)
@@ -46,6 +62,7 @@ class Procedure:
 
     name: str
     steps: tuple[Step, ...]
+    loops: tuple[Loop, ...] = ()
 
     def step(self, name: str) -> Step:
         for candidate in self.steps:

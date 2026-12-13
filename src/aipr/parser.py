@@ -7,7 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 
 from aipr.errors import ProcedureError
-from aipr.model import Config, Field, Procedure, Step, StepConfig
+from aipr.model import Config, Field, Loop, Procedure, Step, StepConfig
 
 KINDS = {
     "start": "start",
@@ -38,7 +38,7 @@ _SCRIPT = re.compile(r"^run_script\s+(?P<path>\S+)$", re.IGNORECASE)
 _CONTINUE = re.compile(r"^continue$", re.IGNORECASE)
 _LOOP_HEADER = re.compile(
     r"^loop\s+(?P<name>\w+)\s+until\s+(?P<key>\w+)\s*,\s*at_most\s+(?P<limit>\d+)"
-    r"(?:\s*,\s*else_(?:fail|exit))?\s*\{$",
+    r"(?:\s*,\s*else_(?P<else>fail|exit))?\s*\{$",
     re.IGNORECASE,
 )
 _LOOP_WITHOUT_CAP = re.compile(
@@ -193,6 +193,9 @@ class _Loop:
 
     name: str
     first: int
+    until: str
+    at_most: int
+    else_exit: bool
     exit: str = ""
     exit_line: int = 0
     header_line: int = 0
@@ -207,6 +210,7 @@ class _Reader:
         self.aliases: dict[str, str] = {}
         self.draft: _Draft | None = None
         self.loop: _Loop | None = None
+        self.loops: list[Loop] = []
 
     def feed(self, number: int, line: str) -> None:
         if self.draft is not None:
@@ -248,7 +252,14 @@ class _Reader:
             raise ProcedureError(f"error unsupported: {line.rstrip(' {')} is not supported")
         if self.loop is not None:
             raise ProcedureError(f"error unsupported: nested Loop {found['name']} is not supported")
-        self.loop = _Loop(found["name"], len(self.steps), header_line=number)
+        self.loop = _Loop(
+            found["name"],
+            len(self.steps),
+            found["key"],
+            int(found["limit"]),
+            (found["else"] or "").lower() == "exit",
+            header_line=number,
+        )
 
     def _close_loop(self, loop: _Loop) -> None:
         body = self.steps[loop.first :]
@@ -264,23 +275,38 @@ class _Reader:
         entry = body[0].name
         self.aliases[loop.name] = entry
         self.steps[loop.first :] = [
-            replace(step, loop_exit=loop.exit) if step.loop_entry else step for step in body
+            replace(step, loop=loop.name, loop_exit=loop.exit or step.loop_exit)
+            if step.loop_entry
+            else replace(step, loop=loop.name)
+            for step in body
         ]
+        self.loops.append(
+            Loop(
+                loop.name,
+                loop.until,
+                loop.at_most,
+                loop.else_exit,
+                tuple(step.name for step in body),
+                loop.exit,
+                loop.exit_line,
+                loop.header_line,
+            )
+        )
         self.loop = None
 
-    def finish(self, last_line: int) -> tuple[list[Step], dict[str, str]]:
+    def finish(self, last_line: int) -> tuple[list[Step], dict[str, str], list[Loop]]:
         if self.draft is not None:
             raise _unclosed(self.draft, last_line)
         if self.loop is not None:
             raise ProcedureError(
                 f"procedure.aip:{last_line}: error unclosed_step: {self.loop.name}"
             )
-        return self.steps, self.aliases
+        return self.steps, self.aliases, self.loops
 
 
 def _read_steps(
     lines: list[tuple[int, str]], variables: dict[str, str]
-) -> tuple[list[Step], dict[str, str]]:
+) -> tuple[list[Step], dict[str, str], list[Loop]]:
     reader = _Reader(variables)
     for number, line in lines:
         reader.feed(number, line)
@@ -334,10 +360,10 @@ def parse_procedure(text: str) -> Procedure:
     header = next((found for _, line in lines if (found := _HEADER.match(line))), None)
     if header is None:
         raise ProcedureError("error syntax_error: no Procedure header")
-    read, aliases = _read_steps(lines, variables)
+    read, aliases, loops = _read_steps(lines, variables)
     steps = _resolve_aliases(read, aliases)
     _check_graph(steps)
-    return Procedure(header["name"], tuple(steps))
+    return Procedure(header["name"], tuple(steps), tuple(loops))
 
 
 def parse_config(text: str) -> Config:

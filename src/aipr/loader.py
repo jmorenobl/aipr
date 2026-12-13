@@ -9,6 +9,7 @@ from aipr.parser import parse_config, parse_procedure
 from aipr.validator import (
     validate_branches,
     validate_config,
+    validate_loop_flow,
     validate_reachable,
     validate_reads,
     validate_safe_checks,
@@ -51,6 +52,7 @@ def load_folder(folder: Path) -> tuple[Procedure, Config]:
     validate_safe_paths(parsed)
     procedure = replace(parsed, steps=tuple(_attach_files(folder, step) for step in parsed.steps))
     validate_unique_names(procedure)
+    validate_loop_flow(procedure)
     validate_reachable(procedure)
     validate_reads(procedure)
     validate_branches(procedure)

@@ -37,6 +37,20 @@ def validate_unique_names(procedure: Procedure) -> None:
         seen.add(step.name)
 
 
+def validate_loop_flow(procedure: Procedure) -> None:
+    """Refuse a body step whose Next_Step or branch goes to a step outside its loop."""
+    bodies = {loop.name: set(loop.steps) for loop in procedure.loops}
+    for step in procedure.steps:
+        if not step.loop:
+            continue
+        for target in (step.next_step, *(t for _, t in step.branches)):
+            if target and target not in bodies[step.loop]:
+                raise ProcedureError(
+                    f"procedure.aip:{step.next_line}: error flow_leaves_body: {step.name} "
+                    f"goes to {target}, which is outside Loop {step.loop}"
+                )
+
+
 def validate_reachable(procedure: Procedure) -> None:
     """Refuse a step that no path from the first step reaches."""
     if not procedure.steps:
