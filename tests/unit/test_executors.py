@@ -57,6 +57,11 @@ def test_script_fails_when_it_exits_with_an_error() -> None:
         ScriptExecutor(FakeScripts(ScriptResult(False, "")))(SCRIPT, {})
 
 
+def test_script_fails_when_a_value_has_the_wrong_type() -> None:
+    with pytest.raises(StepFailedError, match="ticket_id: 'x' is not of type integer"):
+        ScriptExecutor(FakeScripts(ScriptResult(True, '{"ticket_id": "x"}')))(SCRIPT, {})
+
+
 def test_script_fails_when_a_produced_key_is_missing() -> None:
     with pytest.raises(StepFailedError):
         ScriptExecutor(FakeScripts(ScriptResult(True, "{}")))(SCRIPT, {})

@@ -149,7 +149,12 @@ class ScriptExecutor:
         missing = [item.name for item in step.produces if item.name not in printed]
         if missing:
             raise StepFailedError(step.name, f"{step.script} did not produce: {', '.join(missing)}")
-        return StepOutcome(_kept_answers(step, printed), step.next_step)
+        kept = _kept_answers(step, printed)
+        values = {name: _answer_value(value) for name, value in kept.items()}
+        rejection = type_gate(step.produces)(state, values)
+        if rejection:
+            raise StepFailedError(step.name, rejection)
+        return StepOutcome(kept, step.next_step)
 
 
 def build_registry(
