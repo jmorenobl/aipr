@@ -54,16 +54,19 @@ def validate_reads(procedure: Procedure) -> None:
                 )
 
 
+def _choice_labels(procedure: Procedure) -> dict[str, tuple[str, ...]]:
+    return {
+        field.name: field.labels
+        for step in procedure.steps
+        for field in step.produces
+        if field.type == "choice"
+    }
+
+
 def validate_branches(procedure: Procedure) -> None:
     """Refuse a Route that leaves a label of the choice it reads without a branch."""
-    labels: dict[str, tuple[str, ...]] = {}
-    for step in procedure.steps:
-        for field in step.produces:
-            if field.type == "choice":
-                labels[field.name] = field.labels
-    for step in procedure.steps:
-        if step.kind != "route":
-            continue
+    labels = _choice_labels(procedure)
+    for step in (step for step in procedure.steps if step.kind == "route"):
         covered = {label for label, _ in step.branches}
         for key in step.reads:
             missing = [label for label in labels.get(key, ()) if label not in covered]
