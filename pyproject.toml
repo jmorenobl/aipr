@@ -24,8 +24,67 @@ dev = [
     "pytest>=8.0.0,<9.0.0",
     "pytest-bdd>=9.0.0",
     "pytest-cov>=6.0.0",
+    "pytest-timeout>=2.4.0",
     "ruff>=0.17.3",
 ]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
+timeout = 10
+xfail_strict = true
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+# Verbatim copies of AIP examples and make fixtures: data for the tests, not aipr code.
+extend-exclude = ["tests/fixtures"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W", "F",  # pycodestyle, pyflakes
+    "I",            # import order
+    "N",            # naming
+    "UP",           # modern Python
+    "B",            # likely bugs
+    "C4", "SIM", "RET", "PIE", "PERF",  # simpler, faster code
+    "C90", "PL",    # complexity and pylint rules
+    "ARG",          # unused arguments
+    "PTH",          # pathlib instead of os.path
+    "DTZ",          # timezone-aware datetimes
+    "T20",          # no print outside the CLI
+    "TID",          # banned imports, absolute imports only
+    "ERA",          # no commented-out code
+    "PT",           # pytest style
+    "RUF",
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 8
+
+[tool.ruff.lint.pylint]
+max-args = 6
+max-branches = 10
+max-returns = 6
+max-statements = 40
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"subprocess".msg = "Processes are launched only in aipr.adapters, behind a Protocol."
+"argparse".msg = "Argument parsing belongs to aipr.cli."
+"os.system".msg = "Use an adapter in aipr.adapters; never a shell."
+"os.popen".msg = "Use an adapter in aipr.adapters; never a shell."
+"aipr.cli".msg = "Nothing depends on the CLI: it is the outermost layer."
+"aipr.adapters".msg = "Only the CLI (composition root) wires adapters; the core receives Protocols."
+
+[tool.ruff.lint.per-file-ignores]
+"src/aipr/cli.py" = ["TID251", "T20"]
+"src/aipr/cli/**" = ["TID251", "T20"]
+"src/aipr/__main__.py" = ["TID251"]
+"src/aipr/adapters/**" = ["TID251"]
+"tests/**" = ["TID251", "T20", "PLR2004", "ARG001", "PLR0913"]
+
+[tool.mypy]
+strict = true
+warn_unreachable = true
