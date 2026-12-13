@@ -108,7 +108,7 @@ class ScriptExecutor:
     def __call__(self, step: Step, state: JsonObject) -> StepOutcome:
         payload: JsonObject = {
             "state": {key: state[key] for key in step.reads if key in state},
-            "assets": {},
+            "assets": dict(step.assets),
             "expects": {item.name: item.type for item in step.produces},
         }
         result = self.scripts.run(step.script, payload)

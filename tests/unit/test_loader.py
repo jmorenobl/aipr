@@ -1,0 +1,53 @@
+"""Unit tests of folder loading: assets and prompt files are attached to steps."""
+
+from pathlib import Path
+
+import pytest
+
+from aipr.errors import ProcedureError
+from aipr.loader import load_folder
+
+SOURCE = """Procedure p "P."
+
+Start "Input." {
+  text: string "The text."
+  Next_Step ask
+}
+
+Task_Agent ask "Inline." {
+  Read text
+  Prompt assets/ask.md
+  Use assets/config.json
+  Produce tone: string "The tone."
+  Next_Step end
+}
+
+End "Done." {
+  Read tone
+}
+"""
+
+
+@pytest.fixture
+def folder(tmp_path: Path) -> Path:
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "assets" / "ask.md").write_text("From file", encoding="utf-8")
+    (tmp_path / "assets" / "config.json").write_text('{"q": 1}', encoding="utf-8")
+    (tmp_path / "procedure.aip").write_text(SOURCE, encoding="utf-8")
+    return tmp_path
+
+
+def test_assets_are_keyed_by_name_without_extension(folder: Path) -> None:
+    procedure, _ = load_folder(folder)
+    assert procedure.step("ask").assets == (("config", '{"q": 1}'),)
+
+
+def test_prompt_file_replaces_the_instruction(folder: Path) -> None:
+    procedure, _ = load_folder(folder)
+    assert procedure.step("ask").instruction == "From file"
+
+
+def test_missing_asset_is_a_missing_file_error(folder: Path) -> None:
+    (folder / "assets" / "config.json").unlink()
+    with pytest.raises(ProcedureError, match="missing_file"):
+        load_folder(folder)

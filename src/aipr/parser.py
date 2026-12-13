@@ -19,9 +19,16 @@ UNSUPPORTED = {"decide", "aggregate", "for", "loop"}
 
 _HEADER = re.compile(r"^procedure\s+(?P<name>\S+)", re.IGNORECASE)
 _BLOCK = re.compile(
-    r'^(?P<kind>\w+)(?:\s+(?:on\s+)?(?P<name>[^\s"{]+))?(?:\s+"(?P<desc>[^"]*)")?\s*\{$',
+    r"^(?P<kind>\w+)(?:\s+(?:(?:on|with)\s+)?(?P<name>[^\s\"{]+))?"
+    r'(?:\s+(?:"(?P<desc>[^"]*)"|(?P<ref>\w+)))?\s*\{$',
     re.IGNORECASE,
 )
+_VARIABLE = re.compile(
+    r'^(?P<name>\w+)[ \t]*=[ \t]*(?:"""(?P<long>.*?)"""|"(?P<short>[^"\n]*)")[ \t]*$',
+    re.MULTILINE | re.DOTALL,
+)
+_USE = re.compile(r"^use\s+(?P<paths>.+)$", re.IGNORECASE)
+_PROMPT = re.compile(r"^prompt\s+(?P<path>\S+)$", re.IGNORECASE)
 _READ = re.compile(r"^read\s+(?P<keys>.+)$", re.IGNORECASE)
 _NEXT = re.compile(r"^next_step\s+(?P<name>\S+)$", re.IGNORECASE)
 _PRODUCE = re.compile(r"^produce\s+(?P<field>.+)$", re.IGNORECASE)
@@ -46,6 +53,8 @@ class _Draft:
     script: str = ""
     branches: list[tuple[str, str]] = field(default_factory=list)
     reads_line: int = 0
+    uses: list[str] = field(default_factory=list)
+    prompt_file: str = ""
 
     def freeze(self) -> Step:
         return Step(
@@ -58,6 +67,8 @@ class _Draft:
             script=self.script,
             branches=tuple(self.branches),
             reads_line=self.reads_line,
+            uses=tuple(self.uses),
+            prompt_file=self.prompt_file,
         )
 
 
@@ -89,6 +100,15 @@ def _on_script(draft: _Draft, found: re.Match[str]) -> None:
     draft.script = found["path"]
 
 
+def _on_use(draft: _Draft, found: re.Match[str]) -> None:
+    """`Use a.md, b.md alias`: the path is the first word of each comma-separated item."""
+    draft.uses += [item.split()[0] for item in found["paths"].split(",") if item.strip()]
+
+
+def _on_prompt(draft: _Draft, found: re.Match[str]) -> None:
+    draft.prompt_file = found["path"]
+
+
 def _on_branch(draft: _Draft, found: re.Match[str]) -> None:
     draft.branches.append((found["label"], found["target"]))
 
@@ -99,6 +119,8 @@ _LINE_RULES: tuple[tuple[re.Pattern[str], Callable[[_Draft, re.Match[str]], None
     (_READ, _on_read),
     (_NEXT, _on_next),
     (_PRODUCE, _on_produce),
+    (_USE, _on_use),
+    (_PROMPT, _on_prompt),
     (_FIELD, _on_input),
 )
 
@@ -112,23 +134,36 @@ def _apply_line(draft: _Draft, line: str) -> None:
     raise ProcedureError(f"error unknown_key: {line}")
 
 
-def _open_block(found: re.Match[str]) -> _Draft:
+def _open_block(found: re.Match[str], variables: dict[str, str]) -> _Draft:
     keyword = found["kind"].lower()
     if keyword in UNSUPPORTED:
         raise ProcedureError(f"error unsupported: {found['kind']} is not supported")
     if keyword not in KINDS:
         raise ProcedureError(f"error unknown_key: {found['kind']}")
     name = found["name"] or keyword
-    return _Draft(KINDS[keyword], name, found["desc"] or "")
+    instruction = found["desc"] or variables.get(found["ref"] or "", "")
+    return _Draft(KINDS[keyword], name, instruction)
 
 
-def _read_steps(lines: list[tuple[int, str]]) -> list[Step]:
+def _split_variables(text: str) -> tuple[str, dict[str, str]]:
+    """Take `name = "text"` definitions out of the text, keeping the line count."""
+    variables: dict[str, str] = {}
+
+    def take(found: re.Match[str]) -> str:
+        value = found["long"] if found["long"] is not None else found["short"]
+        variables[found["name"]] = value
+        return "\n" * found[0].count("\n")
+
+    return _VARIABLE.sub(take, text), variables
+
+
+def _read_steps(lines: list[tuple[int, str]], variables: dict[str, str]) -> list[Step]:
     steps: list[Step] = []
     draft: _Draft | None = None
     for number, line in lines:
         if draft is None:
             found = _BLOCK.match(line)
-            draft = _open_block(found) if found else None
+            draft = _open_block(found, variables) if found else None
         elif line == "}":
             steps.append(draft.freeze())
             draft = None
@@ -153,12 +188,13 @@ def _check_graph(steps: list[Step]) -> None:
 
 def parse_procedure(text: str) -> Procedure:
     """Parse procedure.aip; raises ProcedureError with an AIP diagnostic code."""
-    lines = [(number, line.strip()) for number, line in enumerate(text.splitlines(), 1)]
-    lines = [(number, line) for number, line in lines if line]
+    body, variables = _split_variables(text)
+    lines = [(number, line.strip()) for number, line in enumerate(body.splitlines(), 1)]
+    lines = [(number, line) for number, line in lines if line and not line.startswith("#")]
     header = next((found for _, line in lines if (found := _HEADER.match(line))), None)
     if header is None:
         raise ProcedureError("error missing_procedure: no Procedure header")
-    steps = _read_steps(lines)
+    steps = _read_steps(lines, variables)
     _check_graph(steps)
     return Procedure(header["name"], tuple(steps))
 

@@ -31,6 +31,9 @@ class Step:
     script: str = ""
     branches: tuple[tuple[str, str], ...] = ()
     reads_line: int = 0
+    uses: tuple[str, ...] = ()
+    prompt_file: str = ""
+    assets: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)

@@ -1,9 +1,10 @@
 """Loading and validating a procedure folder (reads files, nothing else)."""
 
+from dataclasses import replace
 from pathlib import Path
 
 from aipr.errors import ProcedureError
-from aipr.model import Config, Procedure
+from aipr.model import Config, Procedure, Step
 from aipr.parser import parse_config, parse_procedure
 from aipr.validator import validate_config, validate_reads
 
@@ -15,9 +16,21 @@ def _read_text(path: Path) -> str:
         raise ProcedureError(f"error missing_file: {path}") from error
 
 
+def _attach_files(folder: Path, step: Step) -> Step:
+    """Read the files a step uses: assets for scripts, the prompt file for the agent."""
+    assets = tuple(
+        (Path(path).stem, _read_text(folder / path))
+        for path in step.uses
+        if path.startswith("assets/")
+    )
+    instruction = _read_text(folder / step.prompt_file) if step.prompt_file else step.instruction
+    return replace(step, assets=assets, instruction=instruction)
+
+
 def load_folder(folder: Path) -> tuple[Procedure, Config]:
     """Parse and validate procedure.aip and the optional aipr.toml of a folder."""
-    procedure = parse_procedure(_read_text(folder / "procedure.aip"))
+    parsed = parse_procedure(_read_text(folder / "procedure.aip"))
+    procedure = replace(parsed, steps=tuple(_attach_files(folder, step) for step in parsed.steps))
     validate_reads(procedure)
     toml_path = folder / "aipr.toml"
     config = parse_config(_read_text(toml_path)) if toml_path.is_file() else Config()

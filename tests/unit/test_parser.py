@@ -24,6 +24,45 @@ End "The summary." {
 """
 
 
+EXTENDED = '''Procedure ext
+  "Multi-line header."
+  Requires python 3.10
+
+# a comment
+ask_prompt = """Ask about
+{text}"""
+
+Start "Input." {
+  text: string "The text."
+  Next_Step ask
+}
+
+Task_Agent With ask ask_prompt {
+  Read text
+  Prompt assets/ask.md
+  Use assets/a.json, references/r.md alias
+  Produce tone: choice [angry, calm] "The tone."
+  Next_Step end
+}
+
+End "Done." {
+  Read tone
+}
+'''
+
+
+def test_variable_is_the_instruction_of_a_step() -> None:
+    assert parse_procedure(EXTENDED).step("ask").instruction == "Ask about\n{text}"
+
+
+def test_use_lists_the_first_word_of_each_item() -> None:
+    assert parse_procedure(EXTENDED).step("ask").uses == ("assets/a.json", "references/r.md")
+
+
+def test_prompt_file_is_read_from_the_prompt_line() -> None:
+    assert parse_procedure(EXTENDED).step("ask").prompt_file == "assets/ask.md"
+
+
 def test_procedure_name_is_read() -> None:
     assert parse_procedure(SOURCE).name == "summary"
 
