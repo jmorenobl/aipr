@@ -32,13 +32,19 @@ class _Parser(argparse.ArgumentParser):
         raise UsageError(message)
 
 
+def _command(text: str) -> str:
+    if not text.strip():
+        raise argparse.ArgumentTypeError("the agent command must not be empty")
+    return text
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = _Parser(prog="aipr")
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("run", help="run a procedure folder")
     run.add_argument("folder", type=Path)
     run.add_argument("--inputs", default="{}")
-    run.add_argument("--agent-cmd", required=True)
+    run.add_argument("--agent-cmd", type=_command, required=True)
     run.add_argument("--runs-dir", type=Path, default=Path(".aipr-runs"))
     run.add_argument("--max-attempts", type=int, default=DEFAULT_MAX_ATTEMPTS)
     validate = commands.add_parser("validate", help="validate a procedure folder")
@@ -50,7 +56,7 @@ def _build_parser() -> argparse.ArgumentParser:
     make = commands.add_parser("make", help="have an agent write a procedure folder")
     make.add_argument("description")
     make.add_argument("--out", type=Path, required=True)
-    make.add_argument("--agent-cmd", required=True)
+    make.add_argument("--agent-cmd", type=_command, required=True)
     make.add_argument("--context", type=Path, action="append", default=[])
     make.add_argument("--max-attempts", type=int, default=DEFAULT_MAKE_ATTEMPTS)
     trace = commands.add_parser("trace", help="print the steps a run executed")
