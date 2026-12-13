@@ -14,6 +14,7 @@ from aipr.jsonio import parse_object
 from aipr.model import Config, JsonObject, Procedure
 from aipr.parser import parse_config, parse_procedure
 from aipr.runner import RunResult, run_procedure
+from aipr.validator import validate_config
 
 EXIT_OK = 0
 EXIT_INVALID_PROCEDURE = 1
@@ -36,6 +37,8 @@ def _build_parser() -> argparse.ArgumentParser:
     run.add_argument("--agent-cmd", required=True)
     run.add_argument("--runs-dir", type=Path, default=Path(".aipr-runs"))
     run.add_argument("--max-attempts", type=int, default=DEFAULT_MAX_ATTEMPTS)
+    validate = commands.add_parser("validate", help="validate a procedure folder")
+    validate.add_argument("folder", type=Path)
     return parser
 
 
@@ -50,7 +53,14 @@ def _load(folder: Path) -> tuple[Procedure, Config]:
     procedure = parse_procedure(_read_text(folder / "procedure.aip"))
     toml_path = folder / "aipr.toml"
     config = parse_config(_read_text(toml_path)) if toml_path.is_file() else Config()
+    validate_config(procedure, config)
     return procedure, config
+
+
+def _validate(args: argparse.Namespace) -> int:
+    _load(args.folder)
+    print("valid")
+    return EXIT_OK
 
 
 def _run(args: argparse.Namespace) -> RunResult:
@@ -85,7 +95,10 @@ def _exit_code(error: AiprError) -> int:
 def main(argv: list[str] | None = None) -> int:
     """Run aipr with the given arguments (without the program name) and return the exit code."""
     try:
-        result = _run(_build_parser().parse_args(argv))
+        args = _build_parser().parse_args(argv)
+        if args.command == "validate":
+            return _validate(args)
+        result = _run(args)
     except AiprError as error:
         print(error)
         return _exit_code(error)
