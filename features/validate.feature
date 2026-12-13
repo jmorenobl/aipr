@@ -270,3 +270,154 @@ Feature: Validate an AIP procedure
     When I run "aipr validate billing-support-agent"
     Then the exit code is 0
     And the output contains "ok billing_support_agent: 6 steps"
+
+  @VAL-012
+  Scenario: A line that is not part of any step is rejected
+    Given a procedure folder "broken" with procedure.aip:
+      """
+      Procedure broken "A stray line."
+
+      Start "Input." {
+        name: string "A name."
+        Next_Step end
+      }
+
+      Bogus_Keyword hello
+
+      End "The name." {
+        Read name
+      }
+      """
+    When I run "aipr validate broken"
+    Then the exit code is 1
+    And the output contains "unknown_key"
+    And the output contains "Bogus_Keyword"
+
+  @VAL-013
+  Scenario: Two steps with the same name are rejected
+    Given a procedure folder "broken" with procedure.aip:
+      """
+      Procedure broken "A name used twice."
+
+      Start "Input." {
+        name: string "A name."
+        Next_Step hello
+      }
+
+      Task_Agent hello "Greet {name}." {
+        Read name
+        Produce greeting: string "The greeting."
+        Next_Step end
+      }
+
+      Task_Agent hello "Greet {name} again." {
+        Read name
+        Produce greeting: string "The greeting."
+        Next_Step end
+      }
+
+      End "The greeting." {
+        Read greeting
+      }
+      """
+    When I run "aipr validate broken"
+    Then the exit code is 1
+    And the output contains "duplicate_step"
+    And the output contains "hello"
+
+  @VAL-014
+  Scenario: A step without its closing brace is rejected
+    Given a procedure folder "broken" with procedure.aip:
+      """
+      Procedure broken "An unclosed step."
+
+      Start "Input." {
+        name: string "A name."
+        Next_Step end
+
+      End "The name." {
+        Read name
+      }
+      """
+    When I run "aipr validate broken"
+    Then the exit code is 1
+    And the output contains "unclosed_step"
+
+  @VAL-015
+  Scenario: A script outside the procedure folder is rejected
+    Given a procedure folder "broken" with procedure.aip:
+      """
+      Procedure broken "A script that climbs out."
+
+      Start "Input." {
+        message: string "A message."
+        Next_Step escalate
+      }
+
+      Execute escalate "Open a ticket." {
+        Read message
+        Run_Script ../outside.py
+        Produce ticket_id: integer "The ticket."
+        Next_Step end
+      }
+
+      End "The ticket." {
+        Read ticket_id
+      }
+      """
+    And a file "outside.py" with:
+      """
+      import json, sys
+      json.dump({"ticket_id": 1}, sys.stdout)
+      """
+    When I run "aipr validate broken"
+    Then the exit code is 1
+    And the output contains "unsafe_path"
+    And the output contains "../outside.py"
+
+  @VAL-016
+  Scenario: A script with an absolute path is rejected
+    Given a procedure folder "broken" with procedure.aip:
+      """
+      Procedure broken "A script with an absolute path."
+
+      Start "Input." {
+        message: string "A message."
+        Next_Step escalate
+      }
+
+      Execute escalate "Open a ticket." {
+        Read message
+        Run_Script /usr/bin/env
+        Produce ticket_id: integer "The ticket."
+        Next_Step end
+      }
+
+      End "The ticket." {
+        Read ticket_id
+      }
+      """
+    When I run "aipr validate broken"
+    Then the exit code is 1
+    And the output contains "unsafe_path"
+    And the output contains "/usr/bin/env"
+
+  @VAL-017
+  Scenario: JSON diagnostics keep the code of an error found on a line
+    Given a procedure folder "broken" with procedure.aip:
+      """
+      Procedure broken "A step that goes nowhere."
+
+      Start "Input." {
+        name: string "A name."
+        Next_Step nowhere
+      }
+
+      End "The name." {
+        Read name
+      }
+      """
+    When I run "aipr validate broken --json"
+    Then the exit code is 1
+    And the output is a JSON object whose "ok" is false
+    And its "diagnostics" include one with "code" "unknown_step" and "severity" "error"

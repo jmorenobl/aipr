@@ -248,3 +248,56 @@ Feature: Run a procedure with an orchestrator in control
     And the output is a JSON object whose "done" is true
     And its "result" has the key "ticket_id"
     And its "result" has the key "queue"
+
+  @RUN-013
+  Scenario: An empty agent command is a usage error
+    Given a test agent that answers step "classify" with:
+      """
+      {"tone": "calm"}
+      """
+    When I run the procedure "triage" with inputs and "--agent-cmd ''":
+      """
+      {"message": "Charged twice!"}
+      """
+    Then the exit code is 3
+    And the output contains "--agent-cmd"
+    And the test agent was never called
+
+  @RUN-014
+  Scenario: Zero attempts is a usage error
+    Given a test agent that answers step "classify" with:
+      """
+      {"tone": "calm"}
+      """
+    When I run the procedure "triage" with inputs and "--max-attempts 0":
+      """
+      {"message": "Charged twice!"}
+      """
+    Then the exit code is 3
+    And the output contains "--max-attempts"
+    And the test agent was never called
+
+  @RUN-015
+  Scenario: An agent command that cannot start fails the step it was called for
+    When I run the procedure "triage" with inputs and "--agent-cmd no-such-agent-command-xyz":
+      """
+      {"message": "Charged twice!"}
+      """
+    Then the exit code is 2
+    And the output is a JSON object whose "done" is false
+    And its "failed_step" is "classify"
+
+  @RUN-016
+  Scenario: A failed step keeps every attempt and its reason in the run file
+    Given a test agent that always answers step "classify" with:
+      """
+      {"tone": "furious"}
+      """
+    And I have run the procedure "triage" with inputs and "--max-attempts 2":
+      """
+      {"message": "Charged twice!"}
+      """
+    When I trace step "classify" of that run
+    Then the exit code is 0
+    And the output contains the line "classify agent failed attempts=2"
+    And the output contains "not one of the labels"

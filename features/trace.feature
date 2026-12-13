@@ -83,3 +83,9 @@ Feature: Trace a run
     When I run "aipr trace nope"
     Then the exit code is 3
     And the output contains "nope"
+
+  @TRA-005
+  Scenario: A run id that is a path is an error
+    When I run "aipr trace ../triage"
+    Then the exit code is 3
+    And the output contains "../triage"

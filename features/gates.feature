@@ -160,3 +160,39 @@ Feature: Verification gates on agent steps
     Then the exit code is 1
     And the output contains "error unknown_step"
     And the output contains "aipr.toml"
+
+  @GAT-007
+  Scenario: A check that does not exist is rejected before anything runs
+    Given the procedure "summary" has aipr.toml:
+      """
+      [steps.summarise]
+      checks = ["scripts/missing.py"]
+      """
+    When I run "aipr validate summary"
+    Then the exit code is 1
+    And the output contains "missing_file"
+    And the output contains "scripts/missing.py"
+
+  @GAT-008
+  Scenario: A judge that is not a command is rejected
+    Given the procedure "summary" has aipr.toml:
+      """
+      [steps.summarise]
+      checks = ["scripts/short.py"]
+      judge = ["not", "a", "string"]
+      """
+    When I run "aipr validate summary"
+    Then the exit code is 1
+    And the output contains "aipr.toml"
+    And the output contains "judge"
+
+  @GAT-009
+  Scenario: An aipr.toml whose steps table has the wrong shape is rejected
+    Given the procedure "summary" has aipr.toml:
+      """
+      steps = 3
+      """
+    When I run "aipr validate summary"
+    Then the exit code is 1
+    And the output contains "aipr.toml"
+    And the output contains "steps"
