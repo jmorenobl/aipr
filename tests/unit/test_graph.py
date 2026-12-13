@@ -63,5 +63,16 @@ def test_mermaid_labels_branch_edges() -> None:
     assert "    by_tone -->|angry| escalate" in lines
 
 
+def test_mermaid_draws_the_end_as_a_node_named_end() -> None:
+    lines = render_mermaid_graph(parse_procedure(TRIAGE)).splitlines()
+    assert "    escalate --> End" in lines
+    assert "    by_tone -->|calm| End" in lines
+    assert "    End([end])" in lines
+
+
+def test_mermaid_never_uses_the_end_id() -> None:
+    assert "--> end" not in render_mermaid_graph(parse_procedure(TRIAGE))
+
+
 def test_parser_reads_the_script_path() -> None:
     assert parse_procedure(TRIAGE).step("escalate").script == "scripts/escalate.py"
