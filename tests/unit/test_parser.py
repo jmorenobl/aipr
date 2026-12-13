@@ -164,6 +164,16 @@ def test_config_with_a_judge_that_is_not_a_string_is_refused() -> None:
         parse_config('[steps.a]\njudge = ["not", "a", "string"]\n')
 
 
+def test_config_with_a_steps_value_that_is_not_a_table_is_refused() -> None:
+    with pytest.raises(ProcedureError, match="steps"):
+        parse_config("steps = 3\n")
+
+
+def test_config_with_a_step_that_is_not_a_table_is_refused() -> None:
+    with pytest.raises(ProcedureError, match="steps"):
+        parse_config("[steps]\na = 3\n")
+
+
 def test_config_with_invalid_toml_is_refused() -> None:
     with pytest.raises(ProcedureError, match="invalid_toml"):
         parse_config("[steps")

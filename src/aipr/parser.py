@@ -213,6 +213,8 @@ def parse_config(text: str) -> Config:
     except tomllib.TOMLDecodeError as error:
         raise ProcedureError(f"error invalid_toml: aipr.toml: {error}") from error
     steps = data.get("steps", {})
+    if not isinstance(steps, dict) or not all(isinstance(table, dict) for table in steps.values()):
+        raise ProcedureError("error unknown_key: aipr.toml: steps must be a table of step tables")
     return Config(tuple((name, _step_config(table)) for name, table in steps.items()))
 
 
