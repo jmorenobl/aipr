@@ -231,14 +231,17 @@ class _Reader:
         elif _LOOP_LIKE.match(line):
             self._open_loop(number, line)
         elif found := _BLOCK.match(line):
-            self.draft = _open_block(found, self.variables)
-            if self.loop is not None and self.draft.kind == "end":
-                raise ProcedureError(
-                    f"procedure.aip:{number}: error end_in_loop: "
-                    f"End {self.draft.name} is inside Loop {self.loop.name}"
-                )
+            self._open_step(number, found)
         elif self.steps or self.loop:
             raise ProcedureError(f"procedure.aip:{number}: error unknown_key: {line}")
+
+    def _open_step(self, number: int, found: re.Match[str]) -> None:
+        self.draft = _open_block(found, self.variables)
+        if self.loop is not None and self.draft.kind == "end":
+            raise ProcedureError(
+                f"procedure.aip:{number}: error end_in_loop: "
+                f"End {self.draft.name} is inside Loop {self.loop.name}"
+            )
 
     def _in_step(self, draft: _Draft, number: int, line: str) -> None:
         if line != "}":
