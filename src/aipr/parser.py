@@ -195,6 +195,7 @@ class _Loop:
     first: int
     exit: str = ""
     exit_line: int = 0
+    header_line: int = 0
 
 
 class _Reader:
@@ -211,7 +212,7 @@ class _Reader:
         if self.draft is not None:
             self._in_step(self.draft, number, line)
         elif self.loop is not None and line == "}":
-            self._close_loop(self.loop, number)
+            self._close_loop(self.loop)
         elif self.loop is not None and (found := _NEXT.match(line)):
             self.loop.exit = found["name"]
             self.loop.exit_line = number
@@ -247,14 +248,18 @@ class _Reader:
             raise ProcedureError(f"error unsupported: {line.rstrip(' {')} is not supported")
         if self.loop is not None:
             raise ProcedureError(f"error unsupported: nested Loop {found['name']} is not supported")
-        self.loop = _Loop(found["name"], len(self.steps))
+        self.loop = _Loop(found["name"], len(self.steps), header_line=number)
 
-    def _close_loop(self, loop: _Loop, number: int) -> None:
+    def _close_loop(self, loop: _Loop) -> None:
         body = self.steps[loop.first :]
-        if not body or not loop.exit:
+        if not body:
             raise ProcedureError(
-                f"procedure.aip:{number}: error unknown_key: Loop {loop.name} "
-                "needs steps and a closing Next_Step"
+                f"procedure.aip:{loop.header_line}: error empty_loop: Loop {loop.name} has no steps"
+            )
+        if not loop.exit:
+            raise ProcedureError(
+                f"procedure.aip:{loop.header_line}: error missing_loop_exit: "
+                f"Loop {loop.name} needs a closing Next_Step"
             )
         entry = body[0].name
         self.aliases[loop.name] = entry

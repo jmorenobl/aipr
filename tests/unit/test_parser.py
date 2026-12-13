@@ -216,9 +216,9 @@ def test_unclosed_loop_is_refused() -> None:
         parse_procedure(text)
 
 
-def test_loop_without_exit_is_refused() -> None:
+def test_loop_without_exit_is_refused_on_its_header_line() -> None:
     text = LOOP_SOURCE.replace("  Next_Step end\n}\nEnd", "}\nEnd")
-    with pytest.raises(ProcedureError, match="unknown_key: Loop again"):
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:6: error missing_loop_exit"):
         parse_procedure(text)
 
 
