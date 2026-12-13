@@ -150,6 +150,88 @@ def test_unsupported_keyword_is_refused() -> None:
         parse_procedure('Procedure p "x"\nLoop again "x" {\n}\n')
 
 
+LOOP_SOURCE = """Procedure p "x"
+Start "i" {
+  d: string "d"
+  Next_Step again
+}
+Loop again Until ok, At_Most 3, Else_Fail {
+  Execute check "c" {
+    Run_Script scripts/c.py
+    Produce ok: true_or_false "ok"
+    Next_Step fix
+  }
+  Task_Agent fix "f" {
+    Produce d: string "d"
+    Continue
+  }
+  Next_Step end
+}
+End "e" {
+}
+"""
+
+
+def test_loop_steps_are_counted_and_the_loop_is_not() -> None:
+    assert [step.name for step in parse_procedure(LOOP_SOURCE).steps] == [
+        "start",
+        "check",
+        "fix",
+        "end",
+    ]
+
+
+def test_reference_to_a_loop_points_at_its_first_step() -> None:
+    assert parse_procedure(LOOP_SOURCE).step("start").next_step == "check"
+
+
+def test_continue_step_knows_loop_entry_and_exit() -> None:
+    fix = parse_procedure(LOOP_SOURCE).step("fix")
+    assert (fix.loop_entry, fix.loop_exit) == ("check", "end")
+
+
+def test_other_loop_form_is_unsupported() -> None:
+    with pytest.raises(ProcedureError, match="unsupported"):
+        parse_procedure(LOOP_SOURCE.replace("Until ok, At_Most 3, Else_Fail", "Until ok"))
+
+
+def test_nested_loop_is_unsupported() -> None:
+    header = "Loop again Until ok, At_Most 3, Else_Fail {"
+    with pytest.raises(ProcedureError, match="unsupported"):
+        parse_procedure(LOOP_SOURCE.replace("  Execute", f"  {header}\n  Execute", 1))
+
+
+def test_unclosed_loop_is_refused() -> None:
+    text = LOOP_SOURCE.replace('  Next_Step end\n}\nEnd "e" {\n}\n', "  Next_Step end\n")
+    with pytest.raises(ProcedureError, match="unclosed_step: again"):
+        parse_procedure(text)
+
+
+def test_loop_without_exit_is_refused() -> None:
+    text = LOOP_SOURCE.replace("  Next_Step end\n}\nEnd", "}\nEnd")
+    with pytest.raises(ProcedureError, match="unknown_key: Loop again"):
+        parse_procedure(text)
+
+
+def test_line_between_loop_steps_is_unknown_key() -> None:
+    text = LOOP_SOURCE.replace("  Task_Agent", "  bogus\n  Task_Agent")
+    with pytest.raises(ProcedureError, match="unknown_key: bogus"):
+        parse_procedure(text)
+
+
+def test_continue_outside_a_loop_is_refused() -> None:
+    text = SOURCE.replace("  Read text\n", "  Read text\n  Continue\n")
+    with pytest.raises(ProcedureError, match="unknown_key: Continue"):
+        parse_procedure(text)
+
+
+def test_loop_exit_to_nowhere_is_refused() -> None:
+    with pytest.raises(ProcedureError, match="unknown_step: nowhere"):
+        parse_procedure(
+            LOOP_SOURCE.replace("  Next_Step end\n}\nEnd", "  Next_Step nowhere\n}\nEnd")
+        )
+
+
 def test_unknown_keyword_is_refused() -> None:
     with pytest.raises(ProcedureError, match="unknown_key"):
         parse_procedure('Procedure p "x"\nBogus thing "x" {\n}\n')

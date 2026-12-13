@@ -7,7 +7,8 @@ from aipr.model import Config, Procedure, Step
 
 
 def _successors(step: Step) -> set[str]:
-    return {name for name in (step.next_step, *(target for _, target in step.branches)) if name}
+    targets = (step.next_step, step.loop_entry, step.loop_exit, *(t for _, t in step.branches))
+    return {name for name in targets if name}
 
 
 def _keys_before(procedure: Procedure, target: Step) -> set[str]:

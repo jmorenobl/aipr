@@ -4,7 +4,7 @@ import re
 import shlex
 import tomllib
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from aipr.errors import ProcedureError
 from aipr.model import Config, Field, Procedure, Step, StepConfig
@@ -35,6 +35,13 @@ _READ = re.compile(r"^reads?\s+(?P<keys>.+)$", re.IGNORECASE)
 _NEXT = re.compile(r"^next(?:_step)?\s+(?P<name>\S+)$", re.IGNORECASE)
 _PRODUCE = re.compile(r"^produces?\s+(?P<field>.+)$", re.IGNORECASE)
 _SCRIPT = re.compile(r"^run_script\s+(?P<path>\S+)$", re.IGNORECASE)
+_CONTINUE = re.compile(r"^continue$", re.IGNORECASE)
+_LOOP_HEADER = re.compile(
+    r"^loop\s+(?P<name>\w+)\s+until\s+(?P<key>\w+)\s*,\s*at_most\s+(?P<limit>\d+)"
+    r"(?:\s*,\s*else_(?:fail|exit))?\s*\{$",
+    re.IGNORECASE,
+)
+_LOOP_LIKE = re.compile(r"^(?:loop|for)\b.*\{$", re.IGNORECASE)
 _BRANCH = re.compile(r"^(?P<label>\w+)\s*->\s*(?P<target>\S+)$")
 _FIELD = re.compile(
     r"^(?P<name>\w+)\s*:\s*(?P<type>\w+)\s*(?:\[(?P<labels>[^\]]*)\])?"
@@ -58,6 +65,7 @@ class _Draft:
     uses: list[str] = field(default_factory=list)
     prompt_file: str = ""
     next_line: int = 0
+    continues: bool = False
 
     def freeze(self) -> Step:
         return Step(
@@ -113,12 +121,17 @@ def _on_prompt(draft: _Draft, found: re.Match[str]) -> None:
     draft.prompt_file = found["path"]
 
 
+def _on_continue(draft: _Draft, _found: re.Match[str]) -> None:
+    draft.continues = True
+
+
 def _on_branch(draft: _Draft, found: re.Match[str]) -> None:
     draft.branches.append((found["label"], found["target"]))
 
 
 _LINE_RULES: tuple[tuple[re.Pattern[str], Callable[[_Draft, re.Match[str]], None]], ...] = (
     (_SCRIPT, _on_script),
+    (_CONTINUE, _on_continue),
     (_BRANCH, _on_branch),
     (_READ, _on_read),
     (_NEXT, _on_next),
@@ -162,7 +175,7 @@ def _split_variables(text: str) -> tuple[str, dict[str, str]]:
 
 
 def _apply_numbered_line(draft: _Draft, number: int, line: str) -> None:
-    if _BLOCK.match(line):
+    if _BLOCK.match(line) or _LOOP_LIKE.match(line):
         raise _unclosed(draft, number)
     _apply_line(draft, line)
     if _READ.match(line):
@@ -171,24 +184,111 @@ def _apply_numbered_line(draft: _Draft, number: int, line: str) -> None:
         draft.next_line = number
 
 
-def _read_steps(lines: list[tuple[int, str]], variables: dict[str, str]) -> list[Step]:
-    steps: list[Step] = []
-    draft: _Draft | None = None
-    for number, line in lines:
-        if draft is None:
-            found = _BLOCK.match(line)
-            if found:
-                draft = _open_block(found, variables)
-            elif steps:
-                raise ProcedureError(f"procedure.aip:{number}: error unknown_key: {line}")
-        elif line == "}":
-            steps.append(draft.freeze())
-            draft = None
-        else:
+@dataclass
+class _Loop:
+    """A Loop block being read: it is not a step, only a name for its first step."""
+
+    name: str
+    first: int
+    exit: str = ""
+    exit_line: int = 0
+
+
+class _Reader:
+    """Reads the blocks of a procedure line by line."""
+
+    def __init__(self, variables: dict[str, str]) -> None:
+        self.variables = variables
+        self.steps: list[Step] = []
+        self.aliases: dict[str, str] = {}
+        self.draft: _Draft | None = None
+        self.loop: _Loop | None = None
+
+    def feed(self, number: int, line: str) -> None:
+        if self.draft is not None:
+            self._in_step(self.draft, number, line)
+        elif self.loop is not None and line == "}":
+            self._close_loop(self.loop, number)
+        elif self.loop is not None and (found := _NEXT.match(line)):
+            self.loop.exit = found["name"]
+            self.loop.exit_line = number
+        elif found := _LOOP_HEADER.match(line):
+            self._open_loop(found)
+        elif _LOOP_LIKE.match(line):
+            raise ProcedureError(f"error unsupported: {line.rstrip(' {')} is not supported")
+        elif found := _BLOCK.match(line):
+            self.draft = _open_block(found, self.variables)
+        elif self.steps or self.loop:
+            raise ProcedureError(f"procedure.aip:{number}: error unknown_key: {line}")
+
+    def _in_step(self, draft: _Draft, number: int, line: str) -> None:
+        if line != "}":
             _apply_numbered_line(draft, number, line)
-    if draft is not None:
-        raise _unclosed(draft, lines[-1][0])
-    return steps
+            return
+        if draft.continues and self.loop is None:
+            raise ProcedureError(f"procedure.aip:{number}: error unknown_key: Continue")
+        step = draft.freeze()
+        if draft.continues and self.loop is not None:
+            entry = (
+                self.steps[self.loop.first].name if len(self.steps) > self.loop.first else step.name
+            )
+            step = replace(step, loop_entry=entry)
+        self.steps.append(step)
+        self.draft = None
+
+    def _open_loop(self, found: re.Match[str]) -> None:
+        if self.loop is not None:
+            raise ProcedureError(f"error unsupported: nested Loop {found['name']} is not supported")
+        self.loop = _Loop(found["name"], len(self.steps))
+
+    def _close_loop(self, loop: _Loop, number: int) -> None:
+        body = self.steps[loop.first :]
+        if not body or not loop.exit:
+            raise ProcedureError(
+                f"procedure.aip:{number}: error unknown_key: Loop {loop.name} "
+                "needs steps and a closing Next_Step"
+            )
+        entry = body[0].name
+        self.aliases[loop.name] = entry
+        self.steps[loop.first :] = [
+            replace(step, loop_exit=loop.exit) if step.loop_entry else step for step in body
+        ]
+        self.loop = None
+
+    def finish(self, last_line: int) -> tuple[list[Step], dict[str, str]]:
+        if self.draft is not None:
+            raise _unclosed(self.draft, last_line)
+        if self.loop is not None:
+            raise ProcedureError(
+                f"procedure.aip:{last_line}: error unclosed_step: {self.loop.name}"
+            )
+        return self.steps, self.aliases
+
+
+def _read_steps(
+    lines: list[tuple[int, str]], variables: dict[str, str]
+) -> tuple[list[Step], dict[str, str]]:
+    reader = _Reader(variables)
+    for number, line in lines:
+        reader.feed(number, line)
+    return reader.finish(lines[-1][0])
+
+
+def _resolve_aliases(steps: list[Step], aliases: dict[str, str]) -> list[Step]:
+    """Point every reference to a loop at the loop's first step."""
+
+    def resolve(name: str) -> str:
+        return aliases.get(name, name)
+
+    return [
+        replace(
+            step,
+            next_step=resolve(step.next_step),
+            loop_exit=resolve(step.loop_exit),
+            branches=tuple((label, resolve(target)) for label, target in step.branches),
+        )
+        for step in steps
+    ]
 
 
 def _unclosed(draft: _Draft, number: int) -> ProcedureError:
@@ -196,17 +296,21 @@ def _unclosed(draft: _Draft, number: int) -> ProcedureError:
 
 
 def _check_graph(steps: list[Step]) -> None:
-    names = {step.name for step in steps}
+    known = {step.name for step in steps} | {"end"}
     if not any(step.kind == "end" for step in steps):
         raise ProcedureError("error missing_end: the procedure has no End")
     for step in steps:
-        if step.next_step and step.next_step not in names | {"end"}:
-            raise ProcedureError(
-                f"procedure.aip:{step.next_line}: error unknown_step: {step.next_step}"
-            )
-        for _label, target in step.branches:
-            if target not in names | {"end"}:
-                raise ProcedureError(f"error unknown_step: {target}")
+        _check_step_targets(step, known)
+
+
+def _check_step_targets(step: Step, known: set[str]) -> None:
+    if step.next_step and step.next_step not in known:
+        raise ProcedureError(
+            f"procedure.aip:{step.next_line}: error unknown_step: {step.next_step}"
+        )
+    for target in (*(target for _label, target in step.branches), step.loop_exit):
+        if target and target not in known:
+            raise ProcedureError(f"error unknown_step: {target}")
 
 
 def parse_procedure(text: str) -> Procedure:
@@ -217,7 +321,8 @@ def parse_procedure(text: str) -> Procedure:
     header = next((found for _, line in lines if (found := _HEADER.match(line))), None)
     if header is None:
         raise ProcedureError("error syntax_error: no Procedure header")
-    steps = _read_steps(lines, variables)
+    read, aliases = _read_steps(lines, variables)
+    steps = _resolve_aliases(read, aliases)
     _check_graph(steps)
     return Procedure(header["name"], tuple(steps))
 
