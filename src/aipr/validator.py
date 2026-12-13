@@ -69,6 +69,40 @@ def validate_loop_entry(procedure: Procedure) -> None:
                 )
 
 
+def _jumps(step: Step) -> list[tuple[str, int]]:
+    jumps = [(step.next_step, step.next_line)] if step.next_step else []
+    jumps += [
+        (target, line) for (_, target), line in zip(step.branches, step.branch_lines, strict=False)
+    ]
+    return jumps
+
+
+def validate_no_cycle_without_loop(procedure: Procedure) -> None:
+    """Refuse a flow outside any loop that goes back to a step that already led to it."""
+    outside = {step.name: step for step in procedure.steps if not step.loop}
+    done: set[str] = set()
+    for first in outside:
+        _walk(outside, first, [], done)
+
+
+def _walk(steps: dict[str, Step], name: str, path: list[str], done: set[str]) -> None:
+    """Depth-first walk that refuses the first edge leading back to a step on the path."""
+    if name in done:
+        return
+    path.append(name)
+    for target, line in _jumps(steps[name]):
+        if target not in steps:
+            continue
+        if target in path:
+            raise ProcedureError(
+                f"procedure.aip:{line}: error cycle_without_loop: {name} "
+                f"goes back to {target} and there is no Loop"
+            )
+        _walk(steps, target, path, done)
+    path.pop()
+    done.add(name)
+
+
 def validate_reachable(procedure: Procedure) -> None:
     """Refuse a step that no path from the first step reaches."""
     if not procedure.steps:

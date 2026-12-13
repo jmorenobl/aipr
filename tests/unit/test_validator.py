@@ -7,6 +7,7 @@ from aipr.validator import (
     validate_config,
     validate_loop_entry,
     validate_loop_flow,
+    validate_no_cycle_without_loop,
     validate_reachable,
     validate_reads,
     validate_safe_checks,
@@ -44,6 +45,20 @@ def _looped(target: str) -> Procedure:
 def test_step_going_outside_its_loop_is_rejected() -> None:
     with pytest.raises(ProcedureError, match=r"procedure.aip:12: error flow_leaves_body"):
         validate_loop_flow(_looped("publish"))
+
+
+def test_branch_back_to_an_earlier_step_without_loop_is_rejected() -> None:
+    steps = (
+        Step("check", "agent", next_step="route", next_line=5),
+        Step("route", "route", branches=(("bad", "check"),), branch_lines=(9,)),
+    )
+    with pytest.raises(ProcedureError, match=r"procedure.aip:9: error cycle_without_loop"):
+        validate_no_cycle_without_loop(Procedure("p", steps))
+
+
+def test_forward_flow_without_loop_is_accepted() -> None:
+    steps = (Step("a", "agent", next_step="b", next_line=3), Step("b", "end"))
+    validate_no_cycle_without_loop(Procedure("p", steps))
 
 
 def _jumper(target: str) -> Procedure:
