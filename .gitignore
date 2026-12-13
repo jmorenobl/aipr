@@ -9,3 +9,7 @@ __pycache__/
 .coverage
 .coverage.*
 mutants/
+
+# Local notes, not published
+docs/lictor-feedback.md
+config.txt
