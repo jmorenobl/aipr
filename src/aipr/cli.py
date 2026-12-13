@@ -179,6 +179,7 @@ def _run(args: argparse.Namespace) -> RunResult:
         SubprocessAgent,
     )
     store = FileRunStore(args.runs_dir)
+    store.prepare()
     return run_procedure(procedure, inputs, registry, store, uuid.uuid4().hex[:12])
 
 
