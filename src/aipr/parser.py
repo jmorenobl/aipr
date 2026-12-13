@@ -216,7 +216,7 @@ def parse_procedure(text: str) -> Procedure:
     lines = [(number, line) for number, line in lines if line and not line.startswith("#")]
     header = next((found for _, line in lines if (found := _HEADER.match(line))), None)
     if header is None:
-        raise ProcedureError("error missing_procedure: no Procedure header")
+        raise ProcedureError("error syntax_error: no Procedure header")
     steps = _read_steps(lines, variables)
     _check_graph(steps)
     return Procedure(header["name"], tuple(steps))
@@ -227,7 +227,7 @@ def parse_config(text: str) -> Config:
     try:
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as error:
-        raise ProcedureError(f"error invalid_toml: aipr.toml: {error}") from error
+        raise ProcedureError(f"aipr.toml: error syntax_error: {error}") from error
     steps = data.get("steps", {})
     if not isinstance(steps, dict) or not all(isinstance(table, dict) for table in steps.values()):
         raise ProcedureError(
