@@ -36,7 +36,12 @@ def execute_start(step: Step, state: JsonObject) -> StepOutcome:
 
 def execute_end(step: Step, state: JsonObject) -> StepOutcome:
     """Close the run with the keys the End step reads."""
-    return StepOutcome(result={key: state[key] for key in step.reads if key in state})
+    return StepOutcome(result=_read_state(step, state))
+
+
+def _read_state(step: Step, state: JsonObject) -> JsonObject:
+    """The part of the state the step reads."""
+    return {key: state[key] for key in step.reads if key in state}
 
 
 def _interpolate(text: str, state: JsonObject) -> str:
@@ -45,7 +50,7 @@ def _interpolate(text: str, state: JsonObject) -> str:
 
 def build_prompt(step: Step, state: JsonObject, rejection: str | None) -> str:
     """The prompt for one attempt; a rejection reason is added from the second attempt on."""
-    reads = {key: state[key] for key in step.reads if key in state}
+    reads = _read_state(step, state)
     lines = [f"Step: {step.name}", _interpolate(step.instruction, state)]
     lines.append(f"State: {json.dumps(reads, sort_keys=True)}")
     lines.append("Answer with one JSON object with these keys:")
@@ -100,6 +105,16 @@ def _plain_answer(value: JsonValue) -> JsonValue:
     return value
 
 
+def _kept_answers(step: Step, printed: JsonObject) -> JsonObject:
+    """The produced keys of a script's output, answer objects reduced to plain values."""
+    return {
+        item.name: _plain_answer(printed[item.name])
+        if item.type in ("choice", "true_or_false")
+        else printed[item.name]
+        for item in step.produces
+    }
+
+
 def _answer_value(value: JsonValue) -> JsonValue:
     return value["value"] if isinstance(value, dict) and "value" in value else value
 
@@ -123,7 +138,7 @@ class ScriptExecutor:
 
     def __call__(self, step: Step, state: JsonObject) -> StepOutcome:
         payload: JsonObject = {
-            "state": {key: state[key] for key in step.reads if key in state},
+            "state": _read_state(step, state),
             "assets": dict(step.assets),
             "expects": {item.name: item.type for item in step.produces},
         }
@@ -134,13 +149,7 @@ class ScriptExecutor:
         missing = [item.name for item in step.produces if item.name not in printed]
         if missing:
             raise StepFailedError(step.name, f"{step.script} did not produce: {', '.join(missing)}")
-        kept = {
-            item.name: _plain_answer(printed[item.name])
-            if item.type in ("choice", "true_or_false")
-            else printed[item.name]
-            for item in step.produces
-        }
-        return StepOutcome(kept, step.next_step)
+        return StepOutcome(_kept_answers(step, printed), step.next_step)
 
 
 def build_registry(
