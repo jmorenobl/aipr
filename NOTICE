@@ -1,0 +1,18 @@
+aipr
+Copyright 2026 Jorge Moreno
+
+This product is an independent implementation of a runner for the
+Agent Instruction Protocol (AIP) language, version 0.9.
+
+AIP, its language and its reference runtime are the work of
+Zach Blumenfeld and Jim Webber (Neo4j):
+  https://github.com/zach-blumenfeld/aip
+  Paper: "AIP: A Graph Representation for Learning and Governing Agent Skills",
+  arXiv:2606.04781
+They are licensed under the Apache License, Version 2.0.
+
+aipr contains no code from the AIP repository. The directory
+tests/fixtures/aip/billing-support-agent/ is a copy of
+examples/language/billing-support-agent/ from the AIP repository
+(commit fc820df6772c4abd76b709b251743a2471929584), used unchanged as a
+compatibility fixture under the Apache License, Version 2.0.

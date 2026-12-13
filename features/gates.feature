@@ -1,0 +1,162 @@
+Feature: Verification gates on agent steps
+  The type check says an answer has the right shape. It does not say the answer
+  is good. A file aipr.toml beside procedure.aip adds gates to a Task_Agent
+  step, without touching procedure.aip, so the procedure stays portable:
+
+    [steps.<step>]
+    checks = ["scripts/<check>.py", ...]   # deterministic, run in order
+    judge = "<agent command>"              # optional, only if every check passes
+    criteria = "<what the judge looks for>"
+    max_attempts = 3
+
+  A check is a script that receives {"state": ..., "output": ...} on stdin and
+  passes with exit code 0; what it prints is the reason when it fails. The judge
+  is an agent command that answers {"pass": true|false, "reason": "..."}.
+  A rejected answer goes back to the agent with the reason, like a type error.
+
+  Background:
+    Given a procedure folder "summary" with procedure.aip:
+      """
+      Procedure summary "Summarise a text in a short sentence."
+
+      Start "Input." {
+        text: string "The text."
+        Next_Step summarise
+      }
+
+      Task_Agent summarise "Summarise the text in one sentence." {
+        Read text
+        Produce summary: string "The summary."
+        Next_Step end
+      }
+
+      End "The summary." {
+        Read summary
+      }
+      """
+    And the procedure "summary" has a check "scripts/short.py" that fails with "too long" when the output "summary" has more than 40 characters
+    And the procedure "summary" has aipr.toml:
+      """
+      [steps.summarise]
+      checks = ["scripts/short.py"]
+      max_attempts = 3
+      """
+
+  @GAT-001
+  Scenario: An answer that passes the checks is accepted
+    Given a test agent that answers step "summarise" with:
+      """
+      {"summary": "A cat sat on a mat."}
+      """
+    When I run the procedure "summary" with inputs:
+      """
+      {"text": "The cat sat on the mat all afternoon."}
+      """
+    Then the exit code is 0
+    And the test agent was called 1 times for step "summarise"
+
+  @GAT-002
+  Scenario: An answer that fails a check goes back to the agent with the reason
+    Given a test agent that answers step "summarise" first with:
+      """
+      {"summary": "A cat, which was very relaxed, sat on a mat for the whole afternoon."}
+      """
+    And then with:
+      """
+      {"summary": "A cat sat on a mat."}
+      """
+    When I run the procedure "summary" with inputs:
+      """
+      {"text": "The cat sat on the mat all afternoon."}
+      """
+    Then the exit code is 0
+    And the test agent was called 2 times for step "summarise"
+    And the second prompt for step "summarise" contains "too long"
+
+  @GAT-003
+  Scenario: The judge only runs when the checks pass
+    Given the procedure "summary" has aipr.toml:
+      """
+      [steps.summarise]
+      checks = ["scripts/short.py"]
+      judge = "TEST_JUDGE"
+      criteria = "The summary mentions the cat."
+      max_attempts = 3
+      """
+    And a test judge that answers:
+      """
+      {"pass": true, "reason": "mentions the cat"}
+      """
+    And a test agent that answers step "summarise" first with:
+      """
+      {"summary": "A cat, which was very relaxed, sat on a mat for the whole afternoon."}
+      """
+    And then with:
+      """
+      {"summary": "A cat sat on a mat."}
+      """
+    When I run the procedure "summary" with inputs:
+      """
+      {"text": "The cat sat on the mat all afternoon."}
+      """
+    Then the exit code is 0
+    And the test judge was called 1 times
+    And the prompt the test judge received contains "The summary mentions the cat."
+
+  @GAT-004
+  Scenario: A judge that rejects sends its reason back to the agent
+    Given the procedure "summary" has aipr.toml:
+      """
+      [steps.summarise]
+      judge = "TEST_JUDGE"
+      criteria = "The summary mentions the cat."
+      max_attempts = 3
+      """
+    And a test judge that answers first:
+      """
+      {"pass": false, "reason": "the cat is missing"}
+      """
+    And then answers:
+      """
+      {"pass": true, "reason": "ok"}
+      """
+    And a test agent that answers step "summarise" first with:
+      """
+      {"summary": "Something sat somewhere."}
+      """
+    And then with:
+      """
+      {"summary": "A cat sat on a mat."}
+      """
+    When I run the procedure "summary" with inputs:
+      """
+      {"text": "The cat sat on the mat all afternoon."}
+      """
+    Then the exit code is 0
+    And the second prompt for step "summarise" contains "the cat is missing"
+
+  @GAT-005
+  Scenario: The attempts of the gates are bounded by max_attempts
+    Given a test agent that always answers step "summarise" with:
+      """
+      {"summary": "A cat, which was very relaxed, sat on a mat for the whole afternoon."}
+      """
+    When I run the procedure "summary" with inputs:
+      """
+      {"text": "The cat sat on the mat all afternoon."}
+      """
+    Then the exit code is 2
+    And the test agent was called 3 times for step "summarise"
+    And its "failed_step" is "summarise"
+
+  @GAT-006
+  Scenario: aipr.toml naming a step that is not a Task_Agent is refused
+    Given the procedure "summary" has aipr.toml:
+      """
+      [steps.nonexistent]
+      checks = ["scripts/short.py"]
+      """
+    When I run "aipr validate summary"
+    Then the exit code is 1
+    And the output contains "error unknown_step"
+    And the output contains "aipr.toml"

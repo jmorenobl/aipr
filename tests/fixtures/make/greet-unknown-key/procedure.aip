@@ -1,0 +1,16 @@
+Procedure greet "Greet a person by name."
+
+Start "Who to greet." {
+  name: string "The person's name."
+  Next_Step hello
+}
+
+Task_Agent hello "Write a one-line greeting for {name}." {
+  Read name, mood
+  Produce greeting: string "The greeting."
+  Next_Step end
+}
+
+End "The greeting." {
+  Read greeting
+}

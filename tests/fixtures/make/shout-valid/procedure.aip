@@ -1,0 +1,18 @@
+Procedure shout "Upper-case a name."
+  Requires python 3.10
+
+Start "Input." {
+  name: string "A name."
+  Next_Step loud
+}
+
+Execute loud "Upper-case the name." {
+  Read name
+  Run_Script scripts/shout.py
+  Produce loud: string "The name in capitals."
+  Next_Step end
+}
+
+End "The loud name." {
+  Read loud
+}

@@ -1,0 +1,85 @@
+Feature: Trace a run
+  Every run writes one JSON file, <runs-dir>/<run_id>.json, at every step: the
+  procedure, the inputs, the status, the result, and for each step its kind and
+  its attempts with the output and why it was accepted or rejected.
+  aipr trace reads it back.
+
+  Background:
+    Given a procedure folder "triage" with procedure.aip:
+      """
+      Procedure triage "Escalate angry messages, answer calm ones."
+        Requires python 3.10
+
+      Start "Input." {
+        message: string "A message."
+        Next_Step classify
+      }
+
+      Task_Agent classify "Classify this message: {message}" {
+        Read message
+        Produce tone: choice [angry, calm] "The tone."
+        Next_Step by_tone
+      }
+
+      Route On by_tone "Branch on tone." {
+        Read tone
+        angry -> escalate
+        calm  -> end
+      }
+
+      Execute escalate "Open a ticket." {
+        Read message
+        Run_Script scripts/escalate.py
+        Produce ticket_id: integer "The ticket."
+        Next_Step end
+      }
+
+      End "Ticket or nothing." {
+        Read message, ticket_id
+      }
+      """
+    And the procedure "triage" has a script "scripts/escalate.py" that prints {"ticket_id": 7}
+    And a test agent that answers step "classify" first with:
+      """
+      {"tone": "furious"}
+      """
+    And then with:
+      """
+      {"tone": "angry"}
+      """
+    And I have run the procedure "triage" with inputs:
+      """
+      {"message": "Charged twice!"}
+      """
+
+  @TRA-001
+  Scenario: The trace lists every step that ran, in order, with its attempts
+    When I run "aipr trace" on that run
+    Then the exit code is 0
+    And the output lists the steps "start, classify, by_tone, escalate, end" in that order
+    And the output contains the line "classify agent ok attempts=2"
+    And the output contains the line "escalate script ok attempts=1"
+
+  @TRA-002
+  Scenario: The trace of one step shows each attempt and why it was rejected
+    When I run "aipr trace" on that run with "--step classify"
+    Then the exit code is 0
+    And the output contains "furious"
+    And the output contains "not one of the labels"
+    And the output contains "angry"
+
+  @TRA-003
+  Scenario: The run file is JSON and records the status and the result
+    When I run "aipr trace" on that run with "--json"
+    Then the exit code is 0
+    And the output is a JSON object whose "status" is "done"
+    And its "result" is:
+      """
+      {"message": "Charged twice!", "ticket_id": 7}
+      """
+
+  @TRA-004
+  Scenario: An unknown run id is an error
+    When I run "aipr trace nope"
+    Then the exit code is 3
+    And the output contains "nope"

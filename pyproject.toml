@@ -1,0 +1,31 @@
+[project]
+name = "aipr"
+version = "0.1.0"
+description = "An orchestrator-driven runner for Agent Instruction Protocol (AIP) procedures, with verification gates."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [
+    { name = "Jorge Moreno", email = "jmorenobl@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+aipr = "aipr.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.12.18,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pytest>=8.0.0,<9.0.0",
+    "pytest-bdd>=9.0.0",
+    "pytest-cov>=6.0.0",
+    "ruff>=0.17.3",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
