@@ -30,6 +30,17 @@ def test_line_outside_any_step_is_unknown_key() -> None:
         parse_procedure(text)
 
 
+def test_step_followed_by_another_block_is_unclosed() -> None:
+    text = SOURCE.replace("  Next_Step summarise\n}", "  Next_Step summarise", 1)
+    with pytest.raises(ProcedureError, match="unclosed_step: start"):
+        parse_procedure(text)
+
+
+def test_step_open_at_end_of_file_is_unclosed() -> None:
+    with pytest.raises(ProcedureError, match="unclosed_step: end"):
+        parse_procedure(SOURCE.rstrip().removesuffix("}"))
+
+
 EXTENDED = '''Procedure ext
   "Multi-line header."
   Requires python 3.10

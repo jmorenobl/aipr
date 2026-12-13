@@ -160,6 +160,16 @@ def _split_variables(text: str) -> tuple[str, dict[str, str]]:
     return _VARIABLE.sub(take, text), variables
 
 
+def _apply_numbered_line(draft: _Draft, number: int, line: str) -> None:
+    if _BLOCK.match(line):
+        raise _unclosed(draft, number)
+    _apply_line(draft, line)
+    if _READ.match(line):
+        draft.reads_line = number
+    if _NEXT.match(line):
+        draft.next_line = number
+
+
 def _read_steps(lines: list[tuple[int, str]], variables: dict[str, str]) -> list[Step]:
     steps: list[Step] = []
     draft: _Draft | None = None
@@ -174,12 +184,14 @@ def _read_steps(lines: list[tuple[int, str]], variables: dict[str, str]) -> list
             steps.append(draft.freeze())
             draft = None
         else:
-            _apply_line(draft, line)
-            if _READ.match(line):
-                draft.reads_line = number
-            if _NEXT.match(line):
-                draft.next_line = number
+            _apply_numbered_line(draft, number, line)
+    if draft is not None:
+        raise _unclosed(draft, lines[-1][0])
     return steps
+
+
+def _unclosed(draft: _Draft, number: int) -> ProcedureError:
+    return ProcedureError(f"procedure.aip:{number}: error unclosed_step: {draft.name}")
 
 
 def _check_graph(steps: list[Step]) -> None:
