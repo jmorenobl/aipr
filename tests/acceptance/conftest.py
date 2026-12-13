@@ -152,6 +152,12 @@ class World:
             code = main(argv)
         except SystemExit as stop:
             code = stop.code if isinstance(stop.code, int) else 1
+        except NotImplementedError:
+            raise
+        except Exception as error:
+            # A traceback must never leave the CLI: report it as a crash the Then steps can see.
+            print(f"unexpected {type(error).__name__}: {error}", file=sys.stderr)
+            code = -1
         captured = self.capsys.readouterr()
         self.outcome = Outcome(code, captured.out, captured.err)
         return self.outcome
@@ -330,6 +336,15 @@ def _judge_then(world: World, docstring: str) -> None:
 )
 def _have_run(world: World, name: str, docstring: str) -> None:
     world.invoke(_run_argv(world, name, docstring, ""))
+
+
+@given(
+    parsers.re(
+        r'^I have run the procedure "(?P<name>[^"]+)" with inputs and "(?P<options>[^"]+)":$',
+    )
+)
+def _have_run_with_options(world: World, name: str, options: str, docstring: str) -> None:
+    world.invoke(_run_argv(world, name, docstring, options))
 
 
 # ---------------------------------------------------------------- When

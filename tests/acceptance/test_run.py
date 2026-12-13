@@ -54,3 +54,19 @@ def test_run_011() -> None: ...
 
 @scenario(FEATURE, "The billing-support-agent example from the AIP repository runs end to end")
 def test_run_012() -> None: ...
+
+
+@scenario(FEATURE, "An empty agent command is a usage error")
+def test_run_013() -> None: ...
+
+
+@scenario(FEATURE, "Zero attempts is a usage error")
+def test_run_014() -> None: ...
+
+
+@scenario(FEATURE, "An agent command that cannot start fails the step it was called for")
+def test_run_015() -> None: ...
+
+
+@scenario(FEATURE, "A failed step keeps every attempt and its reason in the run file")
+def test_run_016() -> None: ...

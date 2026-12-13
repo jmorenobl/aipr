@@ -47,3 +47,27 @@ def test_val_010() -> None: ...
 
 @scenario(FEATURE, "The billing-support-agent example from the AIP repository is accepted")
 def test_val_011() -> None: ...
+
+
+@scenario(FEATURE, "A line that is not part of any step is rejected")
+def test_val_012() -> None: ...
+
+
+@scenario(FEATURE, "Two steps with the same name are rejected")
+def test_val_013() -> None: ...
+
+
+@scenario(FEATURE, "A step without its closing brace is rejected")
+def test_val_014() -> None: ...
+
+
+@scenario(FEATURE, "A script outside the procedure folder is rejected")
+def test_val_015() -> None: ...
+
+
+@scenario(FEATURE, "A script with an absolute path is rejected")
+def test_val_016() -> None: ...
+
+
+@scenario(FEATURE, "JSON diagnostics keep the code of an error found on a line")
+def test_val_017() -> None: ...
