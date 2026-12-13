@@ -41,6 +41,9 @@ _LOOP_HEADER = re.compile(
     r"(?:\s*,\s*else_(?:fail|exit))?\s*\{$",
     re.IGNORECASE,
 )
+_LOOP_WITHOUT_CAP = re.compile(
+    r"^loop\s+\w+\s+until\s+\w+\s*(?:,\s*else_(?:fail|exit))?\s*\{$", re.IGNORECASE
+)
 _LOOP_LIKE = re.compile(r"^(?:loop|for)\b.*\{$", re.IGNORECASE)
 _BRANCH = re.compile(r"^(?P<label>\w+)\s*->\s*(?P<target>\S+)$")
 _FIELD = re.compile(
@@ -212,10 +215,8 @@ class _Reader:
         elif self.loop is not None and (found := _NEXT.match(line)):
             self.loop.exit = found["name"]
             self.loop.exit_line = number
-        elif found := _LOOP_HEADER.match(line):
-            self._open_loop(found)
         elif _LOOP_LIKE.match(line):
-            raise ProcedureError(f"error unsupported: {line.rstrip(' {')} is not supported")
+            self._open_loop(number, line)
         elif found := _BLOCK.match(line):
             self.draft = _open_block(found, self.variables)
         elif self.steps or self.loop:
@@ -236,7 +237,14 @@ class _Reader:
         self.steps.append(step)
         self.draft = None
 
-    def _open_loop(self, found: re.Match[str]) -> None:
+    def _open_loop(self, number: int, line: str) -> None:
+        found = _LOOP_HEADER.match(line)
+        if found is None:
+            if _LOOP_WITHOUT_CAP.match(line):
+                raise ProcedureError(
+                    f"procedure.aip:{number}: error missing_cap: a Loop needs At_Most to bound it"
+                )
+            raise ProcedureError(f"error unsupported: {line.rstrip(' {')} is not supported")
         if self.loop is not None:
             raise ProcedureError(f"error unsupported: nested Loop {found['name']} is not supported")
         self.loop = _Loop(found["name"], len(self.steps))
