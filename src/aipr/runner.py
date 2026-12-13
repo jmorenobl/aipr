@@ -59,7 +59,7 @@ def run_procedure(
         except StepFailedError as failure:
             trace.append(_entry(step.name, step.kind, "failed", 0))
             store.save(run_id, _record(run_id, "failed", state, trace))
-            return RunResult(run_id, False, {}, failure.step, failure.reason)
+            return RunResult(run_id, False, {}, step.name, failure.reason)
         state.update(outcome.updates)
         entry = _entry(step.name, step.kind, "ok", outcome.attempts)
         if outcome.attempt_log and isinstance(entry, dict):
