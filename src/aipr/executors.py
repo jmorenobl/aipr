@@ -6,7 +6,15 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
 from aipr.errors import StepFailedError, UsageError
-from aipr.gates import Gate, checks_gate, judge_gate, run_gates, type_gate
+from aipr.gates import (
+    Gate,
+    checks_gate,
+    judge_gate,
+    run_gates,
+    type_gate,
+    unexpected_field,
+    value_only_gate,
+)
 from aipr.jsonio import parse_agent_answer
 from aipr.model import Config, JsonObject, JsonValue, Step
 from aipr.ports import AgentPort, ScriptPort
@@ -36,7 +44,12 @@ def execute_start(step: Step, state: JsonObject) -> StepOutcome:
 
 def execute_end(step: Step, state: JsonObject) -> StepOutcome:
     """Close the run with the keys the End step reads."""
-    return StepOutcome(result={key: state[key] for key in step.reads if key in state})
+    return StepOutcome(result=_read_state(step, state))
+
+
+def _read_state(step: Step, state: JsonObject) -> JsonObject:
+    """The part of the state the step reads."""
+    return {key: state[key] for key in step.reads if key in state}
 
 
 def _interpolate(text: str, state: JsonObject) -> str:
@@ -45,7 +58,7 @@ def _interpolate(text: str, state: JsonObject) -> str:
 
 def build_prompt(step: Step, state: JsonObject, rejection: str | None) -> str:
     """The prompt for one attempt; a rejection reason is added from the second attempt on."""
-    reads = {key: state[key] for key in step.reads if key in state}
+    reads = _read_state(step, state)
     lines = [f"Step: {step.name}", _interpolate(step.instruction, state)]
     lines.append(f"State: {json.dumps(reads, sort_keys=True)}")
     lines.append("Answer with one JSON object with these keys:")
@@ -71,6 +84,7 @@ class AgentExecutor:
         settings = self.config.for_step(step.name)
         gates: list[Gate] = [
             type_gate(step.produces),
+            value_only_gate(step.produces),
             checks_gate(self.scripts, settings.checks),
         ]
         if settings.judge and self.judges is not None:
@@ -88,15 +102,36 @@ class AgentExecutor:
             rejection = run_gates(gates, state, answer)
             log.append({"answer": answer, "rejection": rejection})
             if rejection is None:
-                kept = {item.name: answer[item.name] for item in step.produces}
+                kept = _kept_answers(step, answer)
                 return StepOutcome(kept, step.next_step, attempt, attempt_log=log)
         raise StepFailedError(step.name, f"rejected after {limit} attempts: {rejection}", log)
 
 
+def _plain_answer(value: JsonValue) -> JsonValue:
+    """An answer object that only carries its value is stored as the plain value."""
+    if isinstance(value, dict) and set(value) == {"value"}:
+        return value["value"]
+    return value
+
+
+def _kept_answers(step: Step, printed: JsonObject) -> JsonObject:
+    """The produced keys of a script's output, answer objects reduced to plain values."""
+    return {
+        item.name: _plain_answer(printed[item.name])
+        if item.type in ("choice", "true_or_false")
+        else printed[item.name]
+        for item in step.produces
+    }
+
+
+def _answer_value(value: JsonValue) -> JsonValue:
+    return value["value"] if isinstance(value, dict) and "value" in value else value
+
+
 def execute_route(step: Step, state: JsonObject) -> StepOutcome:
-    """Follow the branch whose label equals the plain value of the key the step reads."""
+    """Follow the branch whose label equals the value of the key the step reads."""
     for key in step.reads:
-        value = state.get(key)
+        value = _answer_value(state.get(key))
         label = json.dumps(value) if isinstance(value, bool) else str(value)
         for branch_label, target in step.branches:
             if branch_label == label:
@@ -112,7 +147,7 @@ class ScriptExecutor:
 
     def __call__(self, step: Step, state: JsonObject) -> StepOutcome:
         payload: JsonObject = {
-            "state": {key: state[key] for key in step.reads if key in state},
+            "state": _read_state(step, state),
             "assets": dict(step.assets),
             "expects": {item.name: item.type for item in step.produces},
         }
@@ -123,7 +158,11 @@ class ScriptExecutor:
         missing = [item.name for item in step.produces if item.name not in printed]
         if missing:
             raise StepFailedError(step.name, f"{step.script} did not produce: {', '.join(missing)}")
-        kept = {item.name: printed[item.name] for item in step.produces}
+        kept = _kept_answers(step, printed)
+        values = {name: _answer_value(value) for name, value in kept.items()}
+        rejection = type_gate(step.produces)(state, values) or unexpected_field(step.produces, kept)
+        if rejection:
+            raise StepFailedError(step.name, rejection)
         return StepOutcome(kept, step.next_step)
 
 

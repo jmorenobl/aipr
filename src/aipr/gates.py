@@ -22,12 +22,48 @@ def _reject_field(field: Field, output: JsonObject) -> str | None:
     if field.name not in output:
         return f"{field.name}: missing from the answer"
     value = output[field.name]
+    if field.type in _ANSWER_FIELDS and isinstance(value, dict) and "value" in value:
+        value = value["value"]
     if field.type == "choice" and value not in field.labels:
         return f"{field.name}: {value!r} is not one of the labels {list(field.labels)}"
     accepts = _TYPES.get(field.type)
     if accepts is not None and not accepts(value):
         return f"{field.name}: {value!r} is not of type {field.type}"
     return None
+
+
+_ANSWER_FIELDS: dict[str, tuple[str, ...]] = {
+    "true_or_false": ("value", "confidence", "noul"),
+    "choice": ("value", "confidence", "probabilities"),
+}
+
+
+def unexpected_field(fields: Sequence[Field], output: JsonObject) -> str | None:
+    """The rejection for the first answer-object field its type does not have."""
+    for field in fields:
+        value = output.get(field.name)
+        allowed = _ANSWER_FIELDS.get(field.type)
+        if allowed is None or not isinstance(value, dict):
+            continue
+        for name in value:
+            if name not in allowed:
+                return f"{field.name}: unexpected field {name!r}"
+    return None
+
+
+def value_only_gate(fields: Sequence[Field]) -> Gate:
+    """An agent's answer object carries only its value."""
+
+    def gate(_state: JsonObject, output: JsonObject) -> str | None:
+        for field in fields:
+            value = output.get(field.name)
+            if field.type in _ANSWER_FIELDS and isinstance(value, dict):
+                extra = next((name for name in value if name != "value"), None)
+                if extra is not None:
+                    return f"{field.name}: unexpected field {extra!r}"
+        return None
+
+    return gate
 
 
 def type_gate(fields: Sequence[Field]) -> Gate:

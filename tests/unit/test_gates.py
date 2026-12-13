@@ -1,6 +1,13 @@
 """Unit tests of the gates, with an in-memory fake of the script port."""
 
-from aipr.gates import checks_gate, judge_gate, run_gates, type_gate
+from aipr.gates import (
+    checks_gate,
+    judge_gate,
+    run_gates,
+    type_gate,
+    unexpected_field,
+    value_only_gate,
+)
 from aipr.model import Field, JsonObject
 from aipr.ports import ScriptResult
 
@@ -16,6 +23,40 @@ class FakeScripts:
 
 
 TONE = Field("tone", "choice", labels=("angry", "calm"))
+
+
+def test_unexpected_field_rejects_a_field_the_type_lacks() -> None:
+    answer: JsonObject = {"tone": {"value": "calm", "noul": 0.9}}
+    assert unexpected_field([TONE], answer) == "tone: unexpected field 'noul'"
+
+
+def test_unexpected_field_accepts_a_field_the_type_has() -> None:
+    answer: JsonObject = {"tone": {"value": "calm", "confidence": 0.9}}
+    assert unexpected_field([TONE], answer) is None
+
+
+def test_unexpected_field_ignores_plain_values() -> None:
+    assert unexpected_field([TONE], {"tone": "calm"}) is None
+
+
+def test_type_gate_accepts_an_answer_object_by_its_value() -> None:
+    assert type_gate([TONE])({}, {"tone": {"value": "calm"}}) is None
+
+
+def test_type_gate_rejects_an_answer_object_with_a_wrong_label() -> None:
+    reason = type_gate([TONE])({}, {"tone": {"value": "furious"}})
+    assert reason == "tone: 'furious' is not one of the labels ['angry', 'calm']"
+
+
+def test_value_only_gate_rejects_extra_fields() -> None:
+    answer: JsonObject = {"tone": {"value": "calm", "confidence": 0.9}}
+    assert value_only_gate([TONE])({}, answer) == "tone: unexpected field 'confidence'"
+
+
+def test_value_only_gate_accepts_plain_and_value_only() -> None:
+    gate = value_only_gate([TONE])
+    assert gate({}, {"tone": "calm"}) is None
+    assert gate({}, {"tone": {"value": "calm"}}) is None
 
 
 def test_type_gate_accepts_a_valid_label() -> None:
