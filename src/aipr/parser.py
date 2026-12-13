@@ -296,17 +296,21 @@ def _unclosed(draft: _Draft, number: int) -> ProcedureError:
 
 
 def _check_graph(steps: list[Step]) -> None:
-    names = {step.name for step in steps}
+    known = {step.name for step in steps} | {"end"}
     if not any(step.kind == "end" for step in steps):
         raise ProcedureError("error missing_end: the procedure has no End")
     for step in steps:
-        if step.next_step and step.next_step not in names | {"end"}:
-            raise ProcedureError(
-                f"procedure.aip:{step.next_line}: error unknown_step: {step.next_step}"
-            )
-        for target in (*(target for _label, target in step.branches), step.loop_exit):
-            if target and target not in names | {"end"}:
-                raise ProcedureError(f"error unknown_step: {target}")
+        _check_step_targets(step, known)
+
+
+def _check_step_targets(step: Step, known: set[str]) -> None:
+    if step.next_step and step.next_step not in known:
+        raise ProcedureError(
+            f"procedure.aip:{step.next_line}: error unknown_step: {step.next_step}"
+        )
+    for target in (*(target for _label, target in step.branches), step.loop_exit):
+        if target and target not in known:
+            raise ProcedureError(f"error unknown_step: {target}")
 
 
 def parse_procedure(text: str) -> Procedure:
