@@ -12,7 +12,7 @@ ALLOWED_FILES = frozenset({"procedure.aip", "aipr.toml"})
 ALLOWED_FOLDERS = frozenset({"assets", "references", "scripts"})
 LANGUAGE_REFERENCE = (
     "An AIP procedure is a procedure.aip file: a Procedure header followed by steps "
-    "(Start, Agent, Execute, Route, End), each step ending in a transition. "
+    "(Start, Task_Agent, Run_Script, Route, End), each step naming its Next_Step. "
     "Scripts go under scripts/, assets under assets/, references under references/."
 )
 
