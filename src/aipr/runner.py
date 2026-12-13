@@ -48,7 +48,10 @@ def run_procedure(
             store.save(run_id, _record(run_id, False, state, trace))
             return RunResult(run_id, False, {}, failure.step, failure.reason)
         state.update(outcome.updates)
-        trace.append(_entry(step.name, step.kind, "ok", outcome.attempts))
+        entry = _entry(step.name, step.kind, "ok", outcome.attempts)
+        if outcome.attempt_log and isinstance(entry, dict):
+            entry["log"] = outcome.attempt_log
+        trace.append(entry)
         store.save(run_id, _record(run_id, outcome.result is not None, state, trace))
         if outcome.result is not None:
             return RunResult(run_id, True, outcome.result)

@@ -67,7 +67,7 @@ def _trace(args: argparse.Namespace) -> int:
         print(json.dumps({"run_id": args.run_id, "steps": entries}))
     else:
         for entry in entries:
-            print(format_entry(entry))
+            print(format_entry(entry, detailed=args.step is not None))
     return EXIT_OK
 
 

@@ -17,6 +17,28 @@ def test_entry_is_formatted_as_one_line() -> None:
     assert format_entry(entry) == "classify agent ok attempts=2"
 
 
+def test_detailed_entry_lists_each_attempt_with_its_rejection() -> None:
+    entry: JsonObject = {
+        "step": "classify",
+        "kind": "agent",
+        "status": "ok",
+        "attempts": 2,
+        "log": [
+            {"answer": {"tone": "furious"}, "rejection": "tone: not one of the labels"},
+            {"answer": {"tone": "angry"}, "rejection": None},
+        ],
+    }
+    assert format_entry(entry, detailed=True).splitlines()[1:] == [
+        '  attempt 1: {"tone": "furious"} rejected: tone: not one of the labels',
+        '  attempt 2: {"tone": "angry"} accepted',
+    ]
+
+
+def test_plain_entry_hides_the_attempt_log() -> None:
+    entry: JsonObject = {"step": "s", "kind": "agent", "status": "ok", "attempts": 1, "log": []}
+    assert format_entry(entry) == "s agent ok attempts=1"
+
+
 def test_all_entries_are_kept_in_order() -> None:
     assert [e["step"] for e in trace_entries(RECORD, None)] == ["start", "classify"]
 

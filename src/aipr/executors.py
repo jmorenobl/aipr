@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from aipr.errors import StepFailedError, UsageError
 from aipr.gates import Gate, checks_gate, judge_gate, run_gates, type_gate
 from aipr.jsonio import parse_agent_answer
-from aipr.model import Config, JsonObject, Step
+from aipr.model import Config, JsonObject, JsonValue, Step
 from aipr.ports import AgentPort, ScriptPort
 
 
@@ -20,6 +20,7 @@ class StepOutcome:
     next_step: str = ""
     attempts: int = 1
     result: JsonObject | None = None
+    attempt_log: list[JsonValue] = field(default_factory=list)
 
 
 type Executor = Callable[[Step, JsonObject], StepOutcome]
@@ -76,15 +77,18 @@ class AgentExecutor:
             gates.append(judge_gate(self.judges(settings.judge), settings.criteria))
         limit = settings.max_attempts or self.default_attempts
         rejection: str | None = None
+        log: list[JsonValue] = []
         for attempt in range(1, limit + 1):
             answer = parse_agent_answer(self.agent.ask(build_prompt(step, state, rejection)))
             if answer is None:
                 rejection = "the answer is not a JSON object"
+                log.append({"answer": None, "rejection": rejection})
                 continue
             rejection = run_gates(gates, state, answer)
+            log.append({"answer": answer, "rejection": rejection})
             if rejection is None:
                 kept = {item.name: answer[item.name] for item in step.produces}
-                return StepOutcome(kept, step.next_step, attempt)
+                return StepOutcome(kept, step.next_step, attempt, attempt_log=log)
         raise StepFailedError(step.name, f"rejected after {limit} attempts: {rejection}")
 
 

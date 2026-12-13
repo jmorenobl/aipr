@@ -1,5 +1,7 @@
 """Trace of a finished or failed run, read back from its run file."""
 
+import json
+
 from aipr.errors import UsageError
 from aipr.model import JsonObject, JsonValue
 
@@ -16,7 +18,20 @@ def trace_entries(record: JsonObject, step: str | None) -> list[JsonObject]:
     return selected
 
 
-def format_entry(entry: JsonObject) -> str:
-    """One trace line: '<step> <kind> <status> attempts=<n>'."""
+def format_entry(entry: JsonObject, detailed: bool = False) -> str:
+    """One trace line: '<step> <kind> <status> attempts=<n>', plus one line per attempt."""
     values: list[JsonValue] = [entry.get("step"), entry.get("kind"), entry.get("status")]
-    return " ".join(str(value) for value in values) + f" attempts={entry.get('attempts')}"
+    lines = [" ".join(str(value) for value in values) + f" attempts={entry.get('attempts')}"]
+    log = entry.get("log")
+    if detailed and isinstance(log, list):
+        for number, attempt in enumerate(log, start=1):
+            if isinstance(attempt, dict):
+                lines.append(_format_attempt(number, attempt))
+    return "\n".join(lines)
+
+
+def _format_attempt(number: int, attempt: JsonObject) -> str:
+    answer = json.dumps(attempt.get("answer"))
+    rejection = attempt.get("rejection")
+    verdict = f"rejected: {rejection}" if rejection else "accepted"
+    return f"  attempt {number}: {answer} {verdict}"
