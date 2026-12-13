@@ -23,6 +23,25 @@ def _keys_before(procedure: Procedure, target: Step) -> set[str]:
     return {field.name for step in procedure.steps if step.name in seen for field in step.produces}
 
 
+def validate_reachable(procedure: Procedure) -> None:
+    """Refuse a step that no path from the first step reaches."""
+    if not procedure.steps:
+        return
+    by_name = {step.name: step for step in procedure.steps}
+    seen = {procedure.steps[0].name}
+    pending = [procedure.steps[0]]
+    while pending:
+        for name in _successors(pending.pop()):
+            if name in by_name and name not in seen:
+                seen.add(name)
+                pending.append(by_name[name])
+    for step in procedure.steps:
+        if step.name not in seen:
+            raise ProcedureError(
+                f"procedure.aip: error unreachable_step: {step.name} is not reached by any step"
+            )
+
+
 def validate_reads(procedure: Procedure) -> None:
     """Refuse a step that reads a key no earlier step produces."""
     for step in procedure.steps:

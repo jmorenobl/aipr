@@ -2,7 +2,7 @@ import pytest
 
 from aipr.errors import ProcedureError
 from aipr.model import Config, Field, Procedure, Step, StepConfig
-from aipr.validator import validate_config, validate_reads
+from aipr.validator import validate_config, validate_reachable, validate_reads
 
 PROCEDURE = Procedure("p", (Step("a", "agent"), Step("s", "start")))
 
@@ -34,6 +34,21 @@ def test_config_naming_a_missing_step_is_refused() -> None:
 
 def test_reading_a_produced_key_is_accepted() -> None:
     validate_reads(_flow(("name",)))
+
+
+def test_a_connected_flow_is_reachable() -> None:
+    validate_reachable(_flow(("name",)))
+
+
+def test_an_empty_procedure_is_reachable() -> None:
+    validate_reachable(Procedure("p", ()))
+
+
+def test_a_step_nothing_reaches_is_refused() -> None:
+    flow = _flow(("name",))
+    with_orphan = Procedure("p", (*flow.steps, Step("orphan", "agent", next_step="end")))
+    with pytest.raises(ProcedureError, match="error unreachable_step: orphan"):
+        validate_reachable(with_orphan)
 
 
 def test_reading_an_unproduced_key_is_refused_with_its_line() -> None:

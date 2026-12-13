@@ -6,7 +6,7 @@ from pathlib import Path
 from aipr.errors import ProcedureError
 from aipr.model import Config, Procedure, Step
 from aipr.parser import parse_config, parse_procedure
-from aipr.validator import validate_config, validate_reads
+from aipr.validator import validate_config, validate_reachable, validate_reads
 
 
 def _read_text(path: Path) -> str:
@@ -31,6 +31,7 @@ def load_folder(folder: Path) -> tuple[Procedure, Config]:
     """Parse and validate procedure.aip and the optional aipr.toml of a folder."""
     parsed = parse_procedure(_read_text(folder / "procedure.aip"))
     procedure = replace(parsed, steps=tuple(_attach_files(folder, step) for step in parsed.steps))
+    validate_reachable(procedure)
     validate_reads(procedure)
     toml_path = folder / "aipr.toml"
     config = parse_config(_read_text(toml_path)) if toml_path.is_file() else Config()
