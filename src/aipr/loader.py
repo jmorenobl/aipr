@@ -34,6 +34,14 @@ def _attach_files(folder: Path, step: Step) -> Step:
     return replace(step, assets=assets, instruction=instruction)
 
 
+def _require_checks(folder: Path, config: Config) -> None:
+    """Refuse a check script that is not in the procedure folder."""
+    for _, settings in config.steps:
+        for check in settings.checks:
+            if not (folder / check).is_file():
+                raise ProcedureError(f"error missing_file: {check} is not in the procedure folder")
+
+
 def load_folder(folder: Path) -> tuple[Procedure, Config]:
     """Parse and validate procedure.aip and the optional aipr.toml of a folder."""
     parsed = parse_procedure(_read_text(folder / "procedure.aip"))
@@ -44,4 +52,5 @@ def load_folder(folder: Path) -> tuple[Procedure, Config]:
     toml_path = folder / "aipr.toml"
     config = parse_config(_read_text(toml_path)) if toml_path.is_file() else Config()
     validate_config(procedure, config)
+    _require_checks(folder, config)
     return procedure, config
