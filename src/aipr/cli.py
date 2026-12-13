@@ -87,8 +87,8 @@ def _graph(args: argparse.Namespace) -> int:
 
 
 def _validate(args: argparse.Namespace) -> int:
-    load_folder(args.folder)
-    print("valid")
+    procedure, _config = load_folder(args.folder)
+    print(f"ok {procedure.name}: {len(procedure.steps)} steps")
     return EXIT_OK
 
 
