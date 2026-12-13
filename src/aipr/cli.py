@@ -10,7 +10,7 @@ from aipr.adapters.processes import SubprocessAgent, SubprocessScripts
 from aipr.adapters.store import FileRunStore
 from aipr.errors import AiprError, ProcedureError, UsageError
 from aipr.executors import build_registry
-from aipr.graph import render_text_graph
+from aipr.graph import render_mermaid_graph, render_text_graph
 from aipr.jsonio import parse_object
 from aipr.model import Config, JsonObject, Procedure
 from aipr.parser import parse_config, parse_procedure
@@ -42,12 +42,16 @@ def _build_parser() -> argparse.ArgumentParser:
     validate.add_argument("folder", type=Path)
     graph = commands.add_parser("graph", help="print the flow graph of a procedure folder")
     graph.add_argument("folder", type=Path)
+    graph.add_argument("--format", choices=["text", "mermaid"], default="text")
     return parser
 
 
 def _graph(args: argparse.Namespace) -> int:
     procedure, _config = _load(args.folder)
-    print(render_text_graph(procedure))
+    if args.format == "mermaid":
+        print(render_mermaid_graph(procedure))
+    else:
+        print(render_text_graph(procedure))
     return EXIT_OK
 
 

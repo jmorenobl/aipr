@@ -13,6 +13,22 @@ def _line(step: Step) -> str:
     return f"{step.name} [{step.kind}] {_flow(step)}".rstrip()
 
 
+def _mermaid_edges(step: Step) -> list[str]:
+    if step.branches:
+        return [f"    {step.name} -->|{label}| {target}" for label, target in step.branches]
+    if step.next_step:
+        return [f"    {step.name} --> {step.next_step}"]
+    return []
+
+
+def render_mermaid_graph(procedure: Procedure) -> str:
+    """A Mermaid flowchart with one edge per transition; branch edges carry their label."""
+    lines = ["flowchart TD"]
+    for step in procedure.steps:
+        lines.extend(_mermaid_edges(step))
+    return "\n".join(lines)
+
+
 def render_text_graph(procedure: Procedure) -> str:
     """One line per step: its name, its kind and where the flow goes next."""
     return "\n".join(_line(step) for step in procedure.steps)

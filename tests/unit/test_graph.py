@@ -1,4 +1,4 @@
-from aipr.graph import render_text_graph
+from aipr.graph import render_mermaid_graph, render_text_graph
 from aipr.parser import parse_procedure
 
 TRIAGE = """Procedure triage "Escalate."
@@ -48,6 +48,19 @@ def test_graph_names_script_step_kind() -> None:
 
 def test_graph_shows_a_step_without_flow_bare() -> None:
     assert "end [end]" in render_text_graph(parse_procedure(TRIAGE)).splitlines()
+
+
+def test_mermaid_starts_with_flowchart_header() -> None:
+    assert render_mermaid_graph(parse_procedure(TRIAGE)).startswith("flowchart TD")
+
+
+def test_mermaid_draws_plain_edge() -> None:
+    assert "    classify --> by_tone" in render_mermaid_graph(parse_procedure(TRIAGE)).splitlines()
+
+
+def test_mermaid_labels_branch_edges() -> None:
+    lines = render_mermaid_graph(parse_procedure(TRIAGE)).splitlines()
+    assert "    by_tone -->|angry| escalate" in lines
 
 
 def test_parser_reads_the_script_path() -> None:
