@@ -143,6 +143,17 @@ def validate_loop_until(procedure: Procedure) -> None:
                 f"procedure.aip:{loop.line}: error unknown_key: {loop.until} "
                 f"is the Until of Loop {loop.name} but no step produces it"
             )
+        types = {
+            field.type
+            for step in procedure.steps
+            for field in step.produces
+            if field.name == loop.until
+        }
+        if not types & {"true_or_false", "choice"}:
+            raise ProcedureError(
+                f"procedure.aip:{loop.line}: error condition_on_plain_value: {loop.until} "
+                f"is the Until of Loop {loop.name} but it is a plain value"
+            )
 
 
 def _choice_labels(procedure: Procedure) -> dict[str, tuple[str, ...]]:

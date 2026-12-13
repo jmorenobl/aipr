@@ -54,6 +54,13 @@ def test_loop_until_a_produced_key_is_accepted() -> None:
     validate_loop_until(Procedure("p", (producer,), procedure.loops))
 
 
+def test_loop_until_a_plain_value_is_rejected_at_the_loop_line() -> None:
+    procedure = _looped("fix")
+    producer = Step("check", "agent", produces=(Field("ok", "string"),), loop="l")
+    with pytest.raises(ProcedureError, match=r"procedure.aip:8: error condition_on_plain_value"):
+        validate_loop_until(Procedure("p", (producer,), procedure.loops))
+
+
 def test_step_going_outside_its_loop_is_rejected() -> None:
     with pytest.raises(ProcedureError, match=r"procedure.aip:12: error flow_leaves_body"):
         validate_loop_flow(_looped("publish"))
