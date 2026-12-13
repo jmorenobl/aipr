@@ -1,0 +1,154 @@
+"""Parsing of procedure.aip and aipr.toml into the model; no I/O, text in, model out."""
+
+import re
+import tomllib
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+from aipr.errors import ProcedureError
+from aipr.model import Config, Field, Procedure, Step, StepConfig
+
+KINDS = {"start": "start", "task_agent": "agent", "end": "end"}
+UNSUPPORTED = {"decide", "aggregate", "for", "loop", "execute", "route"}
+
+_HEADER = re.compile(r"^procedure\s+(?P<name>\S+)", re.IGNORECASE)
+_BLOCK = re.compile(
+    r'^(?P<kind>\w+)(?:\s+(?:on\s+)?(?P<name>[^\s"{]+))?(?:\s+"(?P<desc>[^"]*)")?\s*\{$',
+    re.IGNORECASE,
+)
+_READ = re.compile(r"^read\s+(?P<keys>.+)$", re.IGNORECASE)
+_NEXT = re.compile(r"^next_step\s+(?P<name>\S+)$", re.IGNORECASE)
+_PRODUCE = re.compile(r"^produce\s+(?P<field>.+)$", re.IGNORECASE)
+_FIELD = re.compile(
+    r"^(?P<name>\w+)\s*:\s*(?P<type>\w+)\s*(?:\[(?P<labels>[^\]]*)\])?"
+    r'\s*(?:"(?P<desc>[^"]*)")?$'
+)
+
+
+@dataclass
+class _Draft:
+    """A step being read; turned into a frozen Step when its block closes."""
+
+    kind: str
+    name: str
+    instruction: str
+    reads: list[str] = field(default_factory=list)
+    produces: list[Field] = field(default_factory=list)
+    next_step: str = ""
+
+    def freeze(self) -> Step:
+        return Step(
+            name=self.name,
+            kind=self.kind,
+            instruction=self.instruction,
+            reads=tuple(self.reads),
+            produces=tuple(self.produces),
+            next_step=self.next_step,
+        )
+
+
+def _parse_field(text: str) -> Field:
+    found = _FIELD.match(text)
+    if found is None:
+        raise ProcedureError(f"error unknown_key: {text}")
+    labels = tuple(label.strip() for label in (found["labels"] or "").split(",") if label.strip())
+    return Field(found["name"], found["type"].lower(), found["desc"] or "", labels)
+
+
+def _on_read(draft: _Draft, found: re.Match[str]) -> None:
+    draft.reads += [key.strip() for key in found["keys"].split(",")]
+
+
+def _on_next(draft: _Draft, found: re.Match[str]) -> None:
+    draft.next_step = found["name"]
+
+
+def _on_produce(draft: _Draft, found: re.Match[str]) -> None:
+    draft.produces.append(_parse_field(found["field"]))
+
+
+def _on_input(draft: _Draft, found: re.Match[str]) -> None:
+    draft.produces.append(_parse_field(found.string))
+
+
+_LINE_RULES: tuple[tuple[re.Pattern[str], Callable[[_Draft, re.Match[str]], None]], ...] = (
+    (_READ, _on_read),
+    (_NEXT, _on_next),
+    (_PRODUCE, _on_produce),
+    (_FIELD, _on_input),
+)
+
+
+def _apply_line(draft: _Draft, line: str) -> None:
+    for pattern, handler in _LINE_RULES:
+        found = pattern.match(line)
+        if found:
+            handler(draft, found)
+            return
+    raise ProcedureError(f"error unknown_key: {line}")
+
+
+def _open_block(found: re.Match[str]) -> _Draft:
+    keyword = found["kind"].lower()
+    if keyword in UNSUPPORTED:
+        raise ProcedureError(f"error unsupported: {found['kind']} is not supported")
+    if keyword not in KINDS:
+        raise ProcedureError(f"error unknown_key: {found['kind']}")
+    name = found["name"] or keyword
+    return _Draft(KINDS[keyword], name, found["desc"] or "")
+
+
+def _read_steps(lines: list[str]) -> list[Step]:
+    steps: list[Step] = []
+    draft: _Draft | None = None
+    for line in lines:
+        if draft is None:
+            found = _BLOCK.match(line)
+            draft = _open_block(found) if found else None
+        elif line == "}":
+            steps.append(draft.freeze())
+            draft = None
+        else:
+            _apply_line(draft, line)
+    return steps
+
+
+def _check_graph(steps: list[Step]) -> None:
+    names = {step.name for step in steps}
+    if not any(step.kind == "end" for step in steps):
+        raise ProcedureError("error missing_end: the procedure has no End")
+    for step in steps:
+        if step.next_step and step.next_step not in names | {"end"}:
+            raise ProcedureError(f"error unknown_step: {step.next_step}")
+
+
+def parse_procedure(text: str) -> Procedure:
+    """Parse procedure.aip; raises ProcedureError with an AIP diagnostic code."""
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    header = next((found for line in lines if (found := _HEADER.match(line))), None)
+    if header is None:
+        raise ProcedureError("error missing_procedure: no Procedure header")
+    steps = _read_steps(lines)
+    _check_graph(steps)
+    return Procedure(header["name"], tuple(steps))
+
+
+def parse_config(text: str) -> Config:
+    """Parse aipr.toml into per-step gate configuration."""
+    try:
+        data = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as error:
+        raise ProcedureError(f"error invalid_toml: aipr.toml: {error}") from error
+    steps = data.get("steps", {})
+    return Config(tuple((name, _step_config(table)) for name, table in steps.items()))
+
+
+def _step_config(table: dict[str, object]) -> StepConfig:
+    checks = table.get("checks", [])
+    attempts = table.get("max_attempts")
+    if not isinstance(checks, list) or not all(isinstance(item, str) for item in checks):
+        raise ProcedureError("error unknown_key: aipr.toml: checks must be a list of paths")
+    return StepConfig(
+        checks=tuple(str(item) for item in checks),
+        max_attempts=attempts if isinstance(attempts, int) else None,
+    )

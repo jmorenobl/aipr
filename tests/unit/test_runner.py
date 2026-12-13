@@ -1,0 +1,151 @@
+"""Unit tests of the executors and the runner, with in-memory fakes of the ports."""
+
+import pytest
+
+from aipr.errors import StepFailedError, UsageError
+from aipr.executors import build_prompt, build_registry, execute_end, execute_start
+from aipr.jsonio import parse_agent_answer, parse_object
+from aipr.model import Config, Field, JsonObject, Procedure, Step, StepConfig
+from aipr.ports import ScriptResult
+from aipr.runner import RunResult, run_procedure
+
+START = Step("start", "start", produces=(Field("text", "string"),), next_step="summarise")
+SUMMARISE = Step(
+    "summarise",
+    "agent",
+    instruction="Summarise: {text}",
+    reads=("text",),
+    produces=(Field("summary", "string", "The summary."),),
+    next_step="end",
+)
+END = Step("end", "end", reads=("summary",))
+PROCEDURE = Procedure("summary", (START, SUMMARISE, END))
+
+
+class FakeAgent:
+    def __init__(self, *answers: str) -> None:
+        self.answers = list(answers)
+        self.prompts: list[str] = []
+
+    def ask(self, prompt: str) -> str:
+        self.prompts.append(prompt)
+        return self.answers[min(len(self.prompts), len(self.answers)) - 1]
+
+
+class FakeScripts:
+    def __init__(self, ok: bool = True, output: str = "") -> None:
+        self.result = ScriptResult(ok, output)
+        self.calls: list[tuple[str, JsonObject]] = []
+
+    def run(self, script: str, payload: JsonObject) -> ScriptResult:
+        self.calls.append((script, payload))
+        return self.result
+
+
+class FakeStore:
+    def __init__(self) -> None:
+        self.saved: list[JsonObject] = []
+        self.ids: list[str] = []
+
+    def save(self, run_id: str, record: JsonObject) -> None:
+        self.ids.append(run_id)
+        self.saved.append(record)
+
+
+def _run(agent: FakeAgent, scripts: FakeScripts, store: FakeStore, attempts: int = 3) -> RunResult:
+    config = Config((("summarise", StepConfig(checks=("short.py",))),))
+    registry = build_registry(agent, scripts, config, attempts)
+    return run_procedure(PROCEDURE, {"text": "hi"}, registry, store, "r1")
+
+
+def test_run_ends_with_the_keys_the_end_step_reads() -> None:
+    result = _run(FakeAgent('{"summary": "ok"}'), FakeScripts(), FakeStore())
+    assert (result.done, result.result) == (True, {"summary": "ok"})
+
+
+def test_run_file_is_written_after_every_step() -> None:
+    store = FakeStore()
+    _run(FakeAgent('{"summary": "ok"}'), FakeScripts(), store)
+    assert (len(store.saved), set(store.ids)) == (3, {"r1"})
+
+
+def test_agent_is_asked_once_when_the_answer_passes() -> None:
+    agent = FakeAgent('{"summary": "ok"}')
+    _run(agent, FakeScripts(), FakeStore())
+    assert len(agent.prompts) == 1
+
+
+def test_failed_check_sends_its_reason_back_to_the_agent() -> None:
+    agent = FakeAgent('{"summary": "long"}', '{"summary": "ok"}')
+    scripts = FakeScripts(ok=False, output="too long")
+    _run(agent, scripts, FakeStore(), attempts=2)
+    assert "rejected: too long" in agent.prompts[1]
+
+
+def test_run_fails_after_the_last_attempt() -> None:
+    agent = FakeAgent('{"summary": "long"}')
+    result = _run(agent, FakeScripts(ok=False, output="too long"), FakeStore())
+    assert (result.done, result.failed_step, len(agent.prompts)) == (False, "summarise", 3)
+
+
+def test_answer_that_is_not_json_is_a_rejected_attempt() -> None:
+    agent = FakeAgent("no json", '{"summary": "ok"}')
+    result = _run(agent, FakeScripts(), FakeStore())
+    assert (result.done, len(agent.prompts)) == (True, 2)
+
+
+def test_step_config_attempts_override_the_default() -> None:
+    config = Config((("summarise", StepConfig(max_attempts=1)),))
+    agent = FakeAgent("no json")
+    registry = build_registry(agent, FakeScripts(), config, 5)
+    result = run_procedure(PROCEDURE, {"text": "hi"}, registry, FakeStore(), "r1")
+    assert (result.done, len(agent.prompts)) == (False, 1)
+
+
+def test_prompt_names_the_step_and_fills_interpolations() -> None:
+    prompt = build_prompt(SUMMARISE, {"text": "hi"}, None)
+    assert "Step: summarise" in prompt
+    assert "Summarise: hi" in prompt
+
+
+def test_prompt_lists_labels_to_produce() -> None:
+    step = Step("s", "agent", produces=(Field("tone", "choice", labels=("a", "b")),))
+    assert "one of ['a', 'b']" in build_prompt(step, {}, None)
+
+
+def test_start_refuses_a_missing_input() -> None:
+    with pytest.raises(UsageError, match="text"):
+        execute_start(START, {})
+
+
+def test_start_goes_to_the_next_step() -> None:
+    assert execute_start(START, {"text": "x"}).next_step == "summarise"
+
+
+def test_end_returns_only_the_keys_it_reads() -> None:
+    assert execute_end(END, {"summary": "s", "text": "t"}).result == {"summary": "s"}
+
+
+def test_failure_carries_the_step_name() -> None:
+    assert StepFailedError("a", "why").step == "a"
+
+
+def test_checks_receive_the_agent_output() -> None:
+    scripts = FakeScripts()
+    _run(FakeAgent('{"summary": "ok"}'), scripts, FakeStore())
+    assert [(script, payload["output"]) for script, payload in scripts.calls] == [
+        ("short.py", {"summary": "ok"})
+    ]
+
+
+def test_parse_object_rejects_non_objects() -> None:
+    assert parse_object("[1]") is None
+
+
+def test_agent_answer_unwraps_the_claude_envelope() -> None:
+    text = '{"type": "result", "result": "{\\"a\\": 1}"}'
+    assert parse_agent_answer(text) == {"a": 1}
+
+
+def test_agent_answer_that_is_not_json_is_none() -> None:
+    assert parse_agent_answer("hello") is None

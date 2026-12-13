@@ -1,0 +1,109 @@
+"""Unit tests of the procedure.aip and aipr.toml parsers."""
+
+import pytest
+
+from aipr.errors import ProcedureError
+from aipr.parser import parse_config, parse_procedure
+
+SOURCE = """Procedure summary "Summarise a text."
+
+Start "Input." {
+  text: string "The text."
+  Next_Step summarise
+}
+
+Task_Agent summarise "Summarise {text}" {
+  Read text
+  Produce tone: choice [angry, calm] "The tone."
+  Next_Step end
+}
+
+End "The summary." {
+  Read tone
+}
+"""
+
+
+def test_procedure_name_is_read() -> None:
+    assert parse_procedure(SOURCE).name == "summary"
+
+
+def test_steps_keep_declaration_order_and_kinds() -> None:
+    steps = parse_procedure(SOURCE).steps
+    assert [(step.name, step.kind) for step in steps] == [
+        ("start", "start"),
+        ("summarise", "agent"),
+        ("end", "end"),
+    ]
+
+
+def test_start_fields_are_the_inputs() -> None:
+    start = parse_procedure(SOURCE).step("start")
+    assert [(item.name, item.type) for item in start.produces] == [("text", "string")]
+
+
+def test_choice_labels_are_read() -> None:
+    field = parse_procedure(SOURCE).step("summarise").produces[0]
+    assert field.labels == ("angry", "calm")
+
+
+def test_reads_and_next_step_are_read() -> None:
+    step = parse_procedure(SOURCE).step("summarise")
+    assert (step.reads, step.next_step) == (("text",), "end")
+
+
+def test_unknown_step_lookup_is_an_error() -> None:
+    with pytest.raises(ProcedureError, match="unknown_step"):
+        parse_procedure(SOURCE).step("nope")
+
+
+def test_missing_header_is_refused() -> None:
+    with pytest.raises(ProcedureError, match="missing_procedure"):
+        parse_procedure("Start {\n}\n")
+
+
+def test_missing_end_is_refused() -> None:
+    with pytest.raises(ProcedureError, match="missing_end"):
+        parse_procedure('Procedure p "x"\nStart "i" {\n}\n')
+
+
+def test_next_step_to_nowhere_is_refused() -> None:
+    text = 'Procedure p "x"\nStart "i" {\n  Next_Step nowhere\n}\nEnd "e" {\n}\n'
+    with pytest.raises(ProcedureError, match="unknown_step"):
+        parse_procedure(text)
+
+
+def test_unsupported_keyword_is_refused() -> None:
+    with pytest.raises(ProcedureError, match="unsupported"):
+        parse_procedure('Procedure p "x"\nLoop again "x" {\n}\n')
+
+
+def test_unknown_keyword_is_refused() -> None:
+    with pytest.raises(ProcedureError, match="unknown_key"):
+        parse_procedure('Procedure p "x"\nBogus thing "x" {\n}\n')
+
+
+def test_unknown_line_in_a_block_is_refused() -> None:
+    with pytest.raises(ProcedureError, match="unknown_key"):
+        parse_procedure('Procedure p "x"\nStart "i" {\n  what is this\n}\n')
+
+
+def test_config_reads_checks_and_attempts() -> None:
+    config = parse_config('[steps.summarise]\nchecks = ["scripts/short.py"]\nmax_attempts = 3\n')
+    step = config.for_step("summarise")
+    assert (step.checks, step.max_attempts) == (("scripts/short.py",), 3)
+
+
+def test_config_for_a_step_without_settings_is_empty() -> None:
+    step = parse_config("").for_step("summarise")
+    assert (step.checks, step.max_attempts) == ((), None)
+
+
+def test_config_with_bad_checks_is_refused() -> None:
+    with pytest.raises(ProcedureError, match="unknown_key"):
+        parse_config("[steps.a]\nchecks = 3\n")
+
+
+def test_config_with_invalid_toml_is_refused() -> None:
+    with pytest.raises(ProcedureError, match="invalid_toml"):
+        parse_config("[steps")

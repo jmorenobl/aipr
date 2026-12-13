@@ -1,0 +1,62 @@
+"""The immutable model of a procedure and of its aipr-only configuration."""
+
+from dataclasses import dataclass
+
+from aipr.errors import ProcedureError
+
+type JsonValue = str | int | float | bool | list[JsonValue] | dict[str, JsonValue] | None
+type JsonObject = dict[str, JsonValue]
+
+
+@dataclass(frozen=True)
+class Field:
+    """A named, typed value a step produces (or the Start step receives)."""
+
+    name: str
+    type: str
+    description: str = ""
+    labels: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Step:
+    """One node of the state machine; `kind` is start, agent, script, route or end."""
+
+    name: str
+    kind: str
+    instruction: str = ""
+    reads: tuple[str, ...] = ()
+    produces: tuple[Field, ...] = ()
+    next_step: str = ""
+
+
+@dataclass(frozen=True)
+class Procedure:
+    """A validated procedure: steps in declaration order, the first one is Start."""
+
+    name: str
+    steps: tuple[Step, ...]
+
+    def step(self, name: str) -> Step:
+        for candidate in self.steps:
+            if candidate.name == name:
+                return candidate
+        raise ProcedureError(f"error unknown_step: {name}")
+
+
+@dataclass(frozen=True)
+class StepConfig:
+    """The gates aipr.toml attaches to one Task_Agent step."""
+
+    checks: tuple[str, ...] = ()
+    max_attempts: int | None = None
+
+
+@dataclass(frozen=True)
+class Config:
+    """The whole aipr.toml."""
+
+    steps: tuple[tuple[str, StepConfig], ...] = ()
+
+    def for_step(self, name: str) -> StepConfig:
+        return dict(self.steps).get(name, StepConfig())

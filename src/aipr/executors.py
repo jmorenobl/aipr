@@ -1,0 +1,96 @@
+"""Step executors, chosen from a registry keyed by step kind."""
+
+import json
+import re
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+
+from aipr.errors import StepFailedError, UsageError
+from aipr.gates import Gate, checks_gate, run_gates, type_gate
+from aipr.jsonio import parse_agent_answer
+from aipr.model import Config, JsonObject, Step
+from aipr.ports import AgentPort, ScriptPort
+
+
+@dataclass(frozen=True)
+class StepOutcome:
+    """What a step added to the state and where the run goes next."""
+
+    updates: JsonObject = field(default_factory=dict)
+    next_step: str = ""
+    attempts: int = 1
+    result: JsonObject | None = None
+
+
+type Executor = Callable[[Step, JsonObject], StepOutcome]
+
+
+def execute_start(step: Step, state: JsonObject) -> StepOutcome:
+    """Refuse the run when an input the Start step declares is missing."""
+    missing = [item.name for item in step.produces if item.name not in state]
+    if missing:
+        raise UsageError(f"missing input: {', '.join(missing)}")
+    return StepOutcome(next_step=step.next_step)
+
+
+def execute_end(step: Step, state: JsonObject) -> StepOutcome:
+    """Close the run with the keys the End step reads."""
+    return StepOutcome(result={key: state[key] for key in step.reads if key in state})
+
+
+def _interpolate(text: str, state: JsonObject) -> str:
+    return re.sub(r"\{(\w+)\}", lambda found: str(state.get(found[1], found[0])), text)
+
+
+def build_prompt(step: Step, state: JsonObject, rejection: str | None) -> str:
+    """The prompt for one attempt; a rejection reason is added from the second attempt on."""
+    reads = {key: state[key] for key in step.reads if key in state}
+    lines = [f"Step: {step.name}", _interpolate(step.instruction, state)]
+    lines.append(f"State: {json.dumps(reads, sort_keys=True)}")
+    lines.append("Answer with one JSON object with these keys:")
+    for item in step.produces:
+        labels = f" one of {list(item.labels)}" if item.labels else ""
+        lines.append(f"- {item.name}: {item.type}{labels} {item.description}".rstrip())
+    if rejection:
+        lines.append(f"Your previous answer was rejected: {rejection}")
+    return "\n".join(lines)
+
+
+@dataclass(frozen=True)
+class AgentExecutor:
+    """Asks the agent until its answer passes every gate or the attempts run out."""
+
+    agent: AgentPort
+    scripts: ScriptPort
+    config: Config
+    default_attempts: int
+
+    def __call__(self, step: Step, state: JsonObject) -> StepOutcome:
+        settings = self.config.for_step(step.name)
+        gates: list[Gate] = [
+            type_gate(step.produces),
+            checks_gate(self.scripts, settings.checks),
+        ]
+        limit = settings.max_attempts or self.default_attempts
+        rejection: str | None = None
+        for attempt in range(1, limit + 1):
+            answer = parse_agent_answer(self.agent.ask(build_prompt(step, state, rejection)))
+            if answer is None:
+                rejection = "the answer is not a JSON object"
+                continue
+            rejection = run_gates(gates, state, answer)
+            if rejection is None:
+                kept = {item.name: answer[item.name] for item in step.produces}
+                return StepOutcome(kept, step.next_step, attempt)
+        raise StepFailedError(step.name, f"rejected after {limit} attempts: {rejection}")
+
+
+def build_registry(
+    agent: AgentPort, scripts: ScriptPort, config: Config, default_attempts: int
+) -> Mapping[str, Executor]:
+    """The strategy table the runner dispatches on."""
+    return {
+        "start": execute_start,
+        "agent": AgentExecutor(agent, scripts, config, default_attempts),
+        "end": execute_end,
+    }
