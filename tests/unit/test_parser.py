@@ -33,6 +33,16 @@ def test_loop_without_at_most_is_missing_cap_on_its_header_line() -> None:
         parse_procedure(text)
 
 
+def test_end_inside_loop_body_is_end_in_loop_on_its_line() -> None:
+    text = (
+        'Procedure p "P."\n\nStart "In." {\n  Next_Step again\n}\n\n'
+        "Loop again Until ok, At_Most 2 {\n"
+        '  End "Done." {\n  }\n  Next_Step end\n}\n'
+    )
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:8: error end_in_loop"):
+        parse_procedure(text)
+
+
 def test_line_outside_any_step_is_unknown_key() -> None:
     text = SOURCE.replace('End "The summary."', 'Bogus_Keyword hello\n\nEnd "The summary."')
     with pytest.raises(ProcedureError, match="unknown_key: Bogus_Keyword hello"):

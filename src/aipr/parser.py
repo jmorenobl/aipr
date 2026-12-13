@@ -232,6 +232,11 @@ class _Reader:
             self._open_loop(number, line)
         elif found := _BLOCK.match(line):
             self.draft = _open_block(found, self.variables)
+            if self.loop is not None and self.draft.kind == "end":
+                raise ProcedureError(
+                    f"procedure.aip:{number}: error end_in_loop: "
+                    f"End {self.draft.name} is inside Loop {self.loop.name}"
+                )
         elif self.steps or self.loop:
             raise ProcedureError(f"procedure.aip:{number}: error unknown_key: {line}")
 
