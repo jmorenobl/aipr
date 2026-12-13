@@ -47,6 +47,15 @@ def test_prompt_file_replaces_the_instruction(folder: Path) -> None:
     assert procedure.step("ask").instruction == "From file"
 
 
+def test_missing_script_is_a_missing_file_error(tmp_path: Path) -> None:
+    source = SOURCE.replace("Task_Agent ask", "Execute ask").replace(
+        "  Prompt assets/ask.md\n  Use assets/config.json\n", "  Run_Script scripts/ask.py\n"
+    )
+    (tmp_path / "procedure.aip").write_text(source, encoding="utf-8")
+    with pytest.raises(ProcedureError, match=r"missing_file: scripts/ask\.py"):
+        load_folder(tmp_path)
+
+
 def test_missing_asset_is_a_missing_file_error(folder: Path) -> None:
     (folder / "assets" / "config.json").unlink()
     with pytest.raises(ProcedureError, match="missing_file"):

@@ -28,6 +28,8 @@ def _attach_files(folder: Path, step: Step) -> Step:
         for path in step.uses
         if path.startswith("assets/")
     )
+    if step.script and not (folder / step.script).is_file():
+        raise ProcedureError(f"error missing_file: {step.script} is not in the procedure folder")
     instruction = _read_text(folder / step.prompt_file) if step.prompt_file else step.instruction
     return replace(step, assets=assets, instruction=instruction)
 
