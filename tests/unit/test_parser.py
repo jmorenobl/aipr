@@ -24,6 +24,12 @@ End "The summary." {
 """
 
 
+def test_line_outside_any_step_is_unknown_key() -> None:
+    text = SOURCE.replace('End "The summary."', 'Bogus_Keyword hello\n\nEnd "The summary."')
+    with pytest.raises(ProcedureError, match="unknown_key: Bogus_Keyword hello"):
+        parse_procedure(text)
+
+
 EXTENDED = '''Procedure ext
   "Multi-line header."
   Requires python 3.10

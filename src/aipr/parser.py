@@ -166,7 +166,10 @@ def _read_steps(lines: list[tuple[int, str]], variables: dict[str, str]) -> list
     for number, line in lines:
         if draft is None:
             found = _BLOCK.match(line)
-            draft = _open_block(found, variables) if found else None
+            if found:
+                draft = _open_block(found, variables)
+            elif steps:
+                raise ProcedureError(f"procedure.aip:{number}: error unknown_key: {line}")
         elif line == "}":
             steps.append(draft.freeze())
             draft = None
