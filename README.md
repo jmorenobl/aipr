@@ -1,5 +1,11 @@
 # aipr — an orchestrator-driven runner for AIP procedures
 
+[![CI](https://github.com/jmorenobl/aipr/actions/workflows/ci.yml/badge.svg)](https://github.com/jmorenobl/aipr/actions/workflows/ci.yml)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
+![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)
+![Runtime dependencies: none](https://img.shields.io/badge/runtime%20deps-none-brightgreen.svg)
+[![Built with Lictor](https://img.shields.io/badge/built%20with-Lictor-6f42c1.svg)](https://github.com/jmorenobl/lictor)
+
 > **Status:** experimental. Built spec-first with [Lictor](https://github.com/jmorenobl/lictor): the
 > scenarios in [`features/`](features/) are the specification, and the code is generated and
 > verified against them.
@@ -8,6 +14,10 @@
 [Zach Blumenfeld](https://www.linkedin.com/in/zachblumenfeld) and Jim Webber at Neo4j. It is an
 independent, experimental implementation that explores a different way of running the same
 procedures. It is not affiliated with Neo4j or the AIP project.
+
+**The idea in one line:** the agent never sees the whole procedure and never decides what runs
+next. aipr walks the graph, calls the agent only where a step needs one, and checks every answer
+before the run moves on.
 
 ## Credit where it is due
 
@@ -25,6 +35,68 @@ aipr was written after reading Zach's post about that talk, because AIP shares i
 what I was doing in Lictor: **do not trust the agent to follow instructions; make the harness
 enforce them.**
 
+## See it run
+
+The [`billing-support-agent`](tests/fixtures/aip/billing-support-agent/) example from the AIP
+repository, unchanged: an agent classifies a customer message, angry customers get a tier-2
+ticket from a script, calm ones get a reply drafted by the agent.
+
+```console
+$ aipr graph billing-support-agent
+start [start] -> triage
+triage [agent] -> by_tone
+by_tone [route] angry -> escalate, calm -> reply
+escalate [script] -> end
+reply [agent] -> end
+end [end]
+
+$ aipr run billing-support-agent \
+    --inputs '{"message": "Third overcharge this year. Fix it or I cancel."}' \
+    --agent-cmd "claude -p --output-format json"
+{"run_id": "ac4c16d6ce1e", "done": true, "result": {"message": "Third overcharge this year. Fix it or I cancel.", "ticket_id": 7404, "queue": "tier2"}}
+```
+
+Every step is recorded. Here the agent first answered with a label the procedure does not
+declare; aipr rejected it, sent the reason back, and the second answer went through:
+
+```console
+$ aipr trace ac4c16d6ce1e
+start start ok attempts=1
+triage agent ok attempts=2
+by_tone route ok attempts=1
+escalate script ok attempts=1
+end end ok attempts=1
+
+$ aipr trace ac4c16d6ce1e --step triage
+triage agent ok attempts=2
+  attempt 1: {"billing": true, "tone": "furious"} rejected: tone: 'furious' is not one of the labels ['angry', 'calm']
+  attempt 2: {"billing": true, "tone": "angry"} accepted
+```
+
+## How it works
+
+```mermaid
+flowchart LR
+    P["procedure.aip<br/>+ aipr.toml"] --> O{{"aipr<br/>orchestrator"}}
+    O -- "Task_Agent:<br/>prompt on stdin" --> A["agent CLI<br/>claude -p · codex exec · opencode run"]
+    A -- "JSON answer" --> G["gates<br/>1. type check<br/>2. deterministic checks<br/>3. judge (optional)"]
+    G -- "rejected:<br/>the reason goes back" --> A
+    G -- "accepted" --> O
+    O -- "Execute" --> S["scripts/*.py"]
+    O -- "Route" --> O
+    O -- "after every step" --> R[("run file")]
+```
+
+- **The orchestrator drives.** It is a plain loop over a finite state machine. `Execute` steps run
+  scripts, `Route` steps branch on a value, and only `Task_Agent` steps launch an agent.
+- **Any agent CLI works** if it reads a prompt on stdin and prints JSON, with its own tools and
+  your own subscription. The `claude -p --output-format json` envelope is understood, and so is
+  JSON wrapped in a markdown code block.
+- **Gates run in order:** the answer's shape (keys, types, labels), then your deterministic
+  checks, then an LLM judge only if every check passed. Deterministic first, judgement last.
+- **Every step is written to a run file**, so `aipr trace` can show what each attempt answered and
+  why it was accepted or rejected.
+
 ## How aipr differs from the reference runtime
 
 Both enforce the procedure. They put the control in different places, and they check different
@@ -40,13 +112,49 @@ things.
 The gates come from Lictor's philosophy: deterministic checks as many as possible, an LLM judge
 only for what needs judgement, and only after the deterministic checks pass.
 
-## From a description to a procedure
+## Install
+
+```bash
+uv tool install git+https://github.com/jmorenobl/aipr   # or: pipx install git+https://…
+aipr --help
+```
+
+Python 3.12 or later. aipr uses only the standard library at runtime.
+
+## Commands
+
+```bash
+aipr validate <folder> [--json]          # check a procedure; codes match the AIP compiler
+aipr graph <folder> [--format mermaid]   # steps, their kind and their flow
+aipr run <folder> --inputs JSON --agent-cmd CMD [--runs-dir DIR] [--max-attempts N]
+aipr trace <run_id> [--runs-dir DIR] [--step NAME] [--json]
+aipr make "<description>" --out <folder> --agent-cmd CMD [--context FILE]... [--max-attempts N]
+```
+
+Exit codes: `0` ok · `1` invalid procedure · `2` the run failed · `3` usage error or invalid input.
+
+### Verification gates
+
+Gates for a step live in `aipr.toml`, beside `procedure.aip`:
+
+```toml
+[steps.reply]
+checks = ["scripts/check_reply.py"]        # stdin: {"state": ..., "output": ...}; exit 0 passes
+judge = "claude -p --output-format json"   # optional; answers {"pass": bool, "reason": str}
+criteria = "The reply follows the refund policy and promises nothing it does not cover."
+max_attempts = 3
+```
+
+A check that fails prints its reason, and that reason goes back to the agent like a type error.
+
+### From a description to a procedure
 
 `aipr make` turns a description in natural language into a procedure folder. An agent writes the
 files and `aipr validate` judges them; the diagnostics go back to the agent until the folder
 validates. It is the same loop as AIP's own `make_procedure`, with aipr's validator as the judge.
 A procedure that validates is well formed; whether it does what you meant is still for a person
-to review.
+to review. `make` writes only inside the procedure folder and never overwrites a folder that is
+not empty.
 
 ## Compatibility
 
@@ -63,33 +171,47 @@ The compatibility fixture in [`tests/fixtures/aip/`](tests/fixtures/aip/) is the
 `billing-support-agent` example from the AIP repository, copied unchanged under the Apache
 License 2.0 (see [`NOTICE`](NOTICE)).
 
-## Commands
+## Built spec-first with Lictor
 
-```bash
-aipr make "<description>" --out <folder> --agent-cmd "claude -p --output-format json" [--context FILE]
-aipr validate <folder> [--json]          # check a procedure
-aipr graph <folder> [--format mermaid]   # steps, their kind and their flow
-aipr run <folder> --inputs JSON --agent-cmd "claude -p --output-format json" [--max-attempts N]
-aipr trace <run_id> [--step NAME] [--json]
-```
+Nobody wrote aipr's code by hand. A person wrote the contract, and
+[Lictor](https://github.com/jmorenobl/lictor) had agents implement it scenario by scenario,
+accepting a change only when deterministic checks passed.
 
-Verification gates for a step, in `aipr.toml`:
+- **The specification is [`features/`](features/):** 69 Gherkin scenarios with IDs (`@RUN-005`,
+  `@GAT-010`…), covering validation, the graph, runs, gates, traces and `make`.
+- **Every change passes the same gates:** ruff, mypy `--strict`, unit and acceptance tests,
+  complexity and duplication limits, and protected architecture tests (the core never prints,
+  never launches processes and has no mutable globals).
+- **The tests are checked too**, with mutation testing: 82 % of the mutants are killed, and line
+  and branch coverage is 92 %.
+- **The suite is fast:** 217 tests run in under 2 seconds. The test agents are small scripts, so no
+  model is called.
 
-```toml
-[steps.reply]
-checks = ["scripts/check_reply.py"]        # stdin: {"state": ..., "output": ...}; exit 0 passes
-judge = "claude -p --output-format json"   # optional; answers {"pass": bool, "reason": str}
-criteria = "The reply follows the refund policy and promises nothing it does not cover."
-max_attempts = 3
-```
+| Layer | Where | What it does |
+|---|---|---|
+| CLI (composition root) | [`src/aipr/cli.py`](src/aipr/cli.py) | parses arguments, wires adapters, prints |
+| Core | [`src/aipr/`](src/aipr/) | parser and validator, runner, step executors, gates |
+| Adapters | [`src/aipr/adapters/`](src/aipr/adapters/) | the only code that launches processes or touches the disk |
 
 ## Roadmap
 
-1. The MVP in `features/`: `make`, `validate`, `graph`, `run` with gates, `trace`.
+1. ~~The MVP in `features/`: `make`, `validate`, `graph`, `run` with gates, `trace`.~~ Done.
 2. `aipr bench`: the same procedure run N times by aipr and by an agent following it as a plain
    skill, comparing success, time and tokens.
 3. `Decide`, `Aggregate`, `For` and `Loop`.
 4. Writing runs in the reference runtime's record format, so they show up in the AIP console.
+
+## Development
+
+```bash
+uv sync
+uv run pytest                                    # acceptance + unit + architecture tests
+uv run ruff check . && uv run ruff format --check .
+uv run mypy src
+```
+
+New behaviour starts as a scenario in `features/`; see [`AGENTS.md`](AGENTS.md) for the rules the
+implementation follows.
 
 ## License
 
