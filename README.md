@@ -42,14 +42,21 @@ repository, unchanged: an agent classifies a customer message, angry customers g
 ticket from a script, calm ones get a reply drafted by the agent.
 
 ```console
-$ aipr graph billing-support-agent
-start [start] -> triage
-triage [agent] -> by_tone
-by_tone [route] angry -> escalate, calm -> reply
-escalate [script] -> end
-reply [agent] -> end
-end [end]
+$ aipr graph billing-support-agent --format mermaid
+```
 
+```mermaid
+flowchart TD
+    start --> triage
+    triage --> by_tone
+    by_tone -->|angry| escalate
+    by_tone -->|calm| reply
+    escalate --> End
+    reply --> End
+    End([end])
+```
+
+```console
 $ aipr run billing-support-agent \
     --inputs '{"message": "Third overcharge this year. Fix it or I cancel."}' \
     --agent-cmd "claude -p --output-format json"
@@ -177,14 +184,14 @@ Nobody wrote aipr's code by hand. A person wrote the contract, and
 [Lictor](https://github.com/jmorenobl/lictor) had agents implement it scenario by scenario,
 accepting a change only when deterministic checks passed.
 
-- **The specification is [`features/`](features/):** 69 Gherkin scenarios with IDs (`@RUN-005`,
+- **The specification is [`features/`](features/):** 71 Gherkin scenarios with IDs (`@RUN-005`,
   `@GAT-010`…), covering validation, the graph, runs, gates, traces and `make`.
 - **Every change passes the same gates:** ruff, mypy `--strict`, unit and acceptance tests,
   complexity and duplication limits, and protected architecture tests (the core never prints,
   never launches processes and has no mutable globals).
 - **The tests are checked too**, with mutation testing: 82 % of the mutants are killed, and line
   and branch coverage is 92 %.
-- **The suite is fast:** 217 tests run in under 2 seconds. The test agents are small scripts, so no
+- **The suite is fast:** 221 tests run in under 2 seconds. The test agents are small scripts, so no
   model is called.
 
 | Layer | Where | What it does |
