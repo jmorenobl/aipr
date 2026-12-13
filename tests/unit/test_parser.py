@@ -124,7 +124,7 @@ def test_short_aliases_are_accepted() -> None:
 
 
 def test_missing_header_is_refused() -> None:
-    with pytest.raises(ProcedureError, match="missing_procedure"):
+    with pytest.raises(ProcedureError, match="syntax_error"):
         parse_procedure("Start {\n}\n")
 
 
@@ -172,7 +172,7 @@ def test_config_for_a_step_without_settings_is_empty() -> None:
 
 
 def test_config_with_bad_checks_is_refused() -> None:
-    with pytest.raises(ProcedureError, match="unknown_key"):
+    with pytest.raises(ProcedureError, match="invalid_config"):
         parse_config("[steps.a]\nchecks = 3\n")
 
 
@@ -202,5 +202,5 @@ def test_config_with_a_step_that_is_not_a_table_is_refused() -> None:
 
 
 def test_config_with_invalid_toml_is_refused() -> None:
-    with pytest.raises(ProcedureError, match="invalid_toml"):
+    with pytest.raises(ProcedureError, match=r"aipr\.toml: error syntax_error"):
         parse_config("[steps")

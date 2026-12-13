@@ -216,7 +216,7 @@ def parse_procedure(text: str) -> Procedure:
     lines = [(number, line) for number, line in lines if line and not line.startswith("#")]
     header = next((found for _, line in lines if (found := _HEADER.match(line))), None)
     if header is None:
-        raise ProcedureError("error missing_procedure: no Procedure header")
+        raise ProcedureError("error syntax_error: no Procedure header")
     steps = _read_steps(lines, variables)
     _check_graph(steps)
     return Procedure(header["name"], tuple(steps))
@@ -227,10 +227,12 @@ def parse_config(text: str) -> Config:
     try:
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as error:
-        raise ProcedureError(f"error invalid_toml: aipr.toml: {error}") from error
+        raise ProcedureError(f"aipr.toml: error syntax_error: {error}") from error
     steps = data.get("steps", {})
     if not isinstance(steps, dict) or not all(isinstance(table, dict) for table in steps.values()):
-        raise ProcedureError("error unknown_key: aipr.toml: steps must be a table of step tables")
+        raise ProcedureError(
+            "aipr.toml: error invalid_config: steps must be a table of step tables"
+        )
     return Config(tuple((name, _step_config(table)) for name, table in steps.items()))
 
 
@@ -239,12 +241,12 @@ def _judge_command(table: dict[str, object]) -> str | None:
     if judge is None:
         return None
     if not isinstance(judge, str):
-        raise ProcedureError("error unknown_key: aipr.toml: judge must be a command string")
+        raise ProcedureError("aipr.toml: error invalid_config: judge must be a command string")
     try:
         shlex.split(judge)
     except ValueError as error:
         raise ProcedureError(
-            f"error invalid_command: aipr.toml: judge is not a valid command: {error}"
+            f"aipr.toml: error invalid_config: judge is not a valid command: {error}"
         ) from error
     return judge
 
@@ -253,7 +255,7 @@ def _step_config(table: dict[str, object]) -> StepConfig:
     checks = table.get("checks", [])
     attempts = table.get("max_attempts")
     if not isinstance(checks, list) or not all(isinstance(item, str) for item in checks):
-        raise ProcedureError("error unknown_key: aipr.toml: checks must be a list of paths")
+        raise ProcedureError("aipr.toml: error invalid_config: checks must be a list of paths")
     judge = _judge_command(table)
     criteria = table.get("criteria", "")
     return StepConfig(
