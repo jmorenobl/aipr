@@ -38,6 +38,16 @@ def _command(text: str) -> str:
     return text
 
 
+def _attempts(text: str) -> int:
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"invalid int value: {text!r}") from None
+    if value < 1:
+        raise argparse.ArgumentTypeError("--max-attempts must be at least 1")
+    return value
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = _Parser(prog="aipr")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -46,7 +56,7 @@ def _build_parser() -> argparse.ArgumentParser:
     run.add_argument("--inputs", default="{}")
     run.add_argument("--agent-cmd", type=_command, required=True)
     run.add_argument("--runs-dir", type=Path, default=Path(".aipr-runs"))
-    run.add_argument("--max-attempts", type=int, default=DEFAULT_MAX_ATTEMPTS)
+    run.add_argument("--max-attempts", type=_attempts, default=DEFAULT_MAX_ATTEMPTS)
     validate = commands.add_parser("validate", help="validate a procedure folder")
     validate.add_argument("folder", type=Path)
     validate.add_argument("--json", action="store_true")
@@ -58,7 +68,7 @@ def _build_parser() -> argparse.ArgumentParser:
     make.add_argument("--out", type=Path, required=True)
     make.add_argument("--agent-cmd", type=_command, required=True)
     make.add_argument("--context", type=Path, action="append", default=[])
-    make.add_argument("--max-attempts", type=int, default=DEFAULT_MAKE_ATTEMPTS)
+    make.add_argument("--max-attempts", type=_attempts, default=DEFAULT_MAKE_ATTEMPTS)
     trace = commands.add_parser("trace", help="print the steps a run executed")
     trace.add_argument("run_id")
     trace.add_argument("--runs-dir", type=Path, default=Path(".aipr-runs"))
