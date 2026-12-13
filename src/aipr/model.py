@@ -30,6 +30,7 @@ class Step:
     next_step: str = ""
     script: str = ""
     branches: tuple[tuple[str, str], ...] = ()
+    reads_line: int = 0
 
 
 @dataclass(frozen=True)

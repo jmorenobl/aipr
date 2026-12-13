@@ -45,6 +45,7 @@ class _Draft:
     next_step: str = ""
     script: str = ""
     branches: list[tuple[str, str]] = field(default_factory=list)
+    reads_line: int = 0
 
     def freeze(self) -> Step:
         return Step(
@@ -56,6 +57,7 @@ class _Draft:
             next_step=self.next_step,
             script=self.script,
             branches=tuple(self.branches),
+            reads_line=self.reads_line,
         )
 
 
@@ -120,10 +122,10 @@ def _open_block(found: re.Match[str]) -> _Draft:
     return _Draft(KINDS[keyword], name, found["desc"] or "")
 
 
-def _read_steps(lines: list[str]) -> list[Step]:
+def _read_steps(lines: list[tuple[int, str]]) -> list[Step]:
     steps: list[Step] = []
     draft: _Draft | None = None
-    for line in lines:
+    for number, line in lines:
         if draft is None:
             found = _BLOCK.match(line)
             draft = _open_block(found) if found else None
@@ -132,6 +134,8 @@ def _read_steps(lines: list[str]) -> list[Step]:
             draft = None
         else:
             _apply_line(draft, line)
+            if _READ.match(line):
+                draft.reads_line = number
     return steps
 
 
@@ -149,8 +153,9 @@ def _check_graph(steps: list[Step]) -> None:
 
 def parse_procedure(text: str) -> Procedure:
     """Parse procedure.aip; raises ProcedureError with an AIP diagnostic code."""
-    lines = [line.strip() for line in text.splitlines() if line.strip()]
-    header = next((found for line in lines if (found := _HEADER.match(line))), None)
+    lines = [(number, line.strip()) for number, line in enumerate(text.splitlines(), 1)]
+    lines = [(number, line) for number, line in lines if line]
+    header = next((found for _, line in lines if (found := _HEADER.match(line))), None)
     if header is None:
         raise ProcedureError("error missing_procedure: no Procedure header")
     steps = _read_steps(lines)

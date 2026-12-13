@@ -43,7 +43,7 @@ def test_first_valid_answer_is_returned() -> None:
 
 def test_rejection_goes_back_in_the_next_prompt() -> None:
     agent = FakeAgent([_answer({"procedure.aip": "x"})])
-    with pytest.raises(MakeFailedError, match="attempt 2: rejected: missing_end"):
+    with pytest.raises(MakeFailedError, match="attempt 2: 1 error: missing_end"):
         make_procedure("d", [], agent, _reject, 2)
     assert "rejected: missing_end" in agent.prompts[1]
 

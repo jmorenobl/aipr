@@ -86,5 +86,7 @@ def make_procedure(
         if feedback is None:
             log.append(f"attempt {attempt}: ok")
             return MakeResult(files, tuple(log))
-        log.append(f"attempt {attempt}: rejected: {feedback}")
+        count = len(feedback.splitlines())
+        noun = "error" if count == 1 else "errors"
+        log.append(f"attempt {attempt}: {count} {noun}: {feedback}")
     raise MakeFailedError("\n".join(log))
