@@ -159,6 +159,11 @@ def test_config_with_bad_checks_is_refused() -> None:
         parse_config("[steps.a]\nchecks = 3\n")
 
 
+def test_config_with_a_judge_that_is_not_a_string_is_refused() -> None:
+    with pytest.raises(ProcedureError, match="judge"):
+        parse_config('[steps.a]\njudge = ["not", "a", "string"]\n')
+
+
 def test_config_with_invalid_toml_is_refused() -> None:
     with pytest.raises(ProcedureError, match="invalid_toml"):
         parse_config("[steps")

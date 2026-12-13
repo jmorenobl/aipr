@@ -222,6 +222,8 @@ def _step_config(table: dict[str, object]) -> StepConfig:
     if not isinstance(checks, list) or not all(isinstance(item, str) for item in checks):
         raise ProcedureError("error unknown_key: aipr.toml: checks must be a list of paths")
     judge = table.get("judge")
+    if judge is not None and not isinstance(judge, str):
+        raise ProcedureError("error unknown_key: aipr.toml: judge must be a command string")
     criteria = table.get("criteria", "")
     return StepConfig(
         checks=tuple(str(item) for item in checks),
