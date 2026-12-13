@@ -24,8 +24,21 @@ def _entry(step: str, kind: str, status: str, attempts: int) -> JsonValue:
     return {"step": step, "kind": kind, "status": status, "attempts": attempts}
 
 
-def _record(run_id: str, done: bool, state: JsonObject, trace: list[JsonValue]) -> JsonObject:
-    return {"run_id": run_id, "done": done, "state": state, "trace": trace}
+def _record(
+    run_id: str,
+    status: str,
+    state: JsonObject,
+    trace: list[JsonValue],
+    result: JsonObject | None = None,
+) -> JsonObject:
+    return {
+        "run_id": run_id,
+        "status": status,
+        "done": status == "done",
+        "result": result,
+        "state": state,
+        "trace": trace,
+    }
 
 
 def run_procedure(
@@ -45,14 +58,15 @@ def run_procedure(
             outcome = executors[step.kind](step, state)
         except StepFailedError as failure:
             trace.append(_entry(step.name, step.kind, "failed", 0))
-            store.save(run_id, _record(run_id, False, state, trace))
+            store.save(run_id, _record(run_id, "failed", state, trace))
             return RunResult(run_id, False, {}, failure.step, failure.reason)
         state.update(outcome.updates)
         entry = _entry(step.name, step.kind, "ok", outcome.attempts)
         if outcome.attempt_log and isinstance(entry, dict):
             entry["log"] = outcome.attempt_log
         trace.append(entry)
-        store.save(run_id, _record(run_id, outcome.result is not None, state, trace))
+        status = "running" if outcome.result is None else "done"
+        store.save(run_id, _record(run_id, status, state, trace, outcome.result))
         if outcome.result is not None:
             return RunResult(run_id, True, outcome.result)
         name = outcome.next_step

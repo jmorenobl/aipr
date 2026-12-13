@@ -15,7 +15,7 @@ from aipr.graph import render_mermaid_graph, render_text_graph
 from aipr.jsonio import parse_object
 from aipr.loader import load_folder
 from aipr.make import make_procedure
-from aipr.model import JsonObject
+from aipr.model import JsonObject, JsonValue
 from aipr.runner import RunResult, run_procedure
 from aipr.trace import format_entry, trace_entries
 
@@ -64,7 +64,13 @@ def _trace(args: argparse.Namespace) -> int:
     record = FileRunStore(args.runs_dir).load(args.run_id)
     entries = trace_entries(record, args.step)
     if args.json:
-        print(json.dumps({"run_id": args.run_id, "steps": entries}))
+        report: JsonObject = {
+            "run_id": args.run_id,
+            "status": record.get("status"),
+            "result": record.get("result"),
+            "steps": list[JsonValue](entries),
+        }
+        print(json.dumps(report))
     else:
         for entry in entries:
             print(format_entry(entry, detailed=args.step is not None))
