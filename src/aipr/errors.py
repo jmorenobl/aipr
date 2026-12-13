@@ -13,6 +13,10 @@ class UsageError(AiprError):
     """The command line or the inputs are not valid (exit code 3)."""
 
 
+class MakeFailedError(AiprError):
+    """The agent never produced a valid procedure; the message holds every attempt."""
+
+
 class StepFailedError(AiprError):
     """A step ran out of attempts or crashed (exit code 2)."""
 

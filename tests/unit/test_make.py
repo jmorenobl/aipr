@@ -1,0 +1,85 @@
+"""Unit tests of aipr.make with in-memory fakes."""
+
+import json
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import pytest
+
+from aipr.adapters.workspace import validate_in_temp_dir, write_files
+from aipr.errors import MakeFailedError
+from aipr.make import build_prompt, make_procedure, path_problem
+
+
+@dataclass
+class FakeAgent:
+    answers: list[str]
+    prompts: list[str] = field(default_factory=list)
+
+    def ask(self, prompt: str) -> str:
+        self.prompts.append(prompt)
+        return self.answers[min(len(self.prompts), len(self.answers)) - 1]
+
+
+def _answer(files: Mapping[str, str]) -> str:
+    return json.dumps({"files": files})
+
+
+def _accept(files: Mapping[str, str]) -> str | None:
+    return None
+
+
+def _reject(files: Mapping[str, str]) -> str | None:
+    return "missing_end"
+
+
+def test_first_valid_answer_is_returned() -> None:
+    agent = FakeAgent([_answer({"procedure.aip": "x"})])
+    result = make_procedure("d", [], agent, _accept, 3)
+    assert result.files == {"procedure.aip": "x"}
+    assert result.log == ("attempt 1: ok",)
+
+
+def test_rejection_goes_back_in_the_next_prompt() -> None:
+    agent = FakeAgent([_answer({"procedure.aip": "x"})])
+    with pytest.raises(MakeFailedError, match="attempt 2: rejected: missing_end"):
+        make_procedure("d", [], agent, _reject, 2)
+    assert "rejected: missing_end" in agent.prompts[1]
+
+
+def test_answer_without_files_is_rejected() -> None:
+    with pytest.raises(MakeFailedError, match="not a JSON object"):
+        make_procedure("d", [], FakeAgent(["nope"]), _accept, 1)
+
+
+def test_path_outside_the_allowed_ones_is_rejected() -> None:
+    agent = FakeAgent([_answer({"evil.txt": "x"})])
+    with pytest.raises(MakeFailedError, match="not allowed"):
+        make_procedure("d", [], agent, _accept, 1)
+
+
+@pytest.mark.parametrize("path", ["/etc/x", "../x", "scripts/../../x"])
+def test_unsafe_paths_are_rejected(path: str) -> None:
+    assert path_problem(path) is not None
+
+
+@pytest.mark.parametrize("path", ["procedure.aip", "aipr.toml", "scripts/a.py", "assets/b.txt"])
+def test_allowed_paths_are_accepted(path: str) -> None:
+    assert path_problem(path) is None
+
+
+def test_prompt_carries_description_and_context() -> None:
+    prompt = build_prompt("Greet", ["ctx"], None)
+    assert "Step: make" in prompt
+    assert "Greet" in prompt
+    assert "ctx" in prompt
+
+
+def test_write_files_creates_nested_folders(tmp_path: Path) -> None:
+    write_files(tmp_path / "out", {"scripts/a.py": "print()"})
+    assert (tmp_path / "out" / "scripts" / "a.py").read_text(encoding="utf-8") == "print()"
+
+
+def test_invalid_folder_reports_diagnostics() -> None:
+    assert validate_in_temp_dir({"procedure.aip": "garbage"}) is not None

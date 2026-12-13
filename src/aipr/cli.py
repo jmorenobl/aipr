@@ -8,20 +8,22 @@ from typing import NoReturn
 
 from aipr.adapters.processes import SubprocessAgent, SubprocessScripts
 from aipr.adapters.store import FileRunStore
-from aipr.errors import AiprError, ProcedureError, UsageError
+from aipr.adapters.workspace import validate_in_temp_dir, write_files
+from aipr.errors import AiprError, MakeFailedError, UsageError
 from aipr.executors import build_registry
 from aipr.graph import render_mermaid_graph, render_text_graph
 from aipr.jsonio import parse_object
-from aipr.model import Config, JsonObject, Procedure
-from aipr.parser import parse_config, parse_procedure
+from aipr.loader import load_folder
+from aipr.make import make_procedure
+from aipr.model import JsonObject
 from aipr.runner import RunResult, run_procedure
-from aipr.validator import validate_config
 
 EXIT_OK = 0
 EXIT_INVALID_PROCEDURE = 1
 EXIT_RUN_FAILED = 2
 EXIT_USAGE = 3
 DEFAULT_MAX_ATTEMPTS = 3
+DEFAULT_MAKE_ATTEMPTS = 5
 
 
 class _Parser(argparse.ArgumentParser):
@@ -43,11 +45,17 @@ def _build_parser() -> argparse.ArgumentParser:
     graph = commands.add_parser("graph", help="print the flow graph of a procedure folder")
     graph.add_argument("folder", type=Path)
     graph.add_argument("--format", choices=["text", "mermaid"], default="text")
+    make = commands.add_parser("make", help="have an agent write a procedure folder")
+    make.add_argument("description")
+    make.add_argument("--out", type=Path, required=True)
+    make.add_argument("--agent-cmd", required=True)
+    make.add_argument("--context", type=Path, action="append", default=[])
+    make.add_argument("--max-attempts", type=int, default=DEFAULT_MAKE_ATTEMPTS)
     return parser
 
 
 def _graph(args: argparse.Namespace) -> int:
-    procedure, _config = _load(args.folder)
+    procedure, _config = load_folder(args.folder)
     if args.format == "mermaid":
         print(render_mermaid_graph(procedure))
     else:
@@ -55,32 +63,44 @@ def _graph(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
-def _read_text(path: Path) -> str:
-    try:
-        return path.read_text(encoding="utf-8")
-    except OSError as error:
-        raise ProcedureError(f"error missing_file: {path}") from error
-
-
-def _load(folder: Path) -> tuple[Procedure, Config]:
-    procedure = parse_procedure(_read_text(folder / "procedure.aip"))
-    toml_path = folder / "aipr.toml"
-    config = parse_config(_read_text(toml_path)) if toml_path.is_file() else Config()
-    validate_config(procedure, config)
-    return procedure, config
-
-
 def _validate(args: argparse.Namespace) -> int:
-    _load(args.folder)
+    load_folder(args.folder)
     print("valid")
     return EXIT_OK
+
+
+def _make(args: argparse.Namespace) -> int:
+    out: Path = args.out
+    if out.exists() and any(out.iterdir()):
+        raise UsageError(f"{out} already exists and is not empty")
+    context = [_read_context(path) for path in args.context]
+    result = make_procedure(
+        args.description,
+        context,
+        SubprocessAgent(args.agent_cmd),
+        validate_in_temp_dir,
+        args.max_attempts,
+    )
+    write_files(out, result.files)
+    for line in result.log:
+        print(line)
+    for relative in result.files:
+        print(f"wrote {out / relative}")
+    return EXIT_OK
+
+
+def _read_context(path: Path) -> str:
+    try:
+        return f"Context {path}:\n{path.read_text(encoding='utf-8')}"
+    except OSError as error:
+        raise UsageError(f"cannot read context file {path}") from error
 
 
 def _run(args: argparse.Namespace) -> RunResult:
     inputs = parse_object(args.inputs)
     if inputs is None:
         raise UsageError("--inputs must be a JSON object")
-    procedure, config = _load(args.folder)
+    procedure, config = load_folder(args.folder)
     registry = build_registry(
         SubprocessAgent(args.agent_cmd),
         SubprocessScripts(args.folder),
@@ -102,7 +122,11 @@ def _report(result: RunResult) -> str:
 
 
 def _exit_code(error: AiprError) -> int:
-    return EXIT_USAGE if isinstance(error, UsageError) else EXIT_INVALID_PROCEDURE
+    if isinstance(error, UsageError):
+        return EXIT_USAGE
+    if isinstance(error, MakeFailedError):
+        return EXIT_RUN_FAILED
+    return EXIT_INVALID_PROCEDURE
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -113,6 +137,8 @@ def main(argv: list[str] | None = None) -> int:
             return _validate(args)
         if args.command == "graph":
             return _graph(args)
+        if args.command == "make":
+            return _make(args)
         result = _run(args)
     except AiprError as error:
         print(error)
