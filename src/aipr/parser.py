@@ -1,6 +1,7 @@
 """Parsing of procedure.aip and aipr.toml into the model; no I/O, text in, model out."""
 
 import re
+import shlex
 import tomllib
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -241,6 +242,13 @@ def _step_config(table: dict[str, object]) -> StepConfig:
     judge = table.get("judge")
     if judge is not None and not isinstance(judge, str):
         raise ProcedureError("error unknown_key: aipr.toml: judge must be a command string")
+    if isinstance(judge, str):
+        try:
+            shlex.split(judge)
+        except ValueError as error:
+            raise ProcedureError(
+                f"error invalid_command: aipr.toml: judge is not a valid command: {error}"
+            ) from error
     criteria = table.get("criteria", "")
     return StepConfig(
         checks=tuple(str(item) for item in checks),
