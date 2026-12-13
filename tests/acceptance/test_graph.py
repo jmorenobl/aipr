@@ -15,3 +15,17 @@ def test_gra_002() -> None: ...
 
 @scenario(FEATURE, "An invalid procedure has no graph")
 def test_gra_003() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "The Mermaid graph draws the end as a node labelled end, never with the id end",
+)
+def test_gra_004() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "A Route branch that goes straight to the end points at the same end node",
+)
+def test_gra_005() -> None: ...
