@@ -30,6 +30,16 @@
       "id": "coverage",
       "mode": "block",
       "min_score": 85
+    },
+    {
+      "id": "mutation",
+      "level": "L4",
+      "run": "uv run python tools/mutation_report.py {out}",
+      "report": "mutation",
+      "mode": "block",
+      "min_score": 80,
+      "stage": "check",
+      "timeout_s": 1800
     }
   ],
   "blind_spots": {

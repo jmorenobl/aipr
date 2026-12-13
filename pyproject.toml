@@ -20,6 +20,7 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "mutmut>=3.10.0",
     "mypy>=2.4.1",
     "pytest>=8.0.0,<9.0.0",
     "pytest-bdd>=9.0.0",
@@ -85,7 +86,17 @@ ban-relative-imports = "all"
 "src/aipr/__main__.py" = ["TID251"]
 "src/aipr/adapters/**" = ["TID251"]
 "tests/**" = ["TID251", "T20", "PLR2004", "ARG001", "PLR0913"]
+"tools/**" = ["TID251"]
 
 [tool.mypy]
 strict = true
 warn_unreachable = true
+
+[tool.mutmut]
+# Mutation testing runs in `lictor check` (and CI), not on every attempt: see lictor.json.
+# mutmut runs, for each mutant, only the tests that cover its function, on every core.
+source_paths = ["src/aipr/"]
+pytest_add_cli_args_test_selection = ["tests/"]
+# The architecture tests read the source, which mutmut rewrites: they kill no mutant.
+pytest_add_cli_args = ["--ignore=tests/architecture"]
+also_copy = ["features/", "tests/"]
