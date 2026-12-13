@@ -6,7 +6,15 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
 from aipr.errors import StepFailedError, UsageError
-from aipr.gates import Gate, checks_gate, judge_gate, run_gates, type_gate, unexpected_field
+from aipr.gates import (
+    Gate,
+    checks_gate,
+    judge_gate,
+    run_gates,
+    type_gate,
+    unexpected_field,
+    value_only_gate,
+)
 from aipr.jsonio import parse_agent_answer
 from aipr.model import Config, JsonObject, JsonValue, Step
 from aipr.ports import AgentPort, ScriptPort
@@ -76,6 +84,7 @@ class AgentExecutor:
         settings = self.config.for_step(step.name)
         gates: list[Gate] = [
             type_gate(step.produces),
+            value_only_gate(step.produces),
             checks_gate(self.scripts, settings.checks),
         ]
         if settings.judge and self.judges is not None:
@@ -93,7 +102,7 @@ class AgentExecutor:
             rejection = run_gates(gates, state, answer)
             log.append({"answer": answer, "rejection": rejection})
             if rejection is None:
-                kept = {item.name: answer[item.name] for item in step.produces}
+                kept = _kept_answers(step, answer)
                 return StepOutcome(kept, step.next_step, attempt, attempt_log=log)
         raise StepFailedError(step.name, f"rejected after {limit} attempts: {rejection}", log)
 
