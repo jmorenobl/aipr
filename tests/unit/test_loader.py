@@ -47,6 +47,19 @@ def test_prompt_file_replaces_the_instruction(folder: Path) -> None:
     assert procedure.step("ask").instruction == "From file"
 
 
+def test_two_steps_producing_the_same_key_on_one_path_are_duplicate_producers(
+    folder: Path,
+) -> None:
+    source = SOURCE.replace(
+        "  Next_Step end\n}\n\nEnd",
+        '  Next_Step again\n}\n\nTask_Agent again "Again." {\n'
+        '  Read tone\n  Produce tone: string "The tone."\n  Next_Step end\n}\n\nEnd',
+    )
+    (folder / "procedure.aip").write_text(source, encoding="utf-8")
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:18: error duplicate_producer"):
+        load_folder(folder)
+
+
 def test_missing_script_is_a_missing_file_error(tmp_path: Path) -> None:
     source = SOURCE.replace("Task_Agent ask", "Execute ask").replace(
         "  Prompt assets/ask.md\n  Use assets/config.json\n", "  Run_Script scripts/ask.py\n"

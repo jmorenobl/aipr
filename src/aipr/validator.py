@@ -13,6 +13,27 @@ def _successors(step: Step) -> set[str]:
 
 def _keys_before(procedure: Procedure, target: Step) -> set[str]:
     """Keys produced by the steps that can run before `target`."""
+    seen = _steps_before(procedure, target)
+    return {field.name for step in procedure.steps if step.name in seen for field in step.produces}
+
+
+def validate_duplicate_producers(procedure: Procedure) -> None:
+    """Refuse a step that produces a key an earlier step on its path already produced."""
+    by_name = {step.name: step for step in procedure.steps}
+    for step in procedure.steps:
+        if step.loop:
+            continue
+        earlier = [by_name[name] for name in _steps_before(procedure, step) if name != step.name]
+        for field in step.produces:
+            for other in earlier:
+                if any(f.name == field.name for f in other.produces):
+                    raise ProcedureError(
+                        f"procedure.aip:{field.line}: error duplicate_producer: {field.name} "
+                        f"is produced in {step.name} and already in {other.name}"
+                    )
+
+
+def _steps_before(procedure: Procedure, target: Step) -> set[str]:
     predecessors: dict[str, set[str]] = {step.name: set() for step in procedure.steps}
     for step in procedure.steps:
         for name in _successors(step) & predecessors.keys():
@@ -23,7 +44,7 @@ def _keys_before(procedure: Procedure, target: Step) -> set[str]:
         for name in predecessors[pending.pop()] - seen:
             seen.add(name)
             pending.append(name)
-    return {field.name for step in procedure.steps if step.name in seen for field in step.produces}
+    return seen
 
 
 def validate_unique_names(procedure: Procedure) -> None:

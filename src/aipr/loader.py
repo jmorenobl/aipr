@@ -9,6 +9,7 @@ from aipr.parser import parse_config, parse_procedure
 from aipr.validator import (
     validate_branches,
     validate_config,
+    validate_duplicate_producers,
     validate_loop_entry,
     validate_loop_flow,
     validate_loop_until,
@@ -62,6 +63,7 @@ def load_folder(folder: Path) -> tuple[Procedure, Config]:
     validate_no_cycle_without_loop(procedure)
     validate_reserved_keys(procedure)
     validate_loop_until(procedure)
+    validate_duplicate_producers(procedure)
     validate_reads(procedure)
     validate_branches(procedure)
     toml_path = folder / "aipr.toml"
