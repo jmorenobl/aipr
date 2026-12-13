@@ -17,6 +17,7 @@ from aipr.loader import load_folder
 from aipr.make import make_procedure
 from aipr.model import JsonObject
 from aipr.runner import RunResult, run_procedure
+from aipr.trace import format_entry, trace_entries
 
 EXIT_OK = 0
 EXIT_INVALID_PROCEDURE = 1
@@ -51,7 +52,23 @@ def _build_parser() -> argparse.ArgumentParser:
     make.add_argument("--agent-cmd", required=True)
     make.add_argument("--context", type=Path, action="append", default=[])
     make.add_argument("--max-attempts", type=int, default=DEFAULT_MAKE_ATTEMPTS)
+    trace = commands.add_parser("trace", help="print the steps a run executed")
+    trace.add_argument("run_id")
+    trace.add_argument("--runs-dir", type=Path, default=Path(".aipr-runs"))
+    trace.add_argument("--step")
+    trace.add_argument("--json", action="store_true")
     return parser
+
+
+def _trace(args: argparse.Namespace) -> int:
+    record = FileRunStore(args.runs_dir).load(args.run_id)
+    entries = trace_entries(record, args.step)
+    if args.json:
+        print(json.dumps({"run_id": args.run_id, "steps": entries}))
+    else:
+        for entry in entries:
+            print(format_entry(entry))
+    return EXIT_OK
 
 
 def _graph(args: argparse.Namespace) -> int:
@@ -137,6 +154,8 @@ def main(argv: list[str] | None = None) -> int:
             return _validate(args)
         if args.command == "graph":
             return _graph(args)
+        if args.command == "trace":
+            return _trace(args)
         if args.command == "make":
             return _make(args)
         result = _run(args)
