@@ -54,7 +54,7 @@ Feature: Trace a run
 
   @TRA-001
   Scenario: The trace lists every step that ran, in order, with its attempts
-    When I run "aipr trace" on that run
+    When I trace that run
     Then the exit code is 0
     And the output lists the steps "start, classify, by_tone, escalate, end" in that order
     And the output contains the line "classify agent ok attempts=2"
@@ -62,7 +62,7 @@ Feature: Trace a run
 
   @TRA-002
   Scenario: The trace of one step shows each attempt and why it was rejected
-    When I run "aipr trace" on that run with "--step classify"
+    When I trace step "classify" of that run
     Then the exit code is 0
     And the output contains "furious"
     And the output contains "not one of the labels"
@@ -70,7 +70,7 @@ Feature: Trace a run
 
   @TRA-003
   Scenario: The run file is JSON and records the status and the result
-    When I run "aipr trace" on that run with "--json"
+    When I get the JSON trace of that run
     Then the exit code is 0
     And the output is a JSON object whose "status" is "done"
     And its "result" is:

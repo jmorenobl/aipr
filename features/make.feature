@@ -59,13 +59,13 @@ Feature: Make a procedure from a description
       Refunds are only possible within 30 days.
       """
     And a test agent that answers step "make" with the files of fixture "greet-valid"
-    When I run make with the description "Answer refund requests" into "refunds" and "--context policy.md"
+    When I run make with "--context policy.md", the description "Answer refund requests" into "refunds"
     Then the prompt the test agent received for step "make" contains "Refunds are only possible within 30 days."
 
   @MAK-006
   Scenario: When the attempts run out nothing is written and the last diagnostics are shown
     Given a test agent that always answers step "make" with the files of fixture "greet-unknown-key"
-    When I run make with the description "Greet a person by name" into "greet" and "--max-attempts 2"
+    When I run make with "--max-attempts 2", the description "Greet a person by name" into "greet"
     Then the exit code is 2
     And the test agent was called 2 times for step "make"
     And the folder "greet" does not exist
