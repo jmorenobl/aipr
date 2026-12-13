@@ -45,7 +45,9 @@ with verification gates before the run moves on. See [README.md](README.md) for 
 - **Messages** (diagnostics, rejection reasons, trace lines) are in English, follow the wording in
   the scenarios and `lictor.json`, and use the reference compiler's diagnostic codes
   (`missing_end`, `unknown_step`, `unreachable_step`, `unknown_key`, `missing_branch`,
-  `missing_file`…). `unsupported` is aipr's own, for `Decide`, `Aggregate`, `For` and `Loop`.
+  `missing_file`, `syntax_error`…). aipr's own codes are `unsupported` (for `Decide`, `Aggregate`,
+  `For` and `Loop`), `unclosed_step`, `unsafe_path` and `invalid_config` (a value in `aipr.toml` with
+  the wrong type or shape). No other code may be invented.
 
 ## Compatibility with AIP
 

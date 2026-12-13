@@ -421,3 +421,20 @@ Feature: Validate an AIP procedure
     Then the exit code is 1
     And the output is a JSON object whose "ok" is false
     And its "diagnostics" include one with "code" "unknown_step" and "severity" "error"
+
+  @VAL-018
+  Scenario: A procedure.aip without a Procedure header is a syntax error
+    Given a procedure folder "broken" with procedure.aip:
+      """
+      Start "Input." {
+        name: string "A name."
+        Next_Step end
+      }
+
+      End "Done." {
+        Read name
+      }
+      """
+    When I run "aipr validate broken"
+    Then the exit code is 1
+    And the output contains "error syntax_error"

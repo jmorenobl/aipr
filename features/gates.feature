@@ -185,6 +185,7 @@ Feature: Verification gates on agent steps
     Then the exit code is 1
     And the output contains "aipr.toml"
     And the output contains "judge"
+    And the output contains "error invalid_config"
 
   @GAT-009
   Scenario: An aipr.toml whose steps table has the wrong shape is rejected
@@ -196,6 +197,7 @@ Feature: Verification gates on agent steps
     Then the exit code is 1
     And the output contains "aipr.toml"
     And the output contains "steps"
+    And the output contains "error invalid_config"
 
   @GAT-010
   Scenario: A judge command with an unclosed quote is rejected
@@ -209,3 +211,15 @@ Feature: Verification gates on agent steps
     Then the exit code is 1
     And the output contains "aipr.toml"
     And the output contains "judge"
+    And the output contains "error invalid_config"
+
+  @GAT-011
+  Scenario: An aipr.toml that is not TOML is a syntax error
+    Given the procedure "summary" has aipr.toml:
+      """
+      [steps.summarise
+      """
+    When I run "aipr validate summary"
+    Then the exit code is 1
+    And the output contains "aipr.toml"
+    And the output contains "error syntax_error"

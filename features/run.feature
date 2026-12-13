@@ -330,3 +330,39 @@ Feature: Run a procedure with an orchestrator in control
     And the output contains "blocker"
     And the test agent was never called
     And the file "blocker" still contains "not a folder"
+
+  @RUN-019
+  Scenario: A JSON answer inside a markdown code block is understood
+    Given a test agent that answers step "classify" with:
+      """
+      {"type": "result", "subtype": "success", "result": "```json\n{\"tone\": \"angry\"}\n```"}
+      """
+    When I run the procedure "triage" with inputs:
+      """
+      {"message": "Charged twice!"}
+      """
+    Then the exit code is 0
+    And its "result" is:
+      """
+      {"message": "Charged twice!", "ticket_id": 7}
+      """
+    And the test agent was called 1 times for step "classify"
+
+  @RUN-020
+  Scenario: The trace keeps the literal text of an answer that is not JSON
+    Given a test agent that answers step "classify" first with:
+      """
+      The tone is angry.
+      """
+    And then with:
+      """
+      {"tone": "angry"}
+      """
+    And I have run the procedure "triage" with inputs:
+      """
+      {"message": "Charged twice!"}
+      """
+    When I trace step "classify" of that run
+    Then the exit code is 0
+    And the output contains "The tone is angry."
+    And the output contains "not a JSON object"
