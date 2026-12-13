@@ -23,6 +23,17 @@ def _keys_before(procedure: Procedure, target: Step) -> set[str]:
     return {field.name for step in procedure.steps if step.name in seen for field in step.produces}
 
 
+def validate_unique_names(procedure: Procedure) -> None:
+    """Refuse two steps that share a name."""
+    seen: set[str] = set()
+    for step in procedure.steps:
+        if step.name in seen:
+            raise ProcedureError(
+                f"procedure.aip: error duplicate_step: {step.name} is defined more than once"
+            )
+        seen.add(step.name)
+
+
 def validate_reachable(procedure: Procedure) -> None:
     """Refuse a step that no path from the first step reaches."""
     if not procedure.steps:

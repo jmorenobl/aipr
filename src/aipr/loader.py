@@ -11,6 +11,7 @@ from aipr.validator import (
     validate_config,
     validate_reachable,
     validate_reads,
+    validate_unique_names,
 )
 
 
@@ -46,6 +47,7 @@ def load_folder(folder: Path) -> tuple[Procedure, Config]:
     """Parse and validate procedure.aip and the optional aipr.toml of a folder."""
     parsed = parse_procedure(_read_text(folder / "procedure.aip"))
     procedure = replace(parsed, steps=tuple(_attach_files(folder, step) for step in parsed.steps))
+    validate_unique_names(procedure)
     validate_reachable(procedure)
     validate_reads(procedure)
     validate_branches(procedure)

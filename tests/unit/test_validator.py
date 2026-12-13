@@ -2,7 +2,13 @@ import pytest
 
 from aipr.errors import ProcedureError
 from aipr.model import Config, Field, Procedure, Step, StepConfig
-from aipr.validator import validate_branches, validate_config, validate_reachable, validate_reads
+from aipr.validator import (
+    validate_branches,
+    validate_config,
+    validate_reachable,
+    validate_reads,
+    validate_unique_names,
+)
 
 PROCEDURE = Procedure("p", (Step("a", "agent"), Step("s", "start")))
 
@@ -42,6 +48,16 @@ def test_a_connected_flow_is_reachable() -> None:
 
 def test_an_empty_procedure_is_reachable() -> None:
     validate_reachable(Procedure("p", ()))
+
+
+def test_two_steps_with_the_same_name_are_refused() -> None:
+    twice = Procedure("p", (Step("hello", "agent"), Step("hello", "agent")))
+    with pytest.raises(ProcedureError, match="error duplicate_step: hello"):
+        validate_unique_names(twice)
+
+
+def test_distinct_step_names_are_accepted() -> None:
+    validate_unique_names(_flow(("name",)))
 
 
 def test_a_step_nothing_reaches_is_refused() -> None:
