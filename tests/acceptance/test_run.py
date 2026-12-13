@@ -1,0 +1,56 @@
+"""Acceptance tests of features/run.feature."""
+
+from pytest_bdd import scenario
+
+FEATURE = "../../features/run.feature"
+
+
+@scenario(FEATURE, "An angry message goes to the script and the run ends with the ticket")
+def test_run_001() -> None: ...
+
+
+@scenario(FEATURE, "A calm message goes to the agent for a reply")
+def test_run_002() -> None: ...
+
+
+@scenario(FEATURE, "The prompt names the step, fills the interpolations and lists what to produce")
+def test_run_003() -> None: ...
+
+
+@scenario(FEATURE, "The script receives the state it reads on stdin")
+def test_run_004() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "An answer outside the labels is rejected and the agent is asked again with the reason",
+)
+def test_run_005() -> None: ...
+
+
+@scenario(FEATURE, "A missing key is rejected like a wrong label")
+def test_run_006() -> None: ...
+
+
+@scenario(FEATURE, "After the last attempt the run fails and says why")
+def test_run_007() -> None: ...
+
+
+@scenario(FEATURE, "An agent that prints no JSON counts as a rejected attempt")
+def test_run_008() -> None: ...
+
+
+@scenario(FEATURE, 'The JSON envelope of "claude -p --output-format json" is understood')
+def test_run_009() -> None: ...
+
+
+@scenario(FEATURE, "A missing input is refused before any step runs")
+def test_run_010() -> None: ...
+
+
+@scenario(FEATURE, "A script that fails stops the run")
+def test_run_011() -> None: ...
+
+
+@scenario(FEATURE, "The billing-support-agent example from the AIP repository runs end to end")
+def test_run_012() -> None: ...

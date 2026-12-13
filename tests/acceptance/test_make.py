@@ -1,0 +1,39 @@
+"""Acceptance tests of features/make.feature."""
+
+from pytest_bdd import scenario
+
+FEATURE = "../../features/make.feature"
+
+
+@scenario(FEATURE, "A valid answer on the first attempt is written and validates")
+def test_mak_001() -> None: ...
+
+
+@scenario(FEATURE, "Scripts the agent writes are written with the procedure")
+def test_mak_002() -> None: ...
+
+
+@scenario(FEATURE, "Diagnostics go back to the agent with their code and line")
+def test_mak_003() -> None: ...
+
+
+@scenario(FEATURE, "The prompt carries the description and the language reference")
+def test_mak_004() -> None: ...
+
+
+@scenario(FEATURE, "Context files are added to the prompt")
+def test_mak_005() -> None: ...
+
+
+@scenario(
+    FEATURE, "When the attempts run out nothing is written and the last diagnostics are shown"
+)
+def test_mak_006() -> None: ...
+
+
+@scenario(FEATURE, "A file outside the allowed paths rejects the attempt and is never written")
+def test_mak_007() -> None: ...
+
+
+@scenario(FEATURE, "An existing folder that is not empty is refused before calling the agent")
+def test_mak_008() -> None: ...
