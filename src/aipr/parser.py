@@ -187,6 +187,8 @@ def _apply_numbered_line(draft: _Draft, number: int, line: str) -> None:
     _apply_line(draft, line)
     if len(draft.branches) > branch_count:
         draft.branch_lines.append(number)
+    if _PRODUCE.match(line) and draft.produces:
+        draft.produces[-1] = replace(draft.produces[-1], line=number)
     if _READ.match(line):
         draft.reads_line = number
     if _NEXT.match(line):

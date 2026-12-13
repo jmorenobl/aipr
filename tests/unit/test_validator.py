@@ -11,10 +11,23 @@ from aipr.validator import (
     validate_no_cycle_without_loop,
     validate_reachable,
     validate_reads,
+    validate_reserved_keys,
     validate_safe_checks,
     validate_safe_paths,
     validate_unique_names,
 )
+
+
+@pytest.mark.parametrize("key", ["index", "iterations"])
+def test_reserved_key_produced_by_a_step_is_rejected(key: str) -> None:
+    step = Step("a", "agent", produces=(Field(key, "integer", line=7),))
+    with pytest.raises(ProcedureError, match=f"procedure.aip:7: error reserved_key: {key}"):
+        validate_reserved_keys(Procedure("p", (step,)))
+
+
+def test_reserved_key_as_start_input_is_not_flagged_here() -> None:
+    step = Step("s", "start", produces=(Field("index", "integer"),))
+    validate_reserved_keys(Procedure("p", (step,)))
 
 
 @pytest.mark.parametrize("path", ["../outside.py", "/etc/x.py", "a/../../x.py", "C:\\x.py"])

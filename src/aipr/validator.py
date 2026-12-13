@@ -134,6 +134,20 @@ def validate_reads(procedure: Procedure) -> None:
                 )
 
 
+RESERVED_KEYS = frozenset({"index", "iterations"})
+
+
+def validate_reserved_keys(procedure: Procedure) -> None:
+    """Refuse a step that produces a key the runtime keeps for itself."""
+    for step in procedure.steps:
+        for produced in step.produces:
+            if step.kind != "start" and produced.name in RESERVED_KEYS:
+                raise ProcedureError(
+                    f"procedure.aip:{produced.line}: error reserved_key: {produced.name} "
+                    f"is produced in {step.name} but the runtime keeps it"
+                )
+
+
 def validate_loop_until(procedure: Procedure) -> None:
     """Refuse a loop whose Until key no step of the procedure produces."""
     produced = {field.name for step in procedure.steps for field in step.produces}

@@ -15,6 +15,7 @@ from aipr.validator import (
     validate_no_cycle_without_loop,
     validate_reachable,
     validate_reads,
+    validate_reserved_keys,
     validate_safe_checks,
     validate_safe_paths,
     validate_unique_names,
@@ -59,6 +60,7 @@ def load_folder(folder: Path) -> tuple[Procedure, Config]:
     validate_loop_entry(procedure)
     validate_reachable(procedure)
     validate_no_cycle_without_loop(procedure)
+    validate_reserved_keys(procedure)
     validate_loop_until(procedure)
     validate_reads(procedure)
     validate_branches(procedure)

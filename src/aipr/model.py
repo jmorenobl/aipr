@@ -16,6 +16,7 @@ class Field:
     type: str
     description: str = ""
     labels: tuple[str, ...] = ()
+    line: int = 0
 
 
 @dataclass(frozen=True)
