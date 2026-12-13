@@ -79,10 +79,11 @@ class AgentExecutor:
         rejection: str | None = None
         log: list[JsonValue] = []
         for attempt in range(1, limit + 1):
-            answer = parse_agent_answer(self.agent.ask(build_prompt(step, state, rejection)))
+            raw_answer = self.agent.ask(build_prompt(step, state, rejection))
+            answer = parse_agent_answer(raw_answer)
             if answer is None:
                 rejection = "the answer is not a JSON object"
-                log.append({"answer": None, "rejection": rejection})
+                log.append({"answer": raw_answer, "rejection": rejection})
                 continue
             rejection = run_gates(gates, state, answer)
             log.append({"answer": answer, "rejection": rejection})
