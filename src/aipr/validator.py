@@ -549,20 +549,25 @@ def validate_aggregation_bars(procedure: Procedure) -> None:
         (_answer_keys_of(procedure, "start"), "confidence_on_input", "an input"),
         (_aggregation_sources(procedure), "confidence_on_aggregate", "an aggregation"),
     )
-    barred = (
-        aggregation
+    barred = [
+        (aggregation.line, aggregation.source)
         for step in procedure.steps
         if step.kind == "aggregate"
         for aggregation in step.aggregations
         if aggregation.bar is not None
-    )
+    ]
+    barred += [
+        (loop.line, loop.until)
+        for loop in procedure.loops
+        if loop.form == "until" and loop.until_bar
+    ]
     whole = _whole_aggregate_culprits(procedure)
-    for aggregation in barred:
-        culprit = whole.get(aggregation.source, aggregation.source)
+    for line, source in barred:
+        culprit = whole.get(source, source)
         for keys, code, description in unbarrable:
             if culprit in keys:
                 raise ProcedureError(
-                    f"procedure.aip:{aggregation.line}: error {code}: "
+                    f"procedure.aip:{line}: error {code}: "
                     f"{culprit} is {description} and has no probability to bar"
                 )
 
