@@ -79,15 +79,18 @@ def _repeat(text: str) -> int:
     return value
 
 
+def _add_run_options(command: argparse.ArgumentParser) -> None:
+    command.add_argument("folder", type=Path)
+    command.add_argument("--inputs", default="{}")
+    command.add_argument("--agent-cmd", type=_command, required=True)
+    command.add_argument("--runs-dir", type=Path, default=Path(".aipr-runs"))
+    command.add_argument("--max-attempts", type=_attempts, default=DEFAULT_MAX_ATTEMPTS)
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = _Parser(prog="aipr")
     commands = parser.add_subparsers(dest="command", required=True)
-    run = commands.add_parser("run", help="run a procedure folder")
-    run.add_argument("folder", type=Path)
-    run.add_argument("--inputs", default="{}")
-    run.add_argument("--agent-cmd", type=_command, required=True)
-    run.add_argument("--runs-dir", type=Path, default=Path(".aipr-runs"))
-    run.add_argument("--max-attempts", type=_attempts, default=DEFAULT_MAX_ATTEMPTS)
+    _add_run_options(commands.add_parser("run", help="run a procedure folder"))
     validate = commands.add_parser("validate", help="validate a procedure folder")
     validate.add_argument("folder", type=Path)
     validate.add_argument("--json", action="store_true")
@@ -106,14 +109,10 @@ def _build_parser() -> argparse.ArgumentParser:
     trace.add_argument("--step")
     trace.add_argument("--json", action="store_true")
     bench = commands.add_parser("bench", help="compare aipr with a plain skill run")
-    bench.add_argument("folder", type=Path)
-    bench.add_argument("--inputs", default="{}")
-    bench.add_argument("--agent-cmd", type=_command, required=True)
+    _add_run_options(bench)
     bench.add_argument("--skill-cmd", type=_command)
     bench.add_argument("--repeat", type=_repeat, default=DEFAULT_REPEAT)
     bench.add_argument("--check")
-    bench.add_argument("--runs-dir", type=Path, default=Path(".aipr-runs"))
-    bench.add_argument("--max-attempts", type=_attempts, default=DEFAULT_MAX_ATTEMPTS)
     bench.add_argument("--json", action="store_true")
     return parser
 
