@@ -42,6 +42,11 @@ _LOOP_HEADER = re.compile(
     re.IGNORECASE,
 )
 _LOOP_TIMES = re.compile(r"^loop\s+(?P<name>\w+)\s+(?P<count>\d+)\s+times\s*\{$", re.IGNORECASE)
+_LOOP_OVER = re.compile(
+    r"^loop\s+(?P<name>\w+)\s+over\s+(?P<list>\w+)\s+as\s+(?P<item>\w+)"
+    r"(?:\s*,\s*at_most\s+(?P<limit>\d+))?\s*\{$",
+    re.IGNORECASE,
+)
 _LOOP_TIMES_ELSE = re.compile(
     r"^loop\s+\w+\s+\d+\s+times\s*,\s*else_(?:fail|exit)\s*\{$", re.IGNORECASE
 )
@@ -215,6 +220,8 @@ class _Loop:
     exit_line: int = 0
     header_line: int = 0
     form: str = "until"
+    items: str = ""
+    item: str = ""
 
 
 class _Reader:
@@ -278,6 +285,21 @@ class _Reader:
                     f"procedure.aip:{number}: error missing_cap: a Loop needs at least one pass"
                 )
             return _Loop(found["name"], "", count, False, header_line=number, form="times")
+        if found := _LOOP_OVER.match(line):
+            if found["limit"] is None:
+                raise ProcedureError(
+                    f"procedure.aip:{number}: error missing_cap: a Loop needs At_Most to bound it"
+                )
+            return _Loop(
+                found["name"],
+                "",
+                int(found["limit"]),
+                False,
+                header_line=number,
+                form="over",
+                items=found["list"],
+                item=found["item"],
+            )
         if _LOOP_TIMES_ELSE.match(line):
             raise ProcedureError(
                 f"procedure.aip:{number}: error syntax_error: Else_Fail and Else_Exit "
@@ -319,6 +341,8 @@ class _Reader:
                 loop.exit_line,
                 loop.header_line,
                 loop.form,
+                loop.items,
+                loop.item,
             )
         )
         self.loop = None

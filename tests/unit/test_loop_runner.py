@@ -6,7 +6,7 @@ from dataclasses import replace
 import pytest
 
 from aipr.executors import build_prompt, build_registry
-from aipr.model import Config, Field, JsonObject, Loop, LoopPass, Procedure, Step
+from aipr.model import Config, Field, JsonObject, JsonValue, Loop, LoopPass, Procedure, Step
 from aipr.ports import ScriptResult
 from aipr.runner import RunResult, run_procedure
 from aipr.trace import format_entry
@@ -119,6 +119,63 @@ def test_times_loop_runs_exactly_n_passes_without_an_until_key(
         "again loop ok iterations=2 reason=times",
         "publish script ok attempts=1",
     ]
+
+
+def _over_procedure(at_most: int) -> Procedure:
+    start = Step(
+        "start",
+        "start",
+        produces=(Field("draft", "string"), Field("notes", "list")),
+        next_step="again",
+    )
+    body = replace(FIX, name="fix", reads=("draft", "note"), loop="again", instruction="Do {note}")
+    publish = replace(PUBLISH, reads=("draft", "again.iterations"))
+    loop = Loop("again", "", at_most, False, ("fix",), "publish", 9, 5, "over", "notes", "note")
+    return Procedure("p", (start, body, publish, Step("end", "end", reads=("url",))), (loop,))
+
+
+def _run_over(
+    procedure: Procedure, notes: JsonValue, agent: ScriptedAgent, store: FakeStore
+) -> RunResult:
+    registry = build_registry(agent, PrintingScripts(), Config(), 1)
+    inputs: JsonObject = {"draft": "d0", "notes": notes}
+    return run_procedure(procedure, inputs, registry, store, "r1")
+
+
+def test_over_loop_runs_one_pass_per_item_and_keeps_the_item_out_of_the_state(
+    store: FakeStore,
+) -> None:
+    agent = ScriptedAgent('{"draft": "one"}', '{"draft": "two"}')
+    result = _run_over(_over_procedure(3), ["a", "b"], agent, store)
+    assert result.done
+    assert "Do a" in agent.prompts[0]
+    assert "pass 2 of 2" in agent.prompts[1]
+    state = store.saved[-1]["state"]
+    assert isinstance(state, dict)
+    assert "note" not in state
+    assert _trace(store)[-3] == "again loop ok iterations=2 reason=items"
+
+
+def test_over_loop_with_an_empty_list_runs_no_pass(store: FakeStore) -> None:
+    result = _run_over(_over_procedure(3), [], ScriptedAgent(), store)
+    assert result.done
+    assert "again loop ok iterations=0 reason=items" in _trace(store)
+
+
+def test_over_loop_with_more_items_than_at_most_fails_without_a_pass(store: FakeStore) -> None:
+    agent = ScriptedAgent()
+    result = _run_over(_over_procedure(1), ["a", "b"], agent, store)
+    assert (result.failed_step, result.reason, agent.prompts) == (
+        "again",
+        "loop_cap: again has 2 items, At_Most 1",
+        [],
+    )
+    assert _trace(store)[-1] == "again loop failed iterations=0 reason=cap"
+
+
+def test_over_loop_over_something_that_is_not_a_list_fails(store: FakeStore) -> None:
+    result = _run_over(_over_procedure(3), "nope", ScriptedAgent(), store)
+    assert (result.done, result.failed_step) == (False, "again")
 
 
 def test_key_that_already_holds_runs_no_pass(scripts: PrintingScripts, store: FakeStore) -> None:

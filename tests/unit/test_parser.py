@@ -57,6 +57,18 @@ def test_else_fail_after_times_is_syntax_error_on_its_header_line() -> None:
         parse_procedure(TIMES_SOURCE.replace("{header}", header))
 
 
+def test_over_loop_is_a_loop_node_with_its_list_and_item() -> None:
+    header = "Loop again Over notes As note, At_Most 3 {"
+    loop = parse_procedure(TIMES_SOURCE.replace("{header}", header)).loops[0]
+    assert (loop.form, loop.items, loop.item, loop.at_most) == ("over", "notes", "note", 3)
+
+
+def test_over_without_at_most_is_missing_cap_on_its_header_line() -> None:
+    header = "Loop again Over notes As note {"
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:7: error missing_cap"):
+        parse_procedure(TIMES_SOURCE.replace("{header}", header))
+
+
 def test_end_inside_loop_body_is_end_in_loop_on_its_line() -> None:
     text = (
         'Procedure p "P."\n\nStart "In." {\n  Next_Step again\n}\n\n'

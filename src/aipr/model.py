@@ -65,7 +65,11 @@ class Loop:
     exit_line: int
     line: int
     form: str = "until"
-    """`until` or `times`; for `times`, `at_most` is the number of passes."""
+    """`until`, `times` or `over`; for `times`, `at_most` is the number of passes."""
+    items: str = ""
+    """For `over`, the key of the list the loop folds over."""
+    item: str = ""
+    """For `over`, the name each pass gives to its element."""
 
 
 @dataclass(frozen=True)

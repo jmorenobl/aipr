@@ -56,6 +56,8 @@ class _Run:
     state: JsonObject
     trace: list[JsonValue] = field(default_factory=list)
     loop_keys: JsonObject = field(default_factory=dict)
+    scope: JsonObject = field(default_factory=dict)
+    """The Over item of the pass running now; it belongs to the loop, not to the state."""
 
     def execute(self) -> RunResult:
         name = self.procedure.steps[0].name
@@ -78,13 +80,14 @@ class _Run:
     def _visible(self, step: Step) -> tuple[Step, JsonObject]:
         """The step and state as the step sees them: `<loop>.iterations` arrives as `iterations`."""
         names = {_iterations_key(loop) for loop in self.procedure.loops}
+        state = {**self.state, **self.scope}
         if not names & set(step.reads):
-            return step, self.state
+            return step, state
         reads = tuple(key for key in step.reads if key not in names)
         exited = [self.loop_keys[key] for key in step.reads if key in self.loop_keys]
         if not exited:
-            return replace(step, reads=reads), self.state
-        return replace(step, reads=(*reads, "iterations")), {**self.state, "iterations": exited[0]}
+            return replace(step, reads=reads), state
+        return replace(step, reads=(*reads, "iterations")), {**state, "iterations": exited[0]}
 
     def _step(self, step: Step, loop_pass: LoopPass | None) -> StepOutcome | RunResult:
         visible, state = self._visible(step)
@@ -115,7 +118,12 @@ class _Run:
     def _loop(self, loop: Loop) -> str | RunResult:
         """Run the passes of a loop; returns where the flow goes next or the failed run."""
         if loop.form == "times":
-            return self._times(loop)
+            return self._each(loop, [{} for _ in range(loop.at_most)], "times")
+        if loop.form == "over":
+            return self._over(loop)
+        return self._until(loop)
+
+    def _until(self, loop: Loop) -> str | RunResult:
         passes = 0
         while True:
             if self._holds(loop):
@@ -125,23 +133,36 @@ class _Run:
                     return self._leave(loop, passes, "cap")
                 return self._fail_cap(loop, passes)
             passes += 1
-            ended = self._pass(loop, passes)
+            ended = self._pass(loop, passes, loop.at_most)
             if isinstance(ended, RunResult):
                 return ended
             if ended:
                 return self._leave(loop, passes, "until")
 
-    def _times(self, loop: Loop) -> str | RunResult:
-        """A counted loop: exactly `at_most` passes, no answer checked and no cap to hit."""
-        for number in range(1, loop.at_most + 1):
-            ended = self._pass(loop, number)
+    def _each(self, loop: Loop, scopes: list[JsonObject], reason: str) -> str | RunResult:
+        """One pass per scope, in order; no answer is checked and no cap can be hit."""
+        for number, scope in enumerate(scopes, 1):
+            self.scope = scope
+            ended = self._pass(loop, number, len(scopes))
             if isinstance(ended, RunResult):
                 return ended
-        return self._leave(loop, loop.at_most, "times")
+        self.scope = {}
+        return self._leave(loop, len(scopes), reason)
 
-    def _pass(self, loop: Loop, number: int) -> bool | RunResult:
+    def _over(self, loop: Loop) -> str | RunResult:
+        """A fold: the list is read once, then one pass per item, the item kept out of the state."""
+        items = self.state.get(loop.items)
+        if not isinstance(items, list):
+            return RunResult(self.run_id, False, {}, loop.name, f"{loop.items} is not a list")
+        if len(items) > loop.at_most:
+            self._close(loop, 0, "failed", "cap")
+            reason = f"loop_cap: {loop.name} has {len(items)} items, At_Most {loop.at_most}"
+            return RunResult(self.run_id, False, {}, loop.name, reason)
+        return self._each(loop, [{loop.item: item} for item in items], "items")
+
+    def _pass(self, loop: Loop, number: int, total: int) -> bool | RunResult:
         """One pass from the first body step; True when the Until key held inside the body."""
-        loop_pass = LoopPass(loop.name, number, loop.at_most)
+        loop_pass = LoopPass(loop.name, number, total)
         name = loop.steps[0]
         while name:
             step = self.procedure.step(name)

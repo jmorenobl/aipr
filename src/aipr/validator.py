@@ -21,8 +21,9 @@ def _successors(procedure: Procedure, step: Step) -> set[str]:
 
 
 def _loop_keys(procedure: Procedure, step: Step) -> set[str]:
-    """The only loop keys aipr reads: `<loop>.iterations`, outside the body of that loop."""
-    return {f"{loop.name}.iterations" for loop in procedure.loops if step.name not in loop.steps}
+    """The loop keys aipr reads: `<loop>.iterations` outside the loop body, the Over item inside."""
+    keys = {f"{loop.name}.iterations" for loop in procedure.loops if step.name not in loop.steps}
+    return keys | {loop.item for loop in procedure.loops if loop.item and step.name in loop.steps}
 
 
 def _keys_before(procedure: Procedure, target: Step) -> set[str]:
