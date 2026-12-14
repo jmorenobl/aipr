@@ -428,41 +428,41 @@ def validate_branches(procedure: Procedure) -> None:
                 )
 
 
-def _agent_answer_keys(procedure: Procedure) -> set[str]:
-    keys = {
+def _answer_keys_of(procedure: Procedure, kind: str) -> set[str]:
+    return {
         field.name
         for step in procedure.steps
-        if step.kind == "agent"
+        if step.kind == kind
         for field in step.produces
         if field.type in ("true_or_false", "choice")
     }
+
+
+def _agent_answer_keys(procedure: Procedure) -> set[str]:
+    keys = _answer_keys_of(procedure, "agent")
     keys |= {loop.into for loop in procedure.loops if loop.into and loop.collect in keys}
     return keys
 
 
 def validate_aggregation_bars(procedure: Procedure) -> None:
     """Refuse a probability bar on an answer that an agent produced: it carries no probability."""
-    agent_keys = _agent_answer_keys(procedure)
-    input_keys = {
-        field.name
+    unbarrable = (
+        (_agent_answer_keys(procedure), "confidence_on_agent_answer", "an agent's answer"),
+        (_answer_keys_of(procedure, "start"), "confidence_on_input", "an input"),
+    )
+    barred = (
+        aggregation
         for step in procedure.steps
-        if step.kind == "start"
-        for field in step.produces
-        if field.type in ("true_or_false", "choice")
-    }
-    for step in (step for step in procedure.steps if step.kind == "aggregate"):
-        for aggregation in step.aggregations:
-            if aggregation.bar is None:
-                continue
-            if aggregation.source in agent_keys:
+        if step.kind == "aggregate"
+        for aggregation in step.aggregations
+        if aggregation.bar is not None
+    )
+    for aggregation in barred:
+        for keys, code, description in unbarrable:
+            if aggregation.source in keys:
                 raise ProcedureError(
-                    f"procedure.aip:{aggregation.line}: error confidence_on_agent_answer: "
-                    f"{aggregation.source} is an agent's answer and has no probability to bar"
-                )
-            if aggregation.source in input_keys:
-                raise ProcedureError(
-                    f"procedure.aip:{aggregation.line}: error confidence_on_input: "
-                    f"{aggregation.source} is an input and has no probability to bar"
+                    f"procedure.aip:{aggregation.line}: error {code}: "
+                    f"{aggregation.source} is {description} and has no probability to bar"
                 )
 
 
