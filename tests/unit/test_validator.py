@@ -4,6 +4,7 @@ import pytest
 
 from aipr.errors import ProcedureError
 from aipr.model import Aggregation, Config, Field, Loop, Procedure, Question, Step, StepConfig
+from aipr.parser import parse_procedure
 from aipr.validator import (
     procedure_warnings,
     validate_aggregation_bars,
@@ -45,6 +46,44 @@ def test_criterion_for_missing_label_is_unknown_label() -> None:
     procedure = Procedure("p", (Step("d", "decide", questions=(question,)),))
     with pytest.raises(ProcedureError, match=r"procedure\.aip:11: error unknown_label: furious"):
         validate_question_labels(procedure)
+
+
+_NESTED = """Procedure p
+  "d"
+
+Start "s" {
+  tickets: list
+  Next_Step outer
+}
+
+For outer Over tickets As ticket, At_Most 5, Collect reply Into replies {
+  Task_Agent draft "d" {
+    Read ticket
+    Produce reply: string
+    Next_Step inner
+  }
+
+  Loop inner 2 Times {
+    Task_Agent fix "f" {
+      Read reply
+      Produce note: string
+      Continue
+    }
+
+    Continue
+  }
+
+  Next_Step end
+}
+
+End "e" {
+  Read replies
+}
+"""
+
+
+def test_next_step_to_a_nested_loop_in_the_same_body_is_accepted() -> None:
+    validate_loop_flow(parse_procedure(_NESTED))
 
 
 def test_decide_without_read_gets_a_warning() -> None:

@@ -97,7 +97,15 @@ def validate_unique_names(procedure: Procedure) -> None:
 
 def validate_loop_flow(procedure: Procedure) -> None:
     """Refuse a body step whose Next_Step or branch goes to a step outside its loop."""
-    bodies = {loop.name: set(loop.steps) for loop in procedure.loops}
+    bodies = {
+        loop.name: set(loop.steps)
+        | {
+            inner.name
+            for inner in procedure.loops
+            if (parent := procedure.parent_loop(inner)) and parent.name == loop.name
+        }
+        for loop in procedure.loops
+    }
     for step in procedure.steps:
         if not step.loop:
             continue
@@ -264,12 +272,24 @@ def _edge_keys(
     target: str,
 ) -> set[str] | None:
     """The keys an edge carries; a For pass leaves only the Into list behind, None for no edge."""
-    loop = procedure.find_loop(procedure.step(source).loop)
-    if loop is None or loop.form != "for" or target in loop.steps[1:]:
-        return available[source] | made[source]
-    if target == loop.steps[0]:
-        return None
-    return available[loop.steps[0]] | ({loop.into} if loop.into else set())
+    enclosing = _enclosing_loops(procedure, procedure.step(source).loop)
+    for loop in (loop for loop in reversed(enclosing) if loop.form == "for"):
+        if target in loop.steps[1:]:
+            continue
+        if target == loop.steps[0]:
+            return None
+        return available[loop.steps[0]] | ({loop.into} if loop.into else set())
+    return available[source] | made[source]
+
+
+def _enclosing_loops(procedure: Procedure, name: str) -> list[Loop]:
+    """The loops around the loop `name`, itself included, innermost first."""
+    chain: list[Loop] = []
+    loop = procedure.find_loop(name)
+    while loop is not None:
+        chain.append(loop)
+        loop = procedure.parent_loop(loop)
+    return chain
 
 
 def _guaranteed_keys(procedure: Procedure) -> dict[str, set[str]]:
