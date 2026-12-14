@@ -637,6 +637,14 @@ def validate_question_labels(procedure: Procedure) -> None:
                     f"procedure.aip:{question.line}: error duplicate_question: {question.name}"
                 )
             seen.add(question.name)
+            _check_criteria_labels(question)
+
+
+def _check_criteria_labels(question: Question) -> None:
+    """Refuse a criterion written for a label the question does not have."""
+    for (label, _text), line in zip(question.criteria, question.criteria_lines, strict=False):
+        if label not in question.answer_labels:
+            raise ProcedureError(f"procedure.aip:{line}: error unknown_label: {label}")
 
 
 def validate_aggregation_sources_read(procedure: Procedure) -> None:

@@ -415,7 +415,9 @@ def _add_criterion(draft: _Draft, number: int, found: re.Match[str]) -> None:
         raise ProcedureError(f"procedure.aip:{number}: error unknown_key: {found.string}")
     last = draft.questions[-1]
     criteria = (*last.criteria, (found["label"], found["text"]))
-    draft.questions[-1] = replace(last, criteria=criteria)
+    draft.questions[-1] = replace(
+        last, criteria=criteria, criteria_lines=(*last.criteria_lines, number)
+    )
 
 
 def _in_questions(draft: _Draft, number: int, line: str, variables: dict[str, str]) -> bool:

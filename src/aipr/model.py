@@ -50,6 +50,8 @@ class Question:
     instruction: str = ""
     criteria: tuple[tuple[str, str], ...] = ()
     line: int = 0
+    criteria_lines: tuple[int, ...] = ()
+    """The line of each criterion, in the order of `criteria`."""
 
     @property
     def answer_labels(self) -> tuple[str, ...]:

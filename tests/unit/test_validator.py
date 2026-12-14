@@ -3,7 +3,7 @@ from dataclasses import replace
 import pytest
 
 from aipr.errors import ProcedureError
-from aipr.model import Aggregation, Config, Field, Loop, Procedure, Step, StepConfig
+from aipr.model import Aggregation, Config, Field, Loop, Procedure, Question, Step, StepConfig
 from aipr.validator import (
     procedure_warnings,
     validate_aggregation_bars,
@@ -19,6 +19,7 @@ from aipr.validator import (
     validate_loop_flow,
     validate_loop_until,
     validate_no_cycle_without_loop,
+    validate_question_labels,
     validate_reachable,
     validate_reads,
     validate_reads_available,
@@ -29,6 +30,20 @@ from aipr.validator import (
     validate_unique_aggregations,
     validate_unique_names,
 )
+
+
+def test_criterion_for_missing_label_is_unknown_label() -> None:
+    question = Question(
+        "tone",
+        "choice",
+        ("angry", "calm"),
+        "How?",
+        criteria=(("angry", "A"), ("furious", "B")),
+        criteria_lines=(10, 11),
+    )
+    procedure = Procedure("p", (Step("d", "decide", questions=(question,)),))
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:11: error unknown_label: furious"):
+        validate_question_labels(procedure)
 
 
 def test_decide_without_read_gets_a_warning() -> None:
