@@ -136,6 +136,7 @@ aipr graph <folder> [--format mermaid]   # steps, their kind and their flow
 aipr run <folder> --inputs JSON --agent-cmd CMD [--runs-dir DIR] [--max-attempts N]
 aipr trace <run_id> [--runs-dir DIR] [--step NAME] [--json]
 aipr make "<description>" --out <folder> --agent-cmd CMD [--context FILE]... [--max-attempts N]
+aipr bench <folder> --inputs JSON --agent-cmd CMD [--skill-cmd CMD] [--repeat N] [--check SCRIPT] [--json]
 ```
 
 Exit codes: `0` ok · `1` invalid procedure · `2` the run failed · `3` usage error or invalid input.
@@ -164,6 +165,27 @@ decision_model = {url = "http://localhost:11434/v1/systemone", model = "d3"}
 ```
 
 Without it, a run fails at the first `Decide` with `no_decision_model`.
+
+### aipr against a plain skill
+
+`aipr bench` runs the same procedure with the same inputs N times (`--repeat`, 5 by default) in
+two arms, taking turns: aipr as `aipr run` does, and one agent call that gets `procedure.aip` as a
+plain skill and follows it on its own, in a fresh copy of the folder without `aipr.toml`.
+
+```console
+$ aipr bench billing-support-agent --inputs '{"message": "..."}' \
+    --agent-cmd "claude -p --output-format json" \
+    --skill-cmd "claude -p --output-format json --allowedTools Bash" \
+    --check bench/check_ticket.py
+```
+
+A run succeeds when it completes (an aipr run ends `done`; a skill answer is a JSON object with
+the keys `End` reads, of the declared types) and, with `--check`, when that script exits 0 on
+`{"inputs": ..., "result": ...}`. Keep the check outside the procedure folder: the skill agent
+can read that folder. The report gives, per arm, the successes, the median and mean time, the
+agent calls (retries and judges included) and the tokens and cost read from the
+`claude -p --output-format json` envelope; tokens in count the cache. An agent that prints no
+envelope leaves its runs unmeasured rather than at zero. `--json` prints every run.
 
 ### From a description to a procedure
 
@@ -206,14 +228,15 @@ Nobody wrote aipr's code by hand. A person wrote the contract, and
 [Lictor](https://github.com/jmorenobl/lictor) had agents implement it scenario by scenario,
 accepting a change only when deterministic checks passed.
 
-- **The specification is [`features/`](features/):** 308 Gherkin scenarios with IDs (`@RUN-005`,
-  `@GAT-010`…), covering validation, the graph, runs, loops, aggregates, decisions, gates, traces and `make`.
+- **The specification is [`features/`](features/):** 340 Gherkin scenarios with IDs (`@RUN-005`,
+  `@GAT-010`…), covering validation, the graph, runs, loops, aggregates, decisions, gates, traces,
+  `make` and `bench`.
 - **Every change passes the same gates:** ruff, mypy `--strict`, unit and acceptance tests,
   complexity and duplication limits, and protected architecture tests (the core never prints,
   never launches processes and has no mutable globals).
 - **The tests are checked too**, with mutation testing: 90 % of the mutants are killed, and line
-  and branch coverage is 95 %.
-- **The suite is fast:** 672 tests run in about 25 seconds. The test agents are small scripts and the
+  and branch coverage is 93 %.
+- **The suite is fast:** 736 tests run in about 30 seconds. The test agents are small scripts and the
   decision model is a fake HTTP server on 127.0.0.1, so no model is called.
 
 | Layer | Where | What it does |
@@ -225,8 +248,8 @@ accepting a change only when deterministic checks passed.
 ## Roadmap
 
 1. ~~The MVP in `features/`: `make`, `validate`, `graph`, `run` with gates, `trace`.~~ Done.
-2. `aipr bench`: the same procedure run N times by aipr and by an agent following it as a plain
-   skill, comparing success, time and tokens.
+2. ~~`aipr bench`: the same procedure run N times by aipr and by an agent following it as a plain
+   skill, comparing success, time and tokens.~~ Done.
 3. ~~`Decide`, `Confidence_Below`, conditions in `Until` and a `Decide` as an `Aggregate`
    source.~~ Done. Next: nested loops (`Loop`, `For` and `Aggregate` are done).
 4. Writing runs in the reference runtime's record format, so they show up in the AIP console.
