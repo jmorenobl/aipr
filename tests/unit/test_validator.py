@@ -754,6 +754,13 @@ def test_two_steps_with_the_same_name_are_refused() -> None:
         validate_unique_names(twice)
 
 
+def test_a_loop_named_like_a_step_is_refused_on_its_header() -> None:
+    loop = Loop("hello", "", 2, False, (), "end", 0, 9, form="times")
+    clash = Procedure("p", (Step("hello", "agent", line=3),), loops=(loop,))
+    with pytest.raises(ProcedureError, match=r"procedure.aip:9: error duplicate_step: hello"):
+        validate_unique_names(clash)
+
+
 def test_distinct_step_names_are_accepted() -> None:
     validate_unique_names(_flow(("name",)))
 

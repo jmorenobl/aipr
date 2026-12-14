@@ -85,14 +85,16 @@ def _steps_before(procedure: Procedure, target: Step) -> set[str]:
 
 
 def validate_unique_names(procedure: Procedure) -> None:
-    """Refuse two steps that share a name."""
+    """Refuse two steps or loops that share a name; they share one namespace."""
+    named = [(step.line, step.name) for step in procedure.steps]
+    named += [(loop.line, loop.name) for loop in procedure.loops]
     seen: set[str] = set()
-    for step in procedure.steps:
-        if step.name in seen:
+    for line, name in sorted(named, key=lambda item: item[0]):
+        if name in seen:
             raise ProcedureError(
-                f"procedure.aip: error duplicate_step: {step.name} is defined more than once"
+                f"procedure.aip:{line}: error duplicate_step: {name} is defined more than once"
             )
-        seen.add(step.name)
+        seen.add(name)
 
 
 def _loop_bodies(procedure: Procedure) -> dict[str, set[str]]:
