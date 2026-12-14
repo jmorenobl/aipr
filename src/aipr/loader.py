@@ -9,6 +9,7 @@ from aipr.parser import parse_config, parse_procedure
 from aipr.validator import (
     validate_aggregation_bars,
     validate_branches,
+    validate_choice_comparisons,
     validate_collect,
     validate_config,
     validate_duplicate_producers,
@@ -72,6 +73,7 @@ def load_folder(folder: Path) -> tuple[Procedure, Config]:
     validate_reads_available(procedure)
     validate_branches(procedure)
     validate_aggregation_bars(procedure)
+    validate_choice_comparisons(procedure)
     toml_path = folder / "aipr.toml"
     config = parse_config(_read_text(toml_path)) if toml_path.is_file() else Config()
     validate_config(procedure, config)

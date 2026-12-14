@@ -7,6 +7,7 @@ from aipr.model import Aggregation, Config, Field, Loop, Procedure, Step, StepCo
 from aipr.validator import (
     validate_aggregation_bars,
     validate_branches,
+    validate_choice_comparisons,
     validate_config,
     validate_duplicate_producers,
     validate_loop_entry,
@@ -50,6 +51,27 @@ def test_unsafe_check_path_is_rejected() -> None:
     config = Config((("a", StepConfig(checks=("../c.py",))),))
     with pytest.raises(ProcedureError, match="unsafe_path"):
         validate_safe_checks(config)
+
+
+def _choice_aggregated(operator: str) -> Procedure:
+    producer = Step("measure", "script", produces=(Field("tone", "choice", labels=("calm",)),))
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(
+            Aggregation("calm", "all", "tone", operator, "calm" if operator else "", line=19),
+        ),
+    )
+    return Procedure("p", (producer, aggregate))
+
+
+def test_choice_aggregated_without_comparison_is_comparison_required() -> None:
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:19: error comparison_required: tone"):
+        validate_choice_comparisons(_choice_aggregated(""))
+
+
+def test_choice_aggregated_with_comparison_is_accepted() -> None:
+    validate_choice_comparisons(_choice_aggregated("=="))
 
 
 def _barred(producer_kind: str, bar: float | None) -> Procedure:

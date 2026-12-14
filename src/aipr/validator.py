@@ -477,6 +477,20 @@ def validate_aggregation_bars(procedure: Procedure) -> None:
                 )
 
 
+def validate_choice_comparisons(procedure: Procedure) -> None:
+    """Refuse an aggregation over a choice answer that does not say which label it compares."""
+    choice_keys = {
+        field.name for step in procedure.steps for field in step.produces if field.type == "choice"
+    }
+    for step in procedure.steps:
+        for aggregation in step.aggregations:
+            if aggregation.source in choice_keys and not aggregation.operator:
+                raise ProcedureError(
+                    f"procedure.aip:{aggregation.line}: error comparison_required: "
+                    f"{aggregation.source} is a choice and needs == or != with a label"
+                )
+
+
 def _is_unsafe(path: str) -> bool:
     posix = PurePosixPath(path)
     windows = PureWindowsPath(path)
