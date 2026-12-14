@@ -12,7 +12,8 @@ Zach Blumenfeld and Jim Webber (Neo4j):
 They are licensed under the Apache License, Version 2.0.
 
 aipr contains no code from the AIP repository. Each directory under
-tests/fixtures/aip/ (billing-support-agent/, make_procedure/) is a copy
+tests/fixtures/aip/ (billing-support/, billing-support-agent/,
+dynamic-policy/, fixed-policy/, make_procedure/, ticket-triage/) is a copy
 of the directory of the same name under examples/language/ in the AIP
 repository (commit fc820df6772c4abd76b709b251743a2471929584), used
 unchanged as a compatibility fixture under the Apache License, Version 2.0.
