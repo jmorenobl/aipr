@@ -482,8 +482,13 @@ class _Reader:
         self.variables = variables
         self.steps: list[Step] = []
         self.draft: _Draft | None = None
-        self.loop: _Loop | None = None
+        self.open_loops: list[_Loop] = []
         self.loops: list[Loop] = []
+
+    @property
+    def loop(self) -> _Loop | None:
+        """The innermost loop being read, if any."""
+        return self.open_loops[-1] if self.open_loops else None
 
     def feed(self, number: int, line: str) -> None:
         if self.draft is not None:
@@ -562,10 +567,8 @@ class _Reader:
 
     def _open_loop(self, number: int, line: str) -> None:
         loop = self._loop_header(number, line)
-        if self.loop is not None:
-            raise ProcedureError(f"error unsupported: nested Loop {loop.name} is not supported")
         loop.first = len(self.steps)
-        self.loop = loop
+        self.open_loops.append(loop)
 
     def _close_loop(self, loop: _Loop) -> None:
         body = self.steps[loop.first :]
@@ -578,7 +581,9 @@ class _Reader:
                 f"procedure.aip:{loop.header_line}: error missing_loop_exit: "
                 f"Loop {loop.name} needs a closing Next_Step"
             )
-        self.steps[loop.first :] = [replace(step, loop=loop.name) for step in body]
+        self.steps[loop.first :] = [
+            step if step.loop else replace(step, loop=loop.name) for step in body
+        ]
         self.loops.append(
             Loop(
                 loop.name,
@@ -599,7 +604,7 @@ class _Reader:
                 loop.until_bar,
             )
         )
-        self.loop = None
+        self.open_loops.pop()
 
     def finish(self, last_line: int) -> tuple[list[Step], list[Loop]]:
         if self.draft is not None:
