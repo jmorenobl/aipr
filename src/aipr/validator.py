@@ -189,16 +189,21 @@ def validate_reads(procedure: Procedure) -> None:
         known = _keys_before(procedure, step) | _loop_keys(procedure, step) | into_keys
         for key in step.reads:
             if key not in known:
-                base, _, aggregation = key.partition(".")
-                if aggregation and base in aggregate_keys:
-                    raise ProcedureError(
-                        f"procedure.aip:{step.reads_line}: error unknown_field: "
-                        f"{base} has no aggregation {aggregation}"
-                    )
-                raise ProcedureError(
-                    f"procedure.aip:{step.reads_line}: error unknown_key: {key} "
-                    f"is read in {step.name} before any step produces it"
-                )
+                raise _unproduced_read_error(step, key, aggregate_keys)
+
+
+def _unproduced_read_error(step: Step, key: str, aggregate_keys: set[str]) -> ProcedureError:
+    """The error for a read no step produces: unknown_field when the key is an Aggregate's."""
+    base, _, aggregation = key.partition(".")
+    if aggregation and base in aggregate_keys:
+        return ProcedureError(
+            f"procedure.aip:{step.reads_line}: error unknown_field: "
+            f"{base} has no aggregation {aggregation}"
+        )
+    return ProcedureError(
+        f"procedure.aip:{step.reads_line}: error unknown_key: {key} "
+        f"is read in {step.name} before any step produces it"
+    )
 
 
 def _flow_edges(procedure: Procedure) -> list[tuple[str, str]]:
