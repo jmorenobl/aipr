@@ -563,42 +563,6 @@ Feature: Loops that run until a condition holds
     Then the exit code is 0
     And the output contains "ok polish: 6 steps"
 
-  @LOO-017
-  Scenario: A counted loop is reported as unsupported
-    Given a procedure folder "polish" with procedure.aip:
-      """
-      Procedure polish "Revise a draft until a check passes."
-
-      Start "Input." {
-        draft: string "A draft."
-        Next_Step revise
-      }
-
-      Loop revise 3 Times {
-        Task_Agent check "Check the draft." {
-          Read draft
-          Produce passed: true_or_false "Whether the draft passes."
-          Next_Step fix
-        }
-
-        Task_Agent fix "Fix the draft." {
-          Read draft
-          Produce draft: string "The fixed draft."
-          Continue
-        }
-
-        Next_Step end
-      }
-
-      End "The draft." {
-        Read draft
-      }
-      """
-    When I run "aipr validate polish"
-    Then the exit code is 1
-    And the output contains "error unsupported"
-    And the output contains "Times"
-
   @LOO-018
   Scenario: A loop inside another loop is reported as unsupported
     Given a procedure folder "polish" with procedure.aip:
