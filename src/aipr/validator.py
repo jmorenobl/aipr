@@ -428,15 +428,19 @@ def validate_branches(procedure: Procedure) -> None:
                 )
 
 
-def validate_aggregation_bars(procedure: Procedure) -> None:
-    """Refuse a probability bar on an answer that an agent produced: it carries no probability."""
-    agent_keys = {
+def _agent_answer_keys(procedure: Procedure) -> set[str]:
+    return {
         field.name
         for step in procedure.steps
         if step.kind == "agent"
         for field in step.produces
         if field.type in ("true_or_false", "choice")
     }
+
+
+def validate_aggregation_bars(procedure: Procedure) -> None:
+    """Refuse a probability bar on an answer that an agent produced: it carries no probability."""
+    agent_keys = _agent_answer_keys(procedure)
     for step in (step for step in procedure.steps if step.kind == "aggregate"):
         for aggregation in step.aggregations:
             if aggregation.bar is not None and aggregation.source in agent_keys:
