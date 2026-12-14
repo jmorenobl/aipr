@@ -29,7 +29,7 @@ with verification gates before the run moves on. See [README.md](README.md) for 
 ## Rules of the implementation
 
 - **Python ≥3.12, standard library only** at runtime (`argparse`, `json`, `tomllib`,
-  `subprocess`, `shlex`, `pathlib`). No LangGraph: a procedure is a finite state machine and the
+  `subprocess`, `shlex`, `pathlib`, `urllib`). No LangGraph: a procedure is a finite state machine and the
   runner is a plain loop that writes the run file after every step.
 - **CLI:** `aipr.cli:main(argv: list[str] | None = None) -> int`. Tests call it in-process.
 - **Exit codes:** 0 ok · 1 invalid procedure · 2 run failed · 3 usage or invalid input.
