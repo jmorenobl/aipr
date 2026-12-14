@@ -78,6 +78,16 @@ def _is_decision(found: JsonValue) -> bool:
     )
 
 
+def _list_answers(key: str, field: str, items: list[JsonValue]) -> list[tuple[str, JsonValue]]:
+    """One answer per element, or per element's `field` when the source names one."""
+    if not field:
+        return [(f"{key}[{index}]", item) for index, item in enumerate(items)]
+    return [
+        (f"{key}[{index}].{field}", item.get(field) if isinstance(item, dict) else None)
+        for index, item in enumerate(items)
+    ]
+
+
 def _answers(source: str, state: JsonObject) -> list[tuple[str, JsonValue]]:
     """The answers a source names, each with the name it is recorded under."""
     key, _, aggregation = source.partition(".")
@@ -85,7 +95,7 @@ def _answers(source: str, state: JsonObject) -> list[tuple[str, JsonValue]]:
         return []
     found = state[key]
     if isinstance(found, list):
-        return [(f"{key}[{index}]", item) for index, item in enumerate(found)]
+        return _list_answers(key, aggregation, found)
     if not isinstance(found, dict):
         return [(source, found)]
     if aggregation:

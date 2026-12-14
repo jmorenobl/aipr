@@ -65,6 +65,18 @@ def test_list_source_names_each_element_by_position() -> None:
     assert [item["source"] for item in resolutions] == ["verdicts[0]", "verdicts[1]"]
 
 
+def test_field_through_a_list_resolves_each_elements_answer() -> None:
+    aggregation = Aggregation("any_poor", "any", "verdicts.fit", "==", "poor", None)
+    verdicts = [{"fit": "good"}, {"fit": {"value": "poor"}}, "odd"]
+    resolutions = resolve(aggregation, {"verdicts": verdicts})
+    assert [r["source"] for r in resolutions] == [
+        "verdicts[0].fit",
+        "verdicts[1].fit",
+        "verdicts[2].fit",
+    ]
+    assert [r["holds"] for r in resolutions] == [False, True, False]
+
+
 def test_aggregation_source_reads_the_named_aggregation() -> None:
     aggregation = Aggregation("again", "all", "summary.ok")
     [resolution] = resolve(aggregation, {"summary": {"ok": True}})
