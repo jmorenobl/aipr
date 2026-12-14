@@ -171,11 +171,13 @@ reference compiler's diagnostic codes. The gates live in a separate `aipr.toml` 
 `procedure.aip`, so a procedure stays portable: the reference runtime ignores that file.
 
 Supported today: `Start`, `Task_Agent`, `Execute`, `Route` and `End`, named strings, the header
-clauses, keyword aliases and case-insensitive keywords. Not yet: `Decide`, `Aggregate`, `For` and
-`Loop`, which aipr reports as `unsupported`.
+clauses, keyword aliases and case-insensitive keywords, and `Loop … Until … At_Most` with
+`Continue`, `Else_Fail`/`Else_Exit` and `<loop>.iterations`. Not yet: `Decide`, `Aggregate`,
+`For`, `Loop … Times`, `Loop … Over` and nested loops, which aipr reports as `unsupported`, and
+loops in `aipr graph`.
 
-The compatibility fixture in [`tests/fixtures/aip/`](tests/fixtures/aip/) is the
-`billing-support-agent` example from the AIP repository, copied unchanged under the Apache
+The compatibility fixtures in [`tests/fixtures/aip/`](tests/fixtures/aip/) are the
+`billing-support-agent` and `make_procedure` examples from the AIP repository, copied unchanged under the Apache
 License 2.0 (see [`NOTICE`](NOTICE)).
 
 ## Built spec-first with Lictor
@@ -184,14 +186,14 @@ Nobody wrote aipr's code by hand. A person wrote the contract, and
 [Lictor](https://github.com/jmorenobl/lictor) had agents implement it scenario by scenario,
 accepting a change only when deterministic checks passed.
 
-- **The specification is [`features/`](features/):** 79 Gherkin scenarios with IDs (`@RUN-005`,
-  `@GAT-010`…), covering validation, the graph, runs, gates, traces and `make`.
+- **The specification is [`features/`](features/):** 109 Gherkin scenarios with IDs (`@RUN-005`,
+  `@GAT-010`…), covering validation, the graph, runs, loops, gates, traces and `make`.
 - **Every change passes the same gates:** ruff, mypy `--strict`, unit and acceptance tests,
   complexity and duplication limits, and protected architecture tests (the core never prints,
   never launches processes and has no mutable globals).
-- **The tests are checked too**, with mutation testing: 83 % of the mutants are killed, and line
-  and branch coverage is 92 %.
-- **The suite is fast:** 240 tests run in under 2 seconds. The test agents are small scripts, so no
+- **The tests are checked too**, with mutation testing: 86 % of the mutants are killed, and line
+  and branch coverage is 93 %.
+- **The suite is fast:** 313 tests run in about 3 seconds. The test agents are small scripts, so no
   model is called.
 
 | Layer | Where | What it does |
