@@ -27,7 +27,12 @@ def _resolve(step: Step, target: str) -> str:
 def _transitions(step: Step) -> list[tuple[str, str]]:
     """The (label, target) pairs leaving a step; the label is empty for a plain jump."""
     if step.branches:
-        return [(label, _resolve(step, target)) for label, target in step.branches]
+        check = (
+            [(f"Confidence_Below {step.confidence_below:g}", step.confidence_target)]
+            if step.confidence_target
+            else []
+        )
+        return [(label, _resolve(step, target)) for label, target in [*check, *step.branches]]
     if step.continues:
         return [("", step.loop)]
     if step.next_step:

@@ -40,8 +40,31 @@ class Aggregation:
 
 
 @dataclass(frozen=True)
+class Question:
+    """One question of a Decide: a typed answer, the instruction and a criterion per label."""
+
+    name: str
+    type: str
+    """`true_or_false` or `choice`."""
+    labels: tuple[str, ...] = ()
+    instruction: str = ""
+    criteria: tuple[tuple[str, str], ...] = ()
+    line: int = 0
+    criteria_lines: tuple[int, ...] = ()
+    """The line of each criterion, in the order of `criteria`."""
+
+    @property
+    def answer_labels(self) -> tuple[str, ...]:
+        """The values the answer can take."""
+        return ("true", "false") if self.type == "true_or_false" else self.labels
+
+
+@dataclass(frozen=True)
 class Step:
-    """One node of the state machine; `kind` is start, agent, script, route, aggregate or end."""
+    """One node of the state machine.
+
+    `kind` is start, agent, script, route, aggregate, decide or end.
+    """
 
     name: str
     kind: str
@@ -64,6 +87,18 @@ class Step:
     aggregations: tuple[Aggregation, ...] = ()
     line: int = 0
     """The line of the step's header in procedure.aip."""
+    confidence_below: float | None = None
+    """A Route's Confidence_Below bar, if it has one."""
+    confidence_target: str = ""
+    confidence_line: int = 0
+    questions: tuple[Question, ...] = ()
+    """A Decide's questions, in order."""
+
+    @property
+    def targets(self) -> tuple[str, ...]:
+        """Every step name this step can go to, the Confidence_Below one included."""
+        names = (self.next_step, *(target for _, target in self.branches), self.confidence_target)
+        return tuple(name for name in names if name)
 
 
 @dataclass(frozen=True)
@@ -141,10 +176,19 @@ class StepConfig:
 
 
 @dataclass(frozen=True)
+class DecisionModelConfig:
+    """Where the decision model of a Decide listens and what it is called."""
+
+    url: str
+    model: str
+
+
+@dataclass(frozen=True)
 class Config:
     """The whole aipr.toml."""
 
     steps: tuple[tuple[str, StepConfig], ...] = ()
+    decision_model: DecisionModelConfig | None = None
 
     def for_step(self, name: str) -> StepConfig:
         return dict(self.steps).get(name, StepConfig())

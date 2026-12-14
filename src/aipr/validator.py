@@ -1,9 +1,12 @@
 """Cross-checks between procedure.aip and aipr.toml; pure, no I/O."""
 
+import re
 from pathlib import PurePosixPath, PureWindowsPath
 
 from aipr.errors import ProcedureError
-from aipr.model import CONTINUE_TARGET, Config, Loop, Procedure, Step
+from aipr.model import CONTINUE_TARGET, Config, Loop, Procedure, Question, Step
+
+_INTERPOLATED = re.compile(r"\{([A-Za-z_][\w.]*)\}")
 
 
 def _enter(procedure: Procedure, name: str) -> str:
@@ -13,7 +16,7 @@ def _enter(procedure: Procedure, name: str) -> str:
 
 
 def _successors(procedure: Procedure, step: Step) -> set[str]:
-    targets = [step.next_step, *(t for _, t in step.branches)]
+    targets = list(step.targets)
     loop = procedure.find_loop(step.loop)
     if (step.continues or CONTINUE_TARGET in targets) and loop:
         targets += [loop.steps[0], loop.exit]
@@ -97,8 +100,8 @@ def validate_loop_flow(procedure: Procedure) -> None:
     for step in procedure.steps:
         if not step.loop:
             continue
-        for target in (step.next_step, *(t for _, t in step.branches)):
-            if target and target != CONTINUE_TARGET and target not in bodies[step.loop]:
+        for target in step.targets:
+            if target != CONTINUE_TARGET and target not in bodies[step.loop]:
                 raise ProcedureError(
                     f"procedure.aip:{step.next_line}: error flow_leaves_body: {step.name} "
                     f"goes to {target}, which is outside Loop {step.loop}"
@@ -128,6 +131,8 @@ def _jumps(step: Step) -> list[tuple[str, int]]:
     jumps += [
         (target, line) for (_, target), line in zip(step.branches, step.branch_lines, strict=False)
     ]
+    if step.confidence_target:
+        jumps.append((step.confidence_target, step.confidence_line))
     return jumps
 
 
@@ -179,26 +184,46 @@ def validate_reachable(procedure: Procedure) -> None:
 def validate_reads(procedure: Procedure) -> None:
     """Refuse a step that reads a key no earlier step produces."""
     into_keys = {loop.into for loop in procedure.loops if loop.into}
-    aggregate_keys = {
-        field.name
-        for step in procedure.steps
-        if step.kind == "aggregate"
-        for field in step.produces
-    }
+    aggregate_keys = _keys_produced_by_kind(procedure, "aggregate")
+    decision_keys = _keys_produced_by_kind(procedure, "decide")
     for step in procedure.steps:
         known = _keys_before(procedure, step) | _loop_keys(procedure, step) | into_keys
         for key in step.reads:
             if key not in known:
-                raise _unproduced_read_error(step, key, aggregate_keys)
+                raise _unproduced_read_error(step, key, aggregate_keys, decision_keys)
+        for key, line in _interpolated_keys(step):
+            if key not in known:
+                raise ProcedureError(
+                    f"procedure.aip:{line}: error unknown_key: {key} "
+                    f"is read in {step.name} before any step produces it"
+                )
 
 
-def _unproduced_read_error(step: Step, key: str, aggregate_keys: set[str]) -> ProcedureError:
-    """The error for a read no step produces: unknown_field when the key is an Aggregate's."""
-    base, _, aggregation = key.partition(".")
-    if aggregation and base in aggregate_keys:
+def _interpolated_keys(step: Step) -> list[tuple[str, int]]:
+    """The keys a Decide question interpolates, each with the line of its question."""
+    return [
+        (key, ask.line) for ask in step.questions for key in _INTERPOLATED.findall(ask.instruction)
+    ]
+
+
+def _keys_produced_by_kind(procedure: Procedure, kind: str) -> set[str]:
+    """The names of the keys produced by the steps of one kind."""
+    return {field.name for step in procedure.steps if step.kind == kind for field in step.produces}
+
+
+def _unproduced_read_error(
+    step: Step, key: str, aggregate_keys: set[str], decision_keys: set[str]
+) -> ProcedureError:
+    """The error for a read no step produces: unknown_field for an Aggregate's or Decide's."""
+    base, _, member = key.partition(".")
+    if member and base in aggregate_keys:
         return ProcedureError(
             f"procedure.aip:{step.reads_line}: error unknown_field: "
-            f"{base} has no aggregation {aggregation}"
+            f"{base} has no aggregation {member}"
+        )
+    if member and base in decision_keys:
+        return ProcedureError(
+            f"procedure.aip:{step.reads_line}: error unknown_field: {base} has no question {member}"
         )
     return ProcedureError(
         f"procedure.aip:{step.reads_line}: error unknown_key: {key} "
@@ -293,9 +318,8 @@ def _for_only_keys(procedure: Procedure) -> set[str]:
 def _produced_names(step: Step) -> set[str]:
     """The keys a step writes, plus `<key>.<aggregation>` for each aggregation it computes."""
     names = {field.name for field in step.produces}
-    return names | {
-        f"{field.name}.{agg.name}" for field in step.produces for agg in step.aggregations
-    }
+    names |= {f"{field.name}.{agg.name}" for field in step.produces for agg in step.aggregations}
+    return names | {f"{field.name}.{ask.name}" for field in step.produces for ask in step.questions}
 
 
 def _ends_pass(step: Step) -> bool:
@@ -360,12 +384,13 @@ def validate_reads_available(procedure: Procedure) -> None:
     available = _guaranteed_keys(procedure)
     for_only = _for_only_keys(procedure)
     for step in procedure.steps:
-        for key in step.reads:
+        reads = [(key, step.reads_line) for key in step.reads] + _interpolated_keys(step)
+        for key, line in reads:
             if step.kind == "end" and key not in for_only:
                 continue
             if key not in available[step.name] | _loop_keys(procedure, step):
                 raise ProcedureError(
-                    f"procedure.aip:{step.reads_line}: error unavailable_key: {key} "
+                    f"procedure.aip:{line}: error unavailable_key: {key} "
                     f"is read in {step.name} but not every path to it produces it"
                 )
 
@@ -433,10 +458,23 @@ def _choice_labels(procedure: Procedure) -> dict[str, tuple[str, ...]]:
     }
 
 
+def _decision_labels(procedure: Procedure) -> dict[str, tuple[str, ...]]:
+    """The labels of each `<decision>.<question>` answer."""
+    return {
+        f"{field.name}.{ask.name}": ask.answer_labels
+        for step in procedure.steps
+        if step.kind == "decide"
+        for field in step.produces
+        for ask in step.questions
+    }
+
+
 def validate_branches(procedure: Procedure) -> None:
     """Refuse a Route that leaves a label of the choice it reads without a branch."""
     labels = _choice_labels(procedure)
     labels.update(dict.fromkeys(_aggregation_sources(procedure), ("true", "false")))
+    decision_labels = _decision_labels(procedure)
+    labels.update(decision_labels)
     for step in (step for step in procedure.steps if step.kind == "route"):
         covered = {label for label, _ in step.branches}
         for key in step.reads:
@@ -445,6 +483,20 @@ def validate_branches(procedure: Procedure) -> None:
                 raise ProcedureError(
                     f"procedure.aip:{step.reads_line}: error missing_branch: {step.name} "
                     f"has no branch for {', '.join(missing)} of {key}"
+                )
+        _check_decision_branch_labels(step, decision_labels)
+
+
+def _check_decision_branch_labels(step: Step, decision_labels: dict[str, tuple[str, ...]]) -> None:
+    """Refuse a branch for a value the Decide answer it reads cannot take."""
+    for key in step.reads:
+        if key not in decision_labels:
+            continue
+        for (label, _), line in zip(step.branches, step.branch_lines, strict=False):
+            if label not in decision_labels[key]:
+                raise ProcedureError(
+                    f"procedure.aip:{line}: error unknown_label: {label} "
+                    f"is not a label of {key} ({', '.join(decision_labels[key])})"
                 )
 
 
@@ -495,6 +547,23 @@ def validate_aggregation_bars(procedure: Procedure) -> None:
                     f"procedure.aip:{aggregation.line}: error {code}: "
                     f"{aggregation.source} is {description} and has no probability to bar"
                 )
+
+
+def validate_confidence_checks(procedure: Procedure) -> None:
+    """Refuse a Confidence_Below on an answer that carries no confidence."""
+    unchecked = (
+        (_agent_answer_keys(procedure), "confidence_on_agent_answer", "an agent's answer"),
+        (_answer_keys_of(procedure, "start"), "confidence_on_input", "an input"),
+        (_aggregation_sources(procedure), "confidence_on_aggregate", "an aggregation"),
+    )
+    for step in (s for s in procedure.steps if s.confidence_below is not None):
+        for key in step.reads:
+            for keys, code, description in unchecked:
+                if key in keys:
+                    raise ProcedureError(
+                        f"procedure.aip:{step.confidence_line}: error {code}: "
+                        f"{key} is {description} and has no confidence to check"
+                    )
 
 
 def _keys_produced_as(procedure: Procedure, field_type: str) -> set[str]:
@@ -557,18 +626,64 @@ def validate_unique_aggregations(procedure: Procedure) -> None:
 def validate_aggregations_present(procedure: Procedure) -> None:
     """Refuse an Aggregate step without an Aggregations block or without a Produce key."""
     for step in procedure.steps:
-        if step.kind != "aggregate":
+        if step.kind not in ("aggregate", "decide"):
             continue
-        if not step.aggregations:
+        label = "Aggregate" if step.kind == "aggregate" else "Decide"
+        if step.kind == "aggregate" and not step.aggregations:
             raise ProcedureError(
                 f"procedure.aip:{step.line}: error missing_clause: "
                 f"Aggregate {step.name} has no aggregations"
             )
-        if not step.produces:
+        if step.kind == "decide" and not step.questions:
             raise ProcedureError(
                 f"procedure.aip:{step.line}: error missing_clause: "
-                f"Aggregate {step.name} names no key"
+                f"Decide {step.name} asks no question"
             )
+        if not step.produces:
+            raise ProcedureError(
+                f"procedure.aip:{step.line}: error missing_clause: {label} {step.name} names no key"
+            )
+
+
+_MIN_CHOICE_LABELS = 2
+
+
+def _label_problem(question: Question) -> str:
+    """Why a question's labels are wrong, or an empty string when they are fine."""
+    labels = question.labels
+    if question.type == "true_or_false" and labels:
+        return "a true_or_false question takes no labels"
+    if question.type == "choice" and len(labels) < _MIN_CHOICE_LABELS:
+        return "a choice question needs at least two labels"
+    if len(set(labels)) != len(labels):
+        return "a label is repeated"
+    return ""
+
+
+def validate_question_labels(procedure: Procedure) -> None:
+    """Refuse a question whose labels do not fit its type."""
+    for step in procedure.steps:
+        seen: set[str] = set()
+        for question in step.questions:
+            problem = _label_problem(question)
+            if problem:
+                raise ProcedureError(
+                    f"procedure.aip:{question.line}: error question_labels: "
+                    f"{question.name}: {problem}"
+                )
+            if question.name in seen:
+                raise ProcedureError(
+                    f"procedure.aip:{question.line}: error duplicate_question: {question.name}"
+                )
+            seen.add(question.name)
+            _check_criteria_labels(question)
+
+
+def _check_criteria_labels(question: Question) -> None:
+    """Refuse a criterion written for a label the question does not have."""
+    for (label, _text), line in zip(question.criteria, question.criteria_lines, strict=False):
+        if label not in question.answer_labels:
+            raise ProcedureError(f"procedure.aip:{line}: error unknown_label: {label}")
 
 
 def validate_aggregation_sources_read(procedure: Procedure) -> None:
@@ -610,7 +725,7 @@ def validate_route_plain_reads(procedure: Procedure) -> None:
     plain = {
         field.name
         for step in procedure.steps
-        if step.kind == "aggregate"
+        if step.kind in ("aggregate", "decide")
         for field in step.produces
     }
     for step in procedure.steps:
@@ -656,6 +771,16 @@ def validate_safe_checks(config: Config) -> None:
                     f"aipr.toml: error unsafe_path: {check} in {name} "
                     "must be relative to the procedure folder"
                 )
+
+
+def procedure_warnings(procedure: Procedure) -> tuple[str, ...]:
+    """Warnings for a valid procedure, as "procedure.aip:<line>: warning <code>: <text>"."""
+    return tuple(
+        f"procedure.aip:{step.line}: warning decide_reads_nothing: Decide {step.name} has no Read, "
+        "so the model judges nothing but its questions"
+        for step in procedure.steps
+        if step.kind == "decide" and not step.reads
+    )
 
 
 def validate_config(procedure: Procedure, config: Config) -> None:

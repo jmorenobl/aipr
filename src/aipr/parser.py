@@ -11,9 +11,11 @@ from aipr.model import (
     CONTINUE_TARGET,
     Aggregation,
     Config,
+    DecisionModelConfig,
     Field,
     Loop,
     Procedure,
+    Question,
     Step,
     StepConfig,
 )
@@ -25,9 +27,12 @@ KINDS = {
     "execute": "script",
     "route": "route",
     "aggregate": "aggregate",
+    "decide": "decide",
     "end": "end",
 }
-UNSUPPORTED = {"decide", "for", "loop"}
+UNSUPPORTED = {"for", "loop"}
+_UNTYPED_PRODUCERS = {"aggregate": "aggregate", "decide": "decision"}
+"""The step kinds whose Produce names a key without a type, and the type the key gets."""
 
 _HEADER = re.compile(r"^procedure\s+(?P<name>\S+)", re.IGNORECASE)
 _BLOCK = re.compile(
@@ -77,8 +82,21 @@ _AGGREGATION = re.compile(
     r"(?:\s+(?:with|w/)\s+(?:probability_above|probability|prob)\s+(?P<bar>\d+(?:\.\d+)?))?$",
     re.IGNORECASE,
 )
+_QUESTIONS_OPEN = re.compile(r"^(?:answer_)?questions\s*\{$", re.IGNORECASE)
+_QUESTION = re.compile(
+    r"^(?P<name>\w+)\s*:\s*(?P<type>true_or_false|choice)\s*(?:\[(?P<labels>[^\]]*)\])?\s*"
+    r'(?:"(?P<text>[^"]*)"|(?P<ref>\w+))?$',
+    re.IGNORECASE,
+)
+_HISTORY = re.compile(r"^history\b", re.IGNORECASE)
+_SCORE_QUESTION = re.compile(r"^\w+\s*:\s*score\b", re.IGNORECASE)
+_CRITERION = re.compile(r'^(?P<label>\w+)\s*:\s*"(?P<text>[^"]*)"$')
 _PRODUCED_KEY = re.compile(r"^\w+$")
 _BRANCH = re.compile(r"^(?P<label>\w+)\s*->\s*(?P<target>\S+)$")
+_CONFIDENCE = re.compile(
+    r"^confidence_below\s+(?P<bar>\d+(?:\.\d+)?)\s*->\s*(?P<target>\S+)$", re.IGNORECASE
+)
+_CONFIDENCE_ANY = re.compile(r"^confidence_below\b", re.IGNORECASE)
 _FIELD = re.compile(
     r"^(?P<name>\w+)\s*:\s*(?P<type>\w+)\s*(?:\[(?P<labels>[^\]]*)\])?"
     r'\s*(?:"(?P<desc>[^"]*)")?$'
@@ -107,6 +125,11 @@ class _Draft:
     aggregations: list[Aggregation] = field(default_factory=list)
     in_aggregations: bool = False
     line: int = 0
+    confidence_below: float | None = None
+    confidence_target: str = ""
+    confidence_line: int = 0
+    questions: list[Question] = field(default_factory=list)
+    in_questions: bool = False
 
     def freeze(self) -> Step:
         return Step(
@@ -126,6 +149,10 @@ class _Draft:
             continues=self.continues,
             aggregations=tuple(self.aggregations),
             line=self.line,
+            confidence_below=self.confidence_below,
+            confidence_target=self.confidence_target,
+            confidence_line=self.confidence_line,
+            questions=tuple(self.questions),
         )
 
 
@@ -147,8 +174,8 @@ def _on_next(draft: _Draft, found: re.Match[str]) -> None:
 
 def _on_produce(draft: _Draft, found: re.Match[str]) -> None:
     text = found["field"].strip()
-    if draft.kind == "aggregate" and _PRODUCED_KEY.match(text):
-        draft.produces.append(Field(text, "aggregate"))
+    if draft.kind in _UNTYPED_PRODUCERS and _PRODUCED_KEY.match(text):
+        draft.produces.append(Field(text, _UNTYPED_PRODUCERS[draft.kind]))
         return
     draft.produces.append(_parse_field(text))
 
@@ -181,8 +208,15 @@ def _on_branch(draft: _Draft, found: re.Match[str]) -> None:
     draft.branches.append((found["label"], target))
 
 
+def _on_confidence(draft: _Draft, found: re.Match[str]) -> None:
+    draft.confidence_below = float(found["bar"])
+    target = found["target"]
+    draft.confidence_target = CONTINUE_TARGET if _CONTINUE.match(target) else target
+
+
 _LINE_RULES: tuple[tuple[re.Pattern[str], Callable[[_Draft, re.Match[str]], None]], ...] = (
     (_SCRIPT, _on_script),
+    (_CONFIDENCE, _on_confidence),
     (_CONTINUE, _on_continue),
     (_BRANCH, _on_branch),
     (_READ, _on_read),
@@ -227,23 +261,37 @@ def _split_variables(text: str) -> tuple[str, dict[str, str]]:
 
 
 def _check_aggregate_produce(draft: _Draft, number: int, line: str) -> None:
-    """An Aggregate's Produce names a key and gives it no type."""
+    """An Aggregate's or a Decide's Produce names a key and gives it no type."""
     produced = _PRODUCE.match(line)
     if (
-        draft.kind == "aggregate"
+        draft.kind in _UNTYPED_PRODUCERS
         and produced
         and not _PRODUCED_KEY.match(produced["field"].strip())
     ):
+        label = draft.kind.capitalize()
         raise ProcedureError(
             f"procedure.aip:{number}: error syntax_error: "
-            f"the Produce of Aggregate {draft.name} takes a key without a type"
+            f"the Produce of {label} {draft.name} takes a key without a type"
         )
+
+
+def _check_confidence_line(draft: _Draft, number: int, line: str) -> None:
+    """A Confidence_Below line needs a bar and a `-> target`; remember where it is."""
+    if not _CONFIDENCE_ANY.match(line):
+        return
+    if not _CONFIDENCE.match(line):
+        raise ProcedureError(
+            f"procedure.aip:{number}: error syntax_error: "
+            "Confidence_Below needs a bar and a target: Confidence_Below <n> -> <step>"
+        )
+    draft.confidence_line = number
 
 
 def _apply_numbered_line(draft: _Draft, number: int, line: str) -> None:
     if _BLOCK.match(line) or _LOOP_LIKE.match(line):
         raise _unclosed(draft, number)
     _check_aggregate_produce(draft, number, line)
+    _check_confidence_line(draft, number, line)
     branch_count = len(draft.branches)
     _apply_line(draft, line)
     if len(draft.branches) > branch_count:
@@ -353,6 +401,48 @@ def _in_aggregations(draft: _Draft, number: int, line: str) -> bool:
     return True
 
 
+def _add_question(
+    draft: _Draft, number: int, found: re.Match[str], variables: dict[str, str]
+) -> None:
+    labels = tuple(label.strip() for label in (found["labels"] or "").split(",") if label.strip())
+    text = found["text"] if found["text"] is not None else variables.get(found["ref"] or "", "")
+    draft.questions.append(
+        Question(found["name"], found["type"].lower(), labels, text, line=number)
+    )
+
+
+def _add_criterion(draft: _Draft, number: int, found: re.Match[str]) -> None:
+    if not draft.questions:
+        raise ProcedureError(f"procedure.aip:{number}: error unknown_key: {found.string}")
+    last = draft.questions[-1]
+    criteria = (*last.criteria, (found["label"], found["text"]))
+    draft.questions[-1] = replace(
+        last, criteria=criteria, criteria_lines=(*last.criteria_lines, number)
+    )
+
+
+def _in_questions(draft: _Draft, number: int, line: str, variables: dict[str, str]) -> bool:
+    """Consume the lines of an `Answer_Questions { … }` block; False for any other line."""
+    if not draft.in_questions:
+        if _QUESTIONS_OPEN.match(line):
+            draft.in_questions = True
+            return True
+        return False
+    if line == "}":
+        draft.in_questions = False
+    elif _SCORE_QUESTION.match(line):
+        raise ProcedureError(
+            f"procedure.aip:{number}: error unsupported: score questions are not supported"
+        )
+    elif found := _QUESTION.match(line):
+        _add_question(draft, number, found, variables)
+    elif found := _CRITERION.match(line):
+        _add_criterion(draft, number, found)
+    else:
+        raise ProcedureError(f"procedure.aip:{number}: error unknown_key: {line}")
+    return True
+
+
 class _Reader:
     """Reads the blocks of a procedure line by line."""
 
@@ -390,6 +480,12 @@ class _Reader:
     def _in_step(self, draft: _Draft, number: int, line: str) -> None:
         if draft.kind == "aggregate" and _in_aggregations(draft, number, line):
             return
+        if draft.kind == "decide" and _in_questions(draft, number, line, self.variables):
+            return
+        if draft.kind == "decide" and _HISTORY.match(line):
+            raise ProcedureError(
+                f"procedure.aip:{number}: error unsupported: History is not supported"
+            )
         if line != "}":
             _apply_numbered_line(draft, number, line)
             return
@@ -524,7 +620,10 @@ def _check_step_targets(step: Step, known: set[str]) -> None:
         raise ProcedureError(
             f"procedure.aip:{step.next_line}: error unknown_step: {step.next_step}"
         )
-    for _label, target in step.branches:
+    targets = [target for _label, target in step.branches]
+    if step.confidence_target:
+        targets.append(step.confidence_target)
+    for target in targets:
         if target not in known and target != CONTINUE_TARGET:
             raise ProcedureError(f"error unknown_step: {target}")
 
@@ -553,7 +652,27 @@ def parse_config(text: str) -> Config:
         raise ProcedureError(
             "aipr.toml: error invalid_config: steps must be a table of step tables"
         )
-    return Config(tuple((name, _step_config(table)) for name, table in steps.items()))
+    return Config(
+        tuple((name, _step_config(table)) for name, table in steps.items()),
+        _decision_model(data.get("decision_model")),
+    )
+
+
+def _decision_model(model: object) -> DecisionModelConfig | None:
+    if model is None:
+        return None
+    if (
+        isinstance(model, dict)
+        and set(model) == {"url", "model"}
+        and isinstance(model["url"], str)
+        and isinstance(model["model"], str)
+        and model["url"]
+        and model["model"]
+    ):
+        return DecisionModelConfig(model["url"], model["model"])
+    raise ProcedureError(
+        "aipr.toml: error invalid_config: decision_model must be a table with url and model strings"
+    )
 
 
 def _judge_command(table: dict[str, object]) -> str | None:

@@ -1,0 +1,32 @@
+"""HTTP adapter: posts requests to the decision model."""
+
+import json
+import urllib.error
+import urllib.request
+
+from aipr.model import JsonObject
+from aipr.ports import HttpReply
+
+DECISION_TIMEOUT_SECONDS = 120
+
+
+class UrllibDecisionClient:
+    """POSTs the body as JSON to the url as given."""
+
+    def post(self, url: str, body: JsonObject) -> HttpReply:
+        try:
+            request = urllib.request.Request(
+                url,
+                data=json.dumps(body).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+        except ValueError as error:
+            return HttpReply(None, str(error))
+        try:
+            with urllib.request.urlopen(request, timeout=DECISION_TIMEOUT_SECONDS) as response:
+                return HttpReply(response.status, response.read().decode("utf-8", "replace"))
+        except urllib.error.HTTPError as error:
+            return HttpReply(error.code, error.read().decode("utf-8", "replace"))
+        except (urllib.error.URLError, OSError) as error:
+            return HttpReply(None, str(getattr(error, "reason", error)))

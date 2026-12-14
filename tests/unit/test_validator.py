@@ -3,8 +3,9 @@ from dataclasses import replace
 import pytest
 
 from aipr.errors import ProcedureError
-from aipr.model import Aggregation, Config, Field, Loop, Procedure, Step, StepConfig
+from aipr.model import Aggregation, Config, Field, Loop, Procedure, Question, Step, StepConfig
 from aipr.validator import (
+    procedure_warnings,
     validate_aggregation_bars,
     validate_aggregation_plain_sources,
     validate_aggregation_sources_read,
@@ -18,6 +19,7 @@ from aipr.validator import (
     validate_loop_flow,
     validate_loop_until,
     validate_no_cycle_without_loop,
+    validate_question_labels,
     validate_reachable,
     validate_reads,
     validate_reads_available,
@@ -28,6 +30,34 @@ from aipr.validator import (
     validate_unique_aggregations,
     validate_unique_names,
 )
+
+
+def test_criterion_for_missing_label_is_unknown_label() -> None:
+    question = Question(
+        "tone",
+        "choice",
+        ("angry", "calm"),
+        "How?",
+        criteria=(("angry", "A"), ("furious", "B")),
+        criteria_lines=(10, 11),
+    )
+    procedure = Procedure("p", (Step("d", "decide", questions=(question,)),))
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:11: error unknown_label: furious"):
+        validate_question_labels(procedure)
+
+
+def test_decide_without_read_gets_a_warning() -> None:
+    procedure = Procedure("p", (Step("d", "decide", line=8), Step("e", "decide", reads=("x",))))
+    assert procedure_warnings(procedure) == (
+        "procedure.aip:8: warning decide_reads_nothing: Decide d has no Read, "
+        "so the model judges nothing but its questions",
+    )
+
+
+def test_decide_without_questions_is_missing_clause() -> None:
+    procedure = Procedure("p", (Step("d", "decide", line=8),))
+    with pytest.raises(ProcedureError, match="8: error missing_clause: Decide d asks no question"):
+        validate_aggregations_present(procedure)
 
 
 @pytest.mark.parametrize("key", ["index", "iterations"])
@@ -130,6 +160,15 @@ def test_route_reading_a_whole_aggregation_key_is_condition_on_plain_value() -> 
         validate_route_plain_reads(_route_reading("summary"))
 
 
+def test_route_reading_a_whole_decision_is_condition_on_plain_value() -> None:
+    decide = Step("pick", "decide", produces=(Field("verdict", "decision"),))
+    route = Step("go", "route", reads=("verdict",), reads_line=18)
+    with pytest.raises(
+        ProcedureError, match=r"procedure\.aip:18: error condition_on_plain_value: verdict"
+    ):
+        validate_route_plain_reads(Procedure("p", (decide, route)))
+
+
 def test_route_reading_another_key_is_accepted() -> None:
     validate_route_plain_reads(_route_reading("other"))
 
@@ -140,6 +179,33 @@ def test_reading_an_aggregation_the_key_lacks_is_unknown_field() -> None:
         match=r"procedure\.aip:18: error unknown_field: summary has no aggregation shipped",
     ):
         validate_reads(_route_reading("summary.shipped"))
+
+
+def test_reading_a_question_the_decision_lacks_is_unknown_field() -> None:
+    decide = Step("classify", "decide", produces=(Field("classification", "decision"),))
+    reader = Step("reply", "agent", reads=("classification.mood",), reads_line=18)
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:18: error unknown_field: classification has no question mood",
+    ):
+        validate_reads(Procedure("p", (decide, reader)))
+
+
+def _interpolating(key: str) -> Procedure:
+    ask = Question("ok", "true_or_false", instruction=f"Follows {{{key}}}?", line=11)
+    decide = Step("check", "decide", questions=(ask,), produces=(Field("verdict", "decision"),))
+    return Procedure("p", (decide,))
+
+
+def test_question_interpolating_a_key_nothing_produces_is_unknown_key() -> None:
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:11: error unknown_key: policy"):
+        validate_reads(_interpolating("policy"))
+
+
+def test_question_interpolating_a_key_not_on_every_path_is_unavailable_key() -> None:
+    decide = _interpolating("verdict").steps[0]
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:11: error unavailable_key: verdict"):
+        validate_reads_available(Procedure("p", (decide,)))
 
 
 def test_aggregation_over_an_answer_is_not_plain() -> None:

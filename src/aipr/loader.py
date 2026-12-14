@@ -15,12 +15,14 @@ from aipr.validator import (
     validate_choice_comparisons,
     validate_collect,
     validate_comparison_labels,
+    validate_confidence_checks,
     validate_config,
     validate_duplicate_producers,
     validate_loop_entry,
     validate_loop_flow,
     validate_loop_until,
     validate_no_cycle_without_loop,
+    validate_question_labels,
     validate_reachable,
     validate_reads,
     validate_reads_available,
@@ -75,6 +77,7 @@ def load_folder(folder: Path) -> tuple[Procedure, Config]:
     validate_loop_until(procedure)
     validate_collect(procedure)
     validate_aggregations_present(procedure)
+    validate_question_labels(procedure)
     validate_duplicate_producers(procedure)
     validate_reads(procedure)
     validate_reads_available(procedure)
@@ -84,6 +87,7 @@ def load_folder(folder: Path) -> tuple[Procedure, Config]:
     validate_aggregation_sources_read(procedure)
     validate_aggregation_plain_sources(procedure)
     validate_aggregation_bars(procedure)
+    validate_confidence_checks(procedure)
     validate_choice_comparisons(procedure)
     validate_comparison_labels(procedure)
     toml_path = folder / "aipr.toml"

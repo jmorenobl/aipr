@@ -25,6 +25,28 @@ End "The summary." {
 """
 
 
+def test_decide_history_is_unsupported_on_its_line() -> None:
+    text = SOURCE.replace(
+        'Task_Agent summarise "Summarise {text}" {\n  Read text\n  Produce tone: choice'
+        ' [angry, calm] "The tone."',
+        'Decide summarise "Summarise." {\n  Read text\n  Answer_Questions {\n'
+        '    billing: true_or_false "Charge?"\n  }\n  History true\n  Produce tone',
+    )
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:13: error unsupported: History"):
+        parse_procedure(text)
+
+
+def test_decide_produce_with_a_type_is_a_syntax_error_on_its_line() -> None:
+    text = SOURCE.replace(
+        'Task_Agent summarise "Summarise {text}" {\n  Read text\n  Produce tone: choice'
+        ' [angry, calm] "The tone."',
+        'Decide summarise "Summarise." {\n  Read text\n  Answer_Questions {\n'
+        '    billing: true_or_false "Charge?"\n  }\n  Produce tone: object "The tone."',
+    )
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:13: error syntax_error"):
+        parse_procedure(text)
+
+
 def test_loop_without_at_most_is_missing_cap_on_its_header_line() -> None:
     text = SOURCE.replace(
         'Task_Agent summarise "Summarise {text}" {',
@@ -388,6 +410,24 @@ def test_config_with_a_steps_value_that_is_not_a_table_is_refused() -> None:
 def test_config_with_a_step_that_is_not_a_table_is_refused() -> None:
     with pytest.raises(ProcedureError, match="steps"):
         parse_config("[steps]\na = 3\n")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        'decision_model = "d3"\n',
+        'decision_model = {url = "u"}\n',
+        'decision_model = {url = "u", model = ""}\n',
+        'decision_model = {url = "u", model = "m", extra = "x"}\n',
+    ],
+)
+def test_config_with_a_malformed_decision_model_is_refused(text: str) -> None:
+    with pytest.raises(ProcedureError, match="invalid_config: decision_model"):
+        parse_config(text)
+
+
+def test_config_with_a_valid_decision_model_is_accepted() -> None:
+    parse_config('decision_model = {url = "http://x", model = "m"}\n')
 
 
 def test_config_with_invalid_toml_is_refused() -> None:

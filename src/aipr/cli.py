@@ -8,9 +8,11 @@ import uuid
 from pathlib import Path
 from typing import NoReturn
 
+from aipr.adapters.http import UrllibDecisionClient
 from aipr.adapters.processes import SubprocessAgent, SubprocessScripts
 from aipr.adapters.store import FileRunStore
 from aipr.adapters.workspace import validate_in_temp_dir, write_files
+from aipr.decide import DecideExecutor
 from aipr.errors import AiprError, MakeFailedError, ProcedureError, UsageError
 from aipr.executors import build_registry
 from aipr.graph import render_mermaid_graph, render_text_graph
@@ -20,6 +22,7 @@ from aipr.make import make_procedure
 from aipr.model import JsonObject, JsonValue
 from aipr.runner import RunResult, run_procedure
 from aipr.trace import format_entry, trace_entries
+from aipr.validator import procedure_warnings
 
 EXIT_OK = 0
 EXIT_INVALID_PROCEDURE = 1
@@ -131,9 +134,13 @@ def _validate(args: argparse.Namespace) -> int:
         report: JsonObject = {"ok": False, "diagnostics": [_diagnostic(error)]}
         print(json.dumps(report))
         return EXIT_INVALID_PROCEDURE
+    warnings = procedure_warnings(procedure)
     if args.json:
-        print(json.dumps({"ok": True, "diagnostics": []}))
+        diagnostics = [_diagnostic(ProcedureError(text)) for text in warnings]
+        print(json.dumps({"ok": True, "diagnostics": diagnostics}))
     else:
+        for text in warnings:
+            print(text)
         print(f"ok {procedure.name}: {len(procedure.steps)} steps")
     return EXIT_OK
 
@@ -172,13 +179,16 @@ def _run(args: argparse.Namespace) -> RunResult:
     if inputs is None:
         raise UsageError("--inputs must be a JSON object")
     procedure, config = load_folder(args.folder)
-    registry = build_registry(
-        SubprocessAgent(args.agent_cmd),
-        SubprocessScripts(args.folder),
-        config,
-        args.max_attempts,
-        SubprocessAgent,
-    )
+    registry = {
+        **build_registry(
+            SubprocessAgent(args.agent_cmd),
+            SubprocessScripts(args.folder),
+            config,
+            args.max_attempts,
+            SubprocessAgent,
+        ),
+        "decide": DecideExecutor(UrllibDecisionClient(), config.decision_model),
+    }
     store = FileRunStore(args.runs_dir)
     store.prepare()
     return run_procedure(procedure, inputs, registry, store, uuid.uuid4().hex[:12])
