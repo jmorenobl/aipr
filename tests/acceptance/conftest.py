@@ -435,6 +435,14 @@ def _output_has_line(world: World, line: str) -> None:
     assert line in lines, world.outcome.output
 
 
+@then("the output contains these lines, one after another:")
+def _output_has_lines_in_sequence(world: World, docstring: str) -> None:
+    expected = [entry.strip() for entry in docstring.splitlines()]
+    actual = [entry.strip() for entry in world.outcome.output.splitlines()]
+    windows = [actual[start : start + len(expected)] for start in range(len(actual))]
+    assert expected in windows, world.outcome.output
+
+
 @then(parsers.re(r'^the output does not contain "(?P<text>[^"]+)"$'))
 def _output_lacks(world: World, text: str) -> None:
     assert text not in world.outcome.output, world.outcome.output
