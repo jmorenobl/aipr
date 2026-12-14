@@ -7,8 +7,14 @@ from aipr.errors import ProcedureError
 from aipr.model import Config, Procedure, Step
 from aipr.parser import parse_config, parse_procedure
 from aipr.validator import (
+    validate_aggregation_bars,
+    validate_aggregation_plain_sources,
+    validate_aggregation_sources_read,
+    validate_aggregations_present,
     validate_branches,
+    validate_choice_comparisons,
     validate_collect,
+    validate_comparison_labels,
     validate_config,
     validate_duplicate_producers,
     validate_loop_entry,
@@ -19,8 +25,10 @@ from aipr.validator import (
     validate_reads,
     validate_reads_available,
     validate_reserved_keys,
+    validate_route_plain_reads,
     validate_safe_checks,
     validate_safe_paths,
+    validate_unique_aggregations,
     validate_unique_names,
 )
 
@@ -66,10 +74,18 @@ def load_folder(folder: Path) -> tuple[Procedure, Config]:
     validate_reserved_keys(procedure)
     validate_loop_until(procedure)
     validate_collect(procedure)
+    validate_aggregations_present(procedure)
     validate_duplicate_producers(procedure)
     validate_reads(procedure)
     validate_reads_available(procedure)
     validate_branches(procedure)
+    validate_route_plain_reads(procedure)
+    validate_unique_aggregations(procedure)
+    validate_aggregation_sources_read(procedure)
+    validate_aggregation_plain_sources(procedure)
+    validate_aggregation_bars(procedure)
+    validate_choice_comparisons(procedure)
+    validate_comparison_labels(procedure)
     toml_path = folder / "aipr.toml"
     config = parse_config(_read_text(toml_path)) if toml_path.is_file() else Config()
     validate_config(procedure, config)

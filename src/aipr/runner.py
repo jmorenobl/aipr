@@ -81,13 +81,29 @@ class _Run:
         """The step and state as the step sees them: `<loop>.iterations` arrives as `iterations`."""
         names = {_iterations_key(loop) for loop in self.procedure.loops}
         state = {**self.state, **self.scope}
-        if not names & set(step.reads):
-            return step, state
-        reads = tuple(key for key in step.reads if key not in names)
-        exited = [self.loop_keys[key] for key in step.reads if key in self.loop_keys]
-        if not exited:
-            return replace(step, reads=reads), state
-        return replace(step, reads=(*reads, "iterations")), {**state, "iterations": exited[0]}
+        reads: list[str] = []
+        for key in step.reads:
+            if key in names:
+                if key in self.loop_keys:
+                    reads.append("iterations")
+                    state["iterations"] = self.loop_keys[key]
+                continue
+            field_name = self._aggregation_field(key, state)
+            if field_name is None:
+                reads.append(key)
+            else:
+                reads.append(field_name[0])
+                state[field_name[0]] = field_name[1]
+        return replace(step, reads=tuple(reads)), state
+
+    @staticmethod
+    def _aggregation_field(key: str, state: JsonObject) -> tuple[str, JsonValue] | None:
+        """`<key>.<aggregation>` of an Aggregate's answer arrives under the aggregation's name."""
+        head, dot, tail = key.partition(".")
+        holder = state.get(head)
+        if dot and isinstance(holder, dict) and tail in holder:
+            return tail, holder[tail]
+        return None
 
     def _step(self, step: Step, loop_pass: LoopPass | None) -> StepOutcome | RunResult:
         visible, state = self._visible(step)
@@ -102,7 +118,7 @@ class _Run:
             self.store.save(self.run_id, _record(self.run_id, "failed", self.state, self.trace))
             return RunResult(self.run_id, False, {}, step.name, failure.reason)
         self.state.update(outcome.updates)
-        entry = _entry(step.name, step.kind, "ok", outcome.attempts) | marks
+        entry = _entry(step.name, step.kind, "ok", outcome.attempts) | marks | outcome.extra
         if outcome.attempt_log:
             entry["log"] = outcome.attempt_log
         self.trace.append(entry)
@@ -113,7 +129,12 @@ class _Run:
         return outcome
 
     def _holds(self, loop: Loop) -> bool:
-        return answer_value(self.state.get(loop.until)) is True
+        watched = self.state.get(loop.until_key)
+        if loop.until_aggregation:
+            if not isinstance(watched, dict):
+                return False
+            watched = watched.get(loop.until_aggregation)
+        return answer_value(watched) is True
 
     def _loop(self, loop: Loop) -> str | RunResult:
         """Run the passes of a loop; returns where the flow goes next or the failed run."""
@@ -196,7 +217,7 @@ class _Run:
             outcome = self._step(step, loop_pass)
             if isinstance(outcome, RunResult):
                 return outcome
-            if any(item.name == loop.until for item in step.produces) and self._holds(loop):
+            if any(item.name == loop.until_key for item in step.produces) and self._holds(loop):
                 return True
             ends_pass = step.continues or outcome.next_step == CONTINUE_TARGET
             name = "" if ends_pass else outcome.next_step

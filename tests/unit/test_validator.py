@@ -1,9 +1,17 @@
+from dataclasses import replace
+
 import pytest
 
 from aipr.errors import ProcedureError
-from aipr.model import Config, Field, Loop, Procedure, Step, StepConfig
+from aipr.model import Aggregation, Config, Field, Loop, Procedure, Step, StepConfig
 from aipr.validator import (
+    validate_aggregation_bars,
+    validate_aggregation_plain_sources,
+    validate_aggregation_sources_read,
+    validate_aggregations_present,
     validate_branches,
+    validate_choice_comparisons,
+    validate_comparison_labels,
     validate_config,
     validate_duplicate_producers,
     validate_loop_entry,
@@ -14,8 +22,10 @@ from aipr.validator import (
     validate_reads,
     validate_reads_available,
     validate_reserved_keys,
+    validate_route_plain_reads,
     validate_safe_checks,
     validate_safe_paths,
+    validate_unique_aggregations,
     validate_unique_names,
 )
 
@@ -47,6 +57,221 @@ def test_unsafe_check_path_is_rejected() -> None:
     config = Config((("a", StepConfig(checks=("../c.py",))),))
     with pytest.raises(ProcedureError, match="unsafe_path"):
         validate_safe_checks(config)
+
+
+def _choice_aggregated(operator: str) -> Procedure:
+    producer = Step("measure", "script", produces=(Field("tone", "choice", labels=("calm",)),))
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(
+            Aggregation("calm", "all", "tone", operator, "calm" if operator else "", line=19),
+        ),
+    )
+    return Procedure("p", (producer, aggregate))
+
+
+def test_choice_aggregated_without_comparison_is_comparison_required() -> None:
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:19: error comparison_required: tone"):
+        validate_choice_comparisons(_choice_aggregated(""))
+
+
+def _compared(field: Field, value: str) -> Procedure:
+    producer = Step("measure", "script", produces=(field,))
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("a", "any", field.name, "==", value, line=19),),
+    )
+    return Procedure("p", (producer, aggregate))
+
+
+def test_choice_compared_with_missing_label_is_unknown_label() -> None:
+    procedure = _compared(Field("tone", "choice", labels=("calm",)), "happy")
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:19: error unknown_label: happy"):
+        validate_comparison_labels(procedure)
+
+
+def test_choice_compared_with_its_label_is_accepted() -> None:
+    validate_comparison_labels(_compared(Field("tone", "choice", labels=("calm",)), "calm"))
+
+
+def test_true_or_false_compared_with_other_value_is_unknown_label() -> None:
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:19: error unknown_label: ok"):
+        validate_comparison_labels(_compared(Field("ok", "true_or_false"), "yes"))
+
+
+def test_true_or_false_compared_with_true_is_accepted() -> None:
+    validate_comparison_labels(_compared(Field("ok", "true_or_false"), "true"))
+
+
+def test_choice_aggregated_with_comparison_is_accepted() -> None:
+    validate_choice_comparisons(_choice_aggregated("=="))
+
+
+def test_aggregation_over_a_plain_value_is_condition_on_plain_value() -> None:
+    procedure = _compared(Field("note", "string"), "true")
+    with pytest.raises(
+        ProcedureError, match=r"procedure\.aip:19: error condition_on_plain_value: note"
+    ):
+        validate_aggregation_plain_sources(procedure)
+
+
+def _route_reading(key: str) -> Procedure:
+    aggregate = Step("sum", "aggregate", produces=(Field("summary", "string"),))
+    route = Step("go", "route", reads=(key,), reads_line=18)
+    return Procedure("p", (aggregate, route))
+
+
+def test_route_reading_a_whole_aggregation_key_is_condition_on_plain_value() -> None:
+    with pytest.raises(
+        ProcedureError, match=r"procedure\.aip:18: error condition_on_plain_value: summary"
+    ):
+        validate_route_plain_reads(_route_reading("summary"))
+
+
+def test_route_reading_another_key_is_accepted() -> None:
+    validate_route_plain_reads(_route_reading("other"))
+
+
+def test_reading_an_aggregation_the_key_lacks_is_unknown_field() -> None:
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:18: error unknown_field: summary has no aggregation shipped",
+    ):
+        validate_reads(_route_reading("summary.shipped"))
+
+
+def test_aggregation_over_an_answer_is_not_plain() -> None:
+    validate_aggregation_plain_sources(_compared(Field("ok", "true_or_false"), "true"))
+
+
+def _barred(producer_kind: str, bar: float | None) -> Procedure:
+    producer = Step("judge", producer_kind, produces=(Field("passed", "true_or_false"),))
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("all_pass", "all", "passed", bar=bar, line=17),),
+    )
+    return Procedure("p", (producer, aggregate))
+
+
+def test_bar_on_an_agent_answer_is_confidence_on_agent_answer() -> None:
+    with pytest.raises(
+        ProcedureError, match=r"procedure\.aip:17: error confidence_on_agent_answer"
+    ):
+        validate_aggregation_bars(_barred("agent", 0.7))
+
+
+def test_bar_on_an_input_is_confidence_on_input() -> None:
+    with pytest.raises(
+        ProcedureError, match=r"procedure\.aip:17: error confidence_on_input: passed"
+    ):
+        validate_aggregation_bars(_barred("start", 0.5))
+
+
+def test_bar_on_an_aggregation_is_confidence_on_aggregate() -> None:
+    first = Step(
+        "summarize",
+        "aggregate",
+        produces=(Field("summary", "aggregate"),),
+        aggregations=(Aggregation("approved", "all", "approved", line=9),),
+    )
+    second = Step(
+        "recheck",
+        "aggregate",
+        aggregations=(Aggregation("sure", "all", "summary.approved", bar=0.5, line=20),),
+    )
+    with pytest.raises(
+        ProcedureError, match=r"procedure\.aip:20: error confidence_on_aggregate: summary\.approved"
+    ):
+        validate_aggregation_bars(Procedure("p", (first, second)))
+
+
+def test_two_aggregations_with_one_name_are_duplicate_aggregation() -> None:
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(
+            Aggregation("signed", "all", "approved", line=11),
+            Aggregation("signed", "any", "approved", line=12),
+        ),
+    )
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:12: error duplicate_aggregation: the aggregation signed",
+    ):
+        validate_unique_aggregations(Procedure("p", (aggregate,)))
+
+
+def test_aggregate_without_aggregations_is_missing_clause() -> None:
+    aggregate = Step("summarize", "aggregate", line=8)
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:8: error missing_clause: Aggregate summarize has no aggregations",
+    ):
+        validate_aggregations_present(Procedure("p", (aggregate,)))
+
+
+def test_aggregate_without_produce_is_missing_clause() -> None:
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        line=8,
+        aggregations=(Aggregation("signed", "all", "approved", line=11),),
+    )
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:8: error missing_clause: Aggregate summarize names no key",
+    ):
+        validate_aggregations_present(Procedure("p", (aggregate,)))
+
+
+def test_source_missing_from_read_is_source_not_read() -> None:
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        reads=("note",),
+        aggregations=(Aggregation("signed", "all", "approved", line=12),),
+    )
+    with pytest.raises(
+        ProcedureError, match=r"procedure\.aip:12: error source_not_read: the source approved"
+    ):
+        validate_aggregation_sources_read(Procedure("p", (aggregate,)))
+
+
+def test_dotted_source_whose_key_is_read_is_accepted() -> None:
+    aggregate = Step(
+        "recheck",
+        "aggregate",
+        reads=("summary",),
+        aggregations=(Aggregation("again", "all", "summary.approved", line=12),),
+    )
+    validate_aggregation_sources_read(Procedure("p", (aggregate,)))
+
+
+def test_agent_answer_without_a_bar_is_accepted() -> None:
+    validate_aggregation_bars(_barred("agent", None))
+
+
+def test_bar_on_a_list_collected_from_an_agent_answer_is_confidence_on_agent_answer() -> None:
+    base = _barred("agent", 0.7)
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("all_pass", "all", "verdicts", bar=0.7, line=21),),
+    )
+    loop = Loop("each", "", 3, False, ("check",), "end", 5, 4, form="for")
+    procedure = Procedure("p", (*base.steps[:1], aggregate), (loop,))
+    collected = Procedure("p", procedure.steps, (replace(loop, collect="passed", into="verdicts"),))
+    with pytest.raises(
+        ProcedureError, match=r"procedure\.aip:21: error confidence_on_agent_answer: verdicts"
+    ):
+        validate_aggregation_bars(collected)
+
+
+def test_bar_on_a_script_answer_is_not_flagged_as_agent_answer() -> None:
+    validate_aggregation_bars(_barred("script", 0.7))
 
 
 def _looped(target: str) -> Procedure:
@@ -226,6 +451,36 @@ def test_route_covering_every_label_is_accepted() -> None:
 def test_route_missing_a_label_is_refused_naming_it() -> None:
     with pytest.raises(ProcedureError, match=r"error missing_branch: by_tone .*calm"):
         validate_branches(_routing((("angry", "end"),)))
+
+
+def _routing_on_aggregation(branches: tuple[tuple[str, str], ...]) -> Procedure:
+    return Procedure(
+        "p",
+        steps=(
+            Step(
+                "summarize",
+                "aggregate",
+                produces=(Field("summary", "aggregate"),),
+                aggregations=(Aggregation("approved", "all", "ok"),),
+            ),
+            Step(
+                "by_summary",
+                "route",
+                reads=("summary.approved",),
+                reads_line=4,
+                branches=branches,
+            ),
+        ),
+    )
+
+
+def test_route_on_aggregation_missing_false_is_refused() -> None:
+    with pytest.raises(ProcedureError, match=r"missing_branch: by_summary .*false"):
+        validate_branches(_routing_on_aggregation((("true", "end"),)))
+
+
+def test_route_on_aggregation_with_both_branches_is_accepted() -> None:
+    validate_branches(_routing_on_aggregation((("true", "end"), ("false", "end"))))
 
 
 def _loop_then_read(key: str) -> Procedure:

@@ -29,7 +29,9 @@ def _loop_keys(procedure: Procedure, step: Step) -> set[str]:
 def _keys_before(procedure: Procedure, target: Step) -> set[str]:
     """Keys produced by the steps that can run before `target`."""
     seen = _steps_before(procedure, target)
-    return {field.name for step in procedure.steps if step.name in seen for field in step.produces}
+    return set[str]().union(
+        *(_produced_names(step) for step in procedure.steps if step.name in seen)
+    )
 
 
 def _validate_item_producers(procedure: Procedure) -> None:
@@ -177,14 +179,31 @@ def validate_reachable(procedure: Procedure) -> None:
 def validate_reads(procedure: Procedure) -> None:
     """Refuse a step that reads a key no earlier step produces."""
     into_keys = {loop.into for loop in procedure.loops if loop.into}
+    aggregate_keys = {
+        field.name
+        for step in procedure.steps
+        if step.kind == "aggregate"
+        for field in step.produces
+    }
     for step in procedure.steps:
         known = _keys_before(procedure, step) | _loop_keys(procedure, step) | into_keys
         for key in step.reads:
             if key not in known:
-                raise ProcedureError(
-                    f"procedure.aip:{step.reads_line}: error unknown_key: {key} "
-                    f"is read in {step.name} before any step produces it"
-                )
+                raise _unproduced_read_error(step, key, aggregate_keys)
+
+
+def _unproduced_read_error(step: Step, key: str, aggregate_keys: set[str]) -> ProcedureError:
+    """The error for a read no step produces: unknown_field when the key is an Aggregate's."""
+    base, _, aggregation = key.partition(".")
+    if aggregation and base in aggregate_keys:
+        return ProcedureError(
+            f"procedure.aip:{step.reads_line}: error unknown_field: "
+            f"{base} has no aggregation {aggregation}"
+        )
+    return ProcedureError(
+        f"procedure.aip:{step.reads_line}: error unknown_key: {key} "
+        f"is read in {step.name} before any step produces it"
+    )
 
 
 def _flow_edges(procedure: Procedure) -> list[tuple[str, str]]:
@@ -198,7 +217,7 @@ def _flow_edges(procedure: Procedure) -> list[tuple[str, str]]:
             (name, _enter(procedure, loop.exit))
             for name in loop.steps
             if loop.form == "until"
-            and any(field.name == loop.until for field in by_name[name].produces)
+            and any(field.name == loop.until_key for field in by_name[name].produces)
         )
     return edges
 
@@ -272,7 +291,11 @@ def _for_only_keys(procedure: Procedure) -> set[str]:
 
 
 def _produced_names(step: Step) -> set[str]:
-    return {field.name for field in step.produces}
+    """The keys a step writes, plus `<key>.<aggregation>` for each aggregation it computes."""
+    names = {field.name for field in step.produces}
+    return names | {
+        f"{field.name}.{agg.name}" for field in step.produces for agg in step.aggregations
+    }
 
 
 def _ends_pass(step: Step) -> bool:
@@ -375,11 +398,13 @@ def _check_over_list(loop: Loop, types_by_key: dict[str, set[str]]) -> None:
 
 
 def _check_until_key(loop: Loop, types_by_key: dict[str, set[str]]) -> None:
-    if loop.until not in types_by_key:
+    if loop.until_key not in types_by_key:
         raise ProcedureError(
             f"procedure.aip:{loop.line}: error unknown_key: {loop.until} "
             f"is the Until of Loop {loop.name} but no step produces it"
         )
+    if loop.until_aggregation:
+        return
     if not types_by_key[loop.until] & {"true_or_false", "choice"}:
         raise ProcedureError(
             f"procedure.aip:{loop.line}: error condition_on_plain_value: {loop.until} "
@@ -411,6 +436,7 @@ def _choice_labels(procedure: Procedure) -> dict[str, tuple[str, ...]]:
 def validate_branches(procedure: Procedure) -> None:
     """Refuse a Route that leaves a label of the choice it reads without a branch."""
     labels = _choice_labels(procedure)
+    labels.update(dict.fromkeys(_aggregation_sources(procedure), ("true", "false")))
     for step in (step for step in procedure.steps if step.kind == "route"):
         covered = {label for label, _ in step.branches}
         for key in step.reads:
@@ -419,6 +445,182 @@ def validate_branches(procedure: Procedure) -> None:
                 raise ProcedureError(
                     f"procedure.aip:{step.reads_line}: error missing_branch: {step.name} "
                     f"has no branch for {', '.join(missing)} of {key}"
+                )
+
+
+def _answer_keys_of(procedure: Procedure, kind: str) -> set[str]:
+    return {
+        field.name
+        for step in procedure.steps
+        if step.kind == kind
+        for field in step.produces
+        if field.type in ("true_or_false", "choice")
+    }
+
+
+def _agent_answer_keys(procedure: Procedure) -> set[str]:
+    keys = _answer_keys_of(procedure, "agent")
+    keys |= {loop.into for loop in procedure.loops if loop.into and loop.collect in keys}
+    return keys
+
+
+def _aggregation_sources(procedure: Procedure) -> set[str]:
+    return {
+        f"{field.name}.{aggregation.name}"
+        for step in procedure.steps
+        if step.kind == "aggregate"
+        for field in step.produces
+        for aggregation in step.aggregations
+    }
+
+
+def validate_aggregation_bars(procedure: Procedure) -> None:
+    """Refuse a probability bar on an answer that an agent produced: it carries no probability."""
+    unbarrable = (
+        (_agent_answer_keys(procedure), "confidence_on_agent_answer", "an agent's answer"),
+        (_answer_keys_of(procedure, "start"), "confidence_on_input", "an input"),
+        (_aggregation_sources(procedure), "confidence_on_aggregate", "an aggregation"),
+    )
+    barred = (
+        aggregation
+        for step in procedure.steps
+        if step.kind == "aggregate"
+        for aggregation in step.aggregations
+        if aggregation.bar is not None
+    )
+    for aggregation in barred:
+        for keys, code, description in unbarrable:
+            if aggregation.source in keys:
+                raise ProcedureError(
+                    f"procedure.aip:{aggregation.line}: error {code}: "
+                    f"{aggregation.source} is {description} and has no probability to bar"
+                )
+
+
+def _keys_produced_as(procedure: Procedure, field_type: str) -> set[str]:
+    return {
+        field.name
+        for step in procedure.steps
+        for field in step.produces
+        if field.type == field_type
+    }
+
+
+def validate_choice_comparisons(procedure: Procedure) -> None:
+    """Refuse an aggregation over a choice answer that does not say which label it compares."""
+    choice_keys = _keys_produced_as(procedure, "choice")
+    for step in procedure.steps:
+        for aggregation in step.aggregations:
+            if aggregation.source in choice_keys and not aggregation.operator:
+                raise ProcedureError(
+                    f"procedure.aip:{aggregation.line}: error comparison_required: "
+                    f"{aggregation.source} is a choice and needs == or != with a label"
+                )
+
+
+def validate_comparison_labels(procedure: Procedure) -> None:
+    """Refuse a comparison with a label the choice lacks, or a true_or_false with a non-boolean."""
+    labels = _choice_labels(procedure)
+    boolean_keys = _keys_produced_as(procedure, "true_or_false")
+    for step in procedure.steps:
+        for aggregation in step.aggregations:
+            if not aggregation.operator:
+                continue
+            source = aggregation.source
+            if source in labels and aggregation.value not in labels[source]:
+                raise ProcedureError(
+                    f"procedure.aip:{aggregation.line}: error unknown_label: "
+                    f"{aggregation.value} is not a label of {source} "
+                    f"({', '.join(labels[source])})"
+                )
+            if source in boolean_keys and aggregation.value not in ("true", "false"):
+                raise ProcedureError(
+                    f"procedure.aip:{aggregation.line}: error unknown_label: "
+                    f"{source} is true_or_false and compares with true or false, "
+                    f"not {aggregation.value}"
+                )
+
+
+def validate_unique_aggregations(procedure: Procedure) -> None:
+    """Refuse an Aggregate step that names two aggregations alike."""
+    for step in procedure.steps:
+        seen: set[str] = set()
+        for aggregation in step.aggregations:
+            if aggregation.name in seen:
+                raise ProcedureError(
+                    f"procedure.aip:{aggregation.line}: error duplicate_aggregation: "
+                    f"the aggregation {aggregation.name} is already named in {step.name}"
+                )
+            seen.add(aggregation.name)
+
+
+def validate_aggregations_present(procedure: Procedure) -> None:
+    """Refuse an Aggregate step without an Aggregations block or without a Produce key."""
+    for step in procedure.steps:
+        if step.kind != "aggregate":
+            continue
+        if not step.aggregations:
+            raise ProcedureError(
+                f"procedure.aip:{step.line}: error missing_clause: "
+                f"Aggregate {step.name} has no aggregations"
+            )
+        if not step.produces:
+            raise ProcedureError(
+                f"procedure.aip:{step.line}: error missing_clause: "
+                f"Aggregate {step.name} names no key"
+            )
+
+
+def validate_aggregation_sources_read(procedure: Procedure) -> None:
+    """Refuse an aggregation whose source key the Aggregate step does not Read."""
+    for step in procedure.steps:
+        for aggregation in step.aggregations:
+            key = aggregation.source.split(".", 1)[0]
+            if key not in step.reads:
+                raise ProcedureError(
+                    f"procedure.aip:{aggregation.line}: error source_not_read: "
+                    f"the source {aggregation.source} is not in Read"
+                )
+
+
+def _plain_keys(procedure: Procedure) -> set[str]:
+    """Keys holding something other than an answer: plain values, lists, whole aggregates."""
+    return {
+        field.name
+        for step in procedure.steps
+        for field in step.produces
+        if step.kind == "aggregate" or field.type not in ("true_or_false", "choice")
+    }
+
+
+def validate_aggregation_plain_sources(procedure: Procedure) -> None:
+    """Refuse an aggregation over a value that is not an answer."""
+    plain = _plain_keys(procedure)
+    for step in procedure.steps:
+        for aggregation in step.aggregations:
+            if aggregation.source in plain:
+                raise ProcedureError(
+                    f"procedure.aip:{aggregation.line}: error condition_on_plain_value: "
+                    f"{aggregation.source} is not an answer and cannot be aggregated"
+                )
+
+
+def validate_route_plain_reads(procedure: Procedure) -> None:
+    """Refuse a Route that reads a whole aggregation key instead of one aggregation."""
+    plain = {
+        field.name
+        for step in procedure.steps
+        if step.kind == "aggregate"
+        for field in step.produces
+    }
+    for step in procedure.steps:
+        if step.kind != "route":
+            continue
+        for key in step.reads:
+            if key in plain:
+                raise ProcedureError(
+                    f"procedure.aip:{step.reads_line}: error condition_on_plain_value: "
+                    f"{key} is not an answer and a Route cannot branch on it"
                 )
 
 

@@ -525,6 +525,15 @@ def _its_includes(
     ), world.outcome.stdout
 
 
+@then(parsers.re(r'^the trace entry of step "(?P<step>[^"]+)" has "(?P<key>[^"]+)":$'))
+def _trace_entry_has(world: World, step: str, key: str, docstring: str) -> None:
+    entries = world.stdout_object().get("trace")
+    assert isinstance(entries, list), world.outcome.stdout
+    matching = [entry for entry in entries if isinstance(entry, dict) and entry.get("step") == step]
+    assert matching, world.outcome.stdout
+    assert matching[0].get(key) == json.loads(docstring), world.outcome.stdout
+
+
 # ---------------------------------------------------------------- Then: agent, judge
 
 

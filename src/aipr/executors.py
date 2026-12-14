@@ -6,6 +6,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Protocol
 
+from aipr.aggregate import fold, resolve
 from aipr.errors import StepFailedError, UsageError
 from aipr.gates import (
     Gate,
@@ -30,6 +31,8 @@ class StepOutcome:
     attempts: int = 1
     result: JsonObject | None = None
     attempt_log: list[JsonValue] = field(default_factory=list)
+    extra: JsonObject = field(default_factory=dict)
+    """Further keys for the step's trace entry."""
 
 
 class Executor(Protocol):
@@ -188,6 +191,23 @@ class ScriptExecutor:
         return StepOutcome(kept, step.next_step)
 
 
+def execute_aggregate(
+    step: Step, state: JsonObject, _loop_pass: LoopPass | None = None
+) -> StepOutcome:
+    """Fold each aggregation over its source and write one flat boolean per aggregation."""
+    resolutions: dict[str, JsonValue] = {}
+    summary: JsonObject = {}
+    for aggregation in step.aggregations:
+        resolved = resolve(aggregation, state)
+        resolutions[aggregation.name] = list[JsonValue](resolved)
+        summary[aggregation.name] = fold(aggregation.mode, resolved)
+    return StepOutcome(
+        {step.produces[0].name: summary},
+        step.next_step,
+        extra={"resolutions": resolutions},
+    )
+
+
 def build_registry(
     agent: AgentPort,
     scripts: ScriptPort,
@@ -201,5 +221,6 @@ def build_registry(
         "agent": AgentExecutor(agent, scripts, config, default_attempts, judges),
         "route": execute_route,
         "script": ScriptExecutor(scripts),
+        "aggregate": execute_aggregate,
         "end": execute_end,
     }

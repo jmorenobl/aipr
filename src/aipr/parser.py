@@ -7,7 +7,16 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 
 from aipr.errors import ProcedureError
-from aipr.model import CONTINUE_TARGET, Config, Field, Loop, Procedure, Step, StepConfig
+from aipr.model import (
+    CONTINUE_TARGET,
+    Aggregation,
+    Config,
+    Field,
+    Loop,
+    Procedure,
+    Step,
+    StepConfig,
+)
 
 KINDS = {
     "start": "start",
@@ -15,9 +24,10 @@ KINDS = {
     "task": "agent",
     "execute": "script",
     "route": "route",
+    "aggregate": "aggregate",
     "end": "end",
 }
-UNSUPPORTED = {"decide", "aggregate", "for", "loop"}
+UNSUPPORTED = {"decide", "for", "loop"}
 
 _HEADER = re.compile(r"^procedure\s+(?P<name>\S+)", re.IGNORECASE)
 _BLOCK = re.compile(
@@ -33,11 +43,11 @@ _USE = re.compile(r"^use\s+(?P<paths>.+)$", re.IGNORECASE)
 _PROMPT = re.compile(r"^prompt\s+(?P<path>\S+)$", re.IGNORECASE)
 _READ = re.compile(r"^reads?\s+(?P<keys>.+)$", re.IGNORECASE)
 _NEXT = re.compile(r"^next(?:_step)?\s+(?P<name>\S+)$", re.IGNORECASE)
-_PRODUCE = re.compile(r"^produces?\s+(?P<field>.+)$", re.IGNORECASE)
+_PRODUCE = re.compile(r"^(?:produces?|return|output)\s+(?P<field>.+)$", re.IGNORECASE)
 _SCRIPT = re.compile(r"^run_script\s+(?P<path>\S+)$", re.IGNORECASE)
 _CONTINUE = re.compile(r"^continue$", re.IGNORECASE)
 _LOOP_HEADER = re.compile(
-    r"^loop\s+(?P<name>\w+)\s+until\s+(?P<key>\w+)\s*,\s*at_most\s+(?P<limit>\d+)"
+    r"^loop\s+(?P<name>\w+)\s+until\s+(?P<key>\w+(?:\.\w+)?)\s*,\s*at_most\s+(?P<limit>\d+)"
     r"(?:\s*,\s*else_(?P<else>fail|exit))?\s*\{$",
     re.IGNORECASE,
 )
@@ -60,6 +70,14 @@ _FOR_AT_MOST = re.compile(r"^at_most\s+(?P<limit>\d+)$", re.IGNORECASE)
 _FOR_COLLECT = re.compile(r"^collect\s+(?P<key>\w+)\s+into\s+(?P<into>\w+)$", re.IGNORECASE)
 _FOR_ELSE = re.compile(r"^else_(?:fail|exit)$", re.IGNORECASE)
 _LOOP_LIKE = re.compile(r"^(?:loop|for(?:_each)?)\b.*\{$", re.IGNORECASE)
+_AGGREGATIONS_OPEN = re.compile(r"^aggregations\s*\{$", re.IGNORECASE)
+_AGGREGATION = re.compile(
+    r"^(?P<name>\w+)\s*:\s*(?P<mode>all|any|none)\s+(?P<source>\w+(?:\.\w+)?)"
+    r"(?:\s*(?P<op>==|!=)\s*(?P<value>\w+))?"
+    r"(?:\s+(?:with|w/)\s+(?:probability_above|probability|prob)\s+(?P<bar>\d+(?:\.\d+)?))?$",
+    re.IGNORECASE,
+)
+_PRODUCED_KEY = re.compile(r"^\w+$")
 _BRANCH = re.compile(r"^(?P<label>\w+)\s*->\s*(?P<target>\S+)$")
 _FIELD = re.compile(
     r"^(?P<name>\w+)\s*:\s*(?P<type>\w+)\s*(?:\[(?P<labels>[^\]]*)\])?"
@@ -86,6 +104,9 @@ class _Draft:
     continues: bool = False
     continue_line: int = 0
     branch_lines: list[int] = field(default_factory=list)
+    aggregations: list[Aggregation] = field(default_factory=list)
+    in_aggregations: bool = False
+    line: int = 0
 
     def freeze(self) -> Step:
         return Step(
@@ -103,6 +124,8 @@ class _Draft:
             next_line=self.next_line,
             branch_lines=tuple(self.branch_lines),
             continues=self.continues,
+            aggregations=tuple(self.aggregations),
+            line=self.line,
         )
 
 
@@ -123,7 +146,11 @@ def _on_next(draft: _Draft, found: re.Match[str]) -> None:
 
 
 def _on_produce(draft: _Draft, found: re.Match[str]) -> None:
-    draft.produces.append(_parse_field(found["field"]))
+    text = found["field"].strip()
+    if draft.kind == "aggregate" and _PRODUCED_KEY.match(text):
+        draft.produces.append(Field(text, "aggregate"))
+        return
+    draft.produces.append(_parse_field(text))
 
 
 def _on_input(draft: _Draft, found: re.Match[str]) -> None:
@@ -199,9 +226,24 @@ def _split_variables(text: str) -> tuple[str, dict[str, str]]:
     return _VARIABLE.sub(take, text), variables
 
 
+def _check_aggregate_produce(draft: _Draft, number: int, line: str) -> None:
+    """An Aggregate's Produce names a key and gives it no type."""
+    produced = _PRODUCE.match(line)
+    if (
+        draft.kind == "aggregate"
+        and produced
+        and not _PRODUCED_KEY.match(produced["field"].strip())
+    ):
+        raise ProcedureError(
+            f"procedure.aip:{number}: error syntax_error: "
+            f"the Produce of Aggregate {draft.name} takes a key without a type"
+        )
+
+
 def _apply_numbered_line(draft: _Draft, number: int, line: str) -> None:
     if _BLOCK.match(line) or _LOOP_LIKE.match(line):
         raise _unclosed(draft, number)
+    _check_aggregate_produce(draft, number, line)
     branch_count = len(draft.branches)
     _apply_line(draft, line)
     if len(draft.branches) > branch_count:
@@ -283,6 +325,34 @@ def _refused_header(number: int, line: str) -> ProcedureError:
     return ProcedureError(f"error unsupported: {line.rstrip(' {')} is not supported")
 
 
+def _in_aggregations(draft: _Draft, number: int, line: str) -> bool:
+    """Consume the lines of an `Aggregations { … }` block; False for any other line."""
+    if not draft.in_aggregations:
+        if _AGGREGATIONS_OPEN.match(line):
+            draft.in_aggregations = True
+            return True
+        return False
+    if line == "}":
+        draft.in_aggregations = False
+        return True
+    found = _AGGREGATION.match(line)
+    if found is None:
+        raise ProcedureError(f"procedure.aip:{number}: error unknown_key: {line}")
+    bar = found["bar"]
+    draft.aggregations.append(
+        Aggregation(
+            name=found["name"],
+            mode=found["mode"].lower(),
+            source=found["source"],
+            operator=found["op"] or "",
+            value=found["value"] or "",
+            bar=float(bar) if bar is not None else None,
+            line=number,
+        )
+    )
+    return True
+
+
 class _Reader:
     """Reads the blocks of a procedure line by line."""
 
@@ -310,6 +380,7 @@ class _Reader:
 
     def _open_step(self, number: int, found: re.Match[str]) -> None:
         self.draft = _open_block(found, self.variables)
+        self.draft.line = number
         if self.loop is not None and self.draft.kind == "end":
             raise ProcedureError(
                 f"procedure.aip:{number}: error end_in_loop: "
@@ -317,6 +388,8 @@ class _Reader:
             )
 
     def _in_step(self, draft: _Draft, number: int, line: str) -> None:
+        if draft.kind == "aggregate" and _in_aggregations(draft, number, line):
+            return
         if line != "}":
             _apply_numbered_line(draft, number, line)
             return

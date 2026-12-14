@@ -24,8 +24,24 @@ class Field:
 
 
 @dataclass(frozen=True)
+class Aggregation:
+    """One line of an Aggregate's Aggregations block: a mode over a source's answers."""
+
+    name: str
+    mode: str
+    """`all`, `any` or `none`."""
+    source: str
+    operator: str = ""
+    """`==`, `!=` or empty for no comparison."""
+    value: str = ""
+    bar: float | None = None
+    """The `With Probability_Above` threshold, if any."""
+    line: int = 0
+
+
+@dataclass(frozen=True)
 class Step:
-    """One node of the state machine; `kind` is start, agent, script, route or end."""
+    """One node of the state machine; `kind` is start, agent, script, route, aggregate or end."""
 
     name: str
     kind: str
@@ -45,6 +61,9 @@ class Step:
     loop: str = ""
     """The name of the Loop whose body holds this step, empty outside loops."""
     branch_lines: tuple[int, ...] = ()
+    aggregations: tuple[Aggregation, ...] = ()
+    line: int = 0
+    """The line of the step's header in procedure.aip."""
 
 
 @dataclass(frozen=True)
@@ -80,6 +99,16 @@ class Loop:
     """For `for`, the key whose value each pass hands over; empty without Collect."""
     into: str = ""
     """For `for`, the list that gathers the collected values, in input order."""
+
+    @property
+    def until_key(self) -> str:
+        """The key an Until watches: `summary` for `summary.all_pass`."""
+        return self.until.partition(".")[0]
+
+    @property
+    def until_aggregation(self) -> str:
+        """The aggregation an Until watches, empty when it watches a plain key."""
+        return self.until.partition(".")[2]
 
 
 @dataclass(frozen=True)
