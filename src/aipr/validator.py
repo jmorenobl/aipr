@@ -181,20 +181,18 @@ def validate_reachable(procedure: Procedure) -> None:
 def validate_reads(procedure: Procedure) -> None:
     """Refuse a step that reads a key no earlier step produces."""
     into_keys = {loop.into for loop in procedure.loops if loop.into}
-    aggregate_keys = {
-        field.name
-        for step in procedure.steps
-        if step.kind == "aggregate"
-        for field in step.produces
-    }
-    decision_keys = {
-        field.name for step in procedure.steps if step.kind == "decide" for field in step.produces
-    }
+    aggregate_keys = _keys_produced_by_kind(procedure, "aggregate")
+    decision_keys = _keys_produced_by_kind(procedure, "decide")
     for step in procedure.steps:
         known = _keys_before(procedure, step) | _loop_keys(procedure, step) | into_keys
         for key in step.reads:
             if key not in known:
                 raise _unproduced_read_error(step, key, aggregate_keys, decision_keys)
+
+
+def _keys_produced_by_kind(procedure: Procedure, kind: str) -> set[str]:
+    """The names of the keys produced by the steps of one kind."""
+    return {field.name for step in procedure.steps if step.kind == kind for field in step.produces}
 
 
 def _unproduced_read_error(
