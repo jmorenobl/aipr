@@ -396,6 +396,15 @@ def validate_reads_available(procedure: Procedure) -> None:
                 )
 
 
+def required_end_keys(procedure: Procedure) -> tuple[str, ...]:
+    """The keys End reads that every path to it produces, in the order End reads them."""
+    end = next((step for step in procedure.steps if step.kind == "end"), None)
+    if end is None:
+        return ()
+    available = _guaranteed_keys(procedure)[end.name]
+    return tuple(key for key in end.reads if key in available)
+
+
 RESERVED_KEYS = frozenset({"index", "iterations"})
 
 

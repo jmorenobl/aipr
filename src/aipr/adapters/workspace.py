@@ -1,7 +1,9 @@
 """Writing procedure folders to disk."""
 
+import shutil
 import tempfile
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from pathlib import Path
 
 from aipr.errors import AiprError
@@ -14,6 +16,28 @@ def write_files(folder: Path, files: Mapping[str, str]) -> None:
         target = folder / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, encoding="utf-8")
+
+
+@contextmanager
+def copy_procedure(folder: Path) -> Iterator[Path]:
+    """A fresh copy of the procedure folder without aipr.toml, deleted when the block ends."""
+    with tempfile.TemporaryDirectory() as temp:
+        copy = Path(temp) / folder.resolve().name
+        shutil.copytree(
+            folder, copy, ignore=lambda directory, names: _skipped(folder, directory, names)
+        )
+        yield copy
+
+
+def _skipped(root: Path, directory: str, names: list[str]) -> set[str]:
+    return {"aipr.toml"} & set(names) if Path(directory) == root else set()
+
+
+def relative_files(folder: Path) -> list[str]:
+    """The relative paths of the files under `folder`, sorted."""
+    return sorted(
+        path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file()
+    )
 
 
 def validate_in_temp_dir(files: Mapping[str, str]) -> str | None:

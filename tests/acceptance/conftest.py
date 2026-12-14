@@ -28,8 +28,15 @@ from pathlib import Path
 base = Path(sys.argv[1])
 mode = sys.argv[2]
 prompt = sys.stdin.read()
+first_line = prompt.splitlines()[0] if prompt else ""
 if mode == "judge":
     key = "judge"
+elif first_line.startswith("Skill: "):
+    key = "@skill"
+    here = Path.cwd()
+    held = sorted(path.relative_to(here).as_posix() for path in here.rglob("*") if path.is_file())
+    with (base / "skill_folders.jsonl").open("a", encoding="utf-8") as record:
+        record.write(json.dumps({"cwd": str(here), "files": held}) + "\\n")
 else:
     found = re.search(r"^Step: (\\S+)", prompt, re.MULTILINE)
     key = found.group(1) if found else "unknown"
@@ -41,6 +48,11 @@ config = json.loads((base / "config.json").read_text(encoding="utf-8"))
 responses = config.get(key, [])
 if not responses:
     sys.exit(1)
+delay = base / "delay.txt"
+if mode == "agent" and delay.is_file():
+    clock = base / "clock.txt"
+    now = int(clock.read_text(encoding="utf-8")) if clock.is_file() else 0
+    clock.write_text(str(now + int(delay.read_text(encoding="utf-8"))), encoding="utf-8")
 sys.stdout.write(responses[min(index, len(responses) - 1)])
 """
 
@@ -70,6 +82,7 @@ class Responder:
         self.base = base
         self.mode = mode
         self.responses: dict[str, list[str]] = {}
+        self.delay = 0
 
     def _key(self, step: str) -> str:
         return "judge" if self.mode == "judge" else step
@@ -87,6 +100,26 @@ class Responder:
         script = self.base.parent / "responder.py"
         script.write_text(RESPONDER_SOURCE, encoding="utf-8")
         (self.base / "config.json").write_text(json.dumps(self.responses), encoding="utf-8")
+        if self.delay:
+            (self.base / "delay.txt").write_text(str(self.delay), encoding="utf-8")
+
+    def set_delay(self, seconds: int) -> None:
+        self.delay = seconds
+        self._save()
+
+    def fake_now(self) -> float:
+        """The fake clock: 100 plus the seconds the answers have added so far."""
+        counter = self.base / "clock.txt"
+        elapsed = int(counter.read_text(encoding="utf-8")) if counter.is_file() else 0
+        return 100.0 + elapsed
+
+    def skill_folders(self) -> list[dict[str, object]]:
+        """The cwd and files the skill prompts were answered in."""
+        path = self.base / "skill_folders.jsonl"
+        if not path.is_file():
+            return []
+        lines = path.read_text(encoding="utf-8").splitlines()
+        return [json.loads(line) for line in lines]
 
     @property
     def command(self) -> str:
@@ -777,3 +810,133 @@ def _file_still_contains(world: World, path: str, text: str) -> None:
     target = world.root / path
     content = target.read_text(encoding="utf-8") if target.is_file() else ""
     assert text in content
+
+
+# ---------------------------------------------------------------- bench
+
+SKILL_KEY = "@skill"
+
+
+def _bench_argv(world: World, folder: str, inputs: str, options: str) -> list[str]:
+    return [
+        "bench",
+        folder,
+        "--inputs",
+        inputs,
+        "--agent-cmd",
+        world.agent.command,
+        "--runs-dir",
+        str(world.runs_dir),
+        *shlex.split(options),
+    ]
+
+
+def _value_at(world: World, path: str) -> object:
+    value: object = world.stdout_object()
+    for segment in path.split("."):
+        if isinstance(value, dict) and segment in value:
+            value = value[segment]
+        elif isinstance(value, list) and segment.isdigit() and int(segment) < len(value):
+            value = value[int(segment)]
+        else:
+            raise AssertionError(f"no value at {path!r} in {world.outcome.stdout!r}")
+    return value
+
+
+def _same(actual: object, expected: object) -> bool:
+    return isinstance(actual, bool) == isinstance(expected, bool) and actual == expected
+
+
+@given(
+    parsers.re(r"^a test agent that (?:always )?answers the skill prompt (?:first )?with:$"),
+)
+def _skill_answers(world: World, docstring: str) -> None:
+    world.last_agent_step = SKILL_KEY
+    world.agent.set_responses(SKILL_KEY, [docstring])
+
+
+@given(parsers.re(r"^the test agent takes (?P<seconds>\d+) seconds per answer$"))
+def _agent_takes(world: World, seconds: str) -> None:
+    world.agent.set_delay(int(seconds))
+
+
+@when(parsers.re(r'^I bench the procedure "(?P<name>[^"]+)" with inputs:$'))
+def _bench(world: World, name: str, docstring: str) -> None:
+    world.monkeypatch.setattr("aipr.adapters.clock.monotonic", world.agent.fake_now)
+    world.invoke(_bench_argv(world, name, docstring, ""))
+
+
+@when(
+    parsers.re(r'^I bench the procedure "(?P<name>[^"]+)" with inputs and "(?P<options>[^"]+)":$'),
+)
+def _bench_with_options(world: World, name: str, options: str, docstring: str) -> None:
+    world.monkeypatch.setattr("aipr.adapters.clock.monotonic", world.agent.fake_now)
+    world.invoke(_bench_argv(world, name, docstring, options))
+
+
+_JSON_SCALAR = r'true|false|null|-?\d+(?:\.\d+)?|"[^"]*"'
+
+
+@then(parsers.re(rf'^the value at "(?P<path>[^"]+)" is (?P<value>{_JSON_SCALAR})$'))
+def _value_is(world: World, path: str, value: str) -> None:
+    assert _same(_value_at(world, path), json.loads(value)), world.outcome.stdout
+
+
+@then(parsers.re(r'^the value at "(?P<path>[^"]+)" is:$'))
+def _value_is_object(world: World, path: str, docstring: str) -> None:
+    assert _value_at(world, path) == json.loads(docstring), world.outcome.stdout
+
+
+@then(parsers.re(r'^the value at "(?P<path>[^"]+)" has no key "(?P<key>[^"]+)"$'))
+def _value_lacks_key(world: World, path: str, key: str) -> None:
+    value = _value_at(world, path)
+    assert isinstance(value, dict), world.outcome.stdout
+    assert key not in value, world.outcome.stdout
+
+
+@then(parsers.re(r"^the runs folder holds (?P<count>\d+) run files$"), converters={"count": int})
+def _runs_folder_holds(world: World, count: int) -> None:
+    assert len(list(world.runs_dir.glob("*.json"))) == count
+
+
+@then(
+    parsers.re(r"^the test agent received the skill prompt (?P<count>\d+) times$"),
+    converters={"count": int},
+)
+def _skill_prompt_count(world: World, count: int) -> None:
+    assert len(world.agent.prompts(SKILL_KEY)) == count
+
+
+@then(
+    parsers.re(
+        r'^the first skill prompt the test agent received contains "(?P<text>[^"]+)"$',
+    )
+)
+def _skill_prompt_contains(world: World, text: str) -> None:
+    world.selected_prompt = _nth_prompt(world.agent, SKILL_KEY, 0)
+    assert text in world.selected_prompt
+
+
+@then(parsers.re(r"^that prompt contains:$"))
+def _that_prompt_contains_block(world: World, docstring: str) -> None:
+    assert docstring in world.selected_prompt
+
+
+@then(
+    parsers.re(
+        r"^the test agent answered the skill prompt in a folder that held "
+        r'"(?P<held>[^"]+)"$',
+    )
+)
+def _skill_folder_held(world: World, held: str) -> None:
+    folders = world.agent.skill_folders()
+    files = folders[0]["files"] if folders else []
+    assert isinstance(files, list)
+    assert ", ".join(str(name) for name in files) == held
+
+
+@then("that folder no longer exists")
+def _skill_folder_gone(world: World) -> None:
+    folders = world.agent.skill_folders()
+    assert folders, "the test agent never answered a skill prompt"
+    assert not Path(str(folders[0]["cwd"])).exists()
