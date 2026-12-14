@@ -1,9 +1,12 @@
 """Cross-checks between procedure.aip and aipr.toml; pure, no I/O."""
 
+import re
 from pathlib import PurePosixPath, PureWindowsPath
 
 from aipr.errors import ProcedureError
 from aipr.model import CONTINUE_TARGET, Config, Loop, Procedure, Question, Step
+
+_INTERPOLATED = re.compile(r"\{([A-Za-z_][\w.]*)\}")
 
 
 def _enter(procedure: Procedure, name: str) -> str:
@@ -188,6 +191,19 @@ def validate_reads(procedure: Procedure) -> None:
         for key in step.reads:
             if key not in known:
                 raise _unproduced_read_error(step, key, aggregate_keys, decision_keys)
+        for key, line in _interpolated_keys(step):
+            if key not in known:
+                raise ProcedureError(
+                    f"procedure.aip:{line}: error unknown_key: {key} "
+                    f"is read in {step.name} before any step produces it"
+                )
+
+
+def _interpolated_keys(step: Step) -> list[tuple[str, int]]:
+    """The keys a Decide question interpolates, each with the line of its question."""
+    return [
+        (key, ask.line) for ask in step.questions for key in _INTERPOLATED.findall(ask.instruction)
+    ]
 
 
 def _keys_produced_by_kind(procedure: Procedure, kind: str) -> set[str]:
@@ -368,12 +384,13 @@ def validate_reads_available(procedure: Procedure) -> None:
     available = _guaranteed_keys(procedure)
     for_only = _for_only_keys(procedure)
     for step in procedure.steps:
-        for key in step.reads:
+        reads = [(key, step.reads_line) for key in step.reads] + _interpolated_keys(step)
+        for key, line in reads:
             if step.kind == "end" and key not in for_only:
                 continue
             if key not in available[step.name] | _loop_keys(procedure, step):
                 raise ProcedureError(
-                    f"procedure.aip:{step.reads_line}: error unavailable_key: {key} "
+                    f"procedure.aip:{line}: error unavailable_key: {key} "
                     f"is read in {step.name} but not every path to it produces it"
                 )
 

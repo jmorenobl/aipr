@@ -191,6 +191,23 @@ def test_reading_a_question_the_decision_lacks_is_unknown_field() -> None:
         validate_reads(Procedure("p", (decide, reader)))
 
 
+def _interpolating(key: str) -> Procedure:
+    ask = Question("ok", "true_or_false", instruction=f"Follows {{{key}}}?", line=11)
+    decide = Step("check", "decide", questions=(ask,), produces=(Field("verdict", "decision"),))
+    return Procedure("p", (decide,))
+
+
+def test_question_interpolating_a_key_nothing_produces_is_unknown_key() -> None:
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:11: error unknown_key: policy"):
+        validate_reads(_interpolating("policy"))
+
+
+def test_question_interpolating_a_key_not_on_every_path_is_unavailable_key() -> None:
+    decide = _interpolating("verdict").steps[0]
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:11: error unavailable_key: verdict"):
+        validate_reads_available(Procedure("p", (decide,)))
+
+
 def test_aggregation_over_an_answer_is_not_plain() -> None:
     validate_aggregation_plain_sources(_compared(Field("ok", "true_or_false"), "true"))
 
