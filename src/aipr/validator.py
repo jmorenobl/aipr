@@ -238,33 +238,37 @@ def _guaranteed_keys(procedure: Procedure) -> dict[str, set[str]]:
     while changed:
         changed = False
         for name, sources in list(incoming.items())[1:]:
-            carried = [
-                keys
-                for source in sources
-                if (keys := _edge_keys(procedure, available, made, source, name)) is not None
-            ]
-            if not carried:
-                continue
-            value = set.intersection(*carried)
-            if value != available[name]:
+            value = _meet(procedure, available, made, name, sources)
+            if value is not None and value != available[name]:
                 available[name] = value
                 changed = True
     return available
 
 
+def _meet(
+    procedure: Procedure,
+    available: dict[str, set[str]],
+    made: dict[str, set[str]],
+    name: str,
+    sources: list[str],
+) -> set[str] | None:
+    """The keys every edge into `name` carries; None when no edge carries any."""
+    carried = [
+        keys
+        for source in sources
+        if (keys := _edge_keys(procedure, available, made, source, name)) is not None
+    ]
+    return set.intersection(*carried) if carried else None
+
+
 def _for_only_keys(procedure: Procedure) -> set[str]:
     """Keys that only the body of a For produces: no path out of the loop carries them."""
     inside = {name for loop in procedure.loops if loop.form == "for" for name in loop.steps}
-    outside = {
-        field.name for step in procedure.steps if step.name not in inside for field in step.produces
-    }
-    return {
-        field.name
-        for step in procedure.steps
-        if step.name in inside
-        for field in step.produces
-        if field.name not in outside
-    }
+    produced_inside: set[str] = set()
+    produced_outside: set[str] = set()
+    for step in procedure.steps:
+        (produced_inside if step.name in inside else produced_outside).update(_produced_names(step))
+    return produced_inside - produced_outside
 
 
 def _produced_names(step: Step) -> set[str]:
@@ -308,17 +312,22 @@ def _validate_into_producers(procedure: Procedure) -> None:
                 f"procedure.aip:{loop.line}: error duplicate_producer: {loop.into} "
                 f"is the item and the Into list of For {loop.name}"
             )
-        first = procedure.steps.index(procedure.step(loop.steps[0]))
-        for index, step in enumerate(procedure.steps):
-            for field in step.produces:
-                if field.name != loop.into:
-                    continue
-                before = index < first and not step.loop
-                line = loop.line if before else field.line
-                raise ProcedureError(
-                    f"procedure.aip:{line}: error duplicate_producer: {field.name} "
-                    f"is produced in {step.name} and is the Into list of For {loop.name}"
-                )
+        _refuse_into_producer(procedure, loop)
+
+
+def _refuse_into_producer(procedure: Procedure, loop: Loop) -> None:
+    """A step that produces the Into list: on the header if it runs before the loop."""
+    first = procedure.steps.index(procedure.step(loop.steps[0]))
+    for index, step in enumerate(procedure.steps):
+        for field in step.produces:
+            if field.name != loop.into:
+                continue
+            before = index < first and not step.loop
+            line = loop.line if before else field.line
+            raise ProcedureError(
+                f"procedure.aip:{line}: error duplicate_producer: {field.name} "
+                f"is produced in {step.name} and is the Into list of For {loop.name}"
+            )
 
 
 def validate_reads_available(procedure: Procedure) -> None:

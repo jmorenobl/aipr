@@ -42,10 +42,10 @@ _LOOP_HEADER = re.compile(
     re.IGNORECASE,
 )
 _LOOP_TIMES = re.compile(r"^loop\s+(?P<name>\w+)\s+(?P<count>\d+)\s+times\s*\{$", re.IGNORECASE)
+_OVER_AS = r"\s+(?P<name>\w+)\s+over\s+(?P<list>\w+)\s+as\s+(?P<item>\w+)"
+"""The part a fold and a For share: the loop's name, its list and its item."""
 _LOOP_OVER = re.compile(
-    r"^loop\s+(?P<name>\w+)\s+over\s+(?P<list>\w+)\s+as\s+(?P<item>\w+)"
-    r"(?:\s*,\s*at_most\s+(?P<limit>\d+))?\s*\{$",
-    re.IGNORECASE,
+    rf"^loop{_OVER_AS}(?:\s*,\s*at_most\s+(?P<limit>\d+))?\s*\{{$", re.IGNORECASE
 )
 _LOOP_TIMES_ELSE = re.compile(
     r"^loop\s+\w+\s+\d+\s+times\s*,\s*else_(?:fail|exit)\s*\{$", re.IGNORECASE
@@ -54,9 +54,7 @@ _LOOP_WITHOUT_CAP = re.compile(
     r"^loop\s+\w+\s+until\s+\w+\s*(?:,\s*else_(?:fail|exit))?\s*\{$", re.IGNORECASE
 )
 _FOR_HEADER = re.compile(
-    r"^for(?:_each)?\s+(?P<name>\w+)\s+over\s+(?P<list>\w+)\s+as\s+(?P<item>\w+)"
-    r"(?P<options>(?:\s*,\s*[^,{]+)*)\s*\{$",
-    re.IGNORECASE,
+    rf"^for(?:_each)?{_OVER_AS}(?P<options>(?:\s*,\s*[^,{{]+)*)\s*\{{$", re.IGNORECASE
 )
 _FOR_AT_MOST = re.compile(r"^at_most\s+(?P<limit>\d+)$", re.IGNORECASE)
 _FOR_COLLECT = re.compile(r"^collect\s+(?P<key>\w+)\s+into\s+(?P<into>\w+)$", re.IGNORECASE)
