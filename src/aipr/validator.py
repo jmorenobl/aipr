@@ -95,17 +95,18 @@ def validate_unique_names(procedure: Procedure) -> None:
         seen.add(step.name)
 
 
-def validate_loop_flow(procedure: Procedure) -> None:
-    """Refuse a body step whose Next_Step or branch goes to a step outside its loop."""
-    bodies = {
-        loop.name: set(loop.steps)
-        | {
-            inner.name
-            for inner in procedure.loops
-            if (parent := procedure.parent_loop(inner)) and parent.name == loop.name
-        }
-        for loop in procedure.loops
-    }
+def _loop_bodies(procedure: Procedure) -> dict[str, set[str]]:
+    """For each loop, the names a flow inside it may go to: its steps and its nested loops."""
+    bodies = {loop.name: set(loop.steps) for loop in procedure.loops}
+    for inner in procedure.loops:
+        parent = procedure.parent_loop(inner)
+        if parent:
+            bodies[parent.name].add(inner.name)
+    return bodies
+
+
+def _validate_loop_exits(procedure: Procedure, bodies: dict[str, set[str]]) -> None:
+    """Refuse a nested loop whose exit line goes outside the loop that contains it."""
     for loop in procedure.loops:
         parent = procedure.parent_loop(loop)
         if parent and loop.exit != CONTINUE_TARGET and loop.exit not in bodies[parent.name]:
@@ -113,6 +114,12 @@ def validate_loop_flow(procedure: Procedure) -> None:
                 f"procedure.aip:{loop.exit_line}: error flow_leaves_body: Loop {loop.name} "
                 f"exits to {loop.exit}, which is outside Loop {parent.name}"
             )
+
+
+def validate_loop_flow(procedure: Procedure) -> None:
+    """Refuse a body step whose Next_Step or branch goes to a step outside its loop."""
+    bodies = _loop_bodies(procedure)
+    _validate_loop_exits(procedure, bodies)
     for step in procedure.steps:
         if not step.loop:
             continue
