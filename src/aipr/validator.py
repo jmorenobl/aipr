@@ -70,19 +70,8 @@ def validate_duplicate_producers(procedure: Procedure) -> None:
     """Refuse a step that produces a key an earlier step on its path already produced."""
     _validate_item_producers(procedure)
     _validate_into_producers(procedure)
-    by_name = {step.name: step for step in procedure.steps}
     for step in procedure.steps:
-        if step.loop:
-            before = _steps_before(procedure, step, pass_only=True)
-            earlier = [
-                by_name[name]
-                for name in before
-                if name != step.name and by_name[name].loop == step.loop
-            ]
-        else:
-            earlier = [
-                by_name[name] for name in _steps_before(procedure, step) if name != step.name
-            ]
+        earlier = _earlier_steps_on_path(procedure, step)
         for field in step.produces:
             for other in earlier:
                 if any(f.name == field.name for f in other.produces):
@@ -90,6 +79,18 @@ def validate_duplicate_producers(procedure: Procedure) -> None:
                         f"procedure.aip:{field.line}: error duplicate_producer: {field.name} "
                         f"is produced in {step.name} and already in {other.name}"
                     )
+
+
+def _earlier_steps_on_path(procedure: Procedure, step: Step) -> list[Step]:
+    """Steps that run before `step`: within its own pass if it is in a loop, else on any path."""
+    before = _steps_before(procedure, step, pass_only=bool(step.loop))
+    return [
+        other
+        for other in procedure.steps
+        if other.name in before
+        and other.name != step.name
+        and other.loop == (step.loop or other.loop)
+    ]
 
 
 def _steps_before(procedure: Procedure, target: Step, pass_only: bool = False) -> set[str]:
