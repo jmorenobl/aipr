@@ -445,22 +445,14 @@ def _check_until_key(loop: Loop, types_by_key: dict[str, set[str]]) -> None:
 
 def _check_until_aggregation(loop: Loop, procedure: Procedure) -> None:
     """Refuse an Until on an aggregation the Aggregate producing the key does not have."""
-    names: set[str] = set()
-    questions: set[str] = set()
-    for step in procedure.steps:
-        if step.kind == "aggregate" and any(f.name == loop.until_key for f in step.produces):
-            names |= {aggregation.name for aggregation in step.aggregations}
-        if step.kind == "decide" and any(f.name == loop.until_key for f in step.produces):
-            questions |= {ask.name for ask in step.questions}
-    if questions and not names and loop.until_aggregation not in questions:
+    producers = [step for step in procedure.steps if loop.until_key in _produced_names(step)]
+    names = {aggregation.name for step in producers for aggregation in step.aggregations}
+    questions = {ask.name for step in producers for ask in step.questions}
+    fields, noun = (names, "aggregation") if names else (questions, "question")
+    if fields and loop.until_aggregation not in fields:
         raise ProcedureError(
             f"procedure.aip:{loop.line}: error unknown_field: "
-            f"{loop.until_key} has no question {loop.until_aggregation}"
-        )
-    if names and loop.until_aggregation not in names:
-        raise ProcedureError(
-            f"procedure.aip:{loop.line}: error unknown_field: "
-            f"{loop.until_key} has no aggregation {loop.until_aggregation}"
+            f"{loop.until_key} has no {noun} {loop.until_aggregation}"
         )
 
 
