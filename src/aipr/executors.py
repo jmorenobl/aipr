@@ -61,8 +61,11 @@ def read_state(step: Step, state: JsonObject) -> JsonObject:
     return {key: state[key] for key in step.reads if key in state}
 
 
-def _interpolate(text: str, state: JsonObject) -> str:
-    return re.sub(r"\{(\w+)\}", lambda found: str(state.get(found[1], found[0])), text)
+def _interpolate(text: str, state: JsonObject, assets: Mapping[str, str]) -> str:
+    with_assets = re.sub(
+        r"\{assets\[([^\]]+)\]\}", lambda found: assets.get(found[1], found[0]), text
+    )
+    return re.sub(r"\{(\w+)\}", lambda found: str(state.get(found[1], found[0])), with_assets)
 
 
 def _loop_lines(loop_pass: LoopPass | None) -> list[str]:
@@ -79,7 +82,8 @@ def build_prompt(
 ) -> str:
     """The prompt for one attempt; a rejection reason is added from the second attempt on."""
     reads = read_state(step, state)
-    lines = [f"Step: {step.name}", *_loop_lines(loop_pass), _interpolate(step.instruction, state)]
+    instruction = _interpolate(step.instruction, state, dict(step.assets))
+    lines = [f"Step: {step.name}", *_loop_lines(loop_pass), instruction]
     lines.append(f"State: {json.dumps(reads, sort_keys=True)}")
     lines.append("Answer with one JSON object with these keys:")
     for item in step.produces:
