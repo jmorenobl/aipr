@@ -50,10 +50,20 @@ def _text_line(step: Step) -> str:
     return f"{step.name} [{step.kind}] {_text_flow(step)}".rstrip()
 
 
-def _loop_text_line(loop: Loop) -> str:
+def _loop_exit(procedure: Procedure, loop: Loop) -> str:
+    """Continue as a loop exit ends the pass of the loop around it, so it points at that loop."""
+    if loop.exit != CONTINUE_TARGET:
+        return loop.exit
+    parent = procedure.parent_loop(loop)
+    return parent.name if parent else loop.exit
+
+
+def _loop_text_line(procedure: Procedure, loop: Loop) -> str:
     first = loop.steps[0] if loop.steps else ""
     kind = "for" if loop.form == "for" else "loop"
-    return f"{loop.name} [{kind}] {loop_label(loop)} -> {first}, exit -> {loop.exit}"
+    return (
+        f"{loop.name} [{kind}] {loop_label(loop)} -> {first}, exit -> {_loop_exit(procedure, loop)}"
+    )
 
 
 def _loops_starting_at(procedure: Procedure, step: Step) -> list[Loop]:
@@ -74,9 +84,9 @@ def _mermaid_edges(step: Step) -> list[str]:
     ]
 
 
-def _mermaid_loop_edges(loop: Loop) -> list[str]:
+def _mermaid_loop_edges(procedure: Procedure, loop: Loop) -> list[str]:
     edges = [f"    {loop.name} --> {loop.steps[0]}"] if loop.steps else []
-    edges.append(f"    {loop.name} -->|exit| {_mermaid_target(loop.exit)}")
+    edges.append(f"    {loop.name} -->|exit| {_mermaid_target(_loop_exit(procedure, loop))}")
     return edges
 
 
@@ -92,7 +102,7 @@ def _mermaid_loop_block(loop: Loop) -> list[str]:
 
 def _reaches_end(procedure: Procedure) -> bool:
     targets = [target for step in procedure.steps for _, target in _transitions(step)]
-    targets.extend(loop.exit for loop in procedure.loops)
+    targets.extend(_loop_exit(procedure, loop) for loop in procedure.loops)
     return _END_STEP in targets
 
 
@@ -102,7 +112,7 @@ def render_mermaid_graph(procedure: Procedure) -> str:
     for step in procedure.steps:
         for loop in _loops_starting_at(procedure, step):
             lines.extend(_mermaid_loop_block(loop))
-            lines.extend(_mermaid_loop_edges(loop))
+            lines.extend(_mermaid_loop_edges(procedure, loop))
         lines.extend(_mermaid_edges(step))
     if _reaches_end(procedure):
         lines.append(f"    {_MERMAID_END_NODE}([end])")
@@ -113,6 +123,8 @@ def render_text_graph(procedure: Procedure) -> str:
     """One line per step and per loop: name, kind and where the flow goes next."""
     lines: list[str] = []
     for step in procedure.steps:
-        lines.extend(_loop_text_line(loop) for loop in _loops_starting_at(procedure, step))
+        lines.extend(
+            _loop_text_line(procedure, loop) for loop in _loops_starting_at(procedure, step)
+        )
         lines.append(_text_line(step))
     return "\n".join(lines)

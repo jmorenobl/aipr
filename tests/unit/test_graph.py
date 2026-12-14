@@ -121,5 +121,42 @@ def test_mermaid_draws_an_exit_to_end_from_a_loop() -> None:
     assert "    End([end])" in lines
 
 
+NESTED = """Procedure nest "Nested."
+
+Start "Input." {
+  topic: string "The topic."
+  Next_Step outer
+}
+
+Loop outer 2 Times {
+  Loop inner 2 Times {
+    Task_Agent work "Work." {
+      Read topic
+      Produce draft: string "The draft."
+      Continue
+    }
+
+    Continue
+  }
+
+  Next_Step end
+}
+
+End "Done." {
+  Read topic
+}
+"""
+
+
+def test_text_graph_points_a_nested_continue_exit_at_the_outer_loop() -> None:
+    lines = render_text_graph(parse_procedure(NESTED)).splitlines()
+    assert "inner [loop] 2 Times -> work, exit -> outer" in lines
+
+
+def test_mermaid_points_a_nested_continue_exit_at_the_outer_loop() -> None:
+    lines = render_mermaid_graph(parse_procedure(NESTED)).splitlines()
+    assert "    inner -->|exit| outer" in lines
+
+
 def test_parser_reads_the_script_path() -> None:
     assert parse_procedure(TRIAGE).step("escalate").script == "scripts/escalate.py"
