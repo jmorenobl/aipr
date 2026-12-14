@@ -20,12 +20,14 @@ class SubprocessAgent:
     """Runs the agent command (split with shlex, never a shell) with the prompt on stdin."""
 
     command: str
+    cwd: Path | None = None
 
     def ask(self, prompt: str) -> str:
         try:
             done = subprocess.run(
                 shlex.split(self.command),
                 input=prompt,
+                cwd=self.cwd,
                 capture_output=True,
                 text=True,
                 timeout=AGENT_TIMEOUT_SECONDS,
@@ -53,5 +55,5 @@ class SubprocessScripts:
                 check=False,
             )
         except (OSError, subprocess.TimeoutExpired) as error:
-            return ScriptResult(False, f"{script} did not run: {error}")
-        return ScriptResult(done.returncode == 0, done.stdout)
+            return ScriptResult(False, f"{script} did not run: {error}", -1)
+        return ScriptResult(done.returncode == 0, done.stdout, done.returncode)

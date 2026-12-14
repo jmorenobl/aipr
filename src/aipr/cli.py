@@ -5,22 +5,33 @@ import json
 import re
 import shlex
 import uuid
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import NoReturn
 
+from aipr.adapters import clock
+from aipr.adapters.counting import CallLog, CountingAgent, CountingDecisions
 from aipr.adapters.http import UrllibDecisionClient
 from aipr.adapters.processes import SubprocessAgent, SubprocessScripts
 from aipr.adapters.store import FileRunStore
-from aipr.adapters.workspace import validate_in_temp_dir, write_files
+from aipr.adapters.workspace import (
+    copy_procedure,
+    relative_files,
+    validate_in_temp_dir,
+    write_files,
+)
+from aipr.bench import ArmExecutor, ArmRun, Check, check_reason, run_bench
 from aipr.decide import DecideExecutor
-from aipr.errors import AiprError, MakeFailedError, ProcedureError, UsageError
-from aipr.executors import build_registry
+from aipr.errors import AiprError, MakeFailedError, ProcedureError, StepFailedError, UsageError
+from aipr.executors import Executor, build_registry
 from aipr.graph import render_mermaid_graph, render_text_graph
 from aipr.jsonio import parse_object
 from aipr.loader import load_folder
 from aipr.make import make_procedure
-from aipr.model import JsonObject, JsonValue
+from aipr.model import Config, JsonObject, JsonValue, Procedure
+from aipr.ports import AgentPort, DecisionPort
 from aipr.runner import RunResult, run_procedure
+from aipr.skill import build_skill_prompt, read_skill_answer
 from aipr.trace import format_entry, trace_entries
 from aipr.validator import procedure_warnings
 
@@ -29,6 +40,7 @@ EXIT_INVALID_PROCEDURE = 1
 EXIT_RUN_FAILED = 2
 EXIT_USAGE = 3
 DEFAULT_MAX_ATTEMPTS = 3
+DEFAULT_REPEAT = 5
 DEFAULT_MAKE_ATTEMPTS = 5
 
 
@@ -54,6 +66,16 @@ def _attempts(text: str) -> int:
         raise argparse.ArgumentTypeError(f"invalid int value: {text!r}") from None
     if value < 1:
         raise argparse.ArgumentTypeError("--max-attempts must be at least 1")
+    return value
+
+
+def _repeat(text: str) -> int:
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"invalid int value: {text!r}") from None
+    if value < 1:
+        raise argparse.ArgumentTypeError("--repeat must be at least 1")
     return value
 
 
@@ -83,6 +105,16 @@ def _build_parser() -> argparse.ArgumentParser:
     trace.add_argument("--runs-dir", type=Path, default=Path(".aipr-runs"))
     trace.add_argument("--step")
     trace.add_argument("--json", action="store_true")
+    bench = commands.add_parser("bench", help="compare aipr with a plain skill run")
+    bench.add_argument("folder", type=Path)
+    bench.add_argument("--inputs", default="{}")
+    bench.add_argument("--agent-cmd", type=_command, required=True)
+    bench.add_argument("--skill-cmd", type=_command)
+    bench.add_argument("--repeat", type=_repeat, default=DEFAULT_REPEAT)
+    bench.add_argument("--check")
+    bench.add_argument("--runs-dir", type=Path, default=Path(".aipr-runs"))
+    bench.add_argument("--max-attempts", type=_attempts, default=DEFAULT_MAX_ATTEMPTS)
+    bench.add_argument("--json", action="store_true")
     return parser
 
 
@@ -174,24 +206,119 @@ def _read_context(path: Path) -> str:
         raise UsageError(f"cannot read context file {path}") from error
 
 
-def _run(args: argparse.Namespace) -> RunResult:
-    inputs = parse_object(args.inputs)
-    if inputs is None:
-        raise UsageError("--inputs must be a JSON object")
-    procedure, config = load_folder(args.folder)
-    registry = {
+def _registry(
+    args: argparse.Namespace,
+    config: Config,
+    agent_for: Callable[[str], AgentPort],
+    decisions: DecisionPort,
+) -> Mapping[str, Executor]:
+    return {
         **build_registry(
-            SubprocessAgent(args.agent_cmd),
+            agent_for(args.agent_cmd),
             SubprocessScripts(args.folder),
             config,
             args.max_attempts,
-            SubprocessAgent,
+            agent_for,
         ),
-        "decide": DecideExecutor(UrllibDecisionClient(), config.decision_model),
+        "decide": DecideExecutor(decisions, config.decision_model),
     }
+
+
+def _inputs(args: argparse.Namespace) -> JsonObject:
+    inputs = parse_object(args.inputs)
+    if inputs is None:
+        raise UsageError("--inputs must be a JSON object")
+    return inputs
+
+
+def _run(args: argparse.Namespace) -> RunResult:
+    inputs = _inputs(args)
+    procedure, config = load_folder(args.folder)
+    registry = _registry(args, config, SubprocessAgent, UrllibDecisionClient())
     store = FileRunStore(args.runs_dir)
     store.prepare()
     return run_procedure(procedure, inputs, registry, store, uuid.uuid4().hex[:12])
+
+
+def _aipr_arm(
+    args: argparse.Namespace, procedure: Procedure, config: Config, inputs: JsonObject
+) -> ArmExecutor:
+    store = FileRunStore(args.runs_dir)
+    store.prepare()
+    has_decide = any(step.kind == "decide" for step in procedure.steps)
+
+    def execute() -> ArmRun:
+        log = CallLog()
+        registry = _registry(
+            args,
+            config,
+            lambda command: CountingAgent(SubprocessAgent(command), log),
+            CountingDecisions(UrllibDecisionClient(), log),
+        )
+        run = run_procedure(procedure, inputs, registry, store, uuid.uuid4().hex[:12])
+        return ArmRun(
+            run.done,
+            run.reason,
+            run.result,
+            tuple(log.outputs),
+            run_id=run.run_id,
+            decisions=log.decisions if has_decide else None,
+        )
+
+    return execute
+
+
+def _skill_arm(args: argparse.Namespace, procedure: Procedure, inputs: JsonObject) -> ArmExecutor:
+    source = (args.folder / "procedure.aip").read_text(encoding="utf-8")
+    command = args.skill_cmd or args.agent_cmd
+
+    def execute() -> ArmRun:
+        log = CallLog()
+        with copy_procedure(args.folder) as copy:
+            agent = CountingAgent(SubprocessAgent(command, copy), log)
+            prompt = build_skill_prompt(procedure, source, relative_files(copy), inputs)
+            try:
+                raw = agent.ask(prompt)
+            except StepFailedError as error:
+                return ArmRun(False, error.reason, None, tuple(log.outputs), answer="")
+        answer = read_skill_answer(procedure, raw)
+        return ArmRun(
+            answer.result is not None, answer.reason, answer.result, tuple(log.outputs), answer=raw
+        )
+
+    return execute
+
+
+def _check(path: str | None, inputs: JsonObject) -> Check | None:
+    if path is None:
+        return None
+    if not Path(path).is_file():
+        raise UsageError(f"check {path} is not a file")
+    scripts = SubprocessScripts(Path())
+
+    def run_check(result: JsonObject) -> str | None:
+        return check_reason(scripts.run(path, {"inputs": inputs, "result": result}))
+
+    return run_check
+
+
+def _bench(args: argparse.Namespace) -> int:
+    inputs = _inputs(args)
+    procedure, config = load_folder(args.folder)
+    missing = [item.name for item in procedure.steps[0].produces if item.name not in inputs]
+    if missing:
+        raise UsageError(f"missing input: {', '.join(missing)}")
+    check = _check(args.check, inputs)
+    report = run_bench(
+        procedure.name,
+        args.repeat,
+        args.check,
+        (_aipr_arm(args, procedure, config, inputs), _skill_arm(args, procedure, inputs)),
+        clock.monotonic,
+        check,
+    )
+    print(json.dumps(report.to_json()) if args.json else report.to_text())
+    return EXIT_OK
 
 
 def _report(result: RunResult) -> str:
@@ -211,21 +338,27 @@ def _exit_code(error: AiprError) -> int:
     return EXIT_INVALID_PROCEDURE
 
 
+def _run_command(args: argparse.Namespace) -> int:
+    result = _run(args)
+    print(_report(result))
+    return EXIT_OK if result.done else EXIT_RUN_FAILED
+
+
+_COMMANDS: dict[str, Callable[[argparse.Namespace], int]] = {
+    "run": _run_command,
+    "validate": _validate,
+    "graph": _graph,
+    "trace": _trace,
+    "make": _make,
+    "bench": _bench,
+}
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run aipr with the given arguments (without the program name) and return the exit code."""
     try:
         args = _build_parser().parse_args(argv)
-        if args.command == "validate":
-            return _validate(args)
-        if args.command == "graph":
-            return _graph(args)
-        if args.command == "trace":
-            return _trace(args)
-        if args.command == "make":
-            return _make(args)
-        result = _run(args)
+        return _COMMANDS[args.command](args)
     except AiprError as error:
         print(error)
         return _exit_code(error)
-    print(_report(result))
-    return EXIT_OK if result.done else EXIT_RUN_FAILED
