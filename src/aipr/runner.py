@@ -66,6 +66,8 @@ class _Run:
     state: JsonObject
     trace: list[JsonValue] = field(default_factory=list)
     loop_keys: JsonObject = field(default_factory=dict)
+    resolutions: dict[str, JsonObject | None] = field(default_factory=dict)
+    """The latest Until check of each loop, kept for its trace entry."""
     scope: JsonObject = field(default_factory=dict)
     """The Over item of the pass running now; it belongs to the loop, not to the state."""
 
@@ -142,9 +144,11 @@ class _Run:
         watched = self.state.get(loop.until_key)
         if loop.until_aggregation:
             if not isinstance(watched, dict):
+                self.resolutions[loop.name] = None
                 return False
             watched = watched.get(loop.until_aggregation)
         if watched is None:
+            self.resolutions[loop.name] = None
             return False
         condition = Aggregation(
             name=loop.name,
@@ -155,7 +159,12 @@ class _Run:
             bar=float(loop.until_bar) if loop.until_bar else None,
             line=loop.line,
         )
-        return resolve_answer(condition, loop.until, watched)["holds"] is True
+        resolved = resolve_answer(condition, loop.until, watched)
+        self.resolutions[loop.name] = {
+            "answer": loop.until,
+            **{key: found for key, found in resolved.items() if key != "source"},
+        }
+        return resolved["holds"] is True
 
     def _loop(self, loop: Loop) -> str | RunResult:
         """Run the passes of a loop; returns where the flow goes next or the failed run."""
@@ -245,15 +254,16 @@ class _Run:
         return False
 
     def _close(self, loop: Loop, passes: int, status: str, reason: str) -> None:
-        self.trace.append(
-            {
-                "step": loop.name,
-                "kind": "loop",
-                "status": status,
-                "iterations": passes,
-                "reason": reason,
-            }
-        )
+        closing: JsonObject = {
+            "step": loop.name,
+            "kind": "loop",
+            "status": status,
+            "iterations": passes,
+            "reason": reason,
+        }
+        if loop.form == "until":
+            closing["resolution"] = self.resolutions.get(loop.name)
+        self.trace.append(closing)
         failed = status == "failed"
         self.store.save(
             self.run_id,
