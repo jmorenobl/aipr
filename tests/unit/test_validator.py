@@ -24,6 +24,7 @@ from aipr.validator import (
     validate_route_plain_reads,
     validate_safe_checks,
     validate_safe_paths,
+    validate_unique_aggregations,
     validate_unique_names,
 )
 
@@ -184,6 +185,22 @@ def test_bar_on_an_aggregation_is_confidence_on_aggregate() -> None:
         ProcedureError, match=r"procedure\.aip:20: error confidence_on_aggregate: summary\.approved"
     ):
         validate_aggregation_bars(Procedure("p", (first, second)))
+
+
+def test_two_aggregations_with_one_name_are_duplicate_aggregation() -> None:
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(
+            Aggregation("signed", "all", "approved", line=11),
+            Aggregation("signed", "any", "approved", line=12),
+        ),
+    )
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:12: error duplicate_aggregation: the aggregation signed",
+    ):
+        validate_unique_aggregations(Procedure("p", (aggregate,)))
 
 
 def test_source_missing_from_read_is_source_not_read() -> None:

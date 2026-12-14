@@ -27,6 +27,7 @@ from aipr.validator import (
     validate_route_plain_reads,
     validate_safe_checks,
     validate_safe_paths,
+    validate_unique_aggregations,
     validate_unique_names,
 )
 
@@ -77,6 +78,7 @@ def load_folder(folder: Path) -> tuple[Procedure, Config]:
     validate_reads_available(procedure)
     validate_branches(procedure)
     validate_route_plain_reads(procedure)
+    validate_unique_aggregations(procedure)
     validate_aggregation_sources_read(procedure)
     validate_aggregation_plain_sources(procedure)
     validate_aggregation_bars(procedure)

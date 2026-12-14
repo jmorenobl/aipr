@@ -539,6 +539,19 @@ def validate_comparison_labels(procedure: Procedure) -> None:
                 )
 
 
+def validate_unique_aggregations(procedure: Procedure) -> None:
+    """Refuse an Aggregate step that names two aggregations alike."""
+    for step in procedure.steps:
+        seen: set[str] = set()
+        for aggregation in step.aggregations:
+            if aggregation.name in seen:
+                raise ProcedureError(
+                    f"procedure.aip:{aggregation.line}: error duplicate_aggregation: "
+                    f"the aggregation {aggregation.name} is already named in {step.name}"
+                )
+            seen.add(aggregation.name)
+
+
 def validate_aggregation_sources_read(procedure: Procedure) -> None:
     """Refuse an aggregation whose source key the Aggregate step does not Read."""
     for step in procedure.steps:
