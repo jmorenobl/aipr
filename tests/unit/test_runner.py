@@ -154,6 +154,22 @@ def test_checks_receive_the_agent_output() -> None:
     ]
 
 
+def test_step_reads_an_aggregation_under_its_own_name() -> None:
+    first = Step("first", "start", next_step="pick")
+    pick = Step(
+        "pick",
+        "route",
+        reads=("summary.ok",),
+        branches=(("true", "end"), ("false", "end")),
+    )
+    end = Step("end", "end", reads=("summary",))
+    registry = build_registry(FakeAgent(), FakeScripts(), Config(()), 1)
+    result = run_procedure(
+        Procedure("p", (first, pick, end)), {"summary": {"ok": True}}, registry, FakeStore(), "r1"
+    )
+    assert (result.done, result.result) == (True, {"summary": {"ok": True}})
+
+
 def test_parse_object_rejects_non_objects() -> None:
     assert parse_object("[1]") is None
 

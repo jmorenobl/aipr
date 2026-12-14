@@ -81,13 +81,29 @@ class _Run:
         """The step and state as the step sees them: `<loop>.iterations` arrives as `iterations`."""
         names = {_iterations_key(loop) for loop in self.procedure.loops}
         state = {**self.state, **self.scope}
-        if not names & set(step.reads):
-            return step, state
-        reads = tuple(key for key in step.reads if key not in names)
-        exited = [self.loop_keys[key] for key in step.reads if key in self.loop_keys]
-        if not exited:
-            return replace(step, reads=reads), state
-        return replace(step, reads=(*reads, "iterations")), {**state, "iterations": exited[0]}
+        reads: list[str] = []
+        for key in step.reads:
+            if key in names:
+                if key in self.loop_keys:
+                    reads.append("iterations")
+                    state["iterations"] = self.loop_keys[key]
+                continue
+            field_name = self._aggregation_field(key, state)
+            if field_name is None:
+                reads.append(key)
+            else:
+                reads.append(field_name[0])
+                state[field_name[0]] = field_name[1]
+        return replace(step, reads=tuple(reads)), state
+
+    @staticmethod
+    def _aggregation_field(key: str, state: JsonObject) -> tuple[str, JsonValue] | None:
+        """`<key>.<aggregation>` of an Aggregate's answer arrives under the aggregation's name."""
+        head, dot, tail = key.partition(".")
+        holder = state.get(head)
+        if dot and isinstance(holder, dict) and tail in holder:
+            return tail, holder[tail]
+        return None
 
     def _step(self, step: Step, loop_pass: LoopPass | None) -> StepOutcome | RunResult:
         visible, state = self._visible(step)
