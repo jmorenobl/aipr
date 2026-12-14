@@ -250,6 +250,11 @@ def _check_over_list(loop: Loop, types_by_key: dict[str, set[str]]) -> None:
             f"procedure.aip:{loop.line}: error unknown_key: {loop.items} "
             f"is the list of Loop {loop.name} but nothing produces it"
         )
+    if "list" not in types_by_key[loop.items]:
+        raise ProcedureError(
+            f"procedure.aip:{loop.line}: error type_mismatch: {loop.items} "
+            f"is the list of Loop {loop.name} but it is not a list"
+        )
 
 
 def _check_until_key(loop: Loop, types_by_key: dict[str, set[str]]) -> None:

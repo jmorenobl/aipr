@@ -254,6 +254,13 @@ def test_an_empty_procedure_has_no_unavailable_reads() -> None:
     validate_reads_available(Procedure("p", ()))
 
 
+def test_over_a_key_that_is_not_a_list_is_a_type_mismatch() -> None:
+    start = Step("s", "start", produces=(Field("notes", "string"),))
+    loop = Loop("l", "", 3, False, ("e",), "end", 9, 5, form="over", items="notes", item="n")
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:5: error type_mismatch: notes"):
+        validate_loop_until(Procedure("p", (start,), (loop,)))
+
+
 def test_reading_an_unproduced_key_is_refused_with_its_line() -> None:
     with pytest.raises(ProcedureError, match=r"procedure\.aip:9: error unknown_key: mood"):
         validate_reads(_flow(("name", "mood")))
