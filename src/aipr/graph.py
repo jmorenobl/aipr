@@ -1,20 +1,54 @@
-"""Text rendering of a procedure's flow graph."""
+"""Text and Mermaid rendering of a procedure's flow graph."""
 
-from aipr.model import Procedure, Step
-
-
-def _flow(step: Step) -> str:
-    if step.branches:
-        return ", ".join(f"{label} -> {target}" for label, target in step.branches)
-    return f"-> {step.next_step}" if step.next_step else ""
-
-
-def _line(step: Step) -> str:
-    return f"{step.name} [{step.kind}] {_flow(step)}".rstrip()
-
+from aipr.model import CONTINUE_TARGET, Loop, Procedure, Step
 
 _END_STEP = "end"
 _MERMAID_END_NODE = "End"
+
+
+def loop_label(loop: Loop) -> str:
+    """The loop header label, shared by both formats: the loop without 'Loop' or its name."""
+    if loop.form == "times":
+        return f"{loop.at_most} Times"
+    if loop.form == "over":
+        return f"Over {loop.items} As {loop.item}, At_Most {loop.at_most}"
+    suffix = ", Else_Exit" if loop.else_exit else ""
+    return f"Until {loop.until}, At_Most {loop.at_most}{suffix}"
+
+
+def _resolve(step: Step, target: str) -> str:
+    """Continue goes back to the head of the loop, which is named after the loop."""
+    return step.loop if target == CONTINUE_TARGET else target
+
+
+def _transitions(step: Step) -> list[tuple[str, str]]:
+    """The (label, target) pairs leaving a step; the label is empty for a plain jump."""
+    if step.branches:
+        return [(label, _resolve(step, target)) for label, target in step.branches]
+    if step.continues:
+        return [("", step.loop)]
+    if step.next_step:
+        return [("", _resolve(step, step.next_step))]
+    return []
+
+
+def _text_flow(step: Step) -> str:
+    return ", ".join(
+        f"{label} -> {target}" if label else f"-> {target}" for label, target in _transitions(step)
+    )
+
+
+def _text_line(step: Step) -> str:
+    return f"{step.name} [{step.kind}] {_text_flow(step)}".rstrip()
+
+
+def _loop_text_line(loop: Loop) -> str:
+    first = loop.steps[0] if loop.steps else ""
+    return f"{loop.name} [loop] {loop_label(loop)} -> {first}, exit -> {loop.exit}"
+
+
+def _loops_starting_at(procedure: Procedure, step: Step) -> list[Loop]:
+    return [loop for loop in procedure.loops if loop.steps and loop.steps[0] == step.name]
 
 
 def _mermaid_target(target: str) -> str:
@@ -23,33 +57,52 @@ def _mermaid_target(target: str) -> str:
 
 
 def _mermaid_edges(step: Step) -> list[str]:
-    if step.branches:
-        return [
-            f"    {step.name} -->|{label}| {_mermaid_target(target)}"
-            for label, target in step.branches
-        ]
-    if step.next_step:
-        return [f"    {step.name} --> {_mermaid_target(step.next_step)}"]
-    return []
+    return [
+        f"    {step.name} -->|{label}| {_mermaid_target(target)}"
+        if label
+        else f"    {step.name} --> {_mermaid_target(target)}"
+        for label, target in _transitions(step)
+    ]
 
 
-def _reaches_end(step: Step) -> bool:
-    targets = [target for _, target in step.branches]
-    if step.next_step:
-        targets.append(step.next_step)
+def _mermaid_loop_edges(loop: Loop) -> list[str]:
+    edges = [f"    {loop.name} --> {loop.steps[0]}"] if loop.steps else []
+    edges.append(f"    {loop.name} -->|exit| {_mermaid_target(loop.exit)}")
+    return edges
+
+
+def _mermaid_loop_block(loop: Loop) -> list[str]:
+    return [
+        f'    subgraph Loop_{loop.name} ["Loop {loop.name}"]',
+        f'    {loop.name}{{{{"{loop_label(loop)}"}}}}',
+        *(f"    {name}" for name in loop.steps),
+        "    end",
+    ]
+
+
+def _reaches_end(procedure: Procedure) -> bool:
+    targets = [target for step in procedure.steps for _, target in _transitions(step)]
+    targets.extend(loop.exit for loop in procedure.loops)
     return _END_STEP in targets
 
 
 def render_mermaid_graph(procedure: Procedure) -> str:
-    """A Mermaid flowchart with one edge per transition; branch edges carry their label."""
+    """A Mermaid flowchart with one edge per transition; loops are subgraphs of nodes."""
     lines = ["flowchart TD"]
     for step in procedure.steps:
+        for loop in _loops_starting_at(procedure, step):
+            lines.extend(_mermaid_loop_block(loop))
+            lines.extend(_mermaid_loop_edges(loop))
         lines.extend(_mermaid_edges(step))
-    if any(_reaches_end(step) for step in procedure.steps):
+    if _reaches_end(procedure):
         lines.append(f"    {_MERMAID_END_NODE}([end])")
     return "\n".join(lines)
 
 
 def render_text_graph(procedure: Procedure) -> str:
-    """One line per step: its name, its kind and where the flow goes next."""
-    return "\n".join(_line(step) for step in procedure.steps)
+    """One line per step and per loop: name, kind and where the flow goes next."""
+    lines: list[str] = []
+    for step in procedure.steps:
+        lines.extend(_loop_text_line(loop) for loop in _loops_starting_at(procedure, step))
+        lines.append(_text_line(step))
+    return "\n".join(lines)

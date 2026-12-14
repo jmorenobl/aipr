@@ -74,5 +74,52 @@ def test_mermaid_never_uses_the_end_id() -> None:
     assert "--> end" not in render_mermaid_graph(parse_procedure(TRIAGE))
 
 
+def _loop_procedure(header: str) -> str:
+    return f"""Procedure p "Loops."
+
+Start "Input." {{
+  draft: string "The draft."
+  items: list "The items."
+  Next_Step lp
+}}
+
+Loop lp {header} {{
+  Task_Agent body "Work." {{
+    Read draft
+    Produce draft: string "The draft."
+    Continue
+  }}
+
+  Next_Step end
+}}
+
+End "Done." {{
+  Read draft
+}}
+"""
+
+
+def test_text_graph_writes_a_times_loop_before_its_first_step() -> None:
+    lines = render_text_graph(parse_procedure(_loop_procedure("3 Times"))).splitlines()
+    assert lines[1:3] == ["lp [loop] 3 Times -> body, exit -> end", "body [agent] -> lp"]
+
+
+def test_text_graph_labels_an_until_loop_with_else_exit() -> None:
+    source = _loop_procedure("Until draft, At_Most 2, Else_Exit")
+    text = render_text_graph(parse_procedure(source))
+    assert "lp [loop] Until draft, At_Most 2, Else_Exit -> body, exit -> end" in text
+
+
+def test_text_graph_labels_an_over_loop() -> None:
+    text = render_text_graph(parse_procedure(_loop_procedure("Over items As item, At_Most 4")))
+    assert "lp [loop] Over items As item, At_Most 4 -> body, exit -> end" in text
+
+
+def test_mermaid_draws_an_exit_to_end_from_a_loop() -> None:
+    lines = render_mermaid_graph(parse_procedure(_loop_procedure("3 Times"))).splitlines()
+    assert "    lp -->|exit| End" in lines
+    assert "    End([end])" in lines
+
+
 def test_parser_reads_the_script_path() -> None:
     assert parse_procedure(TRIAGE).step("escalate").script == "scripts/escalate.py"
