@@ -429,13 +429,15 @@ def validate_branches(procedure: Procedure) -> None:
 
 
 def _agent_answer_keys(procedure: Procedure) -> set[str]:
-    return {
+    keys = {
         field.name
         for step in procedure.steps
         if step.kind == "agent"
         for field in step.produces
         if field.type in ("true_or_false", "choice")
     }
+    keys |= {loop.into for loop in procedure.loops if loop.into and loop.collect in keys}
+    return keys
 
 
 def validate_aggregation_bars(procedure: Procedure) -> None:

@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from aipr.errors import ProcedureError
@@ -69,6 +71,22 @@ def test_bar_on_an_agent_answer_is_confidence_on_agent_answer() -> None:
 
 def test_agent_answer_without_a_bar_is_accepted() -> None:
     validate_aggregation_bars(_barred("agent", None))
+
+
+def test_bar_on_a_list_collected_from_an_agent_answer_is_confidence_on_agent_answer() -> None:
+    base = _barred("agent", 0.7)
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("all_pass", "all", "verdicts", bar=0.7, line=21),),
+    )
+    loop = Loop("each", "", 3, False, ("check",), "end", 5, 4, form="for")
+    procedure = Procedure("p", (*base.steps[:1], aggregate), (loop,))
+    collected = Procedure("p", procedure.steps, (replace(loop, collect="passed", into="verdicts"),))
+    with pytest.raises(
+        ProcedureError, match=r"procedure\.aip:21: error confidence_on_agent_answer: verdicts"
+    ):
+        validate_aggregation_bars(collected)
 
 
 def test_bar_on_a_script_answer_is_not_flagged_as_agent_answer() -> None:
