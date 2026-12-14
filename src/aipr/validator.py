@@ -626,6 +626,20 @@ def _answer_label_maps(procedure: Procedure) -> tuple[dict[str, tuple[str, ...]]
     return labels, boolean_keys
 
 
+def _label_mismatch(
+    source: str,
+    value: str,
+    labels: dict[str, tuple[str, ...]],
+    boolean_keys: set[str],
+) -> str:
+    """Why comparing `source` with `value` is wrong, or an empty string when it is fine."""
+    if source in labels and value not in labels[source]:
+        return f"{value} is not a label of {source} ({', '.join(labels[source])})"
+    if source in boolean_keys and value not in ("true", "false"):
+        return f"{source} is true_or_false and compares with true or false, not {value}"
+    return ""
+
+
 def validate_comparison_labels(procedure: Procedure) -> None:
     """Refuse a comparison with a label the choice lacks, or a true_or_false with a non-boolean."""
     labels, boolean_keys = _answer_label_maps(procedure)
@@ -640,17 +654,10 @@ def validate_comparison_labels(procedure: Procedure) -> None:
             if not aggregation.operator:
                 continue
             for source in decisions.get(aggregation.source, [aggregation.source]):
-                if source in labels and aggregation.value not in labels[source]:
+                problem = _label_mismatch(source, aggregation.value, labels, boolean_keys)
+                if problem:
                     raise ProcedureError(
-                        f"procedure.aip:{aggregation.line}: error unknown_label: "
-                        f"{aggregation.value} is not a label of {source} "
-                        f"({', '.join(labels[source])})"
-                    )
-                if source in boolean_keys and aggregation.value not in ("true", "false"):
-                    raise ProcedureError(
-                        f"procedure.aip:{aggregation.line}: error unknown_label: "
-                        f"{source} is true_or_false and compares with true or false, "
-                        f"not {aggregation.value}"
+                        f"procedure.aip:{aggregation.line}: error unknown_label: {problem}"
                     )
 
 
