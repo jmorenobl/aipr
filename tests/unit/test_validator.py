@@ -174,6 +174,22 @@ def test_true_or_false_compared_with_other_value_is_unknown_label() -> None:
         validate_comparison_labels(_compared(Field("ok", "true_or_false"), "yes"))
 
 
+def test_aggregation_compared_with_other_value_is_unknown_label() -> None:
+    first = Step(
+        "first",
+        "aggregate",
+        aggregations=(Aggregation("ok", "all", "x", line=3),),
+        produces=(Field("summary", ""),),
+    )
+    second = Step(
+        "second",
+        "aggregate",
+        aggregations=(Aggregation("m", "all", "summary.ok", "==", "maybe", line=7),),
+    )
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:7: error unknown_label: summary.ok"):
+        validate_comparison_labels(Procedure("p", (first, second)))
+
+
 def test_true_or_false_compared_with_true_is_accepted() -> None:
     validate_comparison_labels(_compared(Field("ok", "true_or_false"), "true"))
 

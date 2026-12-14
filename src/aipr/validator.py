@@ -643,6 +643,13 @@ def _answer_label_maps(procedure: Procedure) -> tuple[dict[str, tuple[str, ...]]
     """The labels of every choice answer, and the names of every true_or_false answer."""
     labels = _choice_labels(procedure)
     boolean_keys = _keys_produced_as(procedure, "true_or_false")
+    boolean_keys |= {
+        f"{field.name}.{aggregation.name}"
+        for step in procedure.steps
+        if step.kind == "aggregate"
+        for field in step.produces
+        for aggregation in step.aggregations
+    }
     for answer, answer_labels in _decision_labels(procedure).items():
         if answer_labels == ("true", "false"):
             boolean_keys.add(answer)
