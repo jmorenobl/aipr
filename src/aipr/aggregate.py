@@ -84,14 +84,14 @@ def _answers(source: str, state: JsonObject) -> list[tuple[str, JsonValue]]:
     if key not in state:
         return []
     found = state[key]
-    if aggregation and isinstance(found, dict):
-        return [(source, found.get(aggregation))]
-    if isinstance(found, dict) and _is_flag_object(found):
-        return [(f"{key}.{name}", flag) for name, flag in found.items()]
-    if isinstance(found, dict) and _is_decision(found):
-        return [(f"{key}.{name}", answer) for name, answer in found.items()]
     if isinstance(found, list):
         return [(f"{key}[{index}]", item) for index, item in enumerate(found)]
+    if not isinstance(found, dict):
+        return [(source, found)]
+    if aggregation:
+        return [(source, found.get(aggregation))]
+    if _is_flag_object(found) or _is_decision(found):
+        return [(f"{key}.{name}", answer) for name, answer in found.items()]
     return [(source, found)]
 
 
