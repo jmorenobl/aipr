@@ -26,6 +26,13 @@ def test_not_equal_reads_one_minus_the_probability() -> None:
     assert resolution["holds"] is True
 
 
+def test_whole_aggregate_key_resolves_one_answer_per_aggregation() -> None:
+    aggregation = Aggregation("every", "all", "summary", "", "", None)
+    resolutions = resolve(aggregation, {"summary": {"ok": True, "clean": False}})
+    assert [r["source"] for r in resolutions] == ["summary.ok", "summary.clean"]
+    assert fold("all", resolutions) is False
+
+
 def test_boolean_answer_uses_noul_and_its_complement_for_false() -> None:
     aggregation = Aggregation("bad", "any", "passed", "==", "false", 0.8)
     [resolution] = resolve(aggregation, {"passed": {"value": False, "noul": 0.1}})

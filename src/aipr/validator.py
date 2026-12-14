@@ -526,6 +526,16 @@ def _aggregation_sources(procedure: Procedure) -> set[str]:
     }
 
 
+def _whole_aggregate_culprits(procedure: Procedure) -> dict[str, str]:
+    """For each whole Aggregate key, its first aggregation written as `<key>.<aggregation>`."""
+    return {
+        field.name: f"{field.name}.{step.aggregations[0].name}"
+        for step in procedure.steps
+        if step.kind == "aggregate" and step.aggregations
+        for field in step.produces
+    }
+
+
 def validate_aggregation_bars(procedure: Procedure) -> None:
     """Refuse a probability bar on an answer that an agent produced: it carries no probability."""
     unbarrable = (
@@ -540,12 +550,14 @@ def validate_aggregation_bars(procedure: Procedure) -> None:
         for aggregation in step.aggregations
         if aggregation.bar is not None
     )
+    whole = _whole_aggregate_culprits(procedure)
     for aggregation in barred:
+        culprit = whole.get(aggregation.source, aggregation.source)
         for keys, code, description in unbarrable:
-            if aggregation.source in keys:
+            if culprit in keys:
                 raise ProcedureError(
                     f"procedure.aip:{aggregation.line}: error {code}: "
-                    f"{aggregation.source} is {description} and has no probability to bar"
+                    f"{culprit} is {description} and has no probability to bar"
                 )
 
 
@@ -763,13 +775,13 @@ def validate_aggregation_sources_read(procedure: Procedure) -> None:
 
 
 def _plain_keys(procedure: Procedure) -> set[str]:
-    """Keys holding something other than an answer: plain values, lists, whole aggregates."""
+    """Keys holding something other than an answer: plain values, lists, and so on."""
     return {
         field.name
         for step in procedure.steps
-        if step.kind != "decide"
+        if step.kind not in ("decide", "aggregate")
         for field in step.produces
-        if step.kind == "aggregate" or field.type not in ("true_or_false", "choice")
+        if field.type not in ("true_or_false", "choice")
     }
 
 

@@ -70,6 +70,8 @@ def _answers(source: str, state: JsonObject) -> list[tuple[str, JsonValue]]:
     found = state[key]
     if aggregation and isinstance(found, dict):
         return [(source, found.get(aggregation))]
+    if isinstance(found, dict) and found and all(isinstance(v, bool) for v in found.values()):
+        return [(f"{key}.{name}", flag) for name, flag in found.items()]
     if isinstance(found, list):
         return [(f"{key}[{index}]", item) for index, item in enumerate(found)]
     return [(source, found)]
