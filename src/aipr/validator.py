@@ -614,27 +614,44 @@ def validate_choice_comparisons(procedure: Procedure) -> None:
                 )
 
 
-def validate_comparison_labels(procedure: Procedure) -> None:
-    """Refuse a comparison with a label the choice lacks, or a true_or_false with a non-boolean."""
+def _answer_label_maps(procedure: Procedure) -> tuple[dict[str, tuple[str, ...]], set[str]]:
+    """The labels of every choice answer, and the names of every true_or_false answer."""
     labels = _choice_labels(procedure)
     boolean_keys = _keys_produced_as(procedure, "true_or_false")
+    for answer, answer_labels in _decision_labels(procedure).items():
+        if answer_labels == ("true", "false"):
+            boolean_keys.add(answer)
+        else:
+            labels[answer] = answer_labels
+    return labels, boolean_keys
+
+
+def validate_comparison_labels(procedure: Procedure) -> None:
+    """Refuse a comparison with a label the choice lacks, or a true_or_false with a non-boolean."""
+    labels, boolean_keys = _answer_label_maps(procedure)
+    decisions = {
+        field.name: [f"{field.name}.{ask.name}" for ask in step.questions]
+        for step in procedure.steps
+        if step.kind == "decide"
+        for field in step.produces
+    }
     for step in procedure.steps:
         for aggregation in step.aggregations:
             if not aggregation.operator:
                 continue
-            source = aggregation.source
-            if source in labels and aggregation.value not in labels[source]:
-                raise ProcedureError(
-                    f"procedure.aip:{aggregation.line}: error unknown_label: "
-                    f"{aggregation.value} is not a label of {source} "
-                    f"({', '.join(labels[source])})"
-                )
-            if source in boolean_keys and aggregation.value not in ("true", "false"):
-                raise ProcedureError(
-                    f"procedure.aip:{aggregation.line}: error unknown_label: "
-                    f"{source} is true_or_false and compares with true or false, "
-                    f"not {aggregation.value}"
-                )
+            for source in decisions.get(aggregation.source, [aggregation.source]):
+                if source in labels and aggregation.value not in labels[source]:
+                    raise ProcedureError(
+                        f"procedure.aip:{aggregation.line}: error unknown_label: "
+                        f"{aggregation.value} is not a label of {source} "
+                        f"({', '.join(labels[source])})"
+                    )
+                if source in boolean_keys and aggregation.value not in ("true", "false"):
+                    raise ProcedureError(
+                        f"procedure.aip:{aggregation.line}: error unknown_label: "
+                        f"{source} is true_or_false and compares with true or false, "
+                        f"not {aggregation.value}"
+                    )
 
 
 def validate_unique_aggregations(procedure: Procedure) -> None:
