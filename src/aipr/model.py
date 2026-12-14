@@ -24,8 +24,24 @@ class Field:
 
 
 @dataclass(frozen=True)
+class Aggregation:
+    """One line of an Aggregate's Aggregations block: a mode over a source's answers."""
+
+    name: str
+    mode: str
+    """`all`, `any` or `none`."""
+    source: str
+    operator: str = ""
+    """`==`, `!=` or empty for no comparison."""
+    value: str = ""
+    bar: float | None = None
+    """The `With Probability_Above` threshold, if any."""
+    line: int = 0
+
+
+@dataclass(frozen=True)
 class Step:
-    """One node of the state machine; `kind` is start, agent, script, route or end."""
+    """One node of the state machine; `kind` is start, agent, script, route, aggregate or end."""
 
     name: str
     kind: str
@@ -45,6 +61,7 @@ class Step:
     loop: str = ""
     """The name of the Loop whose body holds this step, empty outside loops."""
     branch_lines: tuple[int, ...] = ()
+    aggregations: tuple[Aggregation, ...] = ()
 
 
 @dataclass(frozen=True)

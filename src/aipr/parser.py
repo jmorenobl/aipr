@@ -7,7 +7,16 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 
 from aipr.errors import ProcedureError
-from aipr.model import CONTINUE_TARGET, Config, Field, Loop, Procedure, Step, StepConfig
+from aipr.model import (
+    CONTINUE_TARGET,
+    Aggregation,
+    Config,
+    Field,
+    Loop,
+    Procedure,
+    Step,
+    StepConfig,
+)
 
 KINDS = {
     "start": "start",
@@ -15,9 +24,10 @@ KINDS = {
     "task": "agent",
     "execute": "script",
     "route": "route",
+    "aggregate": "aggregate",
     "end": "end",
 }
-UNSUPPORTED = {"decide", "aggregate", "for", "loop"}
+UNSUPPORTED = {"decide", "for", "loop"}
 
 _HEADER = re.compile(r"^procedure\s+(?P<name>\S+)", re.IGNORECASE)
 _BLOCK = re.compile(
@@ -60,6 +70,14 @@ _FOR_AT_MOST = re.compile(r"^at_most\s+(?P<limit>\d+)$", re.IGNORECASE)
 _FOR_COLLECT = re.compile(r"^collect\s+(?P<key>\w+)\s+into\s+(?P<into>\w+)$", re.IGNORECASE)
 _FOR_ELSE = re.compile(r"^else_(?:fail|exit)$", re.IGNORECASE)
 _LOOP_LIKE = re.compile(r"^(?:loop|for(?:_each)?)\b.*\{$", re.IGNORECASE)
+_AGGREGATIONS_OPEN = re.compile(r"^aggregations\s*\{$", re.IGNORECASE)
+_AGGREGATION = re.compile(
+    r"^(?P<name>\w+)\s*:\s*(?P<mode>all|any|none)\s+(?P<source>\w+(?:\.\w+)?)"
+    r"(?:\s*(?P<op>==|!=)\s*(?P<value>\w+))?"
+    r"(?:\s+(?:with|w/)\s+(?:probability_above|probability|prob)\s+(?P<bar>\d+(?:\.\d+)?))?$",
+    re.IGNORECASE,
+)
+_PRODUCED_KEY = re.compile(r"^\w+$")
 _BRANCH = re.compile(r"^(?P<label>\w+)\s*->\s*(?P<target>\S+)$")
 _FIELD = re.compile(
     r"^(?P<name>\w+)\s*:\s*(?P<type>\w+)\s*(?:\[(?P<labels>[^\]]*)\])?"
@@ -86,6 +104,8 @@ class _Draft:
     continues: bool = False
     continue_line: int = 0
     branch_lines: list[int] = field(default_factory=list)
+    aggregations: list[Aggregation] = field(default_factory=list)
+    in_aggregations: bool = False
 
     def freeze(self) -> Step:
         return Step(
@@ -103,6 +123,7 @@ class _Draft:
             next_line=self.next_line,
             branch_lines=tuple(self.branch_lines),
             continues=self.continues,
+            aggregations=tuple(self.aggregations),
         )
 
 
@@ -123,7 +144,11 @@ def _on_next(draft: _Draft, found: re.Match[str]) -> None:
 
 
 def _on_produce(draft: _Draft, found: re.Match[str]) -> None:
-    draft.produces.append(_parse_field(found["field"]))
+    text = found["field"].strip()
+    if draft.kind == "aggregate" and _PRODUCED_KEY.match(text):
+        draft.produces.append(Field(text, "aggregate"))
+        return
+    draft.produces.append(_parse_field(text))
 
 
 def _on_input(draft: _Draft, found: re.Match[str]) -> None:
@@ -283,6 +308,34 @@ def _refused_header(number: int, line: str) -> ProcedureError:
     return ProcedureError(f"error unsupported: {line.rstrip(' {')} is not supported")
 
 
+def _in_aggregations(draft: _Draft, number: int, line: str) -> bool:
+    """Consume the lines of an `Aggregations { … }` block; False for any other line."""
+    if not draft.in_aggregations:
+        if _AGGREGATIONS_OPEN.match(line):
+            draft.in_aggregations = True
+            return True
+        return False
+    if line == "}":
+        draft.in_aggregations = False
+        return True
+    found = _AGGREGATION.match(line)
+    if found is None:
+        raise ProcedureError(f"procedure.aip:{number}: error unknown_key: {line}")
+    bar = found["bar"]
+    draft.aggregations.append(
+        Aggregation(
+            name=found["name"],
+            mode=found["mode"].lower(),
+            source=found["source"],
+            operator=found["op"] or "",
+            value=found["value"] or "",
+            bar=float(bar) if bar is not None else None,
+            line=number,
+        )
+    )
+    return True
+
+
 class _Reader:
     """Reads the blocks of a procedure line by line."""
 
@@ -317,6 +370,8 @@ class _Reader:
             )
 
     def _in_step(self, draft: _Draft, number: int, line: str) -> None:
+        if draft.kind == "aggregate" and _in_aggregations(draft, number, line):
+            return
         if line != "}":
             _apply_numbered_line(draft, number, line)
             return

@@ -29,7 +29,9 @@ def _loop_keys(procedure: Procedure, step: Step) -> set[str]:
 def _keys_before(procedure: Procedure, target: Step) -> set[str]:
     """Keys produced by the steps that can run before `target`."""
     seen = _steps_before(procedure, target)
-    return {field.name for step in procedure.steps if step.name in seen for field in step.produces}
+    return set[str]().union(
+        *(_produced_names(step) for step in procedure.steps if step.name in seen)
+    )
 
 
 def _validate_item_producers(procedure: Procedure) -> None:
@@ -272,7 +274,11 @@ def _for_only_keys(procedure: Procedure) -> set[str]:
 
 
 def _produced_names(step: Step) -> set[str]:
-    return {field.name for field in step.produces}
+    """The keys a step writes, plus `<key>.<aggregation>` for each aggregation it computes."""
+    names = {field.name for field in step.produces}
+    return names | {
+        f"{field.name}.{agg.name}" for field in step.produces for agg in step.aggregations
+    }
 
 
 def _ends_pass(step: Step) -> bool:
