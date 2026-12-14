@@ -154,6 +154,17 @@ max_attempts = 3
 
 A check that fails prints its reason, and that reason goes back to the agent like a type error.
 
+### The decision model
+
+A `Decide` step asks the decision model named in `aipr.toml`, any endpoint with the TypeSafe API
+shape, such as `d3` in a local Ollama:
+
+```toml
+decision_model = {url = "http://localhost:11434/v1/systemone", model = "d3"}
+```
+
+Without it, a run fails at the first `Decide` with `no_decision_model`.
+
 ### From a description to a procedure
 
 `aipr make` turns a description in natural language into a procedure folder. An agent writes the
@@ -178,10 +189,14 @@ branch, and `<loop>.iterations`; `aipr graph` draws each loop (a Mermaid subgrap
 `--format mermaid`). `Aggregate` combines answers from agents, scripts, inputs, other
 aggregations or a list a `For` collected, with `All`, `Any` and `None`, `==`/`!=` and strict
 `With Probability_Above` bars, and a `Route` or a `Loop … Until` reads one aggregation
-(`summary.all_hold`). Not yet: `Decide` and nested loops, which aipr reports as `unsupported`.
+(`summary.all_hold`). `Decide` asks a decision model over HTTP (`true_or_false` and `choice`
+questions, criteria, `{key}` in a question), and a `Route` may check an answer's confidence with
+`Confidence_Below`. Not yet: `score` questions, `History`, a `Decide` as an `Aggregate` source,
+conditions in `Until` and nested loops, which aipr reports as `unsupported` or does not accept.
 
 The compatibility fixtures in [`tests/fixtures/aip/`](tests/fixtures/aip/) are the
-`billing-support-agent` and `make_procedure` examples from the AIP repository, copied unchanged under the Apache
+`billing-support`, `billing-support-agent`, `dynamic-policy`, `fixed-policy`, `make_procedure` and
+`ticket-triage` examples from the AIP repository, copied unchanged under the Apache
 License 2.0 (see [`NOTICE`](NOTICE)).
 
 ## Built spec-first with Lictor
@@ -190,15 +205,15 @@ Nobody wrote aipr's code by hand. A person wrote the contract, and
 [Lictor](https://github.com/jmorenobl/lictor) had agents implement it scenario by scenario,
 accepting a change only when deterministic checks passed.
 
-- **The specification is [`features/`](features/):** 198 Gherkin scenarios with IDs (`@RUN-005`,
-  `@GAT-010`…), covering validation, the graph, runs, loops, aggregates, gates, traces and `make`.
+- **The specification is [`features/`](features/):** 255 Gherkin scenarios with IDs (`@RUN-005`,
+  `@GAT-010`…), covering validation, the graph, runs, loops, aggregates, decisions, gates, traces and `make`.
 - **Every change passes the same gates:** ruff, mypy `--strict`, unit and acceptance tests,
   complexity and duplication limits, and protected architecture tests (the core never prints,
   never launches processes and has no mutable globals).
 - **The tests are checked too**, with mutation testing: 89 % of the mutants are killed, and line
-  and branch coverage is 95 %.
-- **The suite is fast:** 487 tests run in under 6 seconds. The test agents are small scripts, so no
-  model is called.
+  and branch coverage is 94 %.
+- **The suite is fast:** 600 tests run in about 15 seconds. The test agents are small scripts and the
+  decision model is a fake HTTP server on 127.0.0.1, so no model is called.
 
 | Layer | Where | What it does |
 |---|---|---|
@@ -211,7 +226,8 @@ accepting a change only when deterministic checks passed.
 1. ~~The MVP in `features/`: `make`, `validate`, `graph`, `run` with gates, `trace`.~~ Done.
 2. `aipr bench`: the same procedure run N times by aipr and by an agent following it as a plain
    skill, comparing success, time and tokens.
-3. `Decide` (`Loop`, `For` and `Aggregate` are done).
+3. ~~`Decide` and `Confidence_Below`.~~ Done. Next: conditions in `Until`, a `Decide` as an
+   `Aggregate` source, and nested loops (`Loop`, `For` and `Aggregate` are done).
 4. Writing runs in the reference runtime's record format, so they show up in the AIP console.
 
 ## Development
