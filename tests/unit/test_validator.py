@@ -785,6 +785,21 @@ def _until_on_aggregation(name: str) -> Procedure:
     return Procedure("p", (aggregate,), (loop,))
 
 
+def test_until_on_a_question_the_decision_lacks_is_unknown_field() -> None:
+    decide = Step(
+        "classify",
+        "decide",
+        produces=(Field("classification", ""),),
+        questions=(Question("tone", "true_or_false"),),
+    )
+    loop = Loop("l", "classification.polite", 3, False, ("classify",), "end", 8, 5)
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:5: error unknown_field: classification has no question polite",
+    ):
+        validate_loop_until(Procedure("p", (decide,), (loop,)))
+
+
 def test_until_on_an_aggregation_the_key_lacks_is_unknown_field() -> None:
     with pytest.raises(
         ProcedureError,
