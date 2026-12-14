@@ -188,11 +188,12 @@ independent passes and `Collect … Into` (also `For_Each`), `Continue` from a s
 branch, and `<loop>.iterations`; `aipr graph` draws each loop (a Mermaid subgraph in
 `--format mermaid`). `Aggregate` combines answers from agents, scripts, inputs, other
 aggregations or a list a `For` collected, with `All`, `Any` and `None`, `==`/`!=` and strict
-`With Probability_Above` bars, and a `Route` or a `Loop … Until` reads one aggregation
-(`summary.all_hold`). `Decide` asks a decision model over HTTP (`true_or_false` and `choice`
+`With Probability_Above` bars, and a `Route` reads one aggregation (`summary.all_hold`). `Decide` asks a decision model over HTTP (`true_or_false` and `choice`
 questions, criteria, `{key}` in a question), and a `Route` may check an answer's confidence with
-`Confidence_Below`. Not yet: `score` questions, `History`, a `Decide` as an `Aggregate` source,
-conditions in `Until` and nested loops, which aipr reports as `unsupported` or does not accept.
+`Confidence_Below`. A `Loop … Until` takes a condition on one answer (`== v`, `!= v`,
+`With Probability_Above p`), and an `Aggregate` also reads a whole decision, one of its answers,
+a question through a list of decisions or the whole key of another `Aggregate`. Not yet: `score`
+questions, `History` and nested loops, which aipr reports as `unsupported` or does not accept.
 
 The compatibility fixtures in [`tests/fixtures/aip/`](tests/fixtures/aip/) are the
 `billing-support`, `billing-support-agent`, `dynamic-policy`, `fixed-policy`, `make_procedure` and
@@ -205,14 +206,14 @@ Nobody wrote aipr's code by hand. A person wrote the contract, and
 [Lictor](https://github.com/jmorenobl/lictor) had agents implement it scenario by scenario,
 accepting a change only when deterministic checks passed.
 
-- **The specification is [`features/`](features/):** 255 Gherkin scenarios with IDs (`@RUN-005`,
+- **The specification is [`features/`](features/):** 308 Gherkin scenarios with IDs (`@RUN-005`,
   `@GAT-010`…), covering validation, the graph, runs, loops, aggregates, decisions, gates, traces and `make`.
 - **Every change passes the same gates:** ruff, mypy `--strict`, unit and acceptance tests,
   complexity and duplication limits, and protected architecture tests (the core never prints,
   never launches processes and has no mutable globals).
-- **The tests are checked too**, with mutation testing: 89 % of the mutants are killed, and line
-  and branch coverage is 94 %.
-- **The suite is fast:** 600 tests run in about 15 seconds. The test agents are small scripts and the
+- **The tests are checked too**, with mutation testing: 90 % of the mutants are killed, and line
+  and branch coverage is 95 %.
+- **The suite is fast:** 672 tests run in about 25 seconds. The test agents are small scripts and the
   decision model is a fake HTTP server on 127.0.0.1, so no model is called.
 
 | Layer | Where | What it does |
@@ -226,8 +227,8 @@ accepting a change only when deterministic checks passed.
 1. ~~The MVP in `features/`: `make`, `validate`, `graph`, `run` with gates, `trace`.~~ Done.
 2. `aipr bench`: the same procedure run N times by aipr and by an agent following it as a plain
    skill, comparing success, time and tokens.
-3. ~~`Decide` and `Confidence_Below`.~~ Done. Next: conditions in `Until`, a `Decide` as an
-   `Aggregate` source, and nested loops (`Loop`, `For` and `Aggregate` are done).
+3. ~~`Decide`, `Confidence_Below`, conditions in `Until` and a `Decide` as an `Aggregate`
+   source.~~ Done. Next: nested loops (`Loop`, `For` and `Aggregate` are done).
 4. Writing runs in the reference runtime's record format, so they show up in the AIP console.
 
 ## Development
