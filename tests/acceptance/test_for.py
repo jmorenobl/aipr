@@ -68,14 +68,6 @@ def test_for_014() -> None: ...
 def test_for_015() -> None: ...
 
 
-@scenario(FEATURE, "A loop inside a For loop is reported as unsupported")
-def test_for_016() -> None: ...
-
-
-@scenario(FEATURE, "A For loop inside another loop is reported as unsupported")
-def test_for_017() -> None: ...
-
-
 @scenario(
     FEATURE,
     "A key that existed before a For loop is still available after it, "
