@@ -67,7 +67,7 @@ def _loop_lines(loop_pass: LoopPass | None) -> list[str]:
         return []
     lines = [f"Loop {loop_pass.loop}: pass {loop_pass.number} of {loop_pass.at_most}"]
     if loop_pass.number == loop_pass.at_most:
-        lines.append("This is the last pass the cap allows: no pass follows it.")
+        lines.append("This is the last pass: no pass follows it.")
     return lines
 
 

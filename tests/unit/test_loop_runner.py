@@ -193,7 +193,7 @@ def test_prompt_in_a_loop_names_the_pass() -> None:
 
 def test_prompt_on_the_last_pass_says_so() -> None:
     prompt = build_prompt(CHECK, {}, None, LoopPass("revise", 3, 3)).splitlines()
-    assert prompt[2] == "This is the last pass the cap allows: no pass follows it."
+    assert prompt[2] == "This is the last pass: no pass follows it."
 
 
 def test_prompt_outside_a_loop_has_no_loop_line() -> None:
