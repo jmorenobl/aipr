@@ -107,6 +107,34 @@ def test_choice_aggregated_without_comparison_is_comparison_required() -> None:
         validate_choice_comparisons(_choice_aggregated(""))
 
 
+def test_collected_decision_list_choice_question_is_comparison_required() -> None:
+    ask = Question("fit", "choice", labels=("good", "poor"), line=5)
+    decide = Step("check", "decide", produces=(Field("verdict", ""),), questions=(ask,))
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("any_poor", "any", "verdicts.fit", "", "", line=26),),
+    )
+    loop = Loop(
+        "review",
+        "",
+        5,
+        False,
+        ("check",),
+        "end",
+        20,
+        8,
+        form="for",
+        collect="verdict",
+        into="verdicts",
+    )
+    procedure = Procedure("p", (decide, aggregate), (loop,))
+    with pytest.raises(
+        ProcedureError, match=r"procedure\.aip:26: error comparison_required: verdicts\.fit"
+    ):
+        validate_choice_comparisons(procedure)
+
+
 def test_whole_decision_with_choice_question_is_comparison_required() -> None:
     ask = Question("tone", "choice", labels=("angry", "calm"), line=5)
     decide = Step("classify", "decide", produces=(Field("verdict", ""),), questions=(ask,))

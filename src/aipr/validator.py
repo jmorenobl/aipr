@@ -577,14 +577,22 @@ def _keys_produced_as(procedure: Procedure, field_type: str) -> set[str]:
 
 def _choice_decision_answers(procedure: Procedure) -> list[str]:
     """The `<decision>.<question>` names of every choice question of every Decide."""
-    return [
-        f"{field.name}.{ask.name}"
+    direct = [
+        (field.name, ask.name)
         for step in procedure.steps
         if step.kind == "decide"
         for field in step.produces
         for ask in step.questions
         if ask.type == "choice"
     ]
+    collected = [
+        (loop.into, name)
+        for loop in procedure.loops
+        if loop.into
+        for key, name in direct
+        if key == loop.collect
+    ]
+    return [f"{key}.{name}" for key, name in direct + collected]
 
 
 def _choice_culprit(source: str, choice_keys: set[str], choice_answers: list[str]) -> str:
