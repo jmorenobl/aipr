@@ -33,6 +33,17 @@ def test_whole_aggregate_key_resolves_one_answer_per_aggregation() -> None:
     assert fold("all", resolutions) is False
 
 
+def test_whole_decision_resolves_one_answer_per_question() -> None:
+    aggregation = Aggregation("any_fails", "any", "check", "==", "false", None)
+    decision = {
+        "pii": {"value": True, "noul": 0.9},
+        "claims": {"value": False, "noul": 0.4},
+    }
+    resolutions = resolve(aggregation, {"check": decision})
+    assert [r["source"] for r in resolutions] == ["check.pii", "check.claims"]
+    assert fold("any", resolutions) is True
+
+
 def test_boolean_answer_uses_noul_and_its_complement_for_false() -> None:
     aggregation = Aggregation("bad", "any", "passed", "==", "false", 0.8)
     [resolution] = resolve(aggregation, {"passed": {"value": False, "noul": 0.1}})

@@ -69,6 +69,15 @@ def _is_flag_object(found: JsonValue) -> bool:
     )
 
 
+def _is_decision(found: JsonValue) -> bool:
+    """Whether the value is a non-empty object of answer objects, as a Decide writes."""
+    return (
+        isinstance(found, dict)
+        and bool(found)
+        and all(isinstance(v, dict) and "value" in v for v in found.values())
+    )
+
+
 def _answers(source: str, state: JsonObject) -> list[tuple[str, JsonValue]]:
     """The answers a source names, each with the name it is recorded under."""
     key, _, aggregation = source.partition(".")
@@ -79,6 +88,8 @@ def _answers(source: str, state: JsonObject) -> list[tuple[str, JsonValue]]:
         return [(source, found.get(aggregation))]
     if isinstance(found, dict) and _is_flag_object(found):
         return [(f"{key}.{name}", flag) for name, flag in found.items()]
+    if isinstance(found, dict) and _is_decision(found):
+        return [(f"{key}.{name}", answer) for name, answer in found.items()]
     if isinstance(found, list):
         return [(f"{key}[{index}]", item) for index, item in enumerate(found)]
     return [(source, found)]
