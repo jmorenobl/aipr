@@ -47,6 +47,11 @@ def test_aggregate_produces_its_key_without_a_type() -> None:
     assert [(f.name, f.type) for f in step.produces] == [("summary", "aggregate")]
 
 
+def test_aggregate_produce_with_a_type_is_syntax_error_on_its_line() -> None:
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:14: error syntax_error"):
+        parse_procedure(AGGREGATE.replace("Produces summary", "Produces summary: aggregation"))
+
+
 def test_a_read_of_an_aggregation_is_known_after_the_aggregate() -> None:
     procedure = parse_procedure(AGGREGATE.replace("Read summary", "Read summary.sure"))
 

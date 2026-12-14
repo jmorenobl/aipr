@@ -229,6 +229,16 @@ def _split_variables(text: str) -> tuple[str, dict[str, str]]:
 def _apply_numbered_line(draft: _Draft, number: int, line: str) -> None:
     if _BLOCK.match(line) or _LOOP_LIKE.match(line):
         raise _unclosed(draft, number)
+    produced = _PRODUCE.match(line)
+    if (
+        draft.kind == "aggregate"
+        and produced
+        and not _PRODUCED_KEY.match(produced["field"].strip())
+    ):
+        raise ProcedureError(
+            f"procedure.aip:{number}: error syntax_error: "
+            f"the Produce of Aggregate {draft.name} takes a key without a type"
+        )
     branch_count = len(draft.branches)
     _apply_line(draft, line)
     if len(draft.branches) > branch_count:
