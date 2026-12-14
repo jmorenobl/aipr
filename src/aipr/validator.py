@@ -533,6 +533,28 @@ def validate_aggregation_sources_read(procedure: Procedure) -> None:
                 )
 
 
+def _plain_keys(procedure: Procedure) -> set[str]:
+    """Keys holding something other than an answer: plain values, lists, whole aggregates."""
+    return {
+        field.name
+        for step in procedure.steps
+        for field in step.produces
+        if step.kind == "aggregate" or field.type not in ("true_or_false", "choice")
+    }
+
+
+def validate_aggregation_plain_sources(procedure: Procedure) -> None:
+    """Refuse an aggregation over a value that is not an answer."""
+    plain = _plain_keys(procedure)
+    for step in procedure.steps:
+        for aggregation in step.aggregations:
+            if aggregation.source in plain:
+                raise ProcedureError(
+                    f"procedure.aip:{aggregation.line}: error condition_on_plain_value: "
+                    f"{aggregation.source} is not an answer and cannot be aggregated"
+                )
+
+
 def _is_unsafe(path: str) -> bool:
     posix = PurePosixPath(path)
     windows = PureWindowsPath(path)

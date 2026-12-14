@@ -6,6 +6,7 @@ from aipr.errors import ProcedureError
 from aipr.model import Aggregation, Config, Field, Loop, Procedure, Step, StepConfig
 from aipr.validator import (
     validate_aggregation_bars,
+    validate_aggregation_plain_sources,
     validate_aggregation_sources_read,
     validate_branches,
     validate_choice_comparisons,
@@ -103,6 +104,18 @@ def test_true_or_false_compared_with_true_is_accepted() -> None:
 
 def test_choice_aggregated_with_comparison_is_accepted() -> None:
     validate_choice_comparisons(_choice_aggregated("=="))
+
+
+def test_aggregation_over_a_plain_value_is_condition_on_plain_value() -> None:
+    procedure = _compared(Field("note", "string"), "true")
+    with pytest.raises(
+        ProcedureError, match=r"procedure\.aip:19: error condition_on_plain_value: note"
+    ):
+        validate_aggregation_plain_sources(procedure)
+
+
+def test_aggregation_over_an_answer_is_not_plain() -> None:
+    validate_aggregation_plain_sources(_compared(Field("ok", "true_or_false"), "true"))
 
 
 def _barred(producer_kind: str, bar: float | None) -> Procedure:
