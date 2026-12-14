@@ -11,6 +11,7 @@ from aipr.validator import (
     validate_branches,
     validate_choice_comparisons,
     validate_collect,
+    validate_comparison_labels,
     validate_config,
     validate_duplicate_producers,
     validate_loop_entry,
@@ -74,6 +75,7 @@ def load_folder(folder: Path) -> tuple[Procedure, Config]:
     validate_branches(procedure)
     validate_aggregation_bars(procedure)
     validate_choice_comparisons(procedure)
+    validate_comparison_labels(procedure)
     toml_path = folder / "aipr.toml"
     config = parse_config(_read_text(toml_path)) if toml_path.is_file() else Config()
     validate_config(procedure, config)

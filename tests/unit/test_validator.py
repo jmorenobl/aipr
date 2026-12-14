@@ -8,6 +8,7 @@ from aipr.validator import (
     validate_aggregation_bars,
     validate_branches,
     validate_choice_comparisons,
+    validate_comparison_labels,
     validate_config,
     validate_duplicate_producers,
     validate_loop_entry,
@@ -68,6 +69,35 @@ def _choice_aggregated(operator: str) -> Procedure:
 def test_choice_aggregated_without_comparison_is_comparison_required() -> None:
     with pytest.raises(ProcedureError, match=r"procedure\.aip:19: error comparison_required: tone"):
         validate_choice_comparisons(_choice_aggregated(""))
+
+
+def _compared(field: Field, value: str) -> Procedure:
+    producer = Step("measure", "script", produces=(field,))
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("a", "any", field.name, "==", value, line=19),),
+    )
+    return Procedure("p", (producer, aggregate))
+
+
+def test_choice_compared_with_missing_label_is_unknown_label() -> None:
+    procedure = _compared(Field("tone", "choice", labels=("calm",)), "happy")
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:19: error unknown_label: happy"):
+        validate_comparison_labels(procedure)
+
+
+def test_choice_compared_with_its_label_is_accepted() -> None:
+    validate_comparison_labels(_compared(Field("tone", "choice", labels=("calm",)), "calm"))
+
+
+def test_true_or_false_compared_with_other_value_is_unknown_label() -> None:
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:19: error unknown_label: ok"):
+        validate_comparison_labels(_compared(Field("ok", "true_or_false"), "yes"))
+
+
+def test_true_or_false_compared_with_true_is_accepted() -> None:
+    validate_comparison_labels(_compared(Field("ok", "true_or_false"), "true"))
 
 
 def test_choice_aggregated_with_comparison_is_accepted() -> None:

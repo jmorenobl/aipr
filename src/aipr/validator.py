@@ -491,6 +491,34 @@ def validate_choice_comparisons(procedure: Procedure) -> None:
                 )
 
 
+def validate_comparison_labels(procedure: Procedure) -> None:
+    """Refuse a comparison with a label the choice lacks, or a true_or_false with a non-boolean."""
+    labels = _choice_labels(procedure)
+    boolean_keys = {
+        field.name
+        for step in procedure.steps
+        for field in step.produces
+        if field.type == "true_or_false"
+    }
+    for step in procedure.steps:
+        for aggregation in step.aggregations:
+            if not aggregation.operator:
+                continue
+            source = aggregation.source
+            if source in labels and aggregation.value not in labels[source]:
+                raise ProcedureError(
+                    f"procedure.aip:{aggregation.line}: error unknown_label: "
+                    f"{aggregation.value} is not a label of {source} "
+                    f"({', '.join(labels[source])})"
+                )
+            if source in boolean_keys and aggregation.value not in ("true", "false"):
+                raise ProcedureError(
+                    f"procedure.aip:{aggregation.line}: error unknown_label: "
+                    f"{source} is true_or_false and compares with true or false, "
+                    f"not {aggregation.value}"
+                )
+
+
 def _is_unsafe(path: str) -> bool:
     posix = PurePosixPath(path)
     windows = PureWindowsPath(path)
