@@ -444,11 +444,22 @@ def _agent_answer_keys(procedure: Procedure) -> set[str]:
     return keys
 
 
+def _aggregation_sources(procedure: Procedure) -> set[str]:
+    return {
+        f"{field.name}.{aggregation.name}"
+        for step in procedure.steps
+        if step.kind == "aggregate"
+        for field in step.produces
+        for aggregation in step.aggregations
+    }
+
+
 def validate_aggregation_bars(procedure: Procedure) -> None:
     """Refuse a probability bar on an answer that an agent produced: it carries no probability."""
     unbarrable = (
         (_agent_answer_keys(procedure), "confidence_on_agent_answer", "an agent's answer"),
         (_answer_keys_of(procedure, "start"), "confidence_on_input", "an input"),
+        (_aggregation_sources(procedure), "confidence_on_aggregate", "an aggregation"),
     )
     barred = (
         aggregation

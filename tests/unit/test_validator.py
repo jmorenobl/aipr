@@ -76,6 +76,24 @@ def test_bar_on_an_input_is_confidence_on_input() -> None:
         validate_aggregation_bars(_barred("start", 0.5))
 
 
+def test_bar_on_an_aggregation_is_confidence_on_aggregate() -> None:
+    first = Step(
+        "summarize",
+        "aggregate",
+        produces=(Field("summary", "aggregate"),),
+        aggregations=(Aggregation("approved", "all", "approved", line=9),),
+    )
+    second = Step(
+        "recheck",
+        "aggregate",
+        aggregations=(Aggregation("sure", "all", "summary.approved", bar=0.5, line=20),),
+    )
+    with pytest.raises(
+        ProcedureError, match=r"procedure\.aip:20: error confidence_on_aggregate: summary\.approved"
+    ):
+        validate_aggregation_bars(Procedure("p", (first, second)))
+
+
 def test_agent_answer_without_a_bar_is_accepted() -> None:
     validate_aggregation_bars(_barred("agent", None))
 
