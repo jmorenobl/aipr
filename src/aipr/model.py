@@ -40,8 +40,29 @@ class Aggregation:
 
 
 @dataclass(frozen=True)
+class Question:
+    """One question of a Decide: a typed answer, the instruction and a criterion per label."""
+
+    name: str
+    type: str
+    """`true_or_false` or `choice`."""
+    labels: tuple[str, ...] = ()
+    instruction: str = ""
+    criteria: tuple[tuple[str, str], ...] = ()
+    line: int = 0
+
+    @property
+    def answer_labels(self) -> tuple[str, ...]:
+        """The values the answer can take."""
+        return ("true", "false") if self.type == "true_or_false" else self.labels
+
+
+@dataclass(frozen=True)
 class Step:
-    """One node of the state machine; `kind` is start, agent, script, route, aggregate or end."""
+    """One node of the state machine.
+
+    `kind` is start, agent, script, route, aggregate, decide or end.
+    """
 
     name: str
     kind: str
@@ -68,6 +89,8 @@ class Step:
     """A Route's Confidence_Below bar, if it has one."""
     confidence_target: str = ""
     confidence_line: int = 0
+    questions: tuple[Question, ...] = ()
+    """A Decide's questions, in order."""
 
     @property
     def targets(self) -> tuple[str, ...]:

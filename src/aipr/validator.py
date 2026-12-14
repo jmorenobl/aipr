@@ -295,9 +295,8 @@ def _for_only_keys(procedure: Procedure) -> set[str]:
 def _produced_names(step: Step) -> set[str]:
     """The keys a step writes, plus `<key>.<aggregation>` for each aggregation it computes."""
     names = {field.name for field in step.produces}
-    return names | {
-        f"{field.name}.{agg.name}" for field in step.produces for agg in step.aggregations
-    }
+    names |= {f"{field.name}.{agg.name}" for field in step.produces for agg in step.aggregations}
+    return names | {f"{field.name}.{ask.name}" for field in step.produces for ask in step.questions}
 
 
 def _ends_pass(step: Step) -> bool:
@@ -435,10 +434,22 @@ def _choice_labels(procedure: Procedure) -> dict[str, tuple[str, ...]]:
     }
 
 
+def _decision_labels(procedure: Procedure) -> dict[str, tuple[str, ...]]:
+    """The labels of each `<decision>.<question>` answer."""
+    return {
+        f"{field.name}.{ask.name}": ask.answer_labels
+        for step in procedure.steps
+        if step.kind == "decide"
+        for field in step.produces
+        for ask in step.questions
+    }
+
+
 def validate_branches(procedure: Procedure) -> None:
     """Refuse a Route that leaves a label of the choice it reads without a branch."""
     labels = _choice_labels(procedure)
     labels.update(dict.fromkeys(_aggregation_sources(procedure), ("true", "false")))
+    labels.update(_decision_labels(procedure))
     for step in (step for step in procedure.steps if step.kind == "route"):
         covered = {label for label, _ in step.branches}
         for key in step.reads:

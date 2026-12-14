@@ -14,6 +14,7 @@ from aipr.model import (
     Field,
     Loop,
     Procedure,
+    Question,
     Step,
     StepConfig,
 )
@@ -25,9 +26,12 @@ KINDS = {
     "execute": "script",
     "route": "route",
     "aggregate": "aggregate",
+    "decide": "decide",
     "end": "end",
 }
-UNSUPPORTED = {"decide", "for", "loop"}
+UNSUPPORTED = {"for", "loop"}
+_UNTYPED_PRODUCERS = {"aggregate": "aggregate", "decide": "decision"}
+"""The step kinds whose Produce names a key without a type, and the type the key gets."""
 
 _HEADER = re.compile(r"^procedure\s+(?P<name>\S+)", re.IGNORECASE)
 _BLOCK = re.compile(
@@ -77,6 +81,14 @@ _AGGREGATION = re.compile(
     r"(?:\s+(?:with|w/)\s+(?:probability_above|probability|prob)\s+(?P<bar>\d+(?:\.\d+)?))?$",
     re.IGNORECASE,
 )
+_QUESTIONS_OPEN = re.compile(r"^(?:answer_)?questions\s*\{$", re.IGNORECASE)
+_QUESTION = re.compile(
+    r"^(?P<name>\w+)\s*:\s*(?P<type>true_or_false|choice)\s*(?:\[(?P<labels>[^\]]*)\])?\s*"
+    r'(?:"(?P<text>[^"]*)"|(?P<ref>\w+))?$',
+    re.IGNORECASE,
+)
+_SCORE_QUESTION = re.compile(r"^\w+\s*:\s*score\b", re.IGNORECASE)
+_CRITERION = re.compile(r'^(?P<label>\w+)\s*:\s*"(?P<text>[^"]*)"$')
 _PRODUCED_KEY = re.compile(r"^\w+$")
 _BRANCH = re.compile(r"^(?P<label>\w+)\s*->\s*(?P<target>\S+)$")
 _CONFIDENCE = re.compile(
@@ -114,6 +126,8 @@ class _Draft:
     confidence_below: float | None = None
     confidence_target: str = ""
     confidence_line: int = 0
+    questions: list[Question] = field(default_factory=list)
+    in_questions: bool = False
 
     def freeze(self) -> Step:
         return Step(
@@ -136,6 +150,7 @@ class _Draft:
             confidence_below=self.confidence_below,
             confidence_target=self.confidence_target,
             confidence_line=self.confidence_line,
+            questions=tuple(self.questions),
         )
 
 
@@ -157,8 +172,8 @@ def _on_next(draft: _Draft, found: re.Match[str]) -> None:
 
 def _on_produce(draft: _Draft, found: re.Match[str]) -> None:
     text = found["field"].strip()
-    if draft.kind == "aggregate" and _PRODUCED_KEY.match(text):
-        draft.produces.append(Field(text, "aggregate"))
+    if draft.kind in _UNTYPED_PRODUCERS and _PRODUCED_KEY.match(text):
+        draft.produces.append(Field(text, _UNTYPED_PRODUCERS[draft.kind]))
         return
     draft.produces.append(_parse_field(text))
 
@@ -383,6 +398,46 @@ def _in_aggregations(draft: _Draft, number: int, line: str) -> bool:
     return True
 
 
+def _add_question(
+    draft: _Draft, number: int, found: re.Match[str], variables: dict[str, str]
+) -> None:
+    labels = tuple(label.strip() for label in (found["labels"] or "").split(",") if label.strip())
+    text = found["text"] if found["text"] is not None else variables.get(found["ref"] or "", "")
+    draft.questions.append(
+        Question(found["name"], found["type"].lower(), labels, text, line=number)
+    )
+
+
+def _add_criterion(draft: _Draft, number: int, found: re.Match[str]) -> None:
+    if not draft.questions:
+        raise ProcedureError(f"procedure.aip:{number}: error unknown_key: {found.string}")
+    last = draft.questions[-1]
+    criteria = (*last.criteria, (found["label"], found["text"]))
+    draft.questions[-1] = replace(last, criteria=criteria)
+
+
+def _in_questions(draft: _Draft, number: int, line: str, variables: dict[str, str]) -> bool:
+    """Consume the lines of an `Answer_Questions { … }` block; False for any other line."""
+    if not draft.in_questions:
+        if _QUESTIONS_OPEN.match(line):
+            draft.in_questions = True
+            return True
+        return False
+    if line == "}":
+        draft.in_questions = False
+    elif _SCORE_QUESTION.match(line):
+        raise ProcedureError(
+            f"procedure.aip:{number}: error unsupported: score questions are not supported"
+        )
+    elif found := _QUESTION.match(line):
+        _add_question(draft, number, found, variables)
+    elif found := _CRITERION.match(line):
+        _add_criterion(draft, number, found)
+    else:
+        raise ProcedureError(f"procedure.aip:{number}: error unknown_key: {line}")
+    return True
+
+
 class _Reader:
     """Reads the blocks of a procedure line by line."""
 
@@ -419,6 +474,8 @@ class _Reader:
 
     def _in_step(self, draft: _Draft, number: int, line: str) -> None:
         if draft.kind == "aggregate" and _in_aggregations(draft, number, line):
+            return
+        if draft.kind == "decide" and _in_questions(draft, number, line, self.variables):
             return
         if line != "}":
             _apply_numbered_line(draft, number, line)
