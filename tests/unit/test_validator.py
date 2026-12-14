@@ -244,6 +244,24 @@ def test_aggregation_over_a_plain_value_is_condition_on_plain_value() -> None:
         validate_aggregation_plain_sources(procedure)
 
 
+def test_aggregation_over_a_list_collected_from_a_plain_key_is_condition_on_plain_value() -> None:
+    annotate = Step("annotate", "agent", produces=(Field("note", "string"),))
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("any_note", "any", "notes", line=21),),
+    )
+    loop = replace(
+        Loop("each", "", 3, False, ("annotate",), "summarize", 8, 8, form="for"),
+        collect="note",
+        into="notes",
+    )
+    with pytest.raises(
+        ProcedureError, match=r"procedure\.aip:21: error condition_on_plain_value: notes"
+    ):
+        validate_aggregation_plain_sources(Procedure("p", (annotate, aggregate), (loop,)))
+
+
 def test_aggregation_over_a_missing_question_is_unknown_field() -> None:
     question = Question("tone", "choice", ("angry", "calm"), "How?")
     decide = Step(

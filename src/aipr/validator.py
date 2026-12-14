@@ -786,13 +786,15 @@ def validate_aggregation_sources_read(procedure: Procedure) -> None:
 
 def _plain_keys(procedure: Procedure) -> set[str]:
     """Keys holding something other than an answer: plain values, lists, and so on."""
-    return {
+    plain = {
         field.name
         for step in procedure.steps
         if step.kind not in ("decide", "aggregate")
         for field in step.produces
         if field.type not in ("true_or_false", "choice")
     }
+    collected = {loop.into for loop in procedure.loops if loop.into and loop.collect in plain}
+    return plain | collected
 
 
 def _questions_by_key(procedure: Procedure) -> dict[str, set[str]]:
