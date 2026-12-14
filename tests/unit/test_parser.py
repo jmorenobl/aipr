@@ -202,6 +202,22 @@ def test_short_aliases_are_accepted() -> None:
     assert (step.kind, step.reads, step.next_step) == ("agent", ("name",), "end")
 
 
+@pytest.mark.parametrize("keyword", ["Return", "OUTPUT", "produces"])
+def test_aggregate_produce_aliases_name_the_produced_key(keyword: str) -> None:
+    text = (
+        'Procedure p "x"\nStart "i" {\n  Next s\n}\n'
+        'aggregate s "d" {\n  Read tone\n  AGGREGATIONS {\n'
+        "    calm: all tone == calm w/ Prob 0.7\n  }\n"
+        f'  {keyword} summary\n  Next_Step end\n}}\nEnd "e" {{\n}}\n'
+    )
+    step = parse_procedure(text).step("s")
+    assert (step.kind, step.produces[0].name, step.aggregations[0].bar) == (
+        "aggregate",
+        "summary",
+        0.7,
+    )
+
+
 def test_missing_header_is_refused() -> None:
     with pytest.raises(ProcedureError, match="syntax_error"):
         parse_procedure("Start {\n}\n")
