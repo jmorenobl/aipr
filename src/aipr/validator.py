@@ -578,12 +578,30 @@ def _keys_produced_as(procedure: Procedure, field_type: str) -> set[str]:
 def validate_choice_comparisons(procedure: Procedure) -> None:
     """Refuse an aggregation over a choice answer that does not say which label it compares."""
     choice_keys = _keys_produced_as(procedure, "choice")
+    choice_answers = [
+        f"{field.name}.{ask.name}"
+        for step in procedure.steps
+        if step.kind == "decide"
+        for field in step.produces
+        for ask in step.questions
+        if ask.type == "choice"
+    ]
     for step in procedure.steps:
         for aggregation in step.aggregations:
-            if aggregation.source in choice_keys and not aggregation.operator:
+            if aggregation.operator:
+                continue
+            source = aggregation.source
+            culprit = source if source in choice_keys else ""
+            if not culprit:
+                prefix = f"{source}."
+                culprit = next(
+                    (answer for answer in choice_answers if answer.startswith(prefix)),
+                    source if source in choice_answers else "",
+                )
+            if culprit:
                 raise ProcedureError(
                     f"procedure.aip:{aggregation.line}: error comparison_required: "
-                    f"{aggregation.source} is a choice and needs == or != with a label"
+                    f"{culprit} is a choice and needs == or != with a label"
                 )
 
 
