@@ -230,7 +230,7 @@ def _edge_keys(
 def _guaranteed_keys(procedure: Procedure) -> dict[str, set[str]]:
     """Keys written on every path that reaches each step (fixpoint over the flow)."""
     incoming = _predecessors(procedure)
-    made = {step.name: {field.name for field in step.produces} for step in procedure.steps}
+    made = {step.name: _produced_names(step) for step in procedure.steps}
     every = set().union(*made.values(), *(loop.into for loop in procedure.loops if loop.into))
     available = {name: set(every) for name in incoming}
     available[procedure.steps[0].name] = set()
@@ -267,26 +267,37 @@ def _for_only_keys(procedure: Procedure) -> set[str]:
     }
 
 
+def _produced_names(step: Step) -> set[str]:
+    return {field.name for field in step.produces}
+
+
+def _ends_pass(step: Step) -> bool:
+    return step.continues or CONTINUE_TARGET in (target for _, target in step.branches)
+
+
+def _check_collect(procedure: Procedure, loop: Loop, available: dict[str, set[str]]) -> None:
+    body = [procedure.step(name) for name in loop.steps]
+    if not any(loop.collect in _produced_names(step) for step in body):
+        raise ProcedureError(
+            f"procedure.aip:{loop.line}: error unknown_key: {loop.collect} "
+            f"is collected by For {loop.name} but no step of its body produces it"
+        )
+    for step in body:
+        written = available[step.name] | _produced_names(step)
+        if _ends_pass(step) and loop.collect not in written:
+            raise ProcedureError(
+                f"procedure.aip:{loop.line}: error unavailable_key: {loop.collect} "
+                f"is collected by For {loop.name} but not every pass produces it"
+            )
+
+
 def validate_collect(procedure: Procedure) -> None:
     """Refuse a Collect whose key the body does not produce on every path to a Continue."""
     if not procedure.steps:
         return
     available = _guaranteed_keys(procedure)
     for loop in (loop for loop in procedure.loops if loop.form == "for" and loop.collect):
-        body = [procedure.step(name) for name in loop.steps]
-        if not any(f.name == loop.collect for step in body for f in step.produces):
-            raise ProcedureError(
-                f"procedure.aip:{loop.line}: error unknown_key: {loop.collect} "
-                f"is collected by For {loop.name} but no step of its body produces it"
-            )
-        for step in body:
-            ends_pass = step.continues or CONTINUE_TARGET in (t for _, t in step.branches)
-            written = available[step.name] | {f.name for f in step.produces}
-            if ends_pass and loop.collect not in written:
-                raise ProcedureError(
-                    f"procedure.aip:{loop.line}: error unavailable_key: {loop.collect} "
-                    f"is collected by For {loop.name} but not every pass produces it"
-                )
+        _check_collect(procedure, loop, available)
 
 
 def _validate_into_producers(procedure: Procedure) -> None:
