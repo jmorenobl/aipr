@@ -13,7 +13,7 @@ def _enter(procedure: Procedure, name: str) -> str:
 
 
 def _successors(procedure: Procedure, step: Step) -> set[str]:
-    targets = [step.next_step, *(t for _, t in step.branches)]
+    targets = list(step.targets)
     loop = procedure.find_loop(step.loop)
     if (step.continues or CONTINUE_TARGET in targets) and loop:
         targets += [loop.steps[0], loop.exit]
@@ -97,8 +97,8 @@ def validate_loop_flow(procedure: Procedure) -> None:
     for step in procedure.steps:
         if not step.loop:
             continue
-        for target in (step.next_step, *(t for _, t in step.branches)):
-            if target and target != CONTINUE_TARGET and target not in bodies[step.loop]:
+        for target in step.targets:
+            if target != CONTINUE_TARGET and target not in bodies[step.loop]:
                 raise ProcedureError(
                     f"procedure.aip:{step.next_line}: error flow_leaves_body: {step.name} "
                     f"goes to {target}, which is outside Loop {step.loop}"
@@ -128,6 +128,8 @@ def _jumps(step: Step) -> list[tuple[str, int]]:
     jumps += [
         (target, line) for (_, target), line in zip(step.branches, step.branch_lines, strict=False)
     ]
+    if step.confidence_target:
+        jumps.append((step.confidence_target, step.confidence_line))
     return jumps
 
 
@@ -495,6 +497,23 @@ def validate_aggregation_bars(procedure: Procedure) -> None:
                     f"procedure.aip:{aggregation.line}: error {code}: "
                     f"{aggregation.source} is {description} and has no probability to bar"
                 )
+
+
+def validate_confidence_checks(procedure: Procedure) -> None:
+    """Refuse a Confidence_Below on an answer that carries no confidence."""
+    unchecked = (
+        (_agent_answer_keys(procedure), "confidence_on_agent_answer", "an agent's answer"),
+        (_answer_keys_of(procedure, "start"), "confidence_on_input", "an input"),
+        (_aggregation_sources(procedure), "confidence_on_aggregate", "an aggregation"),
+    )
+    for step in (s for s in procedure.steps if s.confidence_below is not None):
+        for key in step.reads:
+            for keys, code, description in unchecked:
+                if key in keys:
+                    raise ProcedureError(
+                        f"procedure.aip:{step.confidence_line}: error {code}: "
+                        f"{key} is {description} and has no confidence to check"
+                    )
 
 
 def _keys_produced_as(procedure: Procedure, field_type: str) -> set[str]:

@@ -79,6 +79,10 @@ _AGGREGATION = re.compile(
 )
 _PRODUCED_KEY = re.compile(r"^\w+$")
 _BRANCH = re.compile(r"^(?P<label>\w+)\s*->\s*(?P<target>\S+)$")
+_CONFIDENCE = re.compile(
+    r"^confidence_below\s+(?P<bar>\d+(?:\.\d+)?)\s*->\s*(?P<target>\S+)$", re.IGNORECASE
+)
+_CONFIDENCE_ANY = re.compile(r"^confidence_below\b", re.IGNORECASE)
 _FIELD = re.compile(
     r"^(?P<name>\w+)\s*:\s*(?P<type>\w+)\s*(?:\[(?P<labels>[^\]]*)\])?"
     r'\s*(?:"(?P<desc>[^"]*)")?$'
@@ -107,6 +111,9 @@ class _Draft:
     aggregations: list[Aggregation] = field(default_factory=list)
     in_aggregations: bool = False
     line: int = 0
+    confidence_below: float | None = None
+    confidence_target: str = ""
+    confidence_line: int = 0
 
     def freeze(self) -> Step:
         return Step(
@@ -126,6 +133,9 @@ class _Draft:
             continues=self.continues,
             aggregations=tuple(self.aggregations),
             line=self.line,
+            confidence_below=self.confidence_below,
+            confidence_target=self.confidence_target,
+            confidence_line=self.confidence_line,
         )
 
 
@@ -181,8 +191,15 @@ def _on_branch(draft: _Draft, found: re.Match[str]) -> None:
     draft.branches.append((found["label"], target))
 
 
+def _on_confidence(draft: _Draft, found: re.Match[str]) -> None:
+    draft.confidence_below = float(found["bar"])
+    target = found["target"]
+    draft.confidence_target = CONTINUE_TARGET if _CONTINUE.match(target) else target
+
+
 _LINE_RULES: tuple[tuple[re.Pattern[str], Callable[[_Draft, re.Match[str]], None]], ...] = (
     (_SCRIPT, _on_script),
+    (_CONFIDENCE, _on_confidence),
     (_CONTINUE, _on_continue),
     (_BRANCH, _on_branch),
     (_READ, _on_read),
@@ -240,10 +257,23 @@ def _check_aggregate_produce(draft: _Draft, number: int, line: str) -> None:
         )
 
 
+def _check_confidence_line(draft: _Draft, number: int, line: str) -> None:
+    """A Confidence_Below line needs a bar and a `-> target`; remember where it is."""
+    if not _CONFIDENCE_ANY.match(line):
+        return
+    if not _CONFIDENCE.match(line):
+        raise ProcedureError(
+            f"procedure.aip:{number}: error syntax_error: "
+            "Confidence_Below needs a bar and a target: Confidence_Below <n> -> <step>"
+        )
+    draft.confidence_line = number
+
+
 def _apply_numbered_line(draft: _Draft, number: int, line: str) -> None:
     if _BLOCK.match(line) or _LOOP_LIKE.match(line):
         raise _unclosed(draft, number)
     _check_aggregate_produce(draft, number, line)
+    _check_confidence_line(draft, number, line)
     branch_count = len(draft.branches)
     _apply_line(draft, line)
     if len(draft.branches) > branch_count:
@@ -524,7 +554,10 @@ def _check_step_targets(step: Step, known: set[str]) -> None:
         raise ProcedureError(
             f"procedure.aip:{step.next_line}: error unknown_step: {step.next_step}"
         )
-    for _label, target in step.branches:
+    targets = [target for _label, target in step.branches]
+    if step.confidence_target:
+        targets.append(step.confidence_target)
+    for target in targets:
         if target not in known and target != CONTINUE_TARGET:
             raise ProcedureError(f"error unknown_step: {target}")
 

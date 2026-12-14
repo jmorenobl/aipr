@@ -64,6 +64,16 @@ class Step:
     aggregations: tuple[Aggregation, ...] = ()
     line: int = 0
     """The line of the step's header in procedure.aip."""
+    confidence_below: float | None = None
+    """A Route's Confidence_Below bar, if it has one."""
+    confidence_target: str = ""
+    confidence_line: int = 0
+
+    @property
+    def targets(self) -> tuple[str, ...]:
+        """Every step name this step can go to, the Confidence_Below one included."""
+        names = (self.next_step, *(target for _, target in self.branches), self.confidence_target)
+        return tuple(name for name in names if name)
 
 
 @dataclass(frozen=True)

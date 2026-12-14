@@ -151,14 +151,40 @@ def answer_value(value: JsonValue) -> JsonValue:
     return value["value"] if isinstance(value, dict) and "value" in value else value
 
 
+@dataclass(frozen=True)
+class _ConfidenceCheck:
+    """The result of a Route's Confidence_Below against one answer."""
+
+    fired: bool
+    entry: JsonObject
+
+
+def _confidence_check(step: Step, answer: JsonValue) -> _ConfidenceCheck | None:
+    """None for a Route without Confidence_Below; absent or low confidence fires it."""
+    bar = step.confidence_below
+    if bar is None:
+        return None
+    raw = answer.get("confidence") if isinstance(answer, dict) else None
+    confidence = float(raw) if isinstance(raw, int | float) and not isinstance(raw, bool) else None
+    fired = confidence is None or confidence < bar
+    entry: JsonObject = {"below": bar, "confidence": confidence, "fired": fired}
+    if fired:
+        entry["reason"] = "absent" if confidence is None else "below"
+    return _ConfidenceCheck(fired, entry)
+
+
 def execute_route(step: Step, state: JsonObject, _loop_pass: LoopPass | None = None) -> StepOutcome:
     """Follow the branch whose label equals the value of the key the step reads."""
     for key in step.reads:
+        fired = _confidence_check(step, state.get(key))
+        if fired is not None and fired.fired:
+            return StepOutcome(next_step=step.confidence_target, extra={"check": fired.entry})
         value = answer_value(state.get(key))
         label = json.dumps(value) if isinstance(value, bool) else str(value)
         for branch_label, target in step.branches:
             if branch_label == label:
-                return StepOutcome(next_step=target)
+                extra: JsonObject = {"check": fired.entry} if fired else {}
+                return StepOutcome(next_step=target, extra=extra)
     raise StepFailedError(step.name, f"no branch matches {[state.get(k) for k in step.reads]}")
 
 
