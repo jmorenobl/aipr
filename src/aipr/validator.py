@@ -693,7 +693,7 @@ def validate_route_plain_reads(procedure: Procedure) -> None:
     plain = {
         field.name
         for step in procedure.steps
-        if step.kind == "aggregate"
+        if step.kind in ("aggregate", "decide")
         for field in step.produces
     }
     for step in procedure.steps:

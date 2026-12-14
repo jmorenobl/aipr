@@ -160,6 +160,15 @@ def test_route_reading_a_whole_aggregation_key_is_condition_on_plain_value() -> 
         validate_route_plain_reads(_route_reading("summary"))
 
 
+def test_route_reading_a_whole_decision_is_condition_on_plain_value() -> None:
+    decide = Step("pick", "decide", produces=(Field("verdict", "decision"),))
+    route = Step("go", "route", reads=("verdict",), reads_line=18)
+    with pytest.raises(
+        ProcedureError, match=r"procedure\.aip:18: error condition_on_plain_value: verdict"
+    ):
+        validate_route_plain_reads(Procedure("p", (decide, route)))
+
+
 def test_route_reading_another_key_is_accepted() -> None:
     validate_route_plain_reads(_route_reading("other"))
 
