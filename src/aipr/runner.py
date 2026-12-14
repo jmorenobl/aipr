@@ -102,7 +102,7 @@ class _Run:
             self.store.save(self.run_id, _record(self.run_id, "failed", self.state, self.trace))
             return RunResult(self.run_id, False, {}, step.name, failure.reason)
         self.state.update(outcome.updates)
-        entry = _entry(step.name, step.kind, "ok", outcome.attempts) | marks
+        entry = _entry(step.name, step.kind, "ok", outcome.attempts) | marks | outcome.extra
         if outcome.attempt_log:
             entry["log"] = outcome.attempt_log
         self.trace.append(entry)

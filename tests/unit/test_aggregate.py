@@ -1,0 +1,86 @@
+from aipr.aggregate import fold, resolve
+from aipr.executors import execute_aggregate
+from aipr.model import Aggregation, Field, Step
+
+TONE = {"value": "calm", "probabilities": {"calm": 0.71, "angry": 0.25}}
+
+
+def test_choice_probability_above_the_bar_holds() -> None:
+    aggregation = Aggregation("sure", "all", "tone", "==", "calm", 0.7)
+    [resolution] = resolve(aggregation, {"tone": TONE})
+    assert resolution["holds"] is True
+    assert resolution["probability"] == 0.71
+
+
+def test_probability_equal_to_the_bar_is_barred() -> None:
+    aggregation = Aggregation("sure", "all", "tone", "==", "calm", 0.71)
+    [resolution] = resolve(aggregation, {"tone": TONE})
+    assert resolution["barred"] is True
+    assert resolution["holds"] is False
+
+
+def test_not_equal_reads_one_minus_the_probability() -> None:
+    aggregation = Aggregation("ok", "all", "tone", "!=", "angry", 0.7)
+    [resolution] = resolve(aggregation, {"tone": TONE})
+    assert resolution["probability"] == 0.75
+    assert resolution["holds"] is True
+
+
+def test_boolean_answer_uses_noul_and_its_complement_for_false() -> None:
+    aggregation = Aggregation("bad", "any", "passed", "==", "false", 0.8)
+    [resolution] = resolve(aggregation, {"passed": {"value": False, "noul": 0.1}})
+    assert resolution["probability"] == 0.9
+    assert resolution["holds"] is True
+
+
+def test_plain_answer_has_no_probability_and_a_barred_none_counts_against() -> None:
+    aggregation = Aggregation("quiet", "none", "tone", "==", "angry", 0.2)
+    [resolution] = resolve(aggregation, {"tone": "calm"})
+    assert resolution["probability"] is None
+    assert resolution["holds"] is True
+    assert fold("none", [resolution]) is False
+
+
+def test_list_source_names_each_element_by_position() -> None:
+    aggregation = Aggregation("all_hold", "all", "verdicts")
+    resolutions = resolve(aggregation, {"verdicts": [True, False]})
+    assert [item["source"] for item in resolutions] == ["verdicts[0]", "verdicts[1]"]
+
+
+def test_aggregation_source_reads_the_named_aggregation() -> None:
+    aggregation = Aggregation("again", "all", "summary.ok")
+    [resolution] = resolve(aggregation, {"summary": {"ok": True}})
+    assert resolution["source"] == "summary.ok"
+    assert resolution["holds"] is True
+
+
+def test_missing_source_is_empty() -> None:
+    assert resolve(Aggregation("x", "all", "nope"), {}) == []
+
+
+def test_fold_of_nothing() -> None:
+    assert (fold("all", []), fold("any", []), fold("none", [])) == (True, False, True)
+
+
+def test_aggregate_step_writes_a_flat_boolean_per_aggregation() -> None:
+    step = Step(
+        "summarize",
+        "aggregate",
+        produces=(Field("summary", "aggregate"),),
+        aggregations=(Aggregation("passed", "all", "passed"),),
+        next_step="end",
+    )
+    outcome = execute_aggregate(step, {"passed": True})
+    assert outcome.updates == {"summary": {"passed": True}}
+    assert outcome.next_step == "end"
+    assert outcome.extra["resolutions"] == {
+        "passed": [
+            {
+                "source": "passed",
+                "value": True,
+                "holds": True,
+                "probability": None,
+                "barred": False,
+            }
+        ]
+    }
