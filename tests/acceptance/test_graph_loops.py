@@ -42,3 +42,14 @@ def test_gra_010() -> None: ...
 
 @scenario(FEATURE, "The text graph writes Else_Exit on the line of a loop that has it")
 def test_gra_011() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "The Mermaid graph draws a For loop as a subgraph titled For, with Collect in its head",
+)
+def test_gra_012() -> None: ...
+
+
+@scenario(FEATURE, "The text graph gives a For loop the kind for")
+def test_gra_013() -> None: ...
