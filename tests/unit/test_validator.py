@@ -172,6 +172,16 @@ def test_reading_an_aggregation_the_key_lacks_is_unknown_field() -> None:
         validate_reads(_route_reading("summary.shipped"))
 
 
+def test_reading_a_question_the_decision_lacks_is_unknown_field() -> None:
+    decide = Step("classify", "decide", produces=(Field("classification", "decision"),))
+    reader = Step("reply", "agent", reads=("classification.mood",), reads_line=18)
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:18: error unknown_field: classification has no question mood",
+    ):
+        validate_reads(Procedure("p", (decide, reader)))
+
+
 def test_aggregation_over_an_answer_is_not_plain() -> None:
     validate_aggregation_plain_sources(_compared(Field("ok", "true_or_false"), "true"))
 

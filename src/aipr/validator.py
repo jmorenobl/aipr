@@ -187,20 +187,29 @@ def validate_reads(procedure: Procedure) -> None:
         if step.kind == "aggregate"
         for field in step.produces
     }
+    decision_keys = {
+        field.name for step in procedure.steps if step.kind == "decide" for field in step.produces
+    }
     for step in procedure.steps:
         known = _keys_before(procedure, step) | _loop_keys(procedure, step) | into_keys
         for key in step.reads:
             if key not in known:
-                raise _unproduced_read_error(step, key, aggregate_keys)
+                raise _unproduced_read_error(step, key, aggregate_keys, decision_keys)
 
 
-def _unproduced_read_error(step: Step, key: str, aggregate_keys: set[str]) -> ProcedureError:
-    """The error for a read no step produces: unknown_field when the key is an Aggregate's."""
-    base, _, aggregation = key.partition(".")
-    if aggregation and base in aggregate_keys:
+def _unproduced_read_error(
+    step: Step, key: str, aggregate_keys: set[str], decision_keys: set[str]
+) -> ProcedureError:
+    """The error for a read no step produces: unknown_field for an Aggregate's or Decide's."""
+    base, _, member = key.partition(".")
+    if member and base in aggregate_keys:
         return ProcedureError(
             f"procedure.aip:{step.reads_line}: error unknown_field: "
-            f"{base} has no aggregation {aggregation}"
+            f"{base} has no aggregation {member}"
+        )
+    if member and base in decision_keys:
+        return ProcedureError(
+            f"procedure.aip:{step.reads_line}: error unknown_field: {base} has no question {member}"
         )
     return ProcedureError(
         f"procedure.aip:{step.reads_line}: error unknown_key: {key} "
