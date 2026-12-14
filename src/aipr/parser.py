@@ -495,19 +495,27 @@ class _Reader:
     def feed(self, number: int, line: str) -> None:
         if self.draft is not None:
             self._in_step(self.draft, number, line)
-        elif self.loop is not None and line == "}":
-            self._close_loop(self.loop)
-        elif self.loop is not None and (found := _NEXT.match(line)):
-            self.loop.exit = found["name"]
-            self.loop.exit_line = number
-        elif self.loop is not None and _CONTINUE.match(line):
-            self._exit_by_continue(self.loop, number)
+        elif self.loop is not None and self._feed_loop_line(self.loop, number, line):
+            return
         elif _LOOP_LIKE.match(line):
             self._open_loop(number, line)
         elif found := _BLOCK.match(line):
             self._open_step(number, found)
         elif self.steps or self.loop:
             raise ProcedureError(f"procedure.aip:{number}: error unknown_key: {line}")
+
+    def _feed_loop_line(self, loop: _Loop, number: int, line: str) -> bool:
+        """Consume a closing brace or exit line of the innermost loop; False for any other line."""
+        if line == "}":
+            self._close_loop(loop)
+        elif found := _NEXT.match(line):
+            loop.exit = found["name"]
+            loop.exit_line = number
+        elif _CONTINUE.match(line):
+            self._exit_by_continue(loop, number)
+        else:
+            return False
+        return True
 
     def _exit_by_continue(self, loop: _Loop, number: int) -> None:
         """A nested loop may end by Continue, which ends the pass of the loop around it."""
