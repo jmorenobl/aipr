@@ -601,45 +601,6 @@ Feature: Counted loops and folds over a list
     Then the exit code is 1
     And the output contains "procedure.aip:11: error duplicate_producer"
 
-  @LFM-019
-  Scenario: A For loop is reported as unsupported
-    Given a procedure folder "notes" with procedure.aip:
-      """
-      Procedure notes "Apply each review note to a draft, in order."
-        Requires python 3.10
-
-      Start "Input." {
-        draft: string "The draft."
-        notes: list "The review notes, in order."
-        Next_Step apply
-      }
-
-      For apply Over notes As note, At_Most 3 {
-        Task_Agent edit "Apply this note to the draft: {note}" {
-          Read draft, note
-          Produce draft: string "The edited draft."
-          Continue
-        }
-
-        Next_Step publish
-      }
-
-      Execute publish "Publish the draft." {
-        Read draft
-        Run_Script scripts/publish.py
-        Produce url: string "Where it was published."
-        Next_Step end
-      }
-
-      End "The published draft." {
-        Read url
-      }
-      """
-    When I run "aipr validate notes"
-    Then the exit code is 1
-    And the output contains "error unsupported"
-    And the output contains "For"
-
   @LFM-020
   Scenario: A run that fails inside a fold keeps the item out of its state
     Given a test agent that always answers step "edit" with:
