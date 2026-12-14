@@ -552,6 +552,16 @@ def validate_unique_aggregations(procedure: Procedure) -> None:
             seen.add(aggregation.name)
 
 
+def validate_aggregations_present(procedure: Procedure) -> None:
+    """Refuse an Aggregate step without an Aggregations block."""
+    for step in procedure.steps:
+        if step.kind == "aggregate" and not step.aggregations:
+            raise ProcedureError(
+                f"procedure.aip:{step.line}: error missing_clause: "
+                f"Aggregate {step.name} has no aggregations"
+            )
+
+
 def validate_aggregation_sources_read(procedure: Procedure) -> None:
     """Refuse an aggregation whose source key the Aggregate step does not Read."""
     for step in procedure.steps:

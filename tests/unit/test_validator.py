@@ -8,6 +8,7 @@ from aipr.validator import (
     validate_aggregation_bars,
     validate_aggregation_plain_sources,
     validate_aggregation_sources_read,
+    validate_aggregations_present,
     validate_branches,
     validate_choice_comparisons,
     validate_comparison_labels,
@@ -201,6 +202,15 @@ def test_two_aggregations_with_one_name_are_duplicate_aggregation() -> None:
         match=r"procedure\.aip:12: error duplicate_aggregation: the aggregation signed",
     ):
         validate_unique_aggregations(Procedure("p", (aggregate,)))
+
+
+def test_aggregate_without_aggregations_is_missing_clause() -> None:
+    aggregate = Step("summarize", "aggregate", line=8)
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:8: error missing_clause: Aggregate summarize has no aggregations",
+    ):
+        validate_aggregations_present(Procedure("p", (aggregate,)))
 
 
 def test_source_missing_from_read_is_source_not_read() -> None:

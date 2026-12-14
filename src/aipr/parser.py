@@ -106,6 +106,7 @@ class _Draft:
     branch_lines: list[int] = field(default_factory=list)
     aggregations: list[Aggregation] = field(default_factory=list)
     in_aggregations: bool = False
+    line: int = 0
 
     def freeze(self) -> Step:
         return Step(
@@ -124,6 +125,7 @@ class _Draft:
             branch_lines=tuple(self.branch_lines),
             continues=self.continues,
             aggregations=tuple(self.aggregations),
+            line=self.line,
         )
 
 
@@ -363,6 +365,7 @@ class _Reader:
 
     def _open_step(self, number: int, found: re.Match[str]) -> None:
         self.draft = _open_block(found, self.variables)
+        self.draft.line = number
         if self.loop is not None and self.draft.kind == "end":
             raise ProcedureError(
                 f"procedure.aip:{number}: error end_in_loop: "

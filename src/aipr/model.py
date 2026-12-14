@@ -62,6 +62,8 @@ class Step:
     """The name of the Loop whose body holds this step, empty outside loops."""
     branch_lines: tuple[int, ...] = ()
     aggregations: tuple[Aggregation, ...] = ()
+    line: int = 0
+    """The line of the step's header in procedure.aip."""
 
 
 @dataclass(frozen=True)
