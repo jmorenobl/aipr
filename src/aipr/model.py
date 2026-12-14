@@ -54,6 +54,8 @@ class LoopPass:
     loop: str
     number: int
     at_most: int
+    word: str = "Loop"
+    """`Loop`, or `For` when the passes are independent and none follows another."""
 
 
 @dataclass(frozen=True)
@@ -73,7 +75,11 @@ class Loop:
     items: str = ""
     """For `over`, the key of the list the loop folds over."""
     item: str = ""
-    """For `over`, the name each pass gives to its element."""
+    """For `over` and `for`, the name each pass gives to its element."""
+    collect: str = ""
+    """For `for`, the key whose value each pass hands over; empty without Collect."""
+    into: str = ""
+    """For `for`, the list that gathers the collected values, in input order."""
 
 
 @dataclass(frozen=True)

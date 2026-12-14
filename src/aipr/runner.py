@@ -121,6 +121,8 @@ class _Run:
             return self._each(loop, [{} for _ in range(loop.at_most)], "times")
         if loop.form == "over":
             return self._over(loop)
+        if loop.form == "for":
+            return self._for(loop)
         return self._until(loop)
 
     def _until(self, loop: Loop) -> str | RunResult:
@@ -149,8 +151,8 @@ class _Run:
         self.scope = {}
         return self._leave(loop, len(scopes), reason)
 
-    def _over(self, loop: Loop) -> str | RunResult:
-        """A fold: the list is read once, then one pass per item, the item kept out of the state."""
+    def _items(self, loop: Loop) -> list[JsonValue] | RunResult:
+        """The list a loop goes over, read once; a failed run if it is not a list or too long."""
         items = self.state.get(loop.items)
         if not isinstance(items, list):
             return RunResult(self.run_id, False, {}, loop.name, f"{loop.items} is not a list")
@@ -158,11 +160,36 @@ class _Run:
             self._close(loop, 0, "failed", "cap")
             reason = f"loop_cap: {loop.name} has {len(items)} items, At_Most {loop.at_most}"
             return RunResult(self.run_id, False, {}, loop.name, reason)
+        return items
+
+    def _over(self, loop: Loop) -> str | RunResult:
+        """A fold: the list is read once, then one pass per item, the item kept out of the state."""
+        items = self._items(loop)
+        if isinstance(items, RunResult):
+            return items
         return self._each(loop, [{loop.item: item} for item in items], "items")
+
+    def _for(self, loop: Loop) -> str | RunResult:
+        """Each pass starts from the state at the loop; only the collected values come out."""
+        items = self._items(loop)
+        if isinstance(items, RunResult):
+            return items
+        entry = dict(self.state)
+        collected: list[JsonValue] = []
+        for number, item in enumerate(items, 1):
+            self.state = dict(entry)
+            self.scope = {loop.item: item}
+            ended = self._pass(loop, number, len(items))
+            if isinstance(ended, RunResult):
+                return ended
+            collected.append(self.state.get(loop.collect))
+        self.scope = {}
+        self.state = {**entry, loop.into: collected} if loop.into else entry
+        return self._leave(loop, len(items), "items")
 
     def _pass(self, loop: Loop, number: int, total: int) -> bool | RunResult:
         """One pass from the first body step; True when the Until key held inside the body."""
-        loop_pass = LoopPass(loop.name, number, total)
+        loop_pass = LoopPass(loop.name, number, total, "For" if loop.form == "for" else "Loop")
         name = loop.steps[0]
         while name:
             step = self.procedure.step(name)
