@@ -26,6 +26,24 @@ def test_not_equal_reads_one_minus_the_probability() -> None:
     assert resolution["holds"] is True
 
 
+def test_whole_aggregate_key_resolves_one_answer_per_aggregation() -> None:
+    aggregation = Aggregation("every", "all", "summary", "", "", None)
+    resolutions = resolve(aggregation, {"summary": {"ok": True, "clean": False}})
+    assert [r["source"] for r in resolutions] == ["summary.ok", "summary.clean"]
+    assert fold("all", resolutions) is False
+
+
+def test_whole_decision_resolves_one_answer_per_question() -> None:
+    aggregation = Aggregation("any_fails", "any", "check", "==", "false", None)
+    decision = {
+        "pii": {"value": True, "noul": 0.9},
+        "claims": {"value": False, "noul": 0.4},
+    }
+    resolutions = resolve(aggregation, {"check": decision})
+    assert [r["source"] for r in resolutions] == ["check.pii", "check.claims"]
+    assert fold("any", resolutions) is True
+
+
 def test_boolean_answer_uses_noul_and_its_complement_for_false() -> None:
     aggregation = Aggregation("bad", "any", "passed", "==", "false", 0.8)
     [resolution] = resolve(aggregation, {"passed": {"value": False, "noul": 0.1}})
@@ -45,6 +63,18 @@ def test_list_source_names_each_element_by_position() -> None:
     aggregation = Aggregation("all_hold", "all", "verdicts")
     resolutions = resolve(aggregation, {"verdicts": [True, False]})
     assert [item["source"] for item in resolutions] == ["verdicts[0]", "verdicts[1]"]
+
+
+def test_field_through_a_list_resolves_each_elements_answer() -> None:
+    aggregation = Aggregation("any_poor", "any", "verdicts.fit", "==", "poor", None)
+    verdicts = [{"fit": "good"}, {"fit": {"value": "poor"}}, "odd"]
+    resolutions = resolve(aggregation, {"verdicts": verdicts})
+    assert [r["source"] for r in resolutions] == [
+        "verdicts[0].fit",
+        "verdicts[1].fit",
+        "verdicts[2].fit",
+    ]
+    assert [r["holds"] for r in resolutions] == [False, True, False]
 
 
 def test_aggregation_source_reads_the_named_aggregation() -> None:

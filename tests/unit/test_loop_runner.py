@@ -268,4 +268,11 @@ def test_loop_entry_of_the_run_file_is_a_plain_json_object(
         "status": "ok",
         "iterations": 1,
         "reason": "until",
+        "resolution": {
+            "answer": "passed",
+            "value": True,
+            "holds": True,
+            "probability": None,
+            "barred": False,
+        },
     }

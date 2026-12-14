@@ -16,7 +16,7 @@ def loop_label(loop: Loop) -> str:
     if loop.form == "over":
         return f"Over {loop.items} As {loop.item}, At_Most {loop.at_most}"
     suffix = ", Else_Exit" if loop.else_exit else ""
-    return f"Until {loop.until}, At_Most {loop.at_most}{suffix}"
+    return f"Until {loop.until_condition}, At_Most {loop.at_most}{suffix}"
 
 
 def _resolve(step: Step, target: str) -> str:

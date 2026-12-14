@@ -62,16 +62,51 @@ def _resolve_answer(aggregation: Aggregation, source: str, answer: JsonValue) ->
     }
 
 
+def resolve_answer(aggregation: Aggregation, source: str, answer: JsonValue) -> JsonObject:
+    """How one answer fares against an aggregation's (or an Until's) condition."""
+    return _resolve_answer(aggregation, source, answer)
+
+
+def _is_flag_object(found: JsonValue) -> bool:
+    """Whether the value is a non-empty object of plain booleans, as an Aggregate writes."""
+    return (
+        isinstance(found, dict) and bool(found) and all(isinstance(v, bool) for v in found.values())
+    )
+
+
+def _is_decision(found: JsonValue) -> bool:
+    """Whether the value is a non-empty object of answer objects, as a Decide writes."""
+    return (
+        isinstance(found, dict)
+        and bool(found)
+        and all(isinstance(v, dict) and "value" in v for v in found.values())
+    )
+
+
+def _list_answers(key: str, field: str, items: list[JsonValue]) -> list[tuple[str, JsonValue]]:
+    """One answer per element, or per element's `field` when the source names one."""
+    if not field:
+        return [(f"{key}[{index}]", item) for index, item in enumerate(items)]
+    return [
+        (f"{key}[{index}].{field}", item.get(field) if isinstance(item, dict) else None)
+        for index, item in enumerate(items)
+    ]
+
+
 def _answers(source: str, state: JsonObject) -> list[tuple[str, JsonValue]]:
     """The answers a source names, each with the name it is recorded under."""
     key, _, aggregation = source.partition(".")
     if key not in state:
         return []
     found = state[key]
-    if aggregation and isinstance(found, dict):
-        return [(source, found.get(aggregation))]
     if isinstance(found, list):
-        return [(f"{key}[{index}]", item) for index, item in enumerate(found)]
+        return _list_answers(key, aggregation, found)
+    if not isinstance(found, dict):
+        return [(source, found)]
+    if aggregation:
+        return [(source, found.get(aggregation))]
+    if _is_flag_object(found) or _is_decision(found):
+        return [(f"{key}.{name}", answer) for name, answer in found.items()]
     return [(source, found)]
 
 

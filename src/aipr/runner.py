@@ -3,9 +3,19 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 
+from aipr.aggregate import resolve_answer
 from aipr.errors import StepFailedError
-from aipr.executors import Executor, StepOutcome, answer_value
-from aipr.model import CONTINUE_TARGET, JsonObject, JsonValue, Loop, LoopPass, Procedure, Step
+from aipr.executors import Executor, StepOutcome
+from aipr.model import (
+    CONTINUE_TARGET,
+    Aggregation,
+    JsonObject,
+    JsonValue,
+    Loop,
+    LoopPass,
+    Procedure,
+    Step,
+)
 from aipr.ports import RunStore
 
 
@@ -56,6 +66,8 @@ class _Run:
     state: JsonObject
     trace: list[JsonValue] = field(default_factory=list)
     loop_keys: JsonObject = field(default_factory=dict)
+    resolutions: dict[str, JsonObject | None] = field(default_factory=dict)
+    """The latest Until check of each loop, kept for its trace entry."""
     scope: JsonObject = field(default_factory=dict)
     """The Over item of the pass running now; it belongs to the loop, not to the state."""
 
@@ -132,9 +144,27 @@ class _Run:
         watched = self.state.get(loop.until_key)
         if loop.until_aggregation:
             if not isinstance(watched, dict):
+                self.resolutions[loop.name] = None
                 return False
             watched = watched.get(loop.until_aggregation)
-        return answer_value(watched) is True
+        if watched is None:
+            self.resolutions[loop.name] = None
+            return False
+        condition = Aggregation(
+            name=loop.name,
+            mode="all",
+            source=loop.until,
+            operator=loop.until_operator,
+            value=loop.until_value,
+            bar=float(loop.until_bar) if loop.until_bar else None,
+            line=loop.line,
+        )
+        resolved = resolve_answer(condition, loop.until, watched)
+        self.resolutions[loop.name] = {
+            "answer": loop.until,
+            **{key: found for key, found in resolved.items() if key != "source"},
+        }
+        return resolved["holds"] is True
 
     def _loop(self, loop: Loop) -> str | RunResult:
         """Run the passes of a loop; returns where the flow goes next or the failed run."""
@@ -224,15 +254,16 @@ class _Run:
         return False
 
     def _close(self, loop: Loop, passes: int, status: str, reason: str) -> None:
-        self.trace.append(
-            {
-                "step": loop.name,
-                "kind": "loop",
-                "status": status,
-                "iterations": passes,
-                "reason": reason,
-            }
-        )
+        closing: JsonObject = {
+            "step": loop.name,
+            "kind": "loop",
+            "status": status,
+            "iterations": passes,
+            "reason": reason,
+        }
+        if loop.form == "until":
+            closing["resolution"] = self.resolutions.get(loop.name)
+        self.trace.append(closing)
         failed = status == "failed"
         self.store.save(
             self.run_id,
@@ -248,7 +279,7 @@ class _Run:
         self._close(loop, passes, "failed", "cap")
         reason = (
             f"loop_cap: {loop.name} ran {passes} passes, At_Most {loop.at_most}, "
-            f"and {loop.until} never held"
+            f"and {loop.until_condition} never held"
         )
         return RunResult(self.run_id, False, {}, loop.name, reason)
 

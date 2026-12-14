@@ -52,7 +52,10 @@ _PRODUCE = re.compile(r"^(?:produces?|return|output)\s+(?P<field>.+)$", re.IGNOR
 _SCRIPT = re.compile(r"^run_script\s+(?P<path>\S+)$", re.IGNORECASE)
 _CONTINUE = re.compile(r"^continue$", re.IGNORECASE)
 _LOOP_HEADER = re.compile(
-    r"^loop\s+(?P<name>\w+)\s+until\s+(?P<key>\w+(?:\.\w+)?)\s*,\s*at_most\s+(?P<limit>\d+)"
+    r"^loop\s+(?P<name>\w+)\s+until\s+(?P<key>\w+(?:\.\w+)?)"
+    r"(?:\s*(?P<op>==|!=)\s*(?P<value>\w+))?"
+    r"(?:\s+(?:with|w/)\s+(?:probability_above|probability|prob)\s+(?P<bar>\d+(?:\.\d+)?))?"
+    r"\s*,\s*at_most\s+(?P<limit>\d+)"
     r"(?:\s*,\s*else_(?P<else>fail|exit))?\s*\{$",
     re.IGNORECASE,
 )
@@ -323,6 +326,35 @@ class _Loop:
     item: str = ""
     collect: str = ""
     into: str = ""
+    until_operator: str = ""
+    until_value: str = ""
+    until_bar: str = ""
+
+
+def _times_header(found: re.Match[str], number: int) -> _Loop:
+    count = int(found["count"])
+    if count == 0:
+        raise ProcedureError(
+            f"procedure.aip:{number}: error missing_cap: a Loop needs at least one pass"
+        )
+    return _Loop(found["name"], "", count, False, header_line=number, form="times")
+
+
+def _over_header(found: re.Match[str], number: int) -> _Loop:
+    if found["limit"] is None:
+        raise ProcedureError(
+            f"procedure.aip:{number}: error missing_cap: a Loop needs At_Most to bound it"
+        )
+    return _Loop(
+        found["name"],
+        "",
+        int(found["limit"]),
+        False,
+        header_line=number,
+        form="over",
+        items=found["list"],
+        item=found["item"],
+    )
 
 
 def _for_header(found: re.Match[str], number: int) -> _Loop:
@@ -518,29 +550,14 @@ class _Reader:
                 int(found["limit"]),
                 (found["else"] or "").lower() == "exit",
                 header_line=number,
+                until_operator=found["op"] or "",
+                until_value=found["value"] or "",
+                until_bar=found["bar"] or "",
             )
         if found := _LOOP_TIMES.match(line):
-            count = int(found["count"])
-            if count == 0:
-                raise ProcedureError(
-                    f"procedure.aip:{number}: error missing_cap: a Loop needs at least one pass"
-                )
-            return _Loop(found["name"], "", count, False, header_line=number, form="times")
+            return _times_header(found, number)
         if found := _LOOP_OVER.match(line):
-            if found["limit"] is None:
-                raise ProcedureError(
-                    f"procedure.aip:{number}: error missing_cap: a Loop needs At_Most to bound it"
-                )
-            return _Loop(
-                found["name"],
-                "",
-                int(found["limit"]),
-                False,
-                header_line=number,
-                form="over",
-                items=found["list"],
-                item=found["item"],
-            )
+            return _over_header(found, number)
         raise _refused_header(number, line)
 
     def _open_loop(self, number: int, line: str) -> None:
@@ -577,6 +594,9 @@ class _Reader:
                 loop.item,
                 loop.collect,
                 loop.into,
+                loop.until_operator,
+                loop.until_value,
+                loop.until_bar,
             )
         )
         self.loop = None

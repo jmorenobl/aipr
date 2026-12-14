@@ -7,6 +7,7 @@ from aipr.model import Aggregation, Config, Field, Loop, Procedure, Question, St
 from aipr.validator import (
     procedure_warnings,
     validate_aggregation_bars,
+    validate_aggregation_decision_questions,
     validate_aggregation_plain_sources,
     validate_aggregation_sources_read,
     validate_aggregations_present,
@@ -106,6 +107,65 @@ def test_choice_aggregated_without_comparison_is_comparison_required() -> None:
         validate_choice_comparisons(_choice_aggregated(""))
 
 
+def test_collected_decision_list_choice_question_is_comparison_required() -> None:
+    ask = Question("fit", "choice", labels=("good", "poor"), line=5)
+    decide = Step("check", "decide", produces=(Field("verdict", ""),), questions=(ask,))
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("any_poor", "any", "verdicts.fit", "", "", line=26),),
+    )
+    loop = Loop(
+        "review",
+        "",
+        5,
+        False,
+        ("check",),
+        "end",
+        20,
+        8,
+        form="for",
+        collect="verdict",
+        into="verdicts",
+    )
+    procedure = Procedure("p", (decide, aggregate), (loop,))
+    with pytest.raises(
+        ProcedureError, match=r"procedure\.aip:26: error comparison_required: verdicts\.fit"
+    ):
+        validate_choice_comparisons(procedure)
+
+
+def test_list_collected_from_a_choice_is_comparison_required() -> None:
+    producer = Step("rate", "agent", produces=(Field("rating", "choice", labels=("a", "b")),))
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("any_weak", "any", "ratings", "", "", line=21),),
+    )
+    loop = Loop(
+        "each", "", 3, False, ("rate",), "end", 8, 8, form="for", collect="rating", into="ratings"
+    )
+    procedure = Procedure("p", (producer, aggregate), (loop,))
+    with pytest.raises(
+        ProcedureError, match=r"procedure\.aip:21: error comparison_required: ratings"
+    ):
+        validate_choice_comparisons(procedure)
+
+
+def test_whole_decision_with_choice_question_is_comparison_required() -> None:
+    ask = Question("tone", "choice", labels=("angry", "calm"), line=5)
+    decide = Step("classify", "decide", produces=(Field("verdict", ""),), questions=(ask,))
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("all_yes", "all", "verdict", "", "", line=22),),
+    )
+    with pytest.raises(
+        ProcedureError, match=r"procedure\.aip:22: error comparison_required: verdict\.tone"
+    ):
+        validate_choice_comparisons(Procedure("p", (decide, aggregate)))
+
+
 def _compared(field: Field, value: str) -> Procedure:
     producer = Step("measure", "script", produces=(field,))
     aggregate = Step(
@@ -126,9 +186,50 @@ def test_choice_compared_with_its_label_is_accepted() -> None:
     validate_comparison_labels(_compared(Field("tone", "choice", labels=("calm",)), "calm"))
 
 
+def test_until_compared_with_missing_label_is_unknown_label() -> None:
+    procedure = _compared(Field("tone", "choice", labels=("calm",)), "calm")
+    loop = Loop("l", "tone", 3, False, ("measure",), "end", 9, 7, until_operator="==")
+    loop = replace(loop, until_value="happy")
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:7: error unknown_label: happy"):
+        validate_comparison_labels(replace(procedure, loops=(loop,)))
+
+
+def test_until_on_decision_choice_without_comparison_is_comparison_required() -> None:
+    question = Question("tone", "choice", ("angry", "calm"), "How?")
+    decide = Step("classify", "decide", questions=(question,), produces=(Field("c", "object"),))
+    loop = Loop("l", "c.tone", 3, False, ("classify",), "end", 9, 7)
+    procedure = Procedure("p", (decide,), loops=(loop,))
+    with pytest.raises(
+        ProcedureError, match=r"procedure\.aip:7: error comparison_required: c\.tone"
+    ):
+        validate_loop_until(procedure)
+
+
+def test_until_without_comparison_is_not_checked_for_labels() -> None:
+    procedure = _compared(Field("tone", "choice", labels=("calm",)), "calm")
+    loop = Loop("l", "tone", 3, False, ("measure",), "end", 9, 7)
+    validate_comparison_labels(replace(procedure, loops=(loop,)))
+
+
 def test_true_or_false_compared_with_other_value_is_unknown_label() -> None:
     with pytest.raises(ProcedureError, match=r"procedure\.aip:19: error unknown_label: ok"):
         validate_comparison_labels(_compared(Field("ok", "true_or_false"), "yes"))
+
+
+def test_aggregation_compared_with_other_value_is_unknown_label() -> None:
+    first = Step(
+        "first",
+        "aggregate",
+        aggregations=(Aggregation("ok", "all", "x", line=3),),
+        produces=(Field("summary", ""),),
+    )
+    second = Step(
+        "second",
+        "aggregate",
+        aggregations=(Aggregation("m", "all", "summary.ok", "==", "maybe", line=7),),
+    )
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:7: error unknown_label: summary.ok"):
+        validate_comparison_labels(Procedure("p", (first, second)))
 
 
 def test_true_or_false_compared_with_true_is_accepted() -> None:
@@ -139,12 +240,87 @@ def test_choice_aggregated_with_comparison_is_accepted() -> None:
     validate_choice_comparisons(_choice_aggregated("=="))
 
 
+def test_aggregation_over_a_missing_question_through_a_for_list_is_unknown_field() -> None:
+    decide = Step(
+        "check",
+        "decide",
+        questions=(Question("follows", "true_or_false", (), "Ok?"),),
+        produces=(Field("verdict", "decision"),),
+    )
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("a", "all", "verdicts.met", line=26),),
+    )
+    loop = Loop("r", "", 5, False, ("check",), "summarize", 20, 8, form="for")
+    loop = replace(loop, collect="verdict", into="verdicts")
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:26: error unknown_field: verdicts has no question met",
+    ):
+        validate_aggregation_decision_questions(Procedure("p", (decide, aggregate), (loop,)))
+
+
 def test_aggregation_over_a_plain_value_is_condition_on_plain_value() -> None:
     procedure = _compared(Field("note", "string"), "true")
     with pytest.raises(
         ProcedureError, match=r"procedure\.aip:19: error condition_on_plain_value: note"
     ):
         validate_aggregation_plain_sources(procedure)
+
+
+def test_aggregation_over_a_list_collected_from_a_plain_key_is_condition_on_plain_value() -> None:
+    annotate = Step("annotate", "agent", produces=(Field("note", "string"),))
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("any_note", "any", "notes", line=21),),
+    )
+    loop = replace(
+        Loop("each", "", 3, False, ("annotate",), "summarize", 8, 8, form="for"),
+        collect="note",
+        into="notes",
+    )
+    with pytest.raises(
+        ProcedureError, match=r"procedure\.aip:21: error condition_on_plain_value: notes"
+    ):
+        validate_aggregation_plain_sources(Procedure("p", (annotate, aggregate), (loop,)))
+
+
+def test_aggregation_over_a_missing_question_is_unknown_field() -> None:
+    question = Question("tone", "choice", ("angry", "calm"), "How?")
+    decide = Step(
+        "classify",
+        "decide",
+        questions=(question,),
+        produces=(Field("classification", "decision"),),
+    )
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("a", "any", "classification.urgent", line=22),),
+    )
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:22: error unknown_field: classification has no question urgent",
+    ):
+        validate_aggregation_decision_questions(Procedure("p", (decide, aggregate)))
+
+
+def test_aggregation_over_an_existing_question_is_accepted() -> None:
+    question = Question("tone", "choice", ("angry", "calm"), "How?")
+    decide = Step(
+        "classify",
+        "decide",
+        questions=(question,),
+        produces=(Field("classification", "decision"),),
+    )
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("a", "any", "classification.tone", "==", "angry"),),
+    )
+    validate_aggregation_decision_questions(Procedure("p", (decide, aggregate)))
 
 
 def _route_reading(key: str) -> Procedure:
@@ -596,6 +772,44 @@ def test_over_a_key_that_is_not_a_list_is_a_type_mismatch() -> None:
     loop = Loop("l", "", 3, False, ("e",), "end", 9, 5, form="over", items="notes", item="n")
     with pytest.raises(ProcedureError, match=r"procedure\.aip:5: error type_mismatch: notes"):
         validate_loop_until(Procedure("p", (start,), (loop,)))
+
+
+def _until_on_aggregation(name: str) -> Procedure:
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        produces=(Field("summary", ""),),
+        aggregations=(Aggregation("all_pass", "all", "passed", line=3),),
+    )
+    loop = Loop("l", f"summary.{name}", 3, False, ("summarize",), "end", 8, 5)
+    return Procedure("p", (aggregate,), (loop,))
+
+
+def test_until_on_a_question_the_decision_lacks_is_unknown_field() -> None:
+    decide = Step(
+        "classify",
+        "decide",
+        produces=(Field("classification", ""),),
+        questions=(Question("tone", "true_or_false"),),
+    )
+    loop = Loop("l", "classification.polite", 3, False, ("classify",), "end", 8, 5)
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:5: error unknown_field: classification has no question polite",
+    ):
+        validate_loop_until(Procedure("p", (decide,), (loop,)))
+
+
+def test_until_on_an_aggregation_the_key_lacks_is_unknown_field() -> None:
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:5: error unknown_field: summary has no aggregation all_good",
+    ):
+        validate_loop_until(_until_on_aggregation("all_good"))
+
+
+def test_until_on_an_aggregation_the_key_has_is_accepted() -> None:
+    validate_loop_until(_until_on_aggregation("all_pass"))
 
 
 def test_reading_an_unproduced_key_is_refused_with_its_line() -> None:

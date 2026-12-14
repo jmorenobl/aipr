@@ -1,6 +1,7 @@
 """Cross-checks between procedure.aip and aipr.toml; pure, no I/O."""
 
 import re
+from collections.abc import Iterator
 from pathlib import PurePosixPath, PureWindowsPath
 
 from aipr.errors import ProcedureError
@@ -435,6 +436,24 @@ def _check_until_key(loop: Loop, types_by_key: dict[str, set[str]]) -> None:
             f"procedure.aip:{loop.line}: error condition_on_plain_value: {loop.until} "
             f"is the Until of Loop {loop.name} but it is a plain value"
         )
+    if "choice" in types_by_key[loop.until] and not loop.until_operator:
+        raise ProcedureError(
+            f"procedure.aip:{loop.line}: error comparison_required: {loop.until} "
+            f"is a choice, so the Until of Loop {loop.name} must compare it with == or !="
+        )
+
+
+def _check_until_aggregation(loop: Loop, procedure: Procedure) -> None:
+    """Refuse an Until on an aggregation the Aggregate producing the key does not have."""
+    producers = [step for step in procedure.steps if loop.until_key in _produced_names(step)]
+    names = {aggregation.name for step in producers for aggregation in step.aggregations}
+    questions = {ask.name for step in producers for ask in step.questions}
+    fields, noun = (names, "aggregation") if names else (questions, "question")
+    if fields and loop.until_aggregation not in fields:
+        raise ProcedureError(
+            f"procedure.aip:{loop.line}: error unknown_field: "
+            f"{loop.until_key} has no {noun} {loop.until_aggregation}"
+        )
 
 
 def validate_loop_until(procedure: Procedure) -> None:
@@ -447,6 +466,20 @@ def validate_loop_until(procedure: Procedure) -> None:
         _check_over_list(over, types_by_key)
     for loop in (loop for loop in procedure.loops if loop.form == "until"):
         _check_until_key(loop, types_by_key)
+        if loop.until_aggregation:
+            _check_until_aggregation(loop, procedure)
+            _check_until_decision_choice(loop, procedure)
+
+
+def _check_until_decision_choice(loop: Loop, procedure: Procedure) -> None:
+    """Refuse an Until on a choice question of a Decide that does not compare it."""
+    if loop.until_operator or loop.until not in _choice_decision_answers(procedure):
+        return
+    raise ProcedureError(
+        f"procedure.aip:{loop.line}: error comparison_required: "
+        f"{loop.until} is a choice, so the Until of Loop {loop.name} must compare it "
+        "with == or !="
+    )
 
 
 def _choice_labels(procedure: Procedure) -> dict[str, tuple[str, ...]]:
@@ -526,36 +559,59 @@ def _aggregation_sources(procedure: Procedure) -> set[str]:
     }
 
 
-def validate_aggregation_bars(procedure: Procedure) -> None:
-    """Refuse a probability bar on an answer that an agent produced: it carries no probability."""
-    unbarrable = (
+def _whole_aggregate_culprits(procedure: Procedure) -> dict[str, str]:
+    """For each whole Aggregate key, its first aggregation written as `<key>.<aggregation>`."""
+    return {
+        field.name: f"{field.name}.{step.aggregations[0].name}"
+        for step in procedure.steps
+        if step.kind == "aggregate" and step.aggregations
+        for field in step.produces
+    }
+
+
+def _answers_without_confidence(procedure: Procedure) -> tuple[tuple[set[str], str, str], ...]:
+    """The answer keys that carry no probability or confidence, with their code and description."""
+    return (
         (_agent_answer_keys(procedure), "confidence_on_agent_answer", "an agent's answer"),
         (_answer_keys_of(procedure, "start"), "confidence_on_input", "an input"),
         (_aggregation_sources(procedure), "confidence_on_aggregate", "an aggregation"),
     )
-    barred = (
-        aggregation
+
+
+def _barred_sources(procedure: Procedure) -> list[tuple[int, str]]:
+    """The (line, source) of every aggregation and Until that carries a probability bar."""
+    barred = [
+        (aggregation.line, aggregation.source)
         for step in procedure.steps
         if step.kind == "aggregate"
         for aggregation in step.aggregations
         if aggregation.bar is not None
-    )
-    for aggregation in barred:
+    ]
+    barred += [
+        (loop.line, loop.until)
+        for loop in procedure.loops
+        if loop.form == "until" and loop.until_bar
+    ]
+    return barred
+
+
+def validate_aggregation_bars(procedure: Procedure) -> None:
+    """Refuse a probability bar on an answer that an agent produced: it carries no probability."""
+    unbarrable = _answers_without_confidence(procedure)
+    whole = _whole_aggregate_culprits(procedure)
+    for line, source in _barred_sources(procedure):
+        culprit = whole.get(source, source)
         for keys, code, description in unbarrable:
-            if aggregation.source in keys:
+            if culprit in keys:
                 raise ProcedureError(
-                    f"procedure.aip:{aggregation.line}: error {code}: "
-                    f"{aggregation.source} is {description} and has no probability to bar"
+                    f"procedure.aip:{line}: error {code}: "
+                    f"{culprit} is {description} and has no probability to bar"
                 )
 
 
 def validate_confidence_checks(procedure: Procedure) -> None:
     """Refuse a Confidence_Below on an answer that carries no confidence."""
-    unchecked = (
-        (_agent_answer_keys(procedure), "confidence_on_agent_answer", "an agent's answer"),
-        (_answer_keys_of(procedure, "start"), "confidence_on_input", "an input"),
-        (_aggregation_sources(procedure), "confidence_on_aggregate", "an aggregation"),
-    )
+    unchecked = _answers_without_confidence(procedure)
     for step in (s for s in procedure.steps if s.confidence_below is not None):
         for key in step.reads:
             for keys, code, description in unchecked:
@@ -575,39 +631,124 @@ def _keys_produced_as(procedure: Procedure, field_type: str) -> set[str]:
     }
 
 
+def _direct_choice_questions(procedure: Procedure) -> list[tuple[str, str]]:
+    """The (decision key, question name) of every choice question of every Decide."""
+    return [
+        (field.name, ask.name)
+        for step in procedure.steps
+        if step.kind == "decide"
+        for field in step.produces
+        for ask in step.questions
+        if ask.type == "choice"
+    ]
+
+
+def _choice_decision_answers(procedure: Procedure) -> list[str]:
+    """The `<decision>.<question>` names of every choice question, also through For lists."""
+    direct = _direct_choice_questions(procedure)
+    collected = [
+        (loop.into, name)
+        for loop in procedure.loops
+        if loop.into
+        for key, name in direct
+        if key == loop.collect
+    ]
+    return [f"{key}.{name}" for key, name in direct + collected]
+
+
+def _choice_culprit(source: str, choice_keys: set[str], choice_answers: list[str]) -> str:
+    """The choice answer an aggregation source names, or an empty string when it names none."""
+    if source in choice_keys:
+        return source
+    prefix = f"{source}."
+    return next(
+        (answer for answer in choice_answers if answer.startswith(prefix)),
+        source if source in choice_answers else "",
+    )
+
+
 def validate_choice_comparisons(procedure: Procedure) -> None:
     """Refuse an aggregation over a choice answer that does not say which label it compares."""
     choice_keys = _keys_produced_as(procedure, "choice")
+    choice_keys |= {
+        loop.into for loop in procedure.loops if loop.into and loop.collect in choice_keys
+    }
+    choice_answers = _choice_decision_answers(procedure)
     for step in procedure.steps:
         for aggregation in step.aggregations:
-            if aggregation.source in choice_keys and not aggregation.operator:
+            if aggregation.operator:
+                continue
+            culprit = _choice_culprit(aggregation.source, choice_keys, choice_answers)
+            if culprit:
                 raise ProcedureError(
                     f"procedure.aip:{aggregation.line}: error comparison_required: "
-                    f"{aggregation.source} is a choice and needs == or != with a label"
+                    f"{culprit} is a choice and needs == or != with a label"
                 )
+
+
+def _answer_label_maps(procedure: Procedure) -> tuple[dict[str, tuple[str, ...]], set[str]]:
+    """The labels of every choice answer, and the names of every true_or_false answer."""
+    labels = _choice_labels(procedure)
+    boolean_keys = _keys_produced_as(procedure, "true_or_false")
+    boolean_keys |= {
+        f"{field.name}.{aggregation.name}"
+        for step in procedure.steps
+        if step.kind == "aggregate"
+        for field in step.produces
+        for aggregation in step.aggregations
+    }
+    for answer, answer_labels in _decision_labels(procedure).items():
+        if answer_labels == ("true", "false"):
+            boolean_keys.add(answer)
+        else:
+            labels[answer] = answer_labels
+    return labels, boolean_keys
+
+
+def _label_mismatch(
+    source: str,
+    value: str,
+    labels: dict[str, tuple[str, ...]],
+    boolean_keys: set[str],
+) -> str:
+    """Why comparing `source` with `value` is wrong, or an empty string when it is fine."""
+    if source in labels and value not in labels[source]:
+        return f"{value} is not a label of {source} ({', '.join(labels[source])})"
+    if source in boolean_keys and value not in ("true", "false"):
+        return f"{source} is true_or_false and compares with true or false, not {value}"
+    return ""
+
+
+def _answers_by_decision(procedure: Procedure) -> dict[str, list[str]]:
+    """The `<decision>.<question>` names of each key a decision produces."""
+    return {
+        field.name: [f"{field.name}.{ask.name}" for ask in step.questions]
+        for step in procedure.steps
+        if step.kind == "decide"
+        for field in step.produces
+    }
+
+
+def _label_comparisons(procedure: Procedure) -> Iterator[tuple[int, str, str]]:
+    """Every (line, answer, compared value) of an aggregation or Until that compares."""
+    decisions = _answers_by_decision(procedure)
+    for step in procedure.steps:
+        for aggregation in step.aggregations:
+            if aggregation.operator:
+                for source in decisions.get(aggregation.source, [aggregation.source]):
+                    yield aggregation.line, source, aggregation.value
+    for loop in procedure.loops:
+        if loop.form == "until" and loop.until_operator:
+            yield loop.line, loop.until, loop.until_value
 
 
 def validate_comparison_labels(procedure: Procedure) -> None:
     """Refuse a comparison with a label the choice lacks, or a true_or_false with a non-boolean."""
-    labels = _choice_labels(procedure)
-    boolean_keys = _keys_produced_as(procedure, "true_or_false")
-    for step in procedure.steps:
-        for aggregation in step.aggregations:
-            if not aggregation.operator:
-                continue
-            source = aggregation.source
-            if source in labels and aggregation.value not in labels[source]:
-                raise ProcedureError(
-                    f"procedure.aip:{aggregation.line}: error unknown_label: "
-                    f"{aggregation.value} is not a label of {source} "
-                    f"({', '.join(labels[source])})"
-                )
-            if source in boolean_keys and aggregation.value not in ("true", "false"):
-                raise ProcedureError(
-                    f"procedure.aip:{aggregation.line}: error unknown_label: "
-                    f"{source} is true_or_false and compares with true or false, "
-                    f"not {aggregation.value}"
-                )
+    labels, boolean_keys = _answer_label_maps(procedure)
+    for line, source, value in _label_comparisons(procedure):
+        problem = _label_mismatch(source, value, labels, boolean_keys)
+        if problem:
+            raise ProcedureError(f"procedure.aip:{line}: error unknown_label: {problem}")
 
 
 def validate_unique_aggregations(procedure: Procedure) -> None:
@@ -699,13 +840,43 @@ def validate_aggregation_sources_read(procedure: Procedure) -> None:
 
 
 def _plain_keys(procedure: Procedure) -> set[str]:
-    """Keys holding something other than an answer: plain values, lists, whole aggregates."""
-    return {
+    """Keys holding something other than an answer: plain values, lists, and so on."""
+    plain = {
         field.name
         for step in procedure.steps
+        if step.kind not in ("decide", "aggregate")
         for field in step.produces
-        if step.kind == "aggregate" or field.type not in ("true_or_false", "choice")
+        if field.type not in ("true_or_false", "choice")
     }
+    collected = {loop.into for loop in procedure.loops if loop.into and loop.collect in plain}
+    return plain | collected
+
+
+def _questions_by_key(procedure: Procedure) -> dict[str, set[str]]:
+    """The question names of each key a decision produces, also under a For's Into list."""
+    questions = {
+        field.name: {ask.name for ask in step.questions}
+        for step in procedure.steps
+        if step.kind == "decide"
+        for field in step.produces
+    }
+    for loop in procedure.loops:
+        if loop.into and loop.collect in questions:
+            questions[loop.into] = questions[loop.collect]
+    return questions
+
+
+def validate_aggregation_decision_questions(procedure: Procedure) -> None:
+    """Refuse an aggregation over a question its decision does not have."""
+    questions = _questions_by_key(procedure)
+    for step in procedure.steps:
+        for aggregation in step.aggregations:
+            base, _, member = aggregation.source.partition(".")
+            if member and base in questions and member not in questions[base]:
+                raise ProcedureError(
+                    f"procedure.aip:{aggregation.line}: error unknown_field: "
+                    f"{base} has no question {member}"
+                )
 
 
 def validate_aggregation_plain_sources(procedure: Procedure) -> None:
