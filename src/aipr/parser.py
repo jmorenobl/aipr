@@ -331,6 +331,32 @@ class _Loop:
     until_bar: str = ""
 
 
+def _times_header(found: re.Match[str], number: int) -> _Loop:
+    count = int(found["count"])
+    if count == 0:
+        raise ProcedureError(
+            f"procedure.aip:{number}: error missing_cap: a Loop needs at least one pass"
+        )
+    return _Loop(found["name"], "", count, False, header_line=number, form="times")
+
+
+def _over_header(found: re.Match[str], number: int) -> _Loop:
+    if found["limit"] is None:
+        raise ProcedureError(
+            f"procedure.aip:{number}: error missing_cap: a Loop needs At_Most to bound it"
+        )
+    return _Loop(
+        found["name"],
+        "",
+        int(found["limit"]),
+        False,
+        header_line=number,
+        form="over",
+        items=found["list"],
+        item=found["item"],
+    )
+
+
 def _for_header(found: re.Match[str], number: int) -> _Loop:
     """A For header: At_Most and Collect in any order, no Else_Fail or Else_Exit."""
     limit = 0
@@ -529,27 +555,9 @@ class _Reader:
                 until_bar=found["bar"] or "",
             )
         if found := _LOOP_TIMES.match(line):
-            count = int(found["count"])
-            if count == 0:
-                raise ProcedureError(
-                    f"procedure.aip:{number}: error missing_cap: a Loop needs at least one pass"
-                )
-            return _Loop(found["name"], "", count, False, header_line=number, form="times")
+            return _times_header(found, number)
         if found := _LOOP_OVER.match(line):
-            if found["limit"] is None:
-                raise ProcedureError(
-                    f"procedure.aip:{number}: error missing_cap: a Loop needs At_Most to bound it"
-                )
-            return _Loop(
-                found["name"],
-                "",
-                int(found["limit"]),
-                False,
-                header_line=number,
-                form="over",
-                items=found["list"],
-                item=found["item"],
-            )
+            return _over_header(found, number)
         raise _refused_header(number, line)
 
     def _open_loop(self, number: int, line: str) -> None:
