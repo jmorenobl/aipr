@@ -113,3 +113,10 @@ Feature: Trace a run
     Then the exit code is 3
     And the output contains "sub/inner"
     And the output does not contain "leaked"
+
+  @TRA-008
+  Scenario: The JSON trace lists each entry once, under "trace", as the run file does
+    When I get the JSON trace of that run
+    Then the exit code is 0
+    And its "trace" include one with "step" "classify" and "kind" "agent"
+    And the output is a JSON object without the key "steps"
