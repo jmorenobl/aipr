@@ -179,10 +179,22 @@ def validate_reachable(procedure: Procedure) -> None:
 def validate_reads(procedure: Procedure) -> None:
     """Refuse a step that reads a key no earlier step produces."""
     into_keys = {loop.into for loop in procedure.loops if loop.into}
+    aggregate_keys = {
+        field.name
+        for step in procedure.steps
+        if step.kind == "aggregate"
+        for field in step.produces
+    }
     for step in procedure.steps:
         known = _keys_before(procedure, step) | _loop_keys(procedure, step) | into_keys
         for key in step.reads:
             if key not in known:
+                base, _, aggregation = key.partition(".")
+                if aggregation and base in aggregate_keys:
+                    raise ProcedureError(
+                        f"procedure.aip:{step.reads_line}: error unknown_field: "
+                        f"{base} has no aggregation {aggregation}"
+                    )
                 raise ProcedureError(
                     f"procedure.aip:{step.reads_line}: error unknown_key: {key} "
                     f"is read in {step.name} before any step produces it"

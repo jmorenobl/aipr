@@ -54,10 +54,10 @@ def test_a_read_of_an_aggregation_is_known_after_the_aggregate() -> None:
     validate_reads_available(procedure)
 
 
-def test_a_read_of_a_missing_aggregation_is_unknown_key() -> None:
+def test_a_read_of_a_missing_aggregation_is_unknown_field() -> None:
     procedure = parse_procedure(AGGREGATE.replace("Read summary", "Read summary.nope"))
 
-    with pytest.raises(ProcedureError, match="unknown_key"):
+    with pytest.raises(ProcedureError, match="unknown_field"):
         validate_reads(procedure)
 
 

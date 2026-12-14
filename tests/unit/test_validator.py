@@ -132,6 +132,14 @@ def test_route_reading_another_key_is_accepted() -> None:
     validate_route_plain_reads(_route_reading("other"))
 
 
+def test_reading_an_aggregation_the_key_lacks_is_unknown_field() -> None:
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:18: error unknown_field: summary has no aggregation shipped",
+    ):
+        validate_reads(_route_reading("summary.shipped"))
+
+
 def test_aggregation_over_an_answer_is_not_plain() -> None:
     validate_aggregation_plain_sources(_compared(Field("ok", "true_or_false"), "true"))
 
