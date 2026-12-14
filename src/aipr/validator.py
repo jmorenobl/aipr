@@ -26,8 +26,22 @@ def _successors(procedure: Procedure, step: Step) -> set[str]:
 
 def _loop_keys(procedure: Procedure, step: Step) -> set[str]:
     """The loop keys aipr reads: `<loop>.iterations` outside the loop body, the Over item inside."""
-    keys = {f"{loop.name}.iterations" for loop in procedure.loops if step.name not in loop.steps}
+    keys = {
+        f"{loop.name}.iterations"
+        for loop in procedure.loops
+        if step.name not in loop.steps and not _hidden_by_for(procedure, loop, step)
+    }
     return keys | {loop.item for loop in procedure.loops if loop.item and step.name in loop.steps}
+
+
+def _hidden_by_for(procedure: Procedure, loop: Loop, step: Step) -> bool:
+    """A For pass leaves nothing behind, so the loops inside it have no iterations outside it."""
+    parent = procedure.parent_loop(loop)
+    while parent is not None:
+        if parent.form == "for" and step.name not in parent.steps:
+            return True
+        parent = procedure.parent_loop(parent)
+    return False
 
 
 def _keys_before(procedure: Procedure, target: Step) -> set[str]:
@@ -223,7 +237,12 @@ def validate_reads(procedure: Procedure) -> None:
     aggregate_keys = _keys_produced_by_kind(procedure, "aggregate")
     decision_keys = _keys_produced_by_kind(procedure, "decide")
     for step in procedure.steps:
-        known = _keys_before(procedure, step) | _loop_keys(procedure, step) | into_keys
+        known = (
+            _keys_before(procedure, step)
+            | _loop_keys(procedure, step)
+            | {f"{loop.name}.iterations" for loop in procedure.loops}
+            | into_keys
+        )
         for key in step.reads:
             if key not in known:
                 raise _unproduced_read_error(step, key, aggregate_keys, decision_keys)

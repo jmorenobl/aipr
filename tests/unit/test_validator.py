@@ -86,6 +86,50 @@ def test_next_step_to_a_nested_loop_in_the_same_body_is_accepted() -> None:
     validate_loop_flow(parse_procedure(_NESTED))
 
 
+def _reading_inner_iterations(outer: str) -> str:
+    return f"""Procedure p "P."
+
+Start "S." {{
+  tickets: list "T."
+  Next_Step outer
+}}
+
+{outer} {{
+  Loop inner 2 Times {{
+    Task_Agent draft "D." {{
+      Produce reply: string "R."
+      Continue
+    }}
+
+    Continue
+  }}
+
+  Next_Step report
+}}
+
+Task_Agent report "R." {{
+  Read inner.iterations
+  Produce out: string "O."
+  Next_Step end
+}}
+
+End "E." {{
+  Read out
+}}
+"""
+
+
+def test_iterations_of_a_loop_inside_a_for_are_unavailable_after_it() -> None:
+    source = _reading_inner_iterations("For outer Over tickets As ticket, At_Most 3")
+    with pytest.raises(ProcedureError, match=r"error unavailable_key: inner\.iterations"):
+        validate_reads_available(parse_procedure(source))
+
+
+def test_iterations_of_a_loop_inside_a_loop_are_available_after_it() -> None:
+    source = _reading_inner_iterations("Loop outer 2 Times")
+    validate_reads_available(parse_procedure(source))
+
+
 def test_inner_loop_exit_outside_the_outer_body_is_flow_leaves_body() -> None:
     source = """Procedure p "P."
 
