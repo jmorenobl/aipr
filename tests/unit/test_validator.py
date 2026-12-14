@@ -685,6 +685,15 @@ def test_branch_to_the_first_step_of_a_body_is_accepted() -> None:
     validate_loop_entry(_jumper("check"))
 
 
+def test_outer_step_going_to_the_first_step_of_an_inner_body_is_rejected() -> None:
+    outline = Step("outline", "agent", next_step="improve", next_line=12, loop="outer")
+    improve = Step("improve", "agent", loop="inner")
+    outer = Loop("outer", "", 2, False, ("outline",), "end", 30, 5, form="times")
+    inner = Loop("inner", "", 2, False, ("improve",), "outer", 25, 14, form="times")
+    with pytest.raises(ProcedureError, match=r"procedure.aip:12: error jump_into_body"):
+        validate_loop_entry(Procedure("p", (outline, improve), (outer, inner)))
+
+
 def test_step_going_to_a_sibling_in_its_loop_is_accepted() -> None:
     validate_loop_flow(_looped("fix"))
 

@@ -141,7 +141,8 @@ def validate_loop_entry(procedure: Procedure) -> None:
         ]
         for target, line in jumps:
             for loop in procedure.loops:
-                if step.name not in loop.steps and target in loop.steps[1:]:
+                entered = loop.steps if procedure.parent_loop(loop) else loop.steps[1:]
+                if step.name not in loop.steps and target in entered:
                     raise ProcedureError(
                         f"procedure.aip:{line}: error jump_into_body: {step.name} "
                         f"goes to {target}, which is inside Loop {loop.name}"
