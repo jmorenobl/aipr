@@ -170,5 +170,19 @@ def test_mermaid_points_a_nested_continue_exit_at_the_outer_loop() -> None:
     assert "    inner -->|exit| outer" in lines
 
 
+def test_mermaid_declares_the_inner_subgraph_inside_the_outer_one() -> None:
+    lines = [line.strip() for line in render_mermaid_graph(parse_procedure(NESTED)).splitlines()]
+    start = lines.index('subgraph Loop_outer ["Loop outer"]')
+    assert lines[start : start + 7] == [
+        'subgraph Loop_outer ["Loop outer"]',
+        'outer{{"2 Times"}}',
+        'subgraph Loop_inner ["Loop inner"]',
+        'inner{{"2 Times"}}',
+        "work",
+        "end",
+        "end",
+    ]
+
+
 def test_parser_reads_the_script_path() -> None:
     assert parse_procedure(TRIAGE).step("escalate").script == "scripts/escalate.py"

@@ -108,14 +108,29 @@ def _mermaid_loop_edges(procedure: Procedure, loop: Loop) -> list[str]:
     return edges
 
 
-def _mermaid_loop_block(loop: Loop) -> list[str]:
+def _mermaid_loop_block(procedure: Procedure, loop: Loop) -> list[str]:
+    """The subgraph of a loop; nested loops are subgraphs where their body is written."""
     word = "For" if loop.form == "for" else "Loop"
-    return [
+    nested = {
+        child.steps[0]: child
+        for child in procedure.loops
+        if child.steps and procedure.parent_loop(child) == loop
+    }
+    lines = [
         f'    subgraph {word}_{loop.name} ["{word} {loop.name}"]',
         f'    {loop.name}{{{{"{loop_label(loop)}"}}}}',
-        *(f"    {name}" for name in loop.steps),
-        "    end",
     ]
+    position = 0
+    while position < len(loop.steps):
+        child = nested.get(loop.steps[position])
+        if child is None:
+            lines.append(f"    {loop.steps[position]}")
+            position += 1
+        else:
+            lines.extend(_mermaid_loop_block(procedure, child))
+            position += len(child.steps)
+    lines.append("    end")
+    return lines
 
 
 def _reaches_end(procedure: Procedure) -> bool:
@@ -129,7 +144,8 @@ def render_mermaid_graph(procedure: Procedure) -> str:
     lines = ["flowchart TD"]
     for step in procedure.steps:
         for loop in _loops_starting_at(procedure, step):
-            lines.extend(_mermaid_loop_block(loop))
+            if procedure.parent_loop(loop) is None:
+                lines.extend(_mermaid_loop_block(procedure, loop))
             lines.extend(_mermaid_loop_edges(procedure, loop))
         lines.extend(_mermaid_edges(step))
     if _reaches_end(procedure):
