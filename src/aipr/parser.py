@@ -87,6 +87,7 @@ class _Draft:
             prompt_file=self.prompt_file,
             next_line=self.next_line,
             branch_lines=tuple(self.branch_lines),
+            continues=self.continues,
         )
 
 
@@ -217,7 +218,6 @@ class _Reader:
     def __init__(self, variables: dict[str, str]) -> None:
         self.variables = variables
         self.steps: list[Step] = []
-        self.aliases: dict[str, str] = {}
         self.draft: _Draft | None = None
         self.loop: _Loop | None = None
         self.loops: list[Loop] = []
@@ -254,13 +254,7 @@ class _Reader:
                 f"procedure.aip:{draft.continue_line}: error continue_outside_loop: "
                 f"Continue in step {draft.name} is outside a Loop body"
             )
-        step = draft.freeze()
-        if draft.continues and self.loop is not None:
-            entry = (
-                self.steps[self.loop.first].name if len(self.steps) > self.loop.first else step.name
-            )
-            step = replace(step, loop_entry=entry)
-        self.steps.append(step)
+        self.steps.append(draft.freeze())
         self.draft = None
 
     def _open_loop(self, number: int, line: str) -> None:
@@ -293,14 +287,7 @@ class _Reader:
                 f"procedure.aip:{loop.header_line}: error missing_loop_exit: "
                 f"Loop {loop.name} needs a closing Next_Step"
             )
-        entry = body[0].name
-        self.aliases[loop.name] = entry
-        self.steps[loop.first :] = [
-            replace(step, loop=loop.name, loop_exit=loop.exit or step.loop_exit)
-            if step.loop_entry
-            else replace(step, loop=loop.name)
-            for step in body
-        ]
+        self.steps[loop.first :] = [replace(step, loop=loop.name) for step in body]
         self.loops.append(
             Loop(
                 loop.name,
@@ -315,52 +302,38 @@ class _Reader:
         )
         self.loop = None
 
-    def finish(self, last_line: int) -> tuple[list[Step], dict[str, str], list[Loop]]:
+    def finish(self, last_line: int) -> tuple[list[Step], list[Loop]]:
         if self.draft is not None:
             raise _unclosed(self.draft, last_line)
         if self.loop is not None:
             raise ProcedureError(
                 f"procedure.aip:{last_line}: error unclosed_step: {self.loop.name}"
             )
-        return self.steps, self.aliases, self.loops
+        return self.steps, self.loops
 
 
 def _read_steps(
     lines: list[tuple[int, str]], variables: dict[str, str]
-) -> tuple[list[Step], dict[str, str], list[Loop]]:
+) -> tuple[list[Step], list[Loop]]:
     reader = _Reader(variables)
     for number, line in lines:
         reader.feed(number, line)
     return reader.finish(lines[-1][0])
 
 
-def _resolve_aliases(steps: list[Step], aliases: dict[str, str]) -> list[Step]:
-    """Point every reference to a loop at the loop's first step."""
-
-    def resolve(name: str) -> str:
-        return aliases.get(name, name)
-
-    return [
-        replace(
-            step,
-            next_step=resolve(step.next_step),
-            loop_exit=resolve(step.loop_exit),
-            branches=tuple((label, resolve(target)) for label, target in step.branches),
-        )
-        for step in steps
-    ]
-
-
 def _unclosed(draft: _Draft, number: int) -> ProcedureError:
     return ProcedureError(f"procedure.aip:{number}: error unclosed_step: {draft.name}")
 
 
-def _check_graph(steps: list[Step]) -> None:
-    known = {step.name for step in steps} | {"end"}
+def _check_graph(steps: list[Step], loops: list[Loop]) -> None:
+    known = {step.name for step in steps} | {loop.name for loop in loops} | {"end"}
     if not any(step.kind == "end" for step in steps):
         raise ProcedureError("error missing_end: the procedure has no End")
     for step in steps:
         _check_step_targets(step, known)
+    for loop in loops:
+        if loop.exit not in known:
+            raise ProcedureError(f"error unknown_step: {loop.exit}")
 
 
 def _check_step_targets(step: Step, known: set[str]) -> None:
@@ -368,8 +341,8 @@ def _check_step_targets(step: Step, known: set[str]) -> None:
         raise ProcedureError(
             f"procedure.aip:{step.next_line}: error unknown_step: {step.next_step}"
         )
-    for target in (*(target for _label, target in step.branches), step.loop_exit):
-        if target and target not in known:
+    for _label, target in step.branches:
+        if target not in known:
             raise ProcedureError(f"error unknown_step: {target}")
 
 
@@ -381,9 +354,8 @@ def parse_procedure(text: str) -> Procedure:
     header = next((found for _, line in lines if (found := _HEADER.match(line))), None)
     if header is None:
         raise ProcedureError("error syntax_error: no Procedure header")
-    read, aliases, loops = _read_steps(lines, variables)
-    steps = _resolve_aliases(read, aliases)
-    _check_graph(steps)
+    steps, loops = _read_steps(lines, variables)
+    _check_graph(steps, loops)
     return Procedure(header["name"], tuple(steps), tuple(loops))
 
 

@@ -21,7 +21,11 @@ def trace_entries(record: JsonObject, step: str | None) -> list[JsonObject]:
 def format_entry(entry: JsonObject, detailed: bool = False) -> str:
     """One trace line: '<step> <kind> <status> attempts=<n>', plus one line per attempt."""
     values: list[JsonValue] = [entry.get("step"), entry.get("kind"), entry.get("status")]
-    lines = [" ".join(str(value) for value in values) + f" attempts={entry.get('attempts')}"]
+    head = " ".join(str(value) for value in values)
+    if entry.get("kind") == "loop":
+        return f"{head} iterations={entry.get('iterations')} reason={entry.get('reason')}"
+    pass_mark = f" pass={entry['pass']}" if "pass" in entry else ""
+    lines = [head + f" attempts={entry.get('attempts')}{pass_mark}"]
     log = entry.get("log")
     if detailed and isinstance(log, list):
         for number, attempt in enumerate(log, start=1):

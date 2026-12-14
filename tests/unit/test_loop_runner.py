@@ -1,0 +1,187 @@
+"""Unit tests of how the runner walks a Loop node, with in-memory fakes of the ports."""
+
+import json
+
+import pytest
+
+from aipr.executors import build_prompt, build_registry
+from aipr.model import Config, Field, JsonObject, Loop, LoopPass, Procedure, Step
+from aipr.ports import ScriptResult
+from aipr.runner import RunResult, run_procedure
+from aipr.trace import format_entry
+
+CHECK = Step(
+    "check",
+    "agent",
+    produces=(Field("passed", "true_or_false"),),
+    next_step="fix",
+    loop="revise",
+)
+FIX = Step("fix", "agent", produces=(Field("draft", "string"),), continues=True, loop="revise")
+PUBLISH = Step(
+    "publish",
+    "script",
+    script="publish.py",
+    reads=("draft", "revise.iterations"),
+    produces=(Field("url", "string"),),
+    next_step="end",
+)
+
+
+def _procedure(at_most: int, else_exit: bool = False) -> Procedure:
+    start = Step(
+        "start",
+        "start",
+        produces=(Field("draft", "string"), Field("passed", "true_or_false")),
+        next_step="revise",
+    )
+    loop = Loop("revise", "passed", at_most, else_exit, ("check", "fix"), "publish", 9, 5)
+    return Procedure("p", (start, CHECK, FIX, PUBLISH, Step("end", "end", reads=("url",))), (loop,))
+
+
+class ScriptedAgent:
+    def __init__(self, *answers: str) -> None:
+        self.answers = list(answers)
+        self.prompts: list[str] = []
+
+    def ask(self, prompt: str) -> str:
+        self.prompts.append(prompt)
+        return self.answers.pop(0)
+
+
+class PrintingScripts:
+    def __init__(self) -> None:
+        self.payloads: list[JsonObject] = []
+
+    def run(self, _script: str, payload: JsonObject) -> ScriptResult:
+        self.payloads.append(payload)
+        return ScriptResult(True, '{"url": "u"}')
+
+
+class FakeStore:
+    def __init__(self) -> None:
+        self.saved: list[JsonObject] = []
+
+    def save(self, _run_id: str, record: JsonObject) -> None:
+        self.saved.append(record)
+
+
+@pytest.fixture
+def store() -> FakeStore:
+    return FakeStore()
+
+
+@pytest.fixture
+def scripts() -> PrintingScripts:
+    return PrintingScripts()
+
+
+def _run(
+    procedure: Procedure,
+    agent: ScriptedAgent,
+    scripts: PrintingScripts,
+    store: FakeStore,
+    passed: bool = False,
+) -> RunResult:
+    registry = build_registry(agent, scripts, Config(), 1)
+    inputs: JsonObject = {"draft": "d0", "passed": passed}
+    return run_procedure(procedure, inputs, registry, store, "r1")
+
+
+def _trace(store: FakeStore) -> list[str]:
+    trace = store.saved[-1]["trace"]
+    assert isinstance(trace, list)
+    return [format_entry(entry) for entry in trace if isinstance(entry, dict)]
+
+
+def test_key_that_already_holds_runs_no_pass(scripts: PrintingScripts, store: FakeStore) -> None:
+    agent = ScriptedAgent()
+    result = _run(_procedure(3), agent, scripts, store, passed=True)
+    assert (result.done, agent.prompts, scripts.payloads[0]["state"]) == (
+        True,
+        [],
+        {"draft": "d0", "iterations": 0},
+    )
+
+
+def test_key_that_holds_in_the_body_skips_the_rest_of_the_pass(
+    scripts: PrintingScripts, store: FakeStore
+) -> None:
+    agent = ScriptedAgent('{"passed": true}')
+    _run(_procedure(3), agent, scripts, store)
+    assert (len(agent.prompts), scripts.payloads[0]["state"]) == (
+        1,
+        {"draft": "d0", "iterations": 1},
+    )
+
+
+def test_loop_keys_stay_out_of_the_state_of_the_run_file(
+    scripts: PrintingScripts, store: FakeStore
+) -> None:
+    _run(_procedure(3), ScriptedAgent('{"passed": true}'), scripts, store)
+    assert store.saved[-1]["state"] == {"draft": "d0", "passed": True, "url": "u"}
+
+
+def test_cap_without_the_key_failing_the_run_names_the_loop(
+    scripts: PrintingScripts, store: FakeStore
+) -> None:
+    agent = ScriptedAgent(*['{"passed": false}', '{"draft": "d"}'] * 2)
+    result = _run(_procedure(2), agent, scripts, store)
+    assert (result.failed_step, result.reason) == (
+        "revise",
+        "loop_cap: revise ran 2 passes, At_Most 2, and passed never held",
+    )
+
+
+def test_cap_with_else_exit_goes_on_to_the_exit(scripts: PrintingScripts, store: FakeStore) -> None:
+    agent = ScriptedAgent(*['{"passed": false}', '{"draft": "d"}'] * 2)
+    result = _run(_procedure(2, else_exit=True), agent, scripts, store)
+    assert (result.done, _trace(store)[-3]) == (True, "revise loop ok iterations=2 reason=cap")
+
+
+def test_trace_marks_body_steps_with_their_pass(scripts: PrintingScripts, store: FakeStore) -> None:
+    agent = ScriptedAgent('{"passed": false}', '{"draft": "d"}', '{"passed": true}')
+    _run(_procedure(3), agent, scripts, store)
+    assert _trace(store)[1:6] == [
+        "check agent ok attempts=1 pass=1",
+        "fix agent ok attempts=1 pass=1",
+        "check agent ok attempts=1 pass=2",
+        "revise loop ok iterations=2 reason=until",
+        "publish script ok attempts=1",
+    ]
+
+
+def test_failed_body_step_writes_no_loop_line(scripts: PrintingScripts, store: FakeStore) -> None:
+    result = _run(_procedure(3), ScriptedAgent("nonsense"), scripts, store)
+    assert (result.failed_step, [line for line in _trace(store) if " loop " in line]) == (
+        "check",
+        [],
+    )
+
+
+def test_prompt_in_a_loop_names_the_pass() -> None:
+    prompt = build_prompt(CHECK, {}, None, LoopPass("revise", 1, 3)).splitlines()
+    assert prompt[:2] == ["Step: check", "Loop revise: pass 1 of 3"]
+
+
+def test_prompt_on_the_last_pass_says_so() -> None:
+    prompt = build_prompt(CHECK, {}, None, LoopPass("revise", 3, 3)).splitlines()
+    assert prompt[2] == "This is the last pass the cap allows: no pass follows it."
+
+
+def test_prompt_outside_a_loop_has_no_loop_line() -> None:
+    assert "Loop" not in build_prompt(CHECK, {}, None)
+
+
+def test_loop_entry_of_the_run_file_is_a_plain_json_object(
+    scripts: PrintingScripts, store: FakeStore
+) -> None:
+    _run(_procedure(3), ScriptedAgent('{"passed": true}'), scripts, store)
+    entry = json.loads(json.dumps(store.saved[-1]["trace"]))[2]
+    assert entry == {
+        "step": "revise",
+        "kind": "loop",
+        "status": "ok",
+        "iterations": 1,
+        "reason": "until",
+    }

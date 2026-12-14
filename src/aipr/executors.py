@@ -4,6 +4,7 @@ import json
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from typing import Protocol
 
 from aipr.errors import StepFailedError, UsageError
 from aipr.gates import (
@@ -16,7 +17,7 @@ from aipr.gates import (
     value_only_gate,
 )
 from aipr.jsonio import parse_agent_answer
-from aipr.model import Config, JsonObject, JsonValue, Step
+from aipr.model import Config, JsonObject, JsonValue, LoopPass, Step
 from aipr.ports import AgentPort, ScriptPort
 
 
@@ -31,10 +32,15 @@ class StepOutcome:
     attempt_log: list[JsonValue] = field(default_factory=list)
 
 
-type Executor = Callable[[Step, JsonObject], StepOutcome]
+class Executor(Protocol):
+    """Runs one step; the third argument says which Loop pass the step is in, if any."""
+
+    def __call__(
+        self, step: Step, state: JsonObject, loop_pass: LoopPass | None = None, /
+    ) -> StepOutcome: ...
 
 
-def execute_start(step: Step, state: JsonObject) -> StepOutcome:
+def execute_start(step: Step, state: JsonObject, _loop_pass: LoopPass | None = None) -> StepOutcome:
     """Refuse the run when an input the Start step declares is missing."""
     missing = [item.name for item in step.produces if item.name not in state]
     if missing:
@@ -42,7 +48,7 @@ def execute_start(step: Step, state: JsonObject) -> StepOutcome:
     return StepOutcome(next_step=step.next_step)
 
 
-def execute_end(step: Step, state: JsonObject) -> StepOutcome:
+def execute_end(step: Step, state: JsonObject, _loop_pass: LoopPass | None = None) -> StepOutcome:
     """Close the run with the keys the End step reads."""
     return StepOutcome(result=_read_state(step, state))
 
@@ -56,10 +62,21 @@ def _interpolate(text: str, state: JsonObject) -> str:
     return re.sub(r"\{(\w+)\}", lambda found: str(state.get(found[1], found[0])), text)
 
 
-def build_prompt(step: Step, state: JsonObject, rejection: str | None) -> str:
+def _loop_lines(loop_pass: LoopPass | None) -> list[str]:
+    if loop_pass is None:
+        return []
+    lines = [f"Loop {loop_pass.loop}: pass {loop_pass.number} of {loop_pass.at_most}"]
+    if loop_pass.number == loop_pass.at_most:
+        lines.append("This is the last pass the cap allows: no pass follows it.")
+    return lines
+
+
+def build_prompt(
+    step: Step, state: JsonObject, rejection: str | None, loop_pass: LoopPass | None = None
+) -> str:
     """The prompt for one attempt; a rejection reason is added from the second attempt on."""
     reads = _read_state(step, state)
-    lines = [f"Step: {step.name}", _interpolate(step.instruction, state)]
+    lines = [f"Step: {step.name}", *_loop_lines(loop_pass), _interpolate(step.instruction, state)]
     lines.append(f"State: {json.dumps(reads, sort_keys=True)}")
     lines.append("Answer with one JSON object with these keys:")
     for item in step.produces:
@@ -80,7 +97,9 @@ class AgentExecutor:
     default_attempts: int
     judges: Callable[[str], AgentPort] | None = None
 
-    def __call__(self, step: Step, state: JsonObject) -> StepOutcome:
+    def __call__(
+        self, step: Step, state: JsonObject, loop_pass: LoopPass | None = None
+    ) -> StepOutcome:
         settings = self.config.for_step(step.name)
         gates: list[Gate] = [
             type_gate(step.produces),
@@ -93,7 +112,7 @@ class AgentExecutor:
         rejection: str | None = None
         log: list[JsonValue] = []
         for attempt in range(1, limit + 1):
-            raw_answer = self.agent.ask(build_prompt(step, state, rejection))
+            raw_answer = self.agent.ask(build_prompt(step, state, rejection, loop_pass))
             answer = parse_agent_answer(raw_answer)
             if answer is None:
                 rejection = "the answer is not a JSON object"
@@ -124,14 +143,15 @@ def _kept_answers(step: Step, printed: JsonObject) -> JsonObject:
     }
 
 
-def _answer_value(value: JsonValue) -> JsonValue:
+def answer_value(value: JsonValue) -> JsonValue:
+    """The value of an answer object, or the plain value itself."""
     return value["value"] if isinstance(value, dict) and "value" in value else value
 
 
-def execute_route(step: Step, state: JsonObject) -> StepOutcome:
+def execute_route(step: Step, state: JsonObject, _loop_pass: LoopPass | None = None) -> StepOutcome:
     """Follow the branch whose label equals the value of the key the step reads."""
     for key in step.reads:
-        value = _answer_value(state.get(key))
+        value = answer_value(state.get(key))
         label = json.dumps(value) if isinstance(value, bool) else str(value)
         for branch_label, target in step.branches:
             if branch_label == label:
@@ -145,7 +165,9 @@ class ScriptExecutor:
 
     scripts: ScriptPort
 
-    def __call__(self, step: Step, state: JsonObject) -> StepOutcome:
+    def __call__(
+        self, step: Step, state: JsonObject, _loop_pass: LoopPass | None = None
+    ) -> StepOutcome:
         payload: JsonObject = {
             "state": _read_state(step, state),
             "assets": dict(step.assets),
@@ -159,7 +181,7 @@ class ScriptExecutor:
         if missing:
             raise StepFailedError(step.name, f"{step.script} did not produce: {', '.join(missing)}")
         kept = _kept_answers(step, printed)
-        values = {name: _answer_value(value) for name, value in kept.items()}
+        values = {name: answer_value(value) for name, value in kept.items()}
         rejection = type_gate(step.produces)(state, values) or unexpected_field(step.produces, kept)
         if rejection:
             raise StepFailedError(step.name, rejection)

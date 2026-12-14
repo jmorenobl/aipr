@@ -17,6 +17,22 @@ def test_entry_is_formatted_as_one_line() -> None:
     assert format_entry(entry) == "classify agent ok attempts=2"
 
 
+def test_body_entry_ends_with_its_pass() -> None:
+    entry: JsonObject = {"step": "fix", "kind": "agent", "status": "ok", "attempts": 1, "pass": 2}
+    assert format_entry(entry) == "fix agent ok attempts=1 pass=2"
+
+
+def test_loop_entry_has_iterations_and_reason_but_no_attempts() -> None:
+    entry: JsonObject = {
+        "step": "revise",
+        "kind": "loop",
+        "status": "failed",
+        "iterations": 3,
+        "reason": "cap",
+    }
+    assert format_entry(entry) == "revise loop failed iterations=3 reason=cap"
+
+
 def test_detailed_entry_lists_each_attempt_with_its_rejection() -> None:
     entry: JsonObject = {
         "step": "classify",

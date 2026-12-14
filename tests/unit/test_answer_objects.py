@@ -1,4 +1,4 @@
-from aipr.executors import _answer_value, _plain_answer
+from aipr.executors import _plain_answer, answer_value
 
 
 def test_answer_object_with_only_value_is_stored_plain() -> None:
@@ -13,4 +13,4 @@ def test_answer_object_with_extra_fields_is_kept_whole() -> None:
 
 
 def test_route_compares_the_value_of_an_answer_object() -> None:
-    assert _answer_value({"value": True, "confidence": 0.9}) is True
+    assert answer_value({"value": True, "confidence": 0.9}) is True

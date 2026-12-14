@@ -6,9 +6,23 @@ from aipr.errors import ProcedureError
 from aipr.model import Config, Procedure, Step
 
 
-def _successors(step: Step) -> set[str]:
-    targets = (step.next_step, step.loop_entry, step.loop_exit, *(t for _, t in step.branches))
-    return {name for name in targets if name}
+def _enter(procedure: Procedure, name: str) -> str:
+    """The step the flow reaches when it goes to `name`: a Loop is entered at its first step."""
+    loop = procedure.find_loop(name)
+    return loop.steps[0] if loop else name
+
+
+def _successors(procedure: Procedure, step: Step) -> set[str]:
+    targets = [step.next_step, *(t for _, t in step.branches)]
+    loop = procedure.find_loop(step.loop)
+    if step.continues and loop:
+        targets += [loop.steps[0], loop.exit]
+    return {_enter(procedure, name) for name in targets if name}
+
+
+def _loop_keys(procedure: Procedure, step: Step) -> set[str]:
+    """The only loop keys aipr reads: `<loop>.iterations`, outside the body of that loop."""
+    return {f"{loop.name}.iterations" for loop in procedure.loops if step.name not in loop.steps}
 
 
 def _keys_before(procedure: Procedure, target: Step) -> set[str]:
@@ -36,7 +50,7 @@ def validate_duplicate_producers(procedure: Procedure) -> None:
 def _steps_before(procedure: Procedure, target: Step) -> set[str]:
     predecessors: dict[str, set[str]] = {step.name: set() for step in procedure.steps}
     for step in procedure.steps:
-        for name in _successors(step) & predecessors.keys():
+        for name in _successors(procedure, step) & predecessors.keys():
             predecessors[name].add(step.name)
     seen: set[str] = set()
     pending = [target.name]
@@ -132,7 +146,7 @@ def validate_reachable(procedure: Procedure) -> None:
     seen = {procedure.steps[0].name}
     pending = [procedure.steps[0]]
     while pending:
-        for name in _successors(pending.pop()):
+        for name in _successors(procedure, pending.pop()):
             if name in by_name and name not in seen:
                 seen.add(name)
                 pending.append(by_name[name])
@@ -146,7 +160,7 @@ def validate_reachable(procedure: Procedure) -> None:
 def validate_reads(procedure: Procedure) -> None:
     """Refuse a step that reads a key no earlier step produces."""
     for step in procedure.steps:
-        known = _keys_before(procedure, step)
+        known = _keys_before(procedure, step) | _loop_keys(procedure, step)
         for key in step.reads:
             if key not in known:
                 raise ProcedureError(
@@ -157,11 +171,13 @@ def validate_reads(procedure: Procedure) -> None:
 
 def _flow_edges(procedure: Procedure) -> list[tuple[str, str]]:
     """Every transition, including the points where a Loop Until may end the loop."""
-    edges = [(step.name, target) for step in procedure.steps for target in _successors(step)]
+    edges = [
+        (step.name, target) for step in procedure.steps for target in _successors(procedure, step)
+    ]
     by_name = {step.name: step for step in procedure.steps}
     for loop in procedure.loops:
         edges.extend(
-            (name, loop.exit)
+            (name, _enter(procedure, loop.exit))
             for name in loop.steps
             if any(field.name == loop.until for field in by_name[name].produces)
         )
@@ -205,7 +221,7 @@ def validate_reads_available(procedure: Procedure) -> None:
         if step.kind == "end":
             continue
         for key in step.reads:
-            if key not in available[step.name]:
+            if key not in available[step.name] | _loop_keys(procedure, step):
                 raise ProcedureError(
                     f"procedure.aip:{step.reads_line}: error unavailable_key: {key} "
                     f"is read in {step.name} but not every path to it produces it"

@@ -1,11 +1,11 @@
 """The runner: a plain loop over the state machine that writes the run file after every step."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 
 from aipr.errors import StepFailedError
-from aipr.executors import Executor
-from aipr.model import JsonObject, JsonValue, Procedure
+from aipr.executors import Executor, StepOutcome, answer_value
+from aipr.model import JsonObject, JsonValue, Loop, LoopPass, Procedure, Step
 from aipr.ports import RunStore
 
 
@@ -20,7 +20,7 @@ class RunResult:
     reason: str = ""
 
 
-def _entry(step: str, kind: str, status: str, attempts: int) -> JsonValue:
+def _entry(step: str, kind: str, status: str, attempts: int) -> JsonObject:
     return {"step": step, "kind": kind, "status": status, "attempts": attempts}
 
 
@@ -41,6 +41,138 @@ def _record(
     }
 
 
+def _iterations_key(loop: Loop) -> str:
+    return f"{loop.name}.iterations"
+
+
+@dataclass
+class _Run:
+    """The mutable course of one run: state, trace and the loop keys kept apart from the state."""
+
+    procedure: Procedure
+    executors: Mapping[str, Executor]
+    store: RunStore
+    run_id: str
+    state: JsonObject
+    trace: list[JsonValue] = field(default_factory=list)
+    loop_keys: JsonObject = field(default_factory=dict)
+
+    def execute(self) -> RunResult:
+        name = self.procedure.steps[0].name
+        while name:
+            loop = self.procedure.find_loop(name)
+            if loop is not None:
+                after = self._loop(loop)
+                if isinstance(after, RunResult):
+                    return after
+                name = after
+                continue
+            outcome = self._step(self.procedure.step(name), None)
+            if isinstance(outcome, RunResult):
+                return outcome
+            if outcome.result is not None:
+                return RunResult(self.run_id, True, outcome.result)
+            name = outcome.next_step
+        return RunResult(self.run_id, False, {})
+
+    def _visible(self, step: Step) -> tuple[Step, JsonObject]:
+        """The step and state as the step sees them: `<loop>.iterations` arrives as `iterations`."""
+        names = {_iterations_key(loop) for loop in self.procedure.loops}
+        if not names & set(step.reads):
+            return step, self.state
+        reads = tuple(key for key in step.reads if key not in names)
+        exited = [self.loop_keys[key] for key in step.reads if key in self.loop_keys]
+        if not exited:
+            return replace(step, reads=reads), self.state
+        return replace(step, reads=(*reads, "iterations")), {**self.state, "iterations": exited[0]}
+
+    def _step(self, step: Step, loop_pass: LoopPass | None) -> StepOutcome | RunResult:
+        visible, state = self._visible(step)
+        marks: JsonObject = {} if loop_pass is None else {"pass": loop_pass.number}
+        try:
+            outcome = self.executors[step.kind](visible, state, loop_pass)
+        except StepFailedError as failure:
+            failed = _entry(step.name, step.kind, "failed", len(failure.attempt_log)) | marks
+            if failure.attempt_log:
+                failed["log"] = failure.attempt_log
+            self.trace.append(failed)
+            self.store.save(self.run_id, _record(self.run_id, "failed", self.state, self.trace))
+            return RunResult(self.run_id, False, {}, step.name, failure.reason)
+        self.state.update(outcome.updates)
+        entry = _entry(step.name, step.kind, "ok", outcome.attempts) | marks
+        if outcome.attempt_log:
+            entry["log"] = outcome.attempt_log
+        self.trace.append(entry)
+        status = "running" if outcome.result is None else "done"
+        self.store.save(
+            self.run_id, _record(self.run_id, status, self.state, self.trace, outcome.result)
+        )
+        return outcome
+
+    def _holds(self, loop: Loop) -> bool:
+        return answer_value(self.state.get(loop.until)) is True
+
+    def _loop(self, loop: Loop) -> str | RunResult:
+        """Run the passes of a loop; returns where the flow goes next or the failed run."""
+        passes = 0
+        while True:
+            if self._holds(loop):
+                return self._leave(loop, passes, "until")
+            if passes >= loop.at_most:
+                if loop.else_exit:
+                    return self._leave(loop, passes, "cap")
+                return self._fail_cap(loop, passes)
+            passes += 1
+            ended = self._pass(loop, passes)
+            if isinstance(ended, RunResult):
+                return ended
+            if ended:
+                return self._leave(loop, passes, "until")
+
+    def _pass(self, loop: Loop, number: int) -> bool | RunResult:
+        """One pass from the first body step; True when the Until key held inside the body."""
+        loop_pass = LoopPass(loop.name, number, loop.at_most)
+        name = loop.steps[0]
+        while name:
+            step = self.procedure.step(name)
+            outcome = self._step(step, loop_pass)
+            if isinstance(outcome, RunResult):
+                return outcome
+            if any(item.name == loop.until for item in step.produces) and self._holds(loop):
+                return True
+            name = "" if step.continues else outcome.next_step
+        return False
+
+    def _close(self, loop: Loop, passes: int, status: str, reason: str) -> None:
+        self.trace.append(
+            {
+                "step": loop.name,
+                "kind": "loop",
+                "status": status,
+                "iterations": passes,
+                "reason": reason,
+            }
+        )
+        failed = status == "failed"
+        self.store.save(
+            self.run_id,
+            _record(self.run_id, "failed" if failed else "running", self.state, self.trace),
+        )
+
+    def _leave(self, loop: Loop, passes: int, reason: str) -> str:
+        self.loop_keys[_iterations_key(loop)] = passes
+        self._close(loop, passes, "ok", reason)
+        return loop.exit
+
+    def _fail_cap(self, loop: Loop, passes: int) -> RunResult:
+        self._close(loop, passes, "failed", "cap")
+        reason = (
+            f"loop_cap: {loop.name} ran {passes} passes, At_Most {loop.at_most}, "
+            f"and {loop.until} never held"
+        )
+        return RunResult(self.run_id, False, {}, loop.name, reason)
+
+
 def run_procedure(
     procedure: Procedure,
     inputs: JsonObject,
@@ -49,28 +181,4 @@ def run_procedure(
     run_id: str,
 ) -> RunResult:
     """Walk the procedure from Start to End; a failed step ends the run with its reason."""
-    state: JsonObject = dict(inputs)
-    trace: list[JsonValue] = []
-    name = procedure.steps[0].name
-    while name:
-        step = procedure.step(name)
-        try:
-            outcome = executors[step.kind](step, state)
-        except StepFailedError as failure:
-            failed = _entry(step.name, step.kind, "failed", len(failure.attempt_log))
-            if failure.attempt_log and isinstance(failed, dict):
-                failed["log"] = failure.attempt_log
-            trace.append(failed)
-            store.save(run_id, _record(run_id, "failed", state, trace))
-            return RunResult(run_id, False, {}, step.name, failure.reason)
-        state.update(outcome.updates)
-        entry = _entry(step.name, step.kind, "ok", outcome.attempts)
-        if outcome.attempt_log and isinstance(entry, dict):
-            entry["log"] = outcome.attempt_log
-        trace.append(entry)
-        status = "running" if outcome.result is None else "done"
-        store.save(run_id, _record(run_id, status, state, trace, outcome.result))
-        if outcome.result is not None:
-            return RunResult(run_id, True, outcome.result)
-        name = outcome.next_step
-    return RunResult(run_id, False, {})
+    return _Run(procedure, executors, store, run_id, dict(inputs)).execute()

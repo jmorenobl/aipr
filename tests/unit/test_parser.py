@@ -200,13 +200,19 @@ def test_loop_steps_are_counted_and_the_loop_is_not() -> None:
     ]
 
 
-def test_reference_to_a_loop_points_at_its_first_step() -> None:
-    assert parse_procedure(LOOP_SOURCE).step("start").next_step == "check"
+def test_reference_to_a_loop_points_at_the_loop_node() -> None:
+    assert parse_procedure(LOOP_SOURCE).step("start").next_step == "again"
 
 
-def test_continue_step_knows_loop_entry_and_exit() -> None:
+def test_loop_node_holds_its_body_and_exit() -> None:
+    loop = parse_procedure(LOOP_SOURCE).find_loop("again")
+    assert loop is not None
+    assert (loop.steps, loop.exit, loop.at_most) == (("check", "fix"), "end", 3)
+
+
+def test_continue_step_is_marked_and_belongs_to_its_loop() -> None:
     fix = parse_procedure(LOOP_SOURCE).step("fix")
-    assert (fix.loop_entry, fix.loop_exit) == ("check", "end")
+    assert (fix.continues, fix.loop) == (True, "again")
 
 
 def test_continue_outside_a_loop_is_reported_on_its_own_line() -> None:

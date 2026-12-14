@@ -209,8 +209,7 @@ def _loop_then_read(key: str) -> Procedure:
         "agent",
         produces=(Field("note", "string"),),
         loop="l",
-        loop_entry="check",
-        loop_exit="publish",
+        continues=True,
     )
     publish = Step("publish", "agent", reads=(key,), reads_line=26, next_step="end")
     return Procedure(

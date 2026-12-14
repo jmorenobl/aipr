@@ -36,12 +36,20 @@ class Step:
     prompt_file: str = ""
     assets: tuple[tuple[str, str], ...] = ()
     next_line: int = 0
-    loop_entry: str = ""
-    loop_exit: str = ""
-    """For a step that ends a pass with Continue: the loop's first step and where the loop exits."""
+    continues: bool = False
+    """True for a step that ends a pass with Continue, back to the loop head."""
     loop: str = ""
     """The name of the Loop whose body holds this step, empty outside loops."""
     branch_lines: tuple[int, ...] = ()
+
+
+@dataclass(frozen=True)
+class LoopPass:
+    """Which pass of which Loop a body step is running in."""
+
+    loop: str
+    number: int
+    at_most: int
 
 
 @dataclass(frozen=True)
@@ -71,6 +79,10 @@ class Procedure:
             if candidate.name == name:
                 return candidate
         raise ProcedureError(f"error unknown_step: {name}")
+
+    def find_loop(self, name: str) -> Loop | None:
+        """The Loop node called `name`, if there is one."""
+        return next((loop for loop in self.loops if loop.name == name), None)
 
 
 @dataclass(frozen=True)
