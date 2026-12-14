@@ -456,7 +456,8 @@ def validate_branches(procedure: Procedure) -> None:
     """Refuse a Route that leaves a label of the choice it reads without a branch."""
     labels = _choice_labels(procedure)
     labels.update(dict.fromkeys(_aggregation_sources(procedure), ("true", "false")))
-    labels.update(_decision_labels(procedure))
+    decision_labels = _decision_labels(procedure)
+    labels.update(decision_labels)
     for step in (step for step in procedure.steps if step.kind == "route"):
         covered = {label for label, _ in step.branches}
         for key in step.reads:
@@ -465,6 +466,20 @@ def validate_branches(procedure: Procedure) -> None:
                 raise ProcedureError(
                     f"procedure.aip:{step.reads_line}: error missing_branch: {step.name} "
                     f"has no branch for {', '.join(missing)} of {key}"
+                )
+        _check_decision_branch_labels(step, decision_labels)
+
+
+def _check_decision_branch_labels(step: Step, decision_labels: dict[str, tuple[str, ...]]) -> None:
+    """Refuse a branch for a value the Decide answer it reads cannot take."""
+    for key in step.reads:
+        if key not in decision_labels:
+            continue
+        for (label, _), line in zip(step.branches, step.branch_lines, strict=False):
+            if label not in decision_labels[key]:
+                raise ProcedureError(
+                    f"procedure.aip:{line}: error unknown_label: {label} "
+                    f"is not a label of {key} ({', '.join(decision_labels[key])})"
                 )
 
 

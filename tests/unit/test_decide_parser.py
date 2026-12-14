@@ -88,6 +88,14 @@ def test_a_route_without_a_branch_for_a_label_is_refused() -> None:
         validate_branches(procedure)
 
 
+def test_a_branch_for_a_label_the_decision_answer_lacks_is_refused() -> None:
+    procedure = parse_procedure(
+        PROCEDURE.replace("  calm  -> end\n", "  calm  -> end\n  odd -> end\n")
+    )
+    with pytest.raises(ProcedureError, match="unknown_label: odd"):
+        validate_branches(procedure)
+
+
 def test_a_line_that_is_not_a_question_is_unknown() -> None:
     text = PROCEDURE.replace("    tone: choice [angry, calm] tone_question", "    nonsense")
     with pytest.raises(ProcedureError, match="unknown_key"):
