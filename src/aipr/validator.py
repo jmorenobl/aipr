@@ -84,23 +84,39 @@ def validate_duplicate_producers(procedure: Procedure) -> None:
 def _earlier_steps_on_path(procedure: Procedure, step: Step) -> list[Step]:
     """Steps that run before `step`: within its own pass if it is in a loop, else on any path."""
     before = _steps_before(procedure, step, pass_only=bool(step.loop))
+    mine = _loop_names_around(procedure, step)
     return [
         other
         for other in procedure.steps
         if other.name in before
         and other.name != step.name
-        and other.loop == (step.loop or other.loop)
+        and (not mine or mine <= _loop_names_around(procedure, other))
     ]
+
+
+def _loop_names_around(procedure: Procedure, step: Step) -> set[str]:
+    """Names of every loop whose body holds `step`, nested ones included."""
+    return {loop.name for loop in _enclosing_loops(procedure, step.loop)}
+
+
+def _pass_successors(procedure: Procedure, step: Step) -> set[str]:
+    """Where `step` leads without going back to a loop head."""
+    targets = [name for name in step.targets if name]
+    loop = procedure.find_loop(step.loop)
+    if (
+        (step.continues or CONTINUE_TARGET in step.targets)
+        and loop
+        and loop.exit != CONTINUE_TARGET
+    ):
+        targets.append(loop.exit)
+    return {_enter(procedure, name) for name in targets}
 
 
 def _steps_before(procedure: Procedure, target: Step, pass_only: bool = False) -> set[str]:
     """Steps that can run before `target`; `pass_only` ignores the edges back to a loop head."""
     predecessors: dict[str, set[str]] = {step.name: set() for step in procedure.steps}
     for step in procedure.steps:
-        if pass_only:
-            reached = {_enter(procedure, name) for name in step.targets if name}
-        else:
-            reached = _successors(procedure, step)
+        reached = _pass_successors(procedure, step) if pass_only else _successors(procedure, step)
         for name in reached & predecessors.keys():
             predecessors[name].add(step.name)
     seen: set[str] = set()
