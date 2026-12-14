@@ -7,6 +7,7 @@ from aipr.model import Aggregation, Config, Field, Loop, Procedure, Question, St
 from aipr.validator import (
     procedure_warnings,
     validate_aggregation_bars,
+    validate_aggregation_decision_questions,
     validate_aggregation_plain_sources,
     validate_aggregation_sources_read,
     validate_aggregations_present,
@@ -159,6 +160,42 @@ def test_aggregation_over_a_plain_value_is_condition_on_plain_value() -> None:
         ProcedureError, match=r"procedure\.aip:19: error condition_on_plain_value: note"
     ):
         validate_aggregation_plain_sources(procedure)
+
+
+def test_aggregation_over_a_missing_question_is_unknown_field() -> None:
+    question = Question("tone", "choice", ("angry", "calm"), "How?")
+    decide = Step(
+        "classify",
+        "decide",
+        questions=(question,),
+        produces=(Field("classification", "decision"),),
+    )
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("a", "any", "classification.urgent", line=22),),
+    )
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:22: error unknown_field: classification has no question urgent",
+    ):
+        validate_aggregation_decision_questions(Procedure("p", (decide, aggregate)))
+
+
+def test_aggregation_over_an_existing_question_is_accepted() -> None:
+    question = Question("tone", "choice", ("angry", "calm"), "How?")
+    decide = Step(
+        "classify",
+        "decide",
+        questions=(question,),
+        produces=(Field("classification", "decision"),),
+    )
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("a", "any", "classification.tone", "==", "angry"),),
+    )
+    validate_aggregation_decision_questions(Procedure("p", (decide, aggregate)))
 
 
 def _route_reading(key: str) -> Procedure:

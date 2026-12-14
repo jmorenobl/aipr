@@ -760,6 +760,24 @@ def _plain_keys(procedure: Procedure) -> set[str]:
     }
 
 
+def validate_aggregation_decision_questions(procedure: Procedure) -> None:
+    """Refuse an aggregation over a question its decision does not have."""
+    questions = {
+        field.name: {ask.name for ask in step.questions}
+        for step in procedure.steps
+        if step.kind == "decide"
+        for field in step.produces
+    }
+    for step in procedure.steps:
+        for aggregation in step.aggregations:
+            base, _, member = aggregation.source.partition(".")
+            if member and base in questions and member not in questions[base]:
+                raise ProcedureError(
+                    f"procedure.aip:{aggregation.line}: error unknown_field: "
+                    f"{base} has no question {member}"
+                )
+
+
 def validate_aggregation_plain_sources(procedure: Procedure) -> None:
     """Refuse an aggregation over a value that is not an answer."""
     plain = _plain_keys(procedure)
