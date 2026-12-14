@@ -542,13 +542,17 @@ def _whole_aggregate_culprits(procedure: Procedure) -> dict[str, str]:
     }
 
 
-def validate_aggregation_bars(procedure: Procedure) -> None:
-    """Refuse a probability bar on an answer that an agent produced: it carries no probability."""
-    unbarrable = (
+def _answers_without_confidence(procedure: Procedure) -> tuple[tuple[set[str], str, str], ...]:
+    """The answer keys that carry no probability or confidence, with their code and description."""
+    return (
         (_agent_answer_keys(procedure), "confidence_on_agent_answer", "an agent's answer"),
         (_answer_keys_of(procedure, "start"), "confidence_on_input", "an input"),
         (_aggregation_sources(procedure), "confidence_on_aggregate", "an aggregation"),
     )
+
+
+def _barred_sources(procedure: Procedure) -> list[tuple[int, str]]:
+    """The (line, source) of every aggregation and Until that carries a probability bar."""
     barred = [
         (aggregation.line, aggregation.source)
         for step in procedure.steps
@@ -561,8 +565,14 @@ def validate_aggregation_bars(procedure: Procedure) -> None:
         for loop in procedure.loops
         if loop.form == "until" and loop.until_bar
     ]
+    return barred
+
+
+def validate_aggregation_bars(procedure: Procedure) -> None:
+    """Refuse a probability bar on an answer that an agent produced: it carries no probability."""
+    unbarrable = _answers_without_confidence(procedure)
     whole = _whole_aggregate_culprits(procedure)
-    for line, source in barred:
+    for line, source in _barred_sources(procedure):
         culprit = whole.get(source, source)
         for keys, code, description in unbarrable:
             if culprit in keys:
@@ -574,11 +584,7 @@ def validate_aggregation_bars(procedure: Procedure) -> None:
 
 def validate_confidence_checks(procedure: Procedure) -> None:
     """Refuse a Confidence_Below on an answer that carries no confidence."""
-    unchecked = (
-        (_agent_answer_keys(procedure), "confidence_on_agent_answer", "an agent's answer"),
-        (_answer_keys_of(procedure, "start"), "confidence_on_input", "an input"),
-        (_aggregation_sources(procedure), "confidence_on_aggregate", "an aggregation"),
-    )
+    unchecked = _answers_without_confidence(procedure)
     for step in (s for s in procedure.steps if s.confidence_below is not None):
         for key in step.reads:
             for keys, code, description in unchecked:
