@@ -626,6 +626,9 @@ def _choice_culprit(source: str, choice_keys: set[str], choice_answers: list[str
 def validate_choice_comparisons(procedure: Procedure) -> None:
     """Refuse an aggregation over a choice answer that does not say which label it compares."""
     choice_keys = _keys_produced_as(procedure, "choice")
+    choice_keys |= {
+        loop.into for loop in procedure.loops if loop.into and loop.collect in choice_keys
+    }
     choice_answers = _choice_decision_answers(procedure)
     for step in procedure.steps:
         for aggregation in step.aggregations:

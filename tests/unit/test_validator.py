@@ -135,6 +135,23 @@ def test_collected_decision_list_choice_question_is_comparison_required() -> Non
         validate_choice_comparisons(procedure)
 
 
+def test_list_collected_from_a_choice_is_comparison_required() -> None:
+    producer = Step("rate", "agent", produces=(Field("rating", "choice", labels=("a", "b")),))
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("any_weak", "any", "ratings", "", "", line=21),),
+    )
+    loop = Loop(
+        "each", "", 3, False, ("rate",), "end", 8, 8, form="for", collect="rating", into="ratings"
+    )
+    procedure = Procedure("p", (producer, aggregate), (loop,))
+    with pytest.raises(
+        ProcedureError, match=r"procedure\.aip:21: error comparison_required: ratings"
+    ):
+        validate_choice_comparisons(procedure)
+
+
 def test_whole_decision_with_choice_question_is_comparison_required() -> None:
     ask = Question("tone", "choice", labels=("angry", "calm"), line=5)
     decide = Step("classify", "decide", produces=(Field("verdict", ""),), questions=(ask,))
