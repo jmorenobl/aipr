@@ -4,9 +4,14 @@ import json
 import re
 import shlex
 import shutil
+import socket
 import sys
+import threading
+from collections.abc import Iterator
 from dataclasses import dataclass, field
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import override
 
 import pytest
 from pytest_bdd import given, parsers, then, when
@@ -100,6 +105,68 @@ class Responder:
         return {path.name.split(".")[0] for path in (self.base / "prompts").glob("*.txt")}
 
 
+MODEL_PATH = "/v1/systemone"
+
+
+class DecisionModel:
+    """A decision model on 127.0.0.1 that records each request and replies as configured."""
+
+    def __init__(self) -> None:
+        self.requests: list[object] = []
+        self.replies: list[tuple[int, str]] = []
+        model = self
+
+        class Handler(BaseHTTPRequestHandler):
+            @override
+            def log_message(self, format: str, *args: object) -> None:
+                return None
+
+            def do_POST(self) -> None:
+                length = int(self.headers.get("Content-Length", "0"))
+                raw = self.rfile.read(length).decode("utf-8")
+                if self.path == MODEL_PATH:
+                    model.requests.append(_json_or_text(raw))
+                    status, text = model.reply_for(len(model.requests))
+                else:
+                    status, text = 404, json.dumps({"error": "not found"})
+                payload = text.encode("utf-8")
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    @property
+    def url(self) -> str:
+        return f"http://127.0.0.1:{self.server.server_address[1]}{MODEL_PATH}"
+
+    def reply_for(self, number: int) -> tuple[int, str]:
+        if not self.replies:
+            return 500, json.dumps({"error": "no answer configured"})
+        return self.replies[min(number, len(self.replies)) - 1]
+
+    def stop(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+
+
+def _json_or_text(raw: str) -> object:
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        return raw
+
+
+def _closed_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return int(probe.getsockname()[1])
+
+
 @dataclass(frozen=True)
 class Outcome:
     code: int = -1
@@ -122,10 +189,30 @@ class World:
     last_agent_step: str = ""
     selected_prompt: str = ""
     toml_sources: dict[Path, str] = field(default_factory=dict)
+    decision: DecisionModel | None = None
 
     def __post_init__(self) -> None:
         self.agent = Responder(self.root / ".harness" / "agent", "agent")
         self.judge = Responder(self.root / ".harness" / "judge", "judge")
+
+    def decision_model(self) -> DecisionModel:
+        if self.decision is None:
+            self.monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+            self.monkeypatch.setenv("no_proxy", "127.0.0.1")
+            self.decision = DecisionModel()
+        return self.decision
+
+    def expand(self, text: str) -> str:
+        """Replace the model URL placeholders of a docstring."""
+        if "TEST_MODEL_URL" in text:
+            text = text.replace("TEST_MODEL_URL", self.decision_model().url)
+        if "CLOSED_MODEL_URL" in text:
+            closed = f"http://127.0.0.1:{_closed_port()}{MODEL_PATH}"
+            text = text.replace("CLOSED_MODEL_URL", closed)
+        return text
+
+    def received_requests(self) -> list[object]:
+        return self.decision.requests if self.decision else []
 
     @property
     def runs_dir(self) -> Path:
@@ -143,7 +230,7 @@ class World:
     def _materialise_judge(self) -> None:
         for path, source in self.toml_sources.items():
             replaced = source.replace('"TEST_JUDGE"', json.dumps(self.judge.command))
-            path.write_text(replaced, encoding="utf-8")
+            path.write_text(self.expand(replaced), encoding="utf-8")
 
     def invoke(self, argv: list[str]) -> Outcome:
         self._materialise_judge()
@@ -178,8 +265,11 @@ class World:
 @pytest.fixture
 def world(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> World:
-    return World(root=tmp_path, monkeypatch=monkeypatch, capsys=capsys)
+) -> Iterator[World]:
+    current = World(root=tmp_path, monkeypatch=monkeypatch, capsys=capsys)
+    yield current
+    if current.decision is not None:
+        current.decision.stop()
 
 
 def fixture_files(name: str) -> str:
@@ -327,6 +417,22 @@ def _judge_answers(world: World, docstring: str) -> None:
 @given(parsers.re(r"^then answers:$"))
 def _judge_then(world: World, docstring: str) -> None:
     world.judge.append_response("judge", docstring)
+
+
+@given(parsers.re(r"^a test decision model that answers:$"))
+def _decision_answers(world: World, docstring: str) -> None:
+    world.decision_model().replies = [(200, docstring)]
+
+
+@given(parsers.re(r"^a test decision model that answers in order:$"))
+def _decision_answers_in_order(world: World, docstring: str) -> None:
+    items = json.loads(docstring)
+    world.decision_model().replies = [(200, json.dumps(item)) for item in items]
+
+
+@given(parsers.re(r'^a test decision model that answers with status "(?P<status>\d+)":$'))
+def _decision_answers_status(world: World, status: str, docstring: str) -> None:
+    world.decision_model().replies = [(int(status), docstring)]
 
 
 @given(
@@ -531,7 +637,28 @@ def _trace_entry_has(world: World, step: str, key: str, docstring: str) -> None:
     assert isinstance(entries, list), world.outcome.stdout
     matching = [entry for entry in entries if isinstance(entry, dict) and entry.get("step") == step]
     assert matching, world.outcome.stdout
-    assert matching[0].get(key) == json.loads(docstring), world.outcome.stdout
+    assert matching[0].get(key) == json.loads(world.expand(docstring)), world.outcome.stdout
+
+
+# ---------------------------------------------------------------- Then: decision model
+
+
+@then(
+    parsers.re(r"^the test decision model received (?P<count>\d+) requests?$"),
+    converters={"count": int},
+)
+def _decision_received(world: World, count: int) -> None:
+    assert len(world.received_requests()) == count
+
+
+@then(
+    parsers.re(r"^request (?P<number>\d+) to the test decision model is:$"),
+    converters={"number": int},
+)
+def _decision_request_is(world: World, number: int, docstring: str) -> None:
+    requests = world.received_requests()
+    body = requests[number - 1] if 0 < number <= len(requests) else None
+    assert body == json.loads(world.expand(docstring)), requests
 
 
 # ---------------------------------------------------------------- Then: agent, judge
