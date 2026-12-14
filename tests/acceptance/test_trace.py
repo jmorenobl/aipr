@@ -31,3 +31,10 @@ def test_tra_006() -> None: ...
 
 @scenario(FEATURE, "A run id with a folder separator is an error, even inside the runs folder")
 def test_tra_007() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    'The JSON trace lists each entry once, under "trace", as the run file does',
+)
+def test_tra_008() -> None: ...

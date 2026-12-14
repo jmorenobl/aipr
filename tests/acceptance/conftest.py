@@ -488,6 +488,11 @@ def _its_object(world: World, key: str, docstring: str) -> None:
     assert world.stdout_object().get(key) == json.loads(docstring), world.outcome.stdout
 
 
+@then(parsers.re(r'^the output is a JSON object without the key "(?P<key>[^"]+)"$'))
+def _json_without_key(world: World, key: str) -> None:
+    assert key not in world.stdout_object(), world.outcome.stdout
+
+
 @then(parsers.re(r'^its "(?P<key>[^"]+)" has the key "(?P<member>[^"]+)"$'))
 def _its_has_key(world: World, key: str, member: str) -> None:
     value = world.stdout_object().get(key)
