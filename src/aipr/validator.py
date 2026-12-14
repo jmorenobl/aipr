@@ -245,20 +245,17 @@ def validate_reserved_keys(procedure: Procedure) -> None:
 
 def validate_loop_until(procedure: Procedure) -> None:
     """Refuse a loop whose Until key no step of the procedure produces."""
-    produced = {field.name for step in procedure.steps for field in step.produces}
+    types_by_key: dict[str, set[str]] = {}
+    for step in procedure.steps:
+        for field in step.produces:
+            types_by_key.setdefault(field.name, set()).add(field.type)
     for loop in (loop for loop in procedure.loops if loop.form == "until"):
-        if loop.until not in produced:
+        if loop.until not in types_by_key:
             raise ProcedureError(
                 f"procedure.aip:{loop.line}: error unknown_key: {loop.until} "
                 f"is the Until of Loop {loop.name} but no step produces it"
             )
-        types = {
-            field.type
-            for step in procedure.steps
-            for field in step.produces
-            if field.name == loop.until
-        }
-        if not types & {"true_or_false", "choice"}:
+        if not types_by_key[loop.until] & {"true_or_false", "choice"}:
             raise ProcedureError(
                 f"procedure.aip:{loop.line}: error condition_on_plain_value: {loop.until} "
                 f"is the Until of Loop {loop.name} but it is a plain value"
