@@ -575,10 +575,9 @@ def _keys_produced_as(procedure: Procedure, field_type: str) -> set[str]:
     }
 
 
-def validate_choice_comparisons(procedure: Procedure) -> None:
-    """Refuse an aggregation over a choice answer that does not say which label it compares."""
-    choice_keys = _keys_produced_as(procedure, "choice")
-    choice_answers = [
+def _choice_decision_answers(procedure: Procedure) -> list[str]:
+    """The `<decision>.<question>` names of every choice question of every Decide."""
+    return [
         f"{field.name}.{ask.name}"
         for step in procedure.steps
         if step.kind == "decide"
@@ -586,18 +585,28 @@ def validate_choice_comparisons(procedure: Procedure) -> None:
         for ask in step.questions
         if ask.type == "choice"
     ]
+
+
+def _choice_culprit(source: str, choice_keys: set[str], choice_answers: list[str]) -> str:
+    """The choice answer an aggregation source names, or an empty string when it names none."""
+    if source in choice_keys:
+        return source
+    prefix = f"{source}."
+    return next(
+        (answer for answer in choice_answers if answer.startswith(prefix)),
+        source if source in choice_answers else "",
+    )
+
+
+def validate_choice_comparisons(procedure: Procedure) -> None:
+    """Refuse an aggregation over a choice answer that does not say which label it compares."""
+    choice_keys = _keys_produced_as(procedure, "choice")
+    choice_answers = _choice_decision_answers(procedure)
     for step in procedure.steps:
         for aggregation in step.aggregations:
             if aggregation.operator:
                 continue
-            source = aggregation.source
-            culprit = source if source in choice_keys else ""
-            if not culprit:
-                prefix = f"{source}."
-                culprit = next(
-                    (answer for answer in choice_answers if answer.startswith(prefix)),
-                    source if source in choice_answers else "",
-                )
+            culprit = _choice_culprit(aggregation.source, choice_keys, choice_answers)
             if culprit:
                 raise ProcedureError(
                     f"procedure.aip:{aggregation.line}: error comparison_required: "
