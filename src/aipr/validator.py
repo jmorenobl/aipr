@@ -431,7 +431,7 @@ def _check_collect(procedure: Procedure, loop: Loop, available: dict[str, set[st
             f"procedure.aip:{loop.line}: error unknown_key: {loop.collect} "
             f"is collected by For {loop.name} but no step of its body produces it"
         )
-    for step in body:
+    for step in (step for step in body if step.loop == loop.name):
         written = available[step.name] | _produced_names(step)
         if _ends_pass(step) and loop.collect not in written:
             raise ProcedureError(
