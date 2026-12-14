@@ -624,6 +624,7 @@ def _label_problem(question: Question) -> str:
 def validate_question_labels(procedure: Procedure) -> None:
     """Refuse a question whose labels do not fit its type."""
     for step in procedure.steps:
+        seen: set[str] = set()
         for question in step.questions:
             problem = _label_problem(question)
             if problem:
@@ -631,6 +632,11 @@ def validate_question_labels(procedure: Procedure) -> None:
                     f"procedure.aip:{question.line}: error question_labels: "
                     f"{question.name}: {problem}"
                 )
+            if question.name in seen:
+                raise ProcedureError(
+                    f"procedure.aip:{question.line}: error duplicate_question: {question.name}"
+                )
+            seen.add(question.name)
 
 
 def validate_aggregation_sources_read(procedure: Procedure) -> None:
