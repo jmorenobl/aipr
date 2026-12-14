@@ -33,6 +33,30 @@ def test_loop_without_at_most_is_missing_cap_on_its_header_line() -> None:
         parse_procedure(text)
 
 
+TIMES_SOURCE = (
+    'Procedure p "P."\n\nStart "In." {\n  Next_Step again\n}\n\n'
+    "{header}\n"
+    '  Task_Agent fix "Fix." {\n    Produce draft: string "D."\n    Continue\n  }\n'
+    '  Next_Step end\n}\n\nEnd "Done." {\n}\n'
+)
+
+
+def test_times_loop_is_a_loop_node_with_its_count() -> None:
+    loop = parse_procedure(TIMES_SOURCE.replace("{header}", "Loop again 2 Times {")).loops[0]
+    assert (loop.form, loop.at_most, loop.steps) == ("times", 2, ("fix",))
+
+
+def test_zero_times_is_missing_cap_on_its_header_line() -> None:
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:7: error missing_cap"):
+        parse_procedure(TIMES_SOURCE.replace("{header}", "Loop again 0 Times {"))
+
+
+def test_else_fail_after_times_is_syntax_error_on_its_header_line() -> None:
+    header = "Loop again 2 Times, Else_Fail {"
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:7: error syntax_error"):
+        parse_procedure(TIMES_SOURCE.replace("{header}", header))
+
+
 def test_end_inside_loop_body_is_end_in_loop_on_its_line() -> None:
     text = (
         'Procedure p "P."\n\nStart "In." {\n  Next_Step again\n}\n\n'

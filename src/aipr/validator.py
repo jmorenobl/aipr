@@ -179,7 +179,8 @@ def _flow_edges(procedure: Procedure) -> list[tuple[str, str]]:
         edges.extend(
             (name, _enter(procedure, loop.exit))
             for name in loop.steps
-            if any(field.name == loop.until for field in by_name[name].produces)
+            if loop.form == "until"
+            and any(field.name == loop.until for field in by_name[name].produces)
         )
     return edges
 
@@ -245,7 +246,7 @@ def validate_reserved_keys(procedure: Procedure) -> None:
 def validate_loop_until(procedure: Procedure) -> None:
     """Refuse a loop whose Until key no step of the procedure produces."""
     produced = {field.name for step in procedure.steps for field in step.produces}
-    for loop in procedure.loops:
+    for loop in (loop for loop in procedure.loops if loop.form == "until"):
         if loop.until not in produced:
             raise ProcedureError(
                 f"procedure.aip:{loop.line}: error unknown_key: {loop.until} "

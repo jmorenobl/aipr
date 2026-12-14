@@ -114,6 +114,8 @@ class _Run:
 
     def _loop(self, loop: Loop) -> str | RunResult:
         """Run the passes of a loop; returns where the flow goes next or the failed run."""
+        if loop.form == "times":
+            return self._times(loop)
         passes = 0
         while True:
             if self._holds(loop):
@@ -128,6 +130,14 @@ class _Run:
                 return ended
             if ended:
                 return self._leave(loop, passes, "until")
+
+    def _times(self, loop: Loop) -> str | RunResult:
+        """A counted loop: exactly `at_most` passes, no answer checked and no cap to hit."""
+        for number in range(1, loop.at_most + 1):
+            ended = self._pass(loop, number)
+            if isinstance(ended, RunResult):
+                return ended
+        return self._leave(loop, loop.at_most, "times")
 
     def _pass(self, loop: Loop, number: int) -> bool | RunResult:
         """One pass from the first body step; True when the Until key held inside the body."""

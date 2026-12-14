@@ -64,6 +64,8 @@ class Loop:
     exit: str
     exit_line: int
     line: int
+    form: str = "until"
+    """`until` or `times`; for `times`, `at_most` is the number of passes."""
 
 
 @dataclass(frozen=True)

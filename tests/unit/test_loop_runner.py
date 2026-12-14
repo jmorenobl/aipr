@@ -1,6 +1,7 @@
 """Unit tests of how the runner walks a Loop node, with in-memory fakes of the ports."""
 
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -92,6 +93,32 @@ def _trace(store: FakeStore) -> list[str]:
     trace = store.saved[-1]["trace"]
     assert isinstance(trace, list)
     return [format_entry(entry) for entry in trace if isinstance(entry, dict)]
+
+
+def _times_procedure(count: int) -> Procedure:
+    start = Step("start", "start", produces=(Field("draft", "string"),), next_step="again")
+    body = replace(FIX, name="fix", reads=("draft",), loop="again")
+    publish = replace(PUBLISH, reads=("draft", "again.iterations"))
+    loop = Loop("again", "", count, False, ("fix",), "publish", 9, 5, "times")
+    return Procedure("p", (start, body, publish, Step("end", "end", reads=("url",))), (loop,))
+
+
+def test_times_loop_runs_exactly_n_passes_without_an_until_key(
+    scripts: PrintingScripts, store: FakeStore
+) -> None:
+    agent = ScriptedAgent('{"draft": "one"}', '{"draft": "two"}')
+    registry = build_registry(agent, scripts, Config(), 1)
+    result = run_procedure(_times_procedure(2), {"draft": "d0"}, registry, store, "r1")
+    assert (result.done, len(agent.prompts), scripts.payloads[0]["state"]) == (
+        True,
+        2,
+        {"draft": "two", "iterations": 2},
+    )
+    assert _trace(store)[-4:-1] == [
+        "fix agent ok attempts=1 pass=2",
+        "again loop ok iterations=2 reason=times",
+        "publish script ok attempts=1",
+    ]
 
 
 def test_key_that_already_holds_runs_no_pass(scripts: PrintingScripts, store: FakeStore) -> None:

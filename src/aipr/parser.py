@@ -41,6 +41,10 @@ _LOOP_HEADER = re.compile(
     r"(?:\s*,\s*else_(?P<else>fail|exit))?\s*\{$",
     re.IGNORECASE,
 )
+_LOOP_TIMES = re.compile(r"^loop\s+(?P<name>\w+)\s+(?P<count>\d+)\s+times\s*\{$", re.IGNORECASE)
+_LOOP_TIMES_ELSE = re.compile(
+    r"^loop\s+\w+\s+\d+\s+times\s*,\s*else_(?:fail|exit)\s*\{$", re.IGNORECASE
+)
 _LOOP_WITHOUT_CAP = re.compile(
     r"^loop\s+\w+\s+until\s+\w+\s*(?:,\s*else_(?:fail|exit))?\s*\{$", re.IGNORECASE
 )
@@ -203,13 +207,14 @@ class _Loop:
     """A Loop block being read: it is not a step, only a name for its first step."""
 
     name: str
-    first: int
     until: str
     at_most: int
     else_exit: bool
+    first: int = 0
     exit: str = ""
     exit_line: int = 0
     header_line: int = 0
+    form: str = "until"
 
 
 class _Reader:
@@ -257,24 +262,39 @@ class _Reader:
         self.steps.append(draft.freeze())
         self.draft = None
 
-    def _open_loop(self, number: int, line: str) -> None:
-        found = _LOOP_HEADER.match(line)
-        if found is None:
-            if _LOOP_WITHOUT_CAP.match(line):
+    def _loop_header(self, number: int, line: str) -> _Loop:
+        if found := _LOOP_HEADER.match(line):
+            return _Loop(
+                found["name"],
+                found["key"],
+                int(found["limit"]),
+                (found["else"] or "").lower() == "exit",
+                header_line=number,
+            )
+        if found := _LOOP_TIMES.match(line):
+            count = int(found["count"])
+            if count == 0:
                 raise ProcedureError(
-                    f"procedure.aip:{number}: error missing_cap: a Loop needs At_Most to bound it"
+                    f"procedure.aip:{number}: error missing_cap: a Loop needs at least one pass"
                 )
-            raise ProcedureError(f"error unsupported: {line.rstrip(' {')} is not supported")
+            return _Loop(found["name"], "", count, False, header_line=number, form="times")
+        if _LOOP_TIMES_ELSE.match(line):
+            raise ProcedureError(
+                f"procedure.aip:{number}: error syntax_error: Else_Fail and Else_Exit "
+                "only belong to Loop Until"
+            )
+        if _LOOP_WITHOUT_CAP.match(line):
+            raise ProcedureError(
+                f"procedure.aip:{number}: error missing_cap: a Loop needs At_Most to bound it"
+            )
+        raise ProcedureError(f"error unsupported: {line.rstrip(' {')} is not supported")
+
+    def _open_loop(self, number: int, line: str) -> None:
+        loop = self._loop_header(number, line)
         if self.loop is not None:
-            raise ProcedureError(f"error unsupported: nested Loop {found['name']} is not supported")
-        self.loop = _Loop(
-            found["name"],
-            len(self.steps),
-            found["key"],
-            int(found["limit"]),
-            (found["else"] or "").lower() == "exit",
-            header_line=number,
-        )
+            raise ProcedureError(f"error unsupported: nested Loop {loop.name} is not supported")
+        loop.first = len(self.steps)
+        self.loop = loop
 
     def _close_loop(self, loop: _Loop) -> None:
         body = self.steps[loop.first :]
@@ -298,6 +318,7 @@ class _Reader:
                 loop.exit,
                 loop.exit_line,
                 loop.header_line,
+                loop.form,
             )
         )
         self.loop = None
