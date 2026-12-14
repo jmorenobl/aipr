@@ -412,6 +412,24 @@ def test_config_with_a_step_that_is_not_a_table_is_refused() -> None:
         parse_config("[steps]\na = 3\n")
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        'decision_model = "d3"\n',
+        'decision_model = {url = "u"}\n',
+        'decision_model = {url = "u", model = ""}\n',
+        'decision_model = {url = "u", model = "m", extra = "x"}\n',
+    ],
+)
+def test_config_with_a_malformed_decision_model_is_refused(text: str) -> None:
+    with pytest.raises(ProcedureError, match="invalid_config: decision_model"):
+        parse_config(text)
+
+
+def test_config_with_a_valid_decision_model_is_accepted() -> None:
+    parse_config('decision_model = {url = "http://x", model = "m"}\n')
+
+
 def test_config_with_invalid_toml_is_refused() -> None:
     with pytest.raises(ProcedureError, match=r"aipr\.toml: error syntax_error"):
         parse_config("[steps")

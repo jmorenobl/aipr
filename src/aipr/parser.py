@@ -651,7 +651,23 @@ def parse_config(text: str) -> Config:
         raise ProcedureError(
             "aipr.toml: error invalid_config: steps must be a table of step tables"
         )
+    _check_decision_model(data.get("decision_model"))
     return Config(tuple((name, _step_config(table)) for name, table in steps.items()))
+
+
+def _check_decision_model(model: object) -> None:
+    if model is None:
+        return
+    valid = (
+        isinstance(model, dict)
+        and set(model) == {"url", "model"}
+        and all(isinstance(value, str) and value for value in model.values())
+    )
+    if not valid:
+        raise ProcedureError(
+            "aipr.toml: error invalid_config: "
+            "decision_model must be a table with url and model strings"
+        )
 
 
 def _judge_command(table: dict[str, object]) -> str | None:
