@@ -553,12 +553,19 @@ def validate_unique_aggregations(procedure: Procedure) -> None:
 
 
 def validate_aggregations_present(procedure: Procedure) -> None:
-    """Refuse an Aggregate step without an Aggregations block."""
+    """Refuse an Aggregate step without an Aggregations block or without a Produce key."""
     for step in procedure.steps:
-        if step.kind == "aggregate" and not step.aggregations:
+        if step.kind != "aggregate":
+            continue
+        if not step.aggregations:
             raise ProcedureError(
                 f"procedure.aip:{step.line}: error missing_clause: "
                 f"Aggregate {step.name} has no aggregations"
+            )
+        if not step.produces:
+            raise ProcedureError(
+                f"procedure.aip:{step.line}: error missing_clause: "
+                f"Aggregate {step.name} names no key"
             )
 
 

@@ -213,6 +213,20 @@ def test_aggregate_without_aggregations_is_missing_clause() -> None:
         validate_aggregations_present(Procedure("p", (aggregate,)))
 
 
+def test_aggregate_without_produce_is_missing_clause() -> None:
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        line=8,
+        aggregations=(Aggregation("signed", "all", "approved", line=11),),
+    )
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:8: error missing_clause: Aggregate summarize names no key",
+    ):
+        validate_aggregations_present(Procedure("p", (aggregate,)))
+
+
 def test_source_missing_from_read_is_source_not_read() -> None:
     aggregate = Step(
         "summarize",
