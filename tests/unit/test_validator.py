@@ -1,8 +1,9 @@
 import pytest
 
 from aipr.errors import ProcedureError
-from aipr.model import Config, Field, Loop, Procedure, Step, StepConfig
+from aipr.model import Aggregation, Config, Field, Loop, Procedure, Step, StepConfig
 from aipr.validator import (
+    validate_aggregation_bars,
     validate_branches,
     validate_config,
     validate_duplicate_producers,
@@ -47,6 +48,31 @@ def test_unsafe_check_path_is_rejected() -> None:
     config = Config((("a", StepConfig(checks=("../c.py",))),))
     with pytest.raises(ProcedureError, match="unsafe_path"):
         validate_safe_checks(config)
+
+
+def _barred(producer_kind: str, bar: float | None) -> Procedure:
+    producer = Step("judge", producer_kind, produces=(Field("passed", "true_or_false"),))
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("all_pass", "all", "passed", bar=bar, line=17),),
+    )
+    return Procedure("p", (producer, aggregate))
+
+
+def test_bar_on_an_agent_answer_is_confidence_on_agent_answer() -> None:
+    with pytest.raises(
+        ProcedureError, match=r"procedure\.aip:17: error confidence_on_agent_answer"
+    ):
+        validate_aggregation_bars(_barred("agent", 0.7))
+
+
+def test_agent_answer_without_a_bar_is_accepted() -> None:
+    validate_aggregation_bars(_barred("agent", None))
+
+
+def test_bar_on_a_script_answer_is_not_flagged_as_agent_answer() -> None:
+    validate_aggregation_bars(_barred("script", 0.7))
 
 
 def _looped(target: str) -> Procedure:
