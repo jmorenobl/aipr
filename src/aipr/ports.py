@@ -26,6 +26,20 @@ class ScriptPort(Protocol):
     def run(self, script: str, payload: JsonObject) -> ScriptResult: ...
 
 
+@dataclass(frozen=True)
+class HttpReply:
+    """The HTTP status and text of a reply, or `status` None and the reason if nobody answered."""
+
+    status: int | None
+    text: str
+
+
+class DecisionPort(Protocol):
+    """Posts a JSON body to the decision model's url."""
+
+    def post(self, url: str, body: JsonObject) -> HttpReply: ...
+
+
 class RunStore(Protocol):
     """Persists the run file."""
 

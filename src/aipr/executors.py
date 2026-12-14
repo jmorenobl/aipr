@@ -53,10 +53,10 @@ def execute_start(step: Step, state: JsonObject, _loop_pass: LoopPass | None = N
 
 def execute_end(step: Step, state: JsonObject, _loop_pass: LoopPass | None = None) -> StepOutcome:
     """Close the run with the keys the End step reads."""
-    return StepOutcome(result=_read_state(step, state))
+    return StepOutcome(result=read_state(step, state))
 
 
-def _read_state(step: Step, state: JsonObject) -> JsonObject:
+def read_state(step: Step, state: JsonObject) -> JsonObject:
     """The part of the state the step reads."""
     return {key: state[key] for key in step.reads if key in state}
 
@@ -78,7 +78,7 @@ def build_prompt(
     step: Step, state: JsonObject, rejection: str | None, loop_pass: LoopPass | None = None
 ) -> str:
     """The prompt for one attempt; a rejection reason is added from the second attempt on."""
-    reads = _read_state(step, state)
+    reads = read_state(step, state)
     lines = [f"Step: {step.name}", *_loop_lines(loop_pass), _interpolate(step.instruction, state)]
     lines.append(f"State: {json.dumps(reads, sort_keys=True)}")
     lines.append("Answer with one JSON object with these keys:")
@@ -198,7 +198,7 @@ class ScriptExecutor:
         self, step: Step, state: JsonObject, _loop_pass: LoopPass | None = None
     ) -> StepOutcome:
         payload: JsonObject = {
-            "state": _read_state(step, state),
+            "state": read_state(step, state),
             "assets": dict(step.assets),
             "expects": {item.name: item.type for item in step.produces},
         }
