@@ -521,6 +521,18 @@ def validate_comparison_labels(procedure: Procedure) -> None:
                 )
 
 
+def validate_aggregation_sources_read(procedure: Procedure) -> None:
+    """Refuse an aggregation whose source key the Aggregate step does not Read."""
+    for step in procedure.steps:
+        for aggregation in step.aggregations:
+            key = aggregation.source.split(".", 1)[0]
+            if key not in step.reads:
+                raise ProcedureError(
+                    f"procedure.aip:{aggregation.line}: error source_not_read: "
+                    f"the source {aggregation.source} is not in Read"
+                )
+
+
 def _is_unsafe(path: str) -> bool:
     posix = PurePosixPath(path)
     windows = PureWindowsPath(path)

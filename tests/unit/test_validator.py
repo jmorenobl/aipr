@@ -6,6 +6,7 @@ from aipr.errors import ProcedureError
 from aipr.model import Aggregation, Config, Field, Loop, Procedure, Step, StepConfig
 from aipr.validator import (
     validate_aggregation_bars,
+    validate_aggregation_sources_read,
     validate_branches,
     validate_choice_comparisons,
     validate_comparison_labels,
@@ -144,6 +145,29 @@ def test_bar_on_an_aggregation_is_confidence_on_aggregate() -> None:
         ProcedureError, match=r"procedure\.aip:20: error confidence_on_aggregate: summary\.approved"
     ):
         validate_aggregation_bars(Procedure("p", (first, second)))
+
+
+def test_source_missing_from_read_is_source_not_read() -> None:
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        reads=("note",),
+        aggregations=(Aggregation("signed", "all", "approved", line=12),),
+    )
+    with pytest.raises(
+        ProcedureError, match=r"procedure\.aip:12: error source_not_read: the source approved"
+    ):
+        validate_aggregation_sources_read(Procedure("p", (aggregate,)))
+
+
+def test_dotted_source_whose_key_is_read_is_accepted() -> None:
+    aggregate = Step(
+        "recheck",
+        "aggregate",
+        reads=("summary",),
+        aggregations=(Aggregation("again", "all", "summary.approved", line=12),),
+    )
+    validate_aggregation_sources_read(Procedure("p", (aggregate,)))
 
 
 def test_agent_answer_without_a_bar_is_accepted() -> None:

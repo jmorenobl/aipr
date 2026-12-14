@@ -8,6 +8,7 @@ from aipr.model import Config, Procedure, Step
 from aipr.parser import parse_config, parse_procedure
 from aipr.validator import (
     validate_aggregation_bars,
+    validate_aggregation_sources_read,
     validate_branches,
     validate_choice_comparisons,
     validate_collect,
@@ -73,6 +74,7 @@ def load_folder(folder: Path) -> tuple[Procedure, Config]:
     validate_reads(procedure)
     validate_reads_available(procedure)
     validate_branches(procedure)
+    validate_aggregation_sources_read(procedure)
     validate_aggregation_bars(procedure)
     validate_choice_comparisons(procedure)
     validate_comparison_labels(procedure)
