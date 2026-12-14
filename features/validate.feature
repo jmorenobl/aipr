@@ -220,7 +220,7 @@ Feature: Validate an AIP procedure
     And the output contains "scripts/shout.py"
 
   @VAL-009
-  Scenario: Step kinds aipr does not support yet are reported as unsupported
+  Scenario: A question type aipr does not support yet is reported as unsupported
     Given a procedure folder "decider" with procedure.aip:
       """
       Procedure decider "Uses a decision model."
@@ -233,7 +233,7 @@ Feature: Validate an AIP procedure
       Decide classify "Classify the message." {
         Read message
         Answer_Questions {
-          billing: true_or_false "Is it about billing?"
+          urgency: score [low, medium, high] "How urgent is it?"
         }
         Produce classification
         Next_Step end
@@ -246,7 +246,7 @@ Feature: Validate an AIP procedure
     When I run "aipr validate decider"
     Then the exit code is 1
     And the output contains "error unsupported"
-    And the output contains "Decide"
+    And the output contains "score"
 
   @VAL-010
   Scenario: Diagnostics can be printed as JSON
