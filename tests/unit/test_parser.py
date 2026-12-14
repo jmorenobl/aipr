@@ -3,6 +3,7 @@
 import pytest
 
 from aipr.errors import ProcedureError
+from aipr.model import CONTINUE_TARGET
 from aipr.parser import parse_config, parse_procedure
 
 SOURCE = """Procedure summary "Summarise a text."
@@ -67,6 +68,29 @@ def test_over_without_at_most_is_missing_cap_on_its_header_line() -> None:
     header = "Loop again Over notes As note {"
     with pytest.raises(ProcedureError, match=r"procedure\.aip:7: error missing_cap"):
         parse_procedure(TIMES_SOURCE.replace("{header}", header))
+
+
+ROUTE_SOURCE = (
+    'Procedure p "P."\n\nStart "In." {\n  Next_Step again\n}\n\n'
+    "{header}\n"
+    '  Route On verdict "R." {\n    ok -> Continue\n    bad -> Continue\n  }\n'
+    '  Next_Step end\n}\n\nEnd "Done." {\n}\n'
+)
+
+
+def test_route_branch_to_continue_inside_a_loop_is_kept_as_the_continue_target() -> None:
+    header = "Loop again 2 Times {"
+    procedure = parse_procedure(ROUTE_SOURCE.replace("{header}", header))
+    assert procedure.step("verdict").branches == (("ok", CONTINUE_TARGET), ("bad", CONTINUE_TARGET))
+
+
+def test_route_branch_to_continue_outside_a_loop_is_continue_outside_loop() -> None:
+    text = (
+        'Procedure p "P."\n\nStart "In." {\n  Next_Step verdict\n}\n\n'
+        'Route On verdict "R." {\n  ok -> continue\n}\n\nEnd "Done." {\n}\n'
+    )
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:8: error continue_outside_loop"):
+        parse_procedure(text)
 
 
 def test_end_inside_loop_body_is_end_in_loop_on_its_line() -> None:

@@ -7,7 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 
 from aipr.errors import ProcedureError
-from aipr.model import Config, Field, Loop, Procedure, Step, StepConfig
+from aipr.model import CONTINUE_TARGET, Config, Field, Loop, Procedure, Step, StepConfig
 
 KINDS = {
     "start": "start",
@@ -142,7 +142,10 @@ def _on_continue(draft: _Draft, _found: re.Match[str]) -> None:
 
 
 def _on_branch(draft: _Draft, found: re.Match[str]) -> None:
-    draft.branches.append((found["label"], found["target"]))
+    target = found["target"]
+    if _CONTINUE.match(target):
+        target = CONTINUE_TARGET
+    draft.branches.append((found["label"], target))
 
 
 _LINE_RULES: tuple[tuple[re.Pattern[str], Callable[[_Draft, re.Match[str]], None]], ...] = (
@@ -261,13 +264,24 @@ class _Reader:
         if line != "}":
             _apply_numbered_line(draft, number, line)
             return
-        if draft.continues and self.loop is None:
-            raise ProcedureError(
-                f"procedure.aip:{draft.continue_line}: error continue_outside_loop: "
-                f"Continue in step {draft.name} is outside a Loop body"
-            )
+        if self.loop is None:
+            self._refuse_continue(draft)
         self.steps.append(draft.freeze())
         self.draft = None
+
+    @staticmethod
+    def _refuse_continue(draft: _Draft) -> None:
+        lines = [draft.continue_line] if draft.continues else []
+        lines += [
+            line
+            for (_, target), line in zip(draft.branches, draft.branch_lines, strict=False)
+            if target == CONTINUE_TARGET
+        ]
+        if lines:
+            raise ProcedureError(
+                f"procedure.aip:{min(lines)}: error continue_outside_loop: "
+                f"Continue in step {draft.name} is outside a Loop body"
+            )
 
     def _loop_header(self, number: int, line: str) -> _Loop:
         if found := _LOOP_HEADER.match(line):
@@ -387,7 +401,7 @@ def _check_step_targets(step: Step, known: set[str]) -> None:
             f"procedure.aip:{step.next_line}: error unknown_step: {step.next_step}"
         )
     for _label, target in step.branches:
-        if target not in known:
+        if target not in known and target != CONTINUE_TARGET:
             raise ProcedureError(f"error unknown_step: {target}")
 
 

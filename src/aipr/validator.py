@@ -3,7 +3,7 @@
 from pathlib import PurePosixPath, PureWindowsPath
 
 from aipr.errors import ProcedureError
-from aipr.model import Config, Procedure, Step
+from aipr.model import CONTINUE_TARGET, Config, Procedure, Step
 
 
 def _enter(procedure: Procedure, name: str) -> str:
@@ -15,7 +15,7 @@ def _enter(procedure: Procedure, name: str) -> str:
 def _successors(procedure: Procedure, step: Step) -> set[str]:
     targets = [step.next_step, *(t for _, t in step.branches)]
     loop = procedure.find_loop(step.loop)
-    if step.continues and loop:
+    if (step.continues or CONTINUE_TARGET in targets) and loop:
         targets += [loop.steps[0], loop.exit]
     return {_enter(procedure, name) for name in targets if name}
 
@@ -80,7 +80,7 @@ def validate_loop_flow(procedure: Procedure) -> None:
         if not step.loop:
             continue
         for target in (step.next_step, *(t for _, t in step.branches)):
-            if target and target not in bodies[step.loop]:
+            if target and target != CONTINUE_TARGET and target not in bodies[step.loop]:
                 raise ProcedureError(
                     f"procedure.aip:{step.next_line}: error flow_leaves_body: {step.name} "
                     f"goes to {target}, which is outside Loop {step.loop}"

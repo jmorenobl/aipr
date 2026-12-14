@@ -8,6 +8,10 @@ type JsonValue = str | int | float | bool | list[JsonValue] | dict[str, JsonValu
 type JsonObject = dict[str, JsonValue]
 
 
+CONTINUE_TARGET = "Continue"
+"""The branch target that ends a loop pass; it is not the name of any step."""
+
+
 @dataclass(frozen=True)
 class Field:
     """A named, typed value a step produces (or the Start step receives)."""

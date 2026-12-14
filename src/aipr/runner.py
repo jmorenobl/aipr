@@ -5,7 +5,7 @@ from dataclasses import dataclass, field, replace
 
 from aipr.errors import StepFailedError
 from aipr.executors import Executor, StepOutcome, answer_value
-from aipr.model import JsonObject, JsonValue, Loop, LoopPass, Procedure, Step
+from aipr.model import CONTINUE_TARGET, JsonObject, JsonValue, Loop, LoopPass, Procedure, Step
 from aipr.ports import RunStore
 
 
@@ -171,7 +171,8 @@ class _Run:
                 return outcome
             if any(item.name == loop.until for item in step.produces) and self._holds(loop):
                 return True
-            name = "" if step.continues else outcome.next_step
+            ends_pass = step.continues or outcome.next_step == CONTINUE_TARGET
+            name = "" if ends_pass else outcome.next_step
         return False
 
     def _close(self, loop: Loop, passes: int, status: str, reason: str) -> None:
