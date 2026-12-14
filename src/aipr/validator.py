@@ -703,6 +703,7 @@ def _plain_keys(procedure: Procedure) -> set[str]:
     return {
         field.name
         for step in procedure.steps
+        if step.kind != "decide"
         for field in step.produces
         if step.kind == "aggregate" or field.type not in ("true_or_false", "choice")
     }
