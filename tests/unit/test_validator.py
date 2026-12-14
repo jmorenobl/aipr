@@ -693,6 +693,38 @@ def test_start_input_named_like_the_over_item_is_rejected_at_the_loop_line() -> 
         validate_duplicate_producers(Procedure("p", (start, base.steps[1]), base.loops))
 
 
+def test_two_steps_of_one_pass_producing_the_same_key_are_duplicate_producer() -> None:
+    text = """Procedure polish "Twice."
+
+Start "Input." {
+  topic: string "The topic."
+  Next_Step rounds
+}
+
+Loop rounds 2 Times {
+  Task_Agent write "Write." {
+    Read topic
+    Produce draft: string "The draft."
+    Next_Step rewrite
+  }
+
+  Task_Agent rewrite "Rewrite." {
+    Read draft
+    Produce draft: string "The new draft."
+    Continue
+  }
+
+  Next_Step end
+}
+
+End "Done." {
+  Read draft
+}
+"""
+    with pytest.raises(ProcedureError, match=r"procedure.aip:17: error duplicate_producer: draft"):
+        validate_duplicate_producers(parse_procedure(text))
+
+
 def test_step_going_outside_its_loop_is_rejected() -> None:
     with pytest.raises(ProcedureError, match=r"procedure.aip:12: error flow_leaves_body"):
         validate_loop_flow(_looped("publish"))

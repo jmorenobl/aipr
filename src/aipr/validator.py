@@ -73,8 +73,16 @@ def validate_duplicate_producers(procedure: Procedure) -> None:
     by_name = {step.name: step for step in procedure.steps}
     for step in procedure.steps:
         if step.loop:
-            continue
-        earlier = [by_name[name] for name in _steps_before(procedure, step) if name != step.name]
+            before = _steps_before(procedure, step, pass_only=True)
+            earlier = [
+                by_name[name]
+                for name in before
+                if name != step.name and by_name[name].loop == step.loop
+            ]
+        else:
+            earlier = [
+                by_name[name] for name in _steps_before(procedure, step) if name != step.name
+            ]
         for field in step.produces:
             for other in earlier:
                 if any(f.name == field.name for f in other.produces):
@@ -84,10 +92,15 @@ def validate_duplicate_producers(procedure: Procedure) -> None:
                     )
 
 
-def _steps_before(procedure: Procedure, target: Step) -> set[str]:
+def _steps_before(procedure: Procedure, target: Step, pass_only: bool = False) -> set[str]:
+    """Steps that can run before `target`; `pass_only` ignores the edges back to a loop head."""
     predecessors: dict[str, set[str]] = {step.name: set() for step in procedure.steps}
     for step in procedure.steps:
-        for name in _successors(procedure, step) & predecessors.keys():
+        if pass_only:
+            reached = {_enter(procedure, name) for name in step.targets if name}
+        else:
+            reached = _successors(procedure, step)
+        for name in reached & predecessors.keys():
             predecessors[name].add(step.name)
     seen: set[str] = set()
     pending = [target.name]
