@@ -250,3 +250,83 @@ Feature: Show the loops of a procedure in its graph
       approve [agent] -> revise
       end [end]
       """
+
+  @GRA-012
+  Scenario: The Mermaid graph draws a For loop as a subgraph titled For, with Collect in its head
+    Given a procedure folder "batch" with procedure.aip:
+      """
+      Procedure batch "Reply to each ticket, then summarize the replies."
+
+      Start "Input." {
+        tickets: list "The tickets."
+        Next_Step each
+      }
+
+      For each Over tickets As ticket, At_Most 3, Collect reply Into replies {
+        Task_Agent draft "Reply to this ticket: {ticket}" {
+          Read ticket
+          Produce reply: string "The reply."
+          Continue
+        }
+
+        Next_Step summarize
+      }
+
+      Task_Agent summarize "Summarize the replies." {
+        Read replies
+        Produce summary: string "The summary."
+        Next_Step end
+      }
+
+      End "The replies and their summary." {
+        Read summary, replies
+      }
+      """
+    When I run "aipr graph batch --format mermaid"
+    Then the exit code is 0
+    And the output contains these lines, one after another:
+      """
+      subgraph For_each ["For each"]
+      each{{"Over tickets As ticket, At_Most 3, Collect reply Into replies"}}
+      draft
+      end
+      """
+    And the output contains the line "start --> each"
+    And the output contains the line "each --> draft"
+    And the output contains the line "draft --> each"
+    And the output contains the line "each -->|exit| summarize"
+
+  @GRA-013
+  Scenario: The text graph gives a For loop the kind for
+    Given a procedure folder "batch" with procedure.aip:
+      """
+      Procedure batch "Reply to each ticket."
+
+      Start "Input." {
+        tickets: list "The tickets."
+        Next_Step each
+      }
+
+      For each Over tickets As ticket, At_Most 3 {
+        Task_Agent draft "Reply to this ticket: {ticket}" {
+          Read ticket
+          Produce reply: string "The reply."
+          Continue
+        }
+
+        Next_Step end
+      }
+
+      End "The tickets." {
+        Read tickets
+      }
+      """
+    When I run "aipr graph batch"
+    Then the exit code is 0
+    And the output contains these lines, one after another:
+      """
+      start [start] -> each
+      each [for] Over tickets As ticket, At_Most 3 -> draft, exit -> end
+      draft [agent] -> each
+      end [end]
+      """
