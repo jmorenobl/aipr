@@ -5,6 +5,7 @@ from aipr.model import Config, Field, Loop, Procedure, Step, StepConfig
 from aipr.validator import (
     validate_branches,
     validate_config,
+    validate_duplicate_producers,
     validate_loop_entry,
     validate_loop_flow,
     validate_loop_until,
@@ -89,6 +90,21 @@ def test_loop_over_a_key_nothing_produces_is_rejected_at_the_loop_line() -> None
 
 def test_loop_over_a_produced_key_is_accepted() -> None:
     validate_loop_until(_over("notes"))
+
+
+def test_body_step_producing_the_over_item_is_rejected_at_the_produce_line() -> None:
+    base = _over("notes")
+    body = Step("edit", "agent", produces=(Field("n", "string", line=13),), loop="l")
+    procedure = Procedure("p", (base.steps[0], body), base.loops)
+    with pytest.raises(ProcedureError, match=r"procedure.aip:13: error duplicate_producer: n"):
+        validate_duplicate_producers(procedure)
+
+
+def test_start_input_named_like_the_over_item_is_rejected_at_the_loop_line() -> None:
+    base = _over("notes")
+    start = Step("s", "start", produces=(Field("notes", "list"), Field("n", "string", line=3)))
+    with pytest.raises(ProcedureError, match=r"procedure.aip:8: error duplicate_producer: n"):
+        validate_duplicate_producers(Procedure("p", (start, base.steps[1]), base.loops))
 
 
 def test_step_going_outside_its_loop_is_rejected() -> None:

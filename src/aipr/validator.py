@@ -32,8 +32,23 @@ def _keys_before(procedure: Procedure, target: Step) -> set[str]:
     return {field.name for step in procedure.steps if step.name in seen for field in step.produces}
 
 
+def _validate_item_producers(procedure: Procedure) -> None:
+    """The Over item belongs to its loop: no step may produce a key with its name."""
+    for loop in (loop for loop in procedure.loops if loop.item):
+        for step in procedure.steps:
+            for field in step.produces:
+                if field.name != loop.item:
+                    continue
+                line = field.line if step.name in loop.steps else loop.line
+                raise ProcedureError(
+                    f"procedure.aip:{line}: error duplicate_producer: {field.name} "
+                    f"is produced in {step.name} and is the item of Loop {loop.name}"
+                )
+
+
 def validate_duplicate_producers(procedure: Procedure) -> None:
     """Refuse a step that produces a key an earlier step on its path already produced."""
+    _validate_item_producers(procedure)
     by_name = {step.name: step for step in procedure.steps}
     for step in procedure.steps:
         if step.loop:
