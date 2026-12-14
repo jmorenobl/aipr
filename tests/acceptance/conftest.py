@@ -759,6 +759,18 @@ def _that_prompt_contains(world: World, text: str) -> None:
     assert text in world.selected_prompt
 
 
+@then(
+    parsers.re(
+        r"^prompt (?P<number>\d+) the test agent received for step "
+        r'"(?P<step>[^"]+)" contains:$',
+    ),
+    converters={"number": int},
+)
+def _numbered_prompt_contains(world: World, number: int, step: str, docstring: str) -> None:
+    world.selected_prompt = _nth_prompt(world.agent, step, number - 1)
+    assert docstring in world.selected_prompt, world.selected_prompt
+
+
 @then(parsers.re(r'^that prompt does not contain "(?P<text>[^"]+)"$'))
 def _that_prompt_lacks(world: World, text: str) -> None:
     assert text not in world.selected_prompt
