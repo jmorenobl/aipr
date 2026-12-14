@@ -555,6 +555,25 @@ def validate_aggregation_plain_sources(procedure: Procedure) -> None:
                 )
 
 
+def validate_route_plain_reads(procedure: Procedure) -> None:
+    """Refuse a Route that reads a whole aggregation key instead of one aggregation."""
+    plain = {
+        field.name
+        for step in procedure.steps
+        if step.kind == "aggregate"
+        for field in step.produces
+    }
+    for step in procedure.steps:
+        if step.kind != "route":
+            continue
+        for key in step.reads:
+            if key in plain:
+                raise ProcedureError(
+                    f"procedure.aip:{step.reads_line}: error condition_on_plain_value: "
+                    f"{key} is not an answer and a Route cannot branch on it"
+                )
+
+
 def _is_unsafe(path: str) -> bool:
     posix = PurePosixPath(path)
     windows = PureWindowsPath(path)

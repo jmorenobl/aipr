@@ -21,6 +21,7 @@ from aipr.validator import (
     validate_reads,
     validate_reads_available,
     validate_reserved_keys,
+    validate_route_plain_reads,
     validate_safe_checks,
     validate_safe_paths,
     validate_unique_names,
@@ -112,6 +113,23 @@ def test_aggregation_over_a_plain_value_is_condition_on_plain_value() -> None:
         ProcedureError, match=r"procedure\.aip:19: error condition_on_plain_value: note"
     ):
         validate_aggregation_plain_sources(procedure)
+
+
+def _route_reading(key: str) -> Procedure:
+    aggregate = Step("sum", "aggregate", produces=(Field("summary", "string"),))
+    route = Step("go", "route", reads=(key,), reads_line=18)
+    return Procedure("p", (aggregate, route))
+
+
+def test_route_reading_a_whole_aggregation_key_is_condition_on_plain_value() -> None:
+    with pytest.raises(
+        ProcedureError, match=r"procedure\.aip:18: error condition_on_plain_value: summary"
+    ):
+        validate_route_plain_reads(_route_reading("summary"))
+
+
+def test_route_reading_another_key_is_accepted() -> None:
+    validate_route_plain_reads(_route_reading("other"))
 
 
 def test_aggregation_over_an_answer_is_not_plain() -> None:
