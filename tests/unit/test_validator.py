@@ -182,6 +182,27 @@ def test_choice_aggregated_with_comparison_is_accepted() -> None:
     validate_choice_comparisons(_choice_aggregated("=="))
 
 
+def test_aggregation_over_a_missing_question_through_a_for_list_is_unknown_field() -> None:
+    decide = Step(
+        "check",
+        "decide",
+        questions=(Question("follows", "true_or_false", (), "Ok?"),),
+        produces=(Field("verdict", "decision"),),
+    )
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("a", "all", "verdicts.met", line=26),),
+    )
+    loop = Loop("r", "", 5, False, ("check",), "summarize", 20, 8, form="for")
+    loop = replace(loop, collect="verdict", into="verdicts")
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:26: error unknown_field: verdicts has no question met",
+    ):
+        validate_aggregation_decision_questions(Procedure("p", (decide, aggregate), (loop,)))
+
+
 def test_aggregation_over_a_plain_value_is_condition_on_plain_value() -> None:
     procedure = _compared(Field("note", "string"), "true")
     with pytest.raises(

@@ -781,6 +781,9 @@ def validate_aggregation_decision_questions(procedure: Procedure) -> None:
         if step.kind == "decide"
         for field in step.produces
     }
+    for loop in procedure.loops:
+        if loop.into and loop.collect in questions:
+            questions[loop.into] = questions[loop.collect]
     for step in procedure.steps:
         for aggregation in step.aggregations:
             base, _, member = aggregation.source.partition(".")
