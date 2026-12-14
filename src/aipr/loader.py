@@ -22,6 +22,7 @@ from aipr.validator import (
     validate_loop_flow,
     validate_loop_until,
     validate_no_cycle_without_loop,
+    validate_question_labels,
     validate_reachable,
     validate_reads,
     validate_reads_available,
@@ -76,6 +77,7 @@ def load_folder(folder: Path) -> tuple[Procedure, Config]:
     validate_loop_until(procedure)
     validate_collect(procedure)
     validate_aggregations_present(procedure)
+    validate_question_labels(procedure)
     validate_duplicate_producers(procedure)
     validate_reads(procedure)
     validate_reads_available(procedure)

@@ -3,7 +3,7 @@
 from pathlib import PurePosixPath, PureWindowsPath
 
 from aipr.errors import ProcedureError
-from aipr.model import CONTINUE_TARGET, Config, Loop, Procedure, Step
+from aipr.model import CONTINUE_TARGET, Config, Loop, Procedure, Question, Step
 
 
 def _enter(procedure: Procedure, name: str) -> str:
@@ -604,6 +604,33 @@ def validate_aggregations_present(procedure: Procedure) -> None:
             raise ProcedureError(
                 f"procedure.aip:{step.line}: error missing_clause: {label} {step.name} names no key"
             )
+
+
+_MIN_CHOICE_LABELS = 2
+
+
+def _label_problem(question: Question) -> str:
+    """Why a question's labels are wrong, or an empty string when they are fine."""
+    labels = question.labels
+    if question.type == "true_or_false" and labels:
+        return "a true_or_false question takes no labels"
+    if question.type == "choice" and len(labels) < _MIN_CHOICE_LABELS:
+        return "a choice question needs at least two labels"
+    if len(set(labels)) != len(labels):
+        return "a label is repeated"
+    return ""
+
+
+def validate_question_labels(procedure: Procedure) -> None:
+    """Refuse a question whose labels do not fit its type."""
+    for step in procedure.steps:
+        for question in step.questions:
+            problem = _label_problem(question)
+            if problem:
+                raise ProcedureError(
+                    f"procedure.aip:{question.line}: error question_labels: "
+                    f"{question.name}: {problem}"
+                )
 
 
 def validate_aggregation_sources_read(procedure: Procedure) -> None:
