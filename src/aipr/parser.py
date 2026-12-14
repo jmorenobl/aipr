@@ -87,6 +87,7 @@ _QUESTION = re.compile(
     r'(?:"(?P<text>[^"]*)"|(?P<ref>\w+))?$',
     re.IGNORECASE,
 )
+_HISTORY = re.compile(r"^history\b", re.IGNORECASE)
 _SCORE_QUESTION = re.compile(r"^\w+\s*:\s*score\b", re.IGNORECASE)
 _CRITERION = re.compile(r'^(?P<label>\w+)\s*:\s*"(?P<text>[^"]*)"$')
 _PRODUCED_KEY = re.compile(r"^\w+$")
@@ -477,6 +478,10 @@ class _Reader:
             return
         if draft.kind == "decide" and _in_questions(draft, number, line, self.variables):
             return
+        if draft.kind == "decide" and _HISTORY.match(line):
+            raise ProcedureError(
+                f"procedure.aip:{number}: error unsupported: History is not supported"
+            )
         if line != "}":
             _apply_numbered_line(draft, number, line)
             return
