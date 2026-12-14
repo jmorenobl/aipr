@@ -468,6 +468,18 @@ def validate_loop_until(procedure: Procedure) -> None:
         _check_until_key(loop, types_by_key)
         if loop.until_aggregation:
             _check_until_aggregation(loop, procedure)
+            _check_until_decision_choice(loop, procedure)
+
+
+def _check_until_decision_choice(loop: Loop, procedure: Procedure) -> None:
+    """Refuse an Until on a choice question of a Decide that does not compare it."""
+    if loop.until_operator or loop.until not in _choice_decision_answers(procedure):
+        return
+    raise ProcedureError(
+        f"procedure.aip:{loop.line}: error comparison_required: "
+        f"{loop.until} is a choice, so the Until of Loop {loop.name} must compare it "
+        "with == or !="
+    )
 
 
 def _choice_labels(procedure: Procedure) -> dict[str, tuple[str, ...]]:

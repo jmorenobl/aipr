@@ -194,6 +194,17 @@ def test_until_compared_with_missing_label_is_unknown_label() -> None:
         validate_comparison_labels(replace(procedure, loops=(loop,)))
 
 
+def test_until_on_decision_choice_without_comparison_is_comparison_required() -> None:
+    question = Question("tone", "choice", ("angry", "calm"), "How?")
+    decide = Step("classify", "decide", questions=(question,), produces=(Field("c", "object"),))
+    loop = Loop("l", "c.tone", 3, False, ("classify",), "end", 9, 7)
+    procedure = Procedure("p", (decide,), loops=(loop,))
+    with pytest.raises(
+        ProcedureError, match=r"procedure\.aip:7: error comparison_required: c\.tone"
+    ):
+        validate_loop_until(procedure)
+
+
 def test_until_without_comparison_is_not_checked_for_labels() -> None:
     procedure = _compared(Field("tone", "choice", labels=("calm",)), "calm")
     loop = Loop("l", "tone", 3, False, ("measure",), "end", 9, 7)
