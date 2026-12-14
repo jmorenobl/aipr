@@ -91,7 +91,9 @@ def _trace(args: argparse.Namespace) -> int:
             "run_id": args.run_id,
             "status": record.get("status"),
             "result": record.get("result"),
+            "state": record.get("state"),
             "steps": list[JsonValue](entries),
+            "trace": list[JsonValue](entries),
         }
         print(json.dumps(report))
     else:
