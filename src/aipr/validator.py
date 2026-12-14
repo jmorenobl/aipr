@@ -49,6 +49,7 @@ def _validate_item_producers(procedure: Procedure) -> None:
 def validate_duplicate_producers(procedure: Procedure) -> None:
     """Refuse a step that produces a key an earlier step on its path already produced."""
     _validate_item_producers(procedure)
+    _validate_into_producers(procedure)
     by_name = {step.name: step for step in procedure.steps}
     for step in procedure.steps:
         if step.loop:
@@ -175,8 +176,9 @@ def validate_reachable(procedure: Procedure) -> None:
 
 def validate_reads(procedure: Procedure) -> None:
     """Refuse a step that reads a key no earlier step produces."""
+    into_keys = {loop.into for loop in procedure.loops if loop.into}
     for step in procedure.steps:
-        known = _keys_before(procedure, step) | _loop_keys(procedure, step)
+        known = _keys_before(procedure, step) | _loop_keys(procedure, step) | into_keys
         for key in step.reads:
             if key not in known:
                 raise ProcedureError(
@@ -209,24 +211,123 @@ def _predecessors(procedure: Procedure) -> dict[str, list[str]]:
     return incoming
 
 
+def _edge_keys(
+    procedure: Procedure,
+    available: dict[str, set[str]],
+    made: dict[str, set[str]],
+    source: str,
+    target: str,
+) -> set[str] | None:
+    """The keys an edge carries; a For pass leaves only the Into list behind, None for no edge."""
+    loop = procedure.find_loop(procedure.step(source).loop)
+    if loop is None or loop.form != "for" or target in loop.steps[1:]:
+        return available[source] | made[source]
+    if target == loop.steps[0]:
+        return None
+    return available[loop.steps[0]] | ({loop.into} if loop.into else set())
+
+
 def _guaranteed_keys(procedure: Procedure) -> dict[str, set[str]]:
     """Keys written on every path that reaches each step (fixpoint over the flow)."""
     incoming = _predecessors(procedure)
-    made = {step.name: {field.name for field in step.produces} for step in procedure.steps}
-    every = set().union(*made.values())
+    made = {step.name: _produced_names(step) for step in procedure.steps}
+    every = set().union(*made.values(), *(loop.into for loop in procedure.loops if loop.into))
     available = {name: set(every) for name in incoming}
     available[procedure.steps[0].name] = set()
     changed = True
     while changed:
         changed = False
         for name, sources in list(incoming.items())[1:]:
-            if not sources:
-                continue
-            value = set.intersection(*(available[a] | made[a] for a in sources))
-            if value != available[name]:
+            value = _meet(procedure, available, made, name, sources)
+            if value is not None and value != available[name]:
                 available[name] = value
                 changed = True
     return available
+
+
+def _meet(
+    procedure: Procedure,
+    available: dict[str, set[str]],
+    made: dict[str, set[str]],
+    name: str,
+    sources: list[str],
+) -> set[str] | None:
+    """The keys every edge into `name` carries; None when no edge carries any."""
+    carried = [
+        keys
+        for source in sources
+        if (keys := _edge_keys(procedure, available, made, source, name)) is not None
+    ]
+    return set.intersection(*carried) if carried else None
+
+
+def _for_only_keys(procedure: Procedure) -> set[str]:
+    """Keys that only the body of a For produces: no path out of the loop carries them."""
+    inside = {name for loop in procedure.loops if loop.form == "for" for name in loop.steps}
+    produced_inside: set[str] = set()
+    produced_outside: set[str] = set()
+    for step in procedure.steps:
+        (produced_inside if step.name in inside else produced_outside).update(_produced_names(step))
+    return produced_inside - produced_outside
+
+
+def _produced_names(step: Step) -> set[str]:
+    return {field.name for field in step.produces}
+
+
+def _ends_pass(step: Step) -> bool:
+    return step.continues or CONTINUE_TARGET in (target for _, target in step.branches)
+
+
+def _check_collect(procedure: Procedure, loop: Loop, available: dict[str, set[str]]) -> None:
+    body = [procedure.step(name) for name in loop.steps]
+    if not any(loop.collect in _produced_names(step) for step in body):
+        raise ProcedureError(
+            f"procedure.aip:{loop.line}: error unknown_key: {loop.collect} "
+            f"is collected by For {loop.name} but no step of its body produces it"
+        )
+    for step in body:
+        written = available[step.name] | _produced_names(step)
+        if _ends_pass(step) and loop.collect not in written:
+            raise ProcedureError(
+                f"procedure.aip:{loop.line}: error unavailable_key: {loop.collect} "
+                f"is collected by For {loop.name} but not every pass produces it"
+            )
+
+
+def validate_collect(procedure: Procedure) -> None:
+    """Refuse a Collect whose key the body does not produce on every path to a Continue."""
+    if not procedure.steps:
+        return
+    available = _guaranteed_keys(procedure)
+    for loop in (loop for loop in procedure.loops if loop.form == "for" and loop.collect):
+        _check_collect(procedure, loop, available)
+
+
+def _validate_into_producers(procedure: Procedure) -> None:
+    """The Into list is produced at the For header: nothing else may produce it."""
+    for loop in (loop for loop in procedure.loops if loop.form == "for" and loop.into):
+        if loop.into == loop.item:
+            raise ProcedureError(
+                f"procedure.aip:{loop.line}: error duplicate_producer: {loop.into} "
+                f"is the item and the Into list of For {loop.name}"
+            )
+        _refuse_into_producer(procedure, loop)
+
+
+def _refuse_into_producer(procedure: Procedure, loop: Loop) -> None:
+    """A step that produces the Into list: on the header if it runs before the loop."""
+    first = procedure.steps.index(procedure.step(loop.steps[0]))
+    for index, step in enumerate(procedure.steps):
+        for field in step.produces:
+            if field.name != loop.into:
+                continue
+            before = index < first and not step.loop
+            line = loop.line if before else field.line
+            raise ProcedureError(
+                f"procedure.aip:{line}: error duplicate_producer: {field.name} "
+                f"is produced in {step.name} and is the Into list of For {loop.name}"
+            )
 
 
 def validate_reads_available(procedure: Procedure) -> None:
@@ -234,10 +335,11 @@ def validate_reads_available(procedure: Procedure) -> None:
     if not procedure.steps:
         return
     available = _guaranteed_keys(procedure)
+    for_only = _for_only_keys(procedure)
     for step in procedure.steps:
-        if step.kind == "end":
-            continue
         for key in step.reads:
+            if step.kind == "end" and key not in for_only:
+                continue
             if key not in available[step.name] | _loop_keys(procedure, step):
                 raise ProcedureError(
                     f"procedure.aip:{step.reads_line}: error unavailable_key: {key} "
@@ -291,7 +393,7 @@ def validate_loop_until(procedure: Procedure) -> None:
     for step in procedure.steps:
         for field in step.produces:
             types_by_key.setdefault(field.name, set()).add(field.type)
-    for over in (loop for loop in procedure.loops if loop.form == "over"):
+    for over in (loop for loop in procedure.loops if loop.form in ("over", "for")):
         _check_over_list(over, types_by_key)
     for loop in (loop for loop in procedure.loops if loop.form == "until"):
         _check_until_key(loop, types_by_key)

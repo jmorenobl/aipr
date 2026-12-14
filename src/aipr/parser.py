@@ -42,10 +42,10 @@ _LOOP_HEADER = re.compile(
     re.IGNORECASE,
 )
 _LOOP_TIMES = re.compile(r"^loop\s+(?P<name>\w+)\s+(?P<count>\d+)\s+times\s*\{$", re.IGNORECASE)
+_OVER_AS = r"\s+(?P<name>\w+)\s+over\s+(?P<list>\w+)\s+as\s+(?P<item>\w+)"
+"""The part a fold and a For share: the loop's name, its list and its item."""
 _LOOP_OVER = re.compile(
-    r"^loop\s+(?P<name>\w+)\s+over\s+(?P<list>\w+)\s+as\s+(?P<item>\w+)"
-    r"(?:\s*,\s*at_most\s+(?P<limit>\d+))?\s*\{$",
-    re.IGNORECASE,
+    rf"^loop{_OVER_AS}(?:\s*,\s*at_most\s+(?P<limit>\d+))?\s*\{{$", re.IGNORECASE
 )
 _LOOP_TIMES_ELSE = re.compile(
     r"^loop\s+\w+\s+\d+\s+times\s*,\s*else_(?:fail|exit)\s*\{$", re.IGNORECASE
@@ -53,7 +53,13 @@ _LOOP_TIMES_ELSE = re.compile(
 _LOOP_WITHOUT_CAP = re.compile(
     r"^loop\s+\w+\s+until\s+\w+\s*(?:,\s*else_(?:fail|exit))?\s*\{$", re.IGNORECASE
 )
-_LOOP_LIKE = re.compile(r"^(?:loop|for)\b.*\{$", re.IGNORECASE)
+_FOR_HEADER = re.compile(
+    rf"^for(?:_each)?{_OVER_AS}(?P<options>(?:\s*,\s*[^,{{]+)*)\s*\{{$", re.IGNORECASE
+)
+_FOR_AT_MOST = re.compile(r"^at_most\s+(?P<limit>\d+)$", re.IGNORECASE)
+_FOR_COLLECT = re.compile(r"^collect\s+(?P<key>\w+)\s+into\s+(?P<into>\w+)$", re.IGNORECASE)
+_FOR_ELSE = re.compile(r"^else_(?:fail|exit)$", re.IGNORECASE)
+_LOOP_LIKE = re.compile(r"^(?:loop|for(?:_each)?)\b.*\{$", re.IGNORECASE)
 _BRANCH = re.compile(r"^(?P<label>\w+)\s*->\s*(?P<target>\S+)$")
 _FIELD = re.compile(
     r"^(?P<name>\w+)\s*:\s*(?P<type>\w+)\s*(?:\[(?P<labels>[^\]]*)\])?"
@@ -225,6 +231,56 @@ class _Loop:
     form: str = "until"
     items: str = ""
     item: str = ""
+    collect: str = ""
+    into: str = ""
+
+
+def _for_header(found: re.Match[str], number: int) -> _Loop:
+    """A For header: At_Most and Collect in any order, no Else_Fail or Else_Exit."""
+    limit = 0
+    collect = into = ""
+    for option in (part.strip() for part in found["options"].split(",")[1:]):
+        if _FOR_ELSE.match(option):
+            raise ProcedureError(
+                f"procedure.aip:{number}: error syntax_error: Else_Fail and Else_Exit "
+                "only belong to Loop Until"
+            )
+        if at_most := _FOR_AT_MOST.match(option):
+            limit = int(at_most["limit"])
+        elif collected := _FOR_COLLECT.match(option):
+            collect, into = collected["key"], collected["into"]
+        else:
+            raise ProcedureError(f"error unsupported: For option {option} is not supported")
+    if limit == 0:
+        raise ProcedureError(
+            f"procedure.aip:{number}: error missing_cap: a For needs At_Most to bound it"
+        )
+    return _Loop(
+        found["name"],
+        "",
+        limit,
+        False,
+        header_line=number,
+        form="for",
+        items=found["list"],
+        item=found["item"],
+        collect=collect,
+        into=into,
+    )
+
+
+def _refused_header(number: int, line: str) -> ProcedureError:
+    """The diagnostic for a Loop header no form accepts."""
+    if _LOOP_TIMES_ELSE.match(line):
+        return ProcedureError(
+            f"procedure.aip:{number}: error syntax_error: Else_Fail and Else_Exit "
+            "only belong to Loop Until"
+        )
+    if _LOOP_WITHOUT_CAP.match(line):
+        return ProcedureError(
+            f"procedure.aip:{number}: error missing_cap: a Loop needs At_Most to bound it"
+        )
+    return ProcedureError(f"error unsupported: {line.rstrip(' {')} is not supported")
 
 
 class _Reader:
@@ -284,6 +340,8 @@ class _Reader:
             )
 
     def _loop_header(self, number: int, line: str) -> _Loop:
+        if found := _FOR_HEADER.match(line):
+            return _for_header(found, number)
         if found := _LOOP_HEADER.match(line):
             return _Loop(
                 found["name"],
@@ -314,16 +372,7 @@ class _Reader:
                 items=found["list"],
                 item=found["item"],
             )
-        if _LOOP_TIMES_ELSE.match(line):
-            raise ProcedureError(
-                f"procedure.aip:{number}: error syntax_error: Else_Fail and Else_Exit "
-                "only belong to Loop Until"
-            )
-        if _LOOP_WITHOUT_CAP.match(line):
-            raise ProcedureError(
-                f"procedure.aip:{number}: error missing_cap: a Loop needs At_Most to bound it"
-            )
-        raise ProcedureError(f"error unsupported: {line.rstrip(' {')} is not supported")
+        raise _refused_header(number, line)
 
     def _open_loop(self, number: int, line: str) -> None:
         loop = self._loop_header(number, line)
@@ -357,6 +406,8 @@ class _Reader:
                 loop.form,
                 loop.items,
                 loop.item,
+                loop.collect,
+                loop.into,
             )
         )
         self.loop = None

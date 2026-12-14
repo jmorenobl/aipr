@@ -10,6 +10,9 @@ def loop_label(loop: Loop) -> str:
     """The loop header label, shared by both formats: the loop without 'Loop' or its name."""
     if loop.form == "times":
         return f"{loop.at_most} Times"
+    if loop.form == "for":
+        collect = f", Collect {loop.collect} Into {loop.into}" if loop.collect else ""
+        return f"Over {loop.items} As {loop.item}, At_Most {loop.at_most}{collect}"
     if loop.form == "over":
         return f"Over {loop.items} As {loop.item}, At_Most {loop.at_most}"
     suffix = ", Else_Exit" if loop.else_exit else ""
@@ -44,7 +47,8 @@ def _text_line(step: Step) -> str:
 
 def _loop_text_line(loop: Loop) -> str:
     first = loop.steps[0] if loop.steps else ""
-    return f"{loop.name} [loop] {loop_label(loop)} -> {first}, exit -> {loop.exit}"
+    kind = "for" if loop.form == "for" else "loop"
+    return f"{loop.name} [{kind}] {loop_label(loop)} -> {first}, exit -> {loop.exit}"
 
 
 def _loops_starting_at(procedure: Procedure, step: Step) -> list[Loop]:
@@ -72,8 +76,9 @@ def _mermaid_loop_edges(loop: Loop) -> list[str]:
 
 
 def _mermaid_loop_block(loop: Loop) -> list[str]:
+    word = "For" if loop.form == "for" else "Loop"
     return [
-        f'    subgraph Loop_{loop.name} ["Loop {loop.name}"]',
+        f'    subgraph {word}_{loop.name} ["{word} {loop.name}"]',
         f'    {loop.name}{{{{"{loop_label(loop)}"}}}}',
         *(f"    {name}" for name in loop.steps),
         "    end",
