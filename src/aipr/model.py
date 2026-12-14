@@ -134,6 +134,20 @@ class Loop:
     """For `for`, the key whose value each pass hands over; empty without Collect."""
     into: str = ""
     """For `for`, the list that gathers the collected values, in input order."""
+    until_operator: str = ""
+    until_value: str = ""
+    until_bar: str = ""
+    """The bar of an Until as written, empty without one."""
+
+    @property
+    def until_condition(self) -> str:
+        """The canonical form of the Until condition."""
+        text = self.until
+        if self.until_operator:
+            text += f" {self.until_operator} {self.until_value}"
+        if self.until_bar:
+            text += f" With Probability_Above {self.until_bar}"
+        return text
 
     @property
     def until_key(self) -> str:

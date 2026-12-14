@@ -52,7 +52,10 @@ _PRODUCE = re.compile(r"^(?:produces?|return|output)\s+(?P<field>.+)$", re.IGNOR
 _SCRIPT = re.compile(r"^run_script\s+(?P<path>\S+)$", re.IGNORECASE)
 _CONTINUE = re.compile(r"^continue$", re.IGNORECASE)
 _LOOP_HEADER = re.compile(
-    r"^loop\s+(?P<name>\w+)\s+until\s+(?P<key>\w+(?:\.\w+)?)\s*,\s*at_most\s+(?P<limit>\d+)"
+    r"^loop\s+(?P<name>\w+)\s+until\s+(?P<key>\w+(?:\.\w+)?)"
+    r"(?:\s*(?P<op>==|!=)\s*(?P<value>\w+))?"
+    r"(?:\s+(?:with|w/)\s+(?:probability_above|probability|prob)\s+(?P<bar>\d+(?:\.\d+)?))?"
+    r"\s*,\s*at_most\s+(?P<limit>\d+)"
     r"(?:\s*,\s*else_(?P<else>fail|exit))?\s*\{$",
     re.IGNORECASE,
 )
@@ -323,6 +326,9 @@ class _Loop:
     item: str = ""
     collect: str = ""
     into: str = ""
+    until_operator: str = ""
+    until_value: str = ""
+    until_bar: str = ""
 
 
 def _for_header(found: re.Match[str], number: int) -> _Loop:
@@ -518,6 +524,9 @@ class _Reader:
                 int(found["limit"]),
                 (found["else"] or "").lower() == "exit",
                 header_line=number,
+                until_operator=found["op"] or "",
+                until_value=found["value"] or "",
+                until_bar=found["bar"] or "",
             )
         if found := _LOOP_TIMES.match(line):
             count = int(found["count"])
@@ -577,6 +586,9 @@ class _Reader:
                 loop.item,
                 loop.collect,
                 loop.into,
+                loop.until_operator,
+                loop.until_value,
+                loop.until_bar,
             )
         )
         self.loop = None

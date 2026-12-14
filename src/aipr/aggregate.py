@@ -62,6 +62,11 @@ def _resolve_answer(aggregation: Aggregation, source: str, answer: JsonValue) ->
     }
 
 
+def resolve_answer(aggregation: Aggregation, source: str, answer: JsonValue) -> JsonObject:
+    """How one answer fares against an aggregation's (or an Until's) condition."""
+    return _resolve_answer(aggregation, source, answer)
+
+
 def _is_flag_object(found: JsonValue) -> bool:
     """Whether the value is a non-empty object of plain booleans, as an Aggregate writes."""
     return (

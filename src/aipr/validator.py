@@ -435,6 +435,11 @@ def _check_until_key(loop: Loop, types_by_key: dict[str, set[str]]) -> None:
             f"procedure.aip:{loop.line}: error condition_on_plain_value: {loop.until} "
             f"is the Until of Loop {loop.name} but it is a plain value"
         )
+    if "choice" in types_by_key[loop.until] and not loop.until_operator:
+        raise ProcedureError(
+            f"procedure.aip:{loop.line}: error comparison_required: {loop.until} "
+            f"is a choice, so the Until of Loop {loop.name} must compare it with == or !="
+        )
 
 
 def validate_loop_until(procedure: Procedure) -> None:

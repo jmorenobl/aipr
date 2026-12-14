@@ -3,9 +3,19 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 
+from aipr.aggregate import resolve_answer
 from aipr.errors import StepFailedError
-from aipr.executors import Executor, StepOutcome, answer_value
-from aipr.model import CONTINUE_TARGET, JsonObject, JsonValue, Loop, LoopPass, Procedure, Step
+from aipr.executors import Executor, StepOutcome
+from aipr.model import (
+    CONTINUE_TARGET,
+    Aggregation,
+    JsonObject,
+    JsonValue,
+    Loop,
+    LoopPass,
+    Procedure,
+    Step,
+)
 from aipr.ports import RunStore
 
 
@@ -134,7 +144,18 @@ class _Run:
             if not isinstance(watched, dict):
                 return False
             watched = watched.get(loop.until_aggregation)
-        return answer_value(watched) is True
+        if watched is None:
+            return False
+        condition = Aggregation(
+            name=loop.name,
+            mode="all",
+            source=loop.until,
+            operator=loop.until_operator,
+            value=loop.until_value,
+            bar=float(loop.until_bar) if loop.until_bar else None,
+            line=loop.line,
+        )
+        return resolve_answer(condition, loop.until, watched)["holds"] is True
 
     def _loop(self, loop: Loop) -> str | RunResult:
         """Run the passes of a loop; returns where the flow goes next or the failed run."""
@@ -248,7 +269,7 @@ class _Run:
         self._close(loop, passes, "failed", "cap")
         reason = (
             f"loop_cap: {loop.name} ran {passes} passes, At_Most {loop.at_most}, "
-            f"and {loop.until} never held"
+            f"and {loop.until_condition} never held"
         )
         return RunResult(self.run_id, False, {}, loop.name, reason)
 
