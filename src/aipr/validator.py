@@ -3,7 +3,7 @@
 from pathlib import PurePosixPath, PureWindowsPath
 
 from aipr.errors import ProcedureError
-from aipr.model import CONTINUE_TARGET, Config, Procedure, Step
+from aipr.model import CONTINUE_TARGET, Config, Loop, Procedure, Step
 
 
 def _enter(procedure: Procedure, name: str) -> str:
@@ -244,6 +244,27 @@ def validate_reserved_keys(procedure: Procedure) -> None:
                 )
 
 
+def _check_over_list(loop: Loop, types_by_key: dict[str, set[str]]) -> None:
+    if loop.items not in types_by_key:
+        raise ProcedureError(
+            f"procedure.aip:{loop.line}: error unknown_key: {loop.items} "
+            f"is the list of Loop {loop.name} but nothing produces it"
+        )
+
+
+def _check_until_key(loop: Loop, types_by_key: dict[str, set[str]]) -> None:
+    if loop.until not in types_by_key:
+        raise ProcedureError(
+            f"procedure.aip:{loop.line}: error unknown_key: {loop.until} "
+            f"is the Until of Loop {loop.name} but no step produces it"
+        )
+    if not types_by_key[loop.until] & {"true_or_false", "choice"}:
+        raise ProcedureError(
+            f"procedure.aip:{loop.line}: error condition_on_plain_value: {loop.until} "
+            f"is the Until of Loop {loop.name} but it is a plain value"
+        )
+
+
 def validate_loop_until(procedure: Procedure) -> None:
     """Refuse a loop whose Until key no step of the procedure produces."""
     types_by_key: dict[str, set[str]] = {}
@@ -251,22 +272,9 @@ def validate_loop_until(procedure: Procedure) -> None:
         for field in step.produces:
             types_by_key.setdefault(field.name, set()).add(field.type)
     for over in (loop for loop in procedure.loops if loop.form == "over"):
-        if over.items not in types_by_key:
-            raise ProcedureError(
-                f"procedure.aip:{over.line}: error unknown_key: {over.items} "
-                f"is the list of Loop {over.name} but nothing produces it"
-            )
+        _check_over_list(over, types_by_key)
     for loop in (loop for loop in procedure.loops if loop.form == "until"):
-        if loop.until not in types_by_key:
-            raise ProcedureError(
-                f"procedure.aip:{loop.line}: error unknown_key: {loop.until} "
-                f"is the Until of Loop {loop.name} but no step produces it"
-            )
-        if not types_by_key[loop.until] & {"true_or_false", "choice"}:
-            raise ProcedureError(
-                f"procedure.aip:{loop.line}: error condition_on_plain_value: {loop.until} "
-                f"is the Until of Loop {loop.name} but it is a plain value"
-            )
+        _check_until_key(loop, types_by_key)
 
 
 def _choice_labels(procedure: Procedure) -> dict[str, tuple[str, ...]]:
