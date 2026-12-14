@@ -47,7 +47,7 @@ _PRODUCE = re.compile(r"^(?:produces?|return|output)\s+(?P<field>.+)$", re.IGNOR
 _SCRIPT = re.compile(r"^run_script\s+(?P<path>\S+)$", re.IGNORECASE)
 _CONTINUE = re.compile(r"^continue$", re.IGNORECASE)
 _LOOP_HEADER = re.compile(
-    r"^loop\s+(?P<name>\w+)\s+until\s+(?P<key>\w+)\s*,\s*at_most\s+(?P<limit>\d+)"
+    r"^loop\s+(?P<name>\w+)\s+until\s+(?P<key>\w+(?:\.\w+)?)\s*,\s*at_most\s+(?P<limit>\d+)"
     r"(?:\s*,\s*else_(?P<else>fail|exit))?\s*\{$",
     re.IGNORECASE,
 )

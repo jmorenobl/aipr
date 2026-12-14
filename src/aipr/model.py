@@ -100,6 +100,16 @@ class Loop:
     into: str = ""
     """For `for`, the list that gathers the collected values, in input order."""
 
+    @property
+    def until_key(self) -> str:
+        """The key an Until watches: `summary` for `summary.all_pass`."""
+        return self.until.partition(".")[0]
+
+    @property
+    def until_aggregation(self) -> str:
+        """The aggregation an Until watches, empty when it watches a plain key."""
+        return self.until.partition(".")[2]
+
 
 @dataclass(frozen=True)
 class Procedure:

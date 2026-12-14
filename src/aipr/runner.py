@@ -129,7 +129,12 @@ class _Run:
         return outcome
 
     def _holds(self, loop: Loop) -> bool:
-        return answer_value(self.state.get(loop.until)) is True
+        watched = self.state.get(loop.until_key)
+        if loop.until_aggregation:
+            if not isinstance(watched, dict):
+                return False
+            watched = watched.get(loop.until_aggregation)
+        return answer_value(watched) is True
 
     def _loop(self, loop: Loop) -> str | RunResult:
         """Run the passes of a loop; returns where the flow goes next or the failed run."""
@@ -212,7 +217,7 @@ class _Run:
             outcome = self._step(step, loop_pass)
             if isinstance(outcome, RunResult):
                 return outcome
-            if any(item.name == loop.until for item in step.produces) and self._holds(loop):
+            if any(item.name == loop.until_key for item in step.produces) and self._holds(loop):
                 return True
             ends_pass = step.continues or outcome.next_step == CONTINUE_TARGET
             name = "" if ends_pass else outcome.next_step

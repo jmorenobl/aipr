@@ -217,7 +217,7 @@ def _flow_edges(procedure: Procedure) -> list[tuple[str, str]]:
             (name, _enter(procedure, loop.exit))
             for name in loop.steps
             if loop.form == "until"
-            and any(field.name == loop.until for field in by_name[name].produces)
+            and any(field.name == loop.until_key for field in by_name[name].produces)
         )
     return edges
 
@@ -398,11 +398,13 @@ def _check_over_list(loop: Loop, types_by_key: dict[str, set[str]]) -> None:
 
 
 def _check_until_key(loop: Loop, types_by_key: dict[str, set[str]]) -> None:
-    if loop.until not in types_by_key:
+    if loop.until_key not in types_by_key:
         raise ProcedureError(
             f"procedure.aip:{loop.line}: error unknown_key: {loop.until} "
             f"is the Until of Loop {loop.name} but no step produces it"
         )
+    if loop.until_aggregation:
+        return
     if not types_by_key[loop.until] & {"true_or_false", "choice"}:
         raise ProcedureError(
             f"procedure.aip:{loop.line}: error condition_on_plain_value: {loop.until} "
