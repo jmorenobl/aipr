@@ -250,6 +250,12 @@ def validate_loop_until(procedure: Procedure) -> None:
     for step in procedure.steps:
         for field in step.produces:
             types_by_key.setdefault(field.name, set()).add(field.type)
+    for over in (loop for loop in procedure.loops if loop.form == "over"):
+        if over.items not in types_by_key:
+            raise ProcedureError(
+                f"procedure.aip:{over.line}: error unknown_key: {over.items} "
+                f"is the list of Loop {over.name} but nothing produces it"
+            )
     for loop in (loop for loop in procedure.loops if loop.form == "until"):
         if loop.until not in types_by_key:
             raise ProcedureError(

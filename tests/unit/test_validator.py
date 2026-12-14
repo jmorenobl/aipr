@@ -75,6 +75,22 @@ def test_loop_until_a_plain_value_is_rejected_at_the_loop_line() -> None:
         validate_loop_until(Procedure("p", (producer,), procedure.loops))
 
 
+def _over(items: str) -> Procedure:
+    start = Step("s", "start", produces=(Field("notes", "list"),))
+    body = Step("edit", "agent", loop="l")
+    loop = Loop("l", "", 3, False, ("edit",), "end", 20, 8, form="over", items=items, item="n")
+    return Procedure("p", (start, body), (loop,))
+
+
+def test_loop_over_a_key_nothing_produces_is_rejected_at_the_loop_line() -> None:
+    with pytest.raises(ProcedureError, match=r"procedure.aip:8: error unknown_key: remarks"):
+        validate_loop_until(_over("remarks"))
+
+
+def test_loop_over_a_produced_key_is_accepted() -> None:
+    validate_loop_until(_over("notes"))
+
+
 def test_step_going_outside_its_loop_is_rejected() -> None:
     with pytest.raises(ProcedureError, match=r"procedure.aip:12: error flow_leaves_body"):
         validate_loop_flow(_looped("publish"))
