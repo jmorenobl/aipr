@@ -434,6 +434,7 @@ def _choice_labels(procedure: Procedure) -> dict[str, tuple[str, ...]]:
 def validate_branches(procedure: Procedure) -> None:
     """Refuse a Route that leaves a label of the choice it reads without a branch."""
     labels = _choice_labels(procedure)
+    labels.update(dict.fromkeys(_aggregation_sources(procedure), ("true", "false")))
     for step in (step for step in procedure.steps if step.kind == "route"):
         covered = {label for label, _ in step.branches}
         for key in step.reads:

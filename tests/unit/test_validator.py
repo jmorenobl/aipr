@@ -412,6 +412,36 @@ def test_route_missing_a_label_is_refused_naming_it() -> None:
         validate_branches(_routing((("angry", "end"),)))
 
 
+def _routing_on_aggregation(branches: tuple[tuple[str, str], ...]) -> Procedure:
+    return Procedure(
+        "p",
+        steps=(
+            Step(
+                "summarize",
+                "aggregate",
+                produces=(Field("summary", "aggregate"),),
+                aggregations=(Aggregation("approved", "all", "ok"),),
+            ),
+            Step(
+                "by_summary",
+                "route",
+                reads=("summary.approved",),
+                reads_line=4,
+                branches=branches,
+            ),
+        ),
+    )
+
+
+def test_route_on_aggregation_missing_false_is_refused() -> None:
+    with pytest.raises(ProcedureError, match=r"missing_branch: by_summary .*false"):
+        validate_branches(_routing_on_aggregation((("true", "end"),)))
+
+
+def test_route_on_aggregation_with_both_branches_is_accepted() -> None:
+    validate_branches(_routing_on_aggregation((("true", "end"), ("false", "end"))))
+
+
 def _loop_then_read(key: str) -> Procedure:
     check = Step(
         "check",
