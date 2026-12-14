@@ -20,7 +20,7 @@ def _successors(procedure: Procedure, step: Step) -> set[str]:
     targets = list(step.targets)
     loop = procedure.find_loop(step.loop)
     if (step.continues or CONTINUE_TARGET in targets) and loop:
-        targets += [loop.steps[0], loop.exit]
+        targets += [loop.steps[0], *procedure.exit_targets(loop)]
     return {_enter(procedure, name) for name in targets if name}
 
 
@@ -239,8 +239,9 @@ def _flow_edges(procedure: Procedure) -> list[tuple[str, str]]:
     by_name = {step.name: step for step in procedure.steps}
     for loop in procedure.loops:
         edges.extend(
-            (name, _enter(procedure, loop.exit))
+            (name, _enter(procedure, target))
             for name in loop.steps
+            for target in procedure.exit_targets(loop)
             if loop.form == "until"
             and any(field.name == loop.until_key for field in by_name[name].produces)
         )

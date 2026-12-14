@@ -31,6 +31,8 @@ KINDS = {
     "end": "end",
 }
 UNSUPPORTED = {"for", "loop"}
+_NESTED = 2
+"""How many loops are open when the innermost one is nested."""
 _UNTYPED_PRODUCERS = {"aggregate": "aggregate", "decide": "decision"}
 """The step kinds whose Produce names a key without a type, and the type the key gets."""
 
@@ -498,12 +500,24 @@ class _Reader:
         elif self.loop is not None and (found := _NEXT.match(line)):
             self.loop.exit = found["name"]
             self.loop.exit_line = number
+        elif self.loop is not None and _CONTINUE.match(line):
+            self._exit_by_continue(self.loop, number)
         elif _LOOP_LIKE.match(line):
             self._open_loop(number, line)
         elif found := _BLOCK.match(line):
             self._open_step(number, found)
         elif self.steps or self.loop:
             raise ProcedureError(f"procedure.aip:{number}: error unknown_key: {line}")
+
+    def _exit_by_continue(self, loop: _Loop, number: int) -> None:
+        """A nested loop may end by Continue, which ends the pass of the loop around it."""
+        if len(self.open_loops) < _NESTED:
+            raise ProcedureError(
+                f"procedure.aip:{number}: error continue_outside_loop: "
+                f"Continue ends Loop {loop.name}, which is not inside another loop"
+            )
+        loop.exit = CONTINUE_TARGET
+        loop.exit_line = number
 
     def _open_step(self, number: int, found: re.Match[str]) -> None:
         self.draft = _open_block(found, self.variables)
@@ -636,7 +650,7 @@ def _check_graph(steps: list[Step], loops: list[Loop]) -> None:
     for step in steps:
         _check_step_targets(step, known)
     for loop in loops:
-        if loop.exit not in known:
+        if loop.exit not in known and loop.exit != CONTINUE_TARGET:
             raise ProcedureError(f"error unknown_step: {loop.exit}")
 
 

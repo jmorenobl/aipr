@@ -178,6 +178,24 @@ class Procedure:
         """The Loop node called `name`, if there is one."""
         return next((loop for loop in self.loops if loop.name == name), None)
 
+    def parent_loop(self, loop: Loop) -> Loop | None:
+        """The innermost loop whose body holds `loop`, if it is nested."""
+        around = [
+            other
+            for other in self.loops
+            if other.line < loop.line and other.exit_line > loop.exit_line
+        ]
+        return max(around, key=lambda other: other.line, default=None)
+
+    def exit_targets(self, loop: Loop) -> tuple[str, ...]:
+        """Where a loop's exit goes; for Continue, the loop around it and then that loop's exit."""
+        if loop.exit != CONTINUE_TARGET:
+            return (loop.exit,)
+        parent = self.parent_loop(loop)
+        if parent is None:
+            return ()
+        return (parent.steps[0], *self.exit_targets(parent))
+
 
 @dataclass(frozen=True)
 class StepConfig:
