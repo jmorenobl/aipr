@@ -172,9 +172,10 @@ reference compiler's diagnostic codes. The gates live in a separate `aipr.toml` 
 
 Supported today: `Start`, `Task_Agent`, `Execute`, `Route` and `End`, named strings, the header
 clauses, keyword aliases and case-insensitive keywords, and loops: `Loop … Until … At_Most`
-(with `Else_Fail`/`Else_Exit`), `Loop … Times` and `Loop … Over` folds, `Continue` from a step
-or a `Route` branch, and `<loop>.iterations`; `aipr graph` draws each loop (a Mermaid subgraph in
-`--format mermaid`). Not yet: `Decide`, `Aggregate`, `For` and nested loops, which aipr reports as
+(with `Else_Fail`/`Else_Exit`), `Loop … Times` and `Loop … Over` folds, `For … Over` with
+independent passes and `Collect … Into` (also `For_Each`), `Continue` from a step or a `Route`
+branch, and `<loop>.iterations`; `aipr graph` draws each loop (a Mermaid subgraph in
+`--format mermaid`). Not yet: `Decide`, `Aggregate` and nested loops, which aipr reports as
 `unsupported`.
 
 The compatibility fixtures in [`tests/fixtures/aip/`](tests/fixtures/aip/) are the
@@ -187,14 +188,14 @@ Nobody wrote aipr's code by hand. A person wrote the contract, and
 [Lictor](https://github.com/jmorenobl/lictor) had agents implement it scenario by scenario,
 accepting a change only when deterministic checks passed.
 
-- **The specification is [`features/`](features/):** 135 Gherkin scenarios with IDs (`@RUN-005`,
+- **The specification is [`features/`](features/):** 162 Gherkin scenarios with IDs (`@RUN-005`,
   `@GAT-010`…), covering validation, the graph, runs, loops, gates, traces and `make`.
 - **Every change passes the same gates:** ruff, mypy `--strict`, unit and acceptance tests,
   complexity and duplication limits, and protected architecture tests (the core never prints,
   never launches processes and has no mutable globals).
-- **The tests are checked too**, with mutation testing: 87 % of the mutants are killed, and line
+- **The tests are checked too**, with mutation testing: 88 % of the mutants are killed, and line
   and branch coverage is 94 %.
-- **The suite is fast:** 360 tests run in under 4 seconds. The test agents are small scripts, so no
+- **The suite is fast:** 405 tests run in under 4 seconds. The test agents are small scripts, so no
   model is called.
 
 | Layer | Where | What it does |
@@ -208,7 +209,7 @@ accepting a change only when deterministic checks passed.
 1. ~~The MVP in `features/`: `make`, `validate`, `graph`, `run` with gates, `trace`.~~ Done.
 2. `aipr bench`: the same procedure run N times by aipr and by an agent following it as a plain
    skill, comparing success, time and tokens.
-3. `Decide`, `Aggregate`, `For` and `Loop`.
+3. `Decide` and `Aggregate` (`Loop` and `For` are done).
 4. Writing runs in the reference runtime's record format, so they show up in the AIP console.
 
 ## Development
