@@ -575,9 +575,9 @@ def _keys_produced_as(procedure: Procedure, field_type: str) -> set[str]:
     }
 
 
-def _choice_decision_answers(procedure: Procedure) -> list[str]:
-    """The `<decision>.<question>` names of every choice question of every Decide."""
-    direct = [
+def _direct_choice_questions(procedure: Procedure) -> list[tuple[str, str]]:
+    """The (decision key, question name) of every choice question of every Decide."""
+    return [
         (field.name, ask.name)
         for step in procedure.steps
         if step.kind == "decide"
@@ -585,6 +585,11 @@ def _choice_decision_answers(procedure: Procedure) -> list[str]:
         for ask in step.questions
         if ask.type == "choice"
     ]
+
+
+def _choice_decision_answers(procedure: Procedure) -> list[str]:
+    """The `<decision>.<question>` names of every choice question, also through For lists."""
+    direct = _direct_choice_questions(procedure)
     collected = [
         (loop.into, name)
         for loop in procedure.loops
