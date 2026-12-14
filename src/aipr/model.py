@@ -187,6 +187,17 @@ class Procedure:
         ]
         return max(around, key=lambda other: other.line, default=None)
 
+    def first_element(self, loop: Loop) -> str:
+        """Where a pass starts: a nested loop when it opens the body, else the first step."""
+        if not loop.steps:
+            return ""
+        opening = [
+            other
+            for other in self.loops
+            if other.line > loop.line and other.steps and other.steps[0] == loop.steps[0]
+        ]
+        return min(opening, key=lambda other: other.line).name if opening else loop.steps[0]
+
     def exit_targets(self, loop: Loop) -> tuple[str, ...]:
         """Where a loop's exit goes; for Continue, the loop around it and then that loop's exit."""
         if loop.exit != CONTINUE_TARGET:

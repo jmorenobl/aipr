@@ -60,14 +60,7 @@ def _loop_exit(procedure: Procedure, loop: Loop) -> str:
 
 def _first_element(procedure: Procedure, loop: Loop) -> str:
     """The first thing written in the body: a nested loop when it opens the body, else a step."""
-    if not loop.steps:
-        return ""
-    opening = [
-        other
-        for other in _loops_starting_at_name(procedure, loop.steps[0])
-        if other.line > loop.line
-    ]
-    return opening[0].name if opening else loop.steps[0]
+    return procedure.first_element(loop)
 
 
 def _loop_text_line(procedure: Procedure, loop: Loop) -> str:
