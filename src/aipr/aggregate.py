@@ -62,6 +62,13 @@ def _resolve_answer(aggregation: Aggregation, source: str, answer: JsonValue) ->
     }
 
 
+def _is_flag_object(found: JsonValue) -> bool:
+    """Whether the value is a non-empty object of plain booleans, as an Aggregate writes."""
+    return (
+        isinstance(found, dict) and bool(found) and all(isinstance(v, bool) for v in found.values())
+    )
+
+
 def _answers(source: str, state: JsonObject) -> list[tuple[str, JsonValue]]:
     """The answers a source names, each with the name it is recorded under."""
     key, _, aggregation = source.partition(".")
@@ -70,7 +77,7 @@ def _answers(source: str, state: JsonObject) -> list[tuple[str, JsonValue]]:
     found = state[key]
     if aggregation and isinstance(found, dict):
         return [(source, found.get(aggregation))]
-    if isinstance(found, dict) and found and all(isinstance(v, bool) for v in found.values()):
+    if isinstance(found, dict) and _is_flag_object(found):
         return [(f"{key}.{name}", flag) for name, flag in found.items()]
     if isinstance(found, list):
         return [(f"{key}[{index}]", item) for index, item in enumerate(found)]
