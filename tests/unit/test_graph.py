@@ -153,6 +153,18 @@ def test_text_graph_points_a_nested_continue_exit_at_the_outer_loop() -> None:
     assert "inner [loop] 2 Times -> work, exit -> outer" in lines
 
 
+def test_text_graph_writes_the_outer_loop_first_and_points_it_at_the_inner_loop() -> None:
+    lines = render_text_graph(parse_procedure(NESTED)).splitlines()
+    assert lines.index("outer [loop] 2 Times -> inner, exit -> end") < lines.index(
+        "inner [loop] 2 Times -> work, exit -> outer"
+    )
+
+
+def test_mermaid_points_the_outer_loop_head_at_the_inner_loop() -> None:
+    lines = render_mermaid_graph(parse_procedure(NESTED)).splitlines()
+    assert "    outer --> inner" in lines
+
+
 def test_mermaid_points_a_nested_continue_exit_at_the_outer_loop() -> None:
     lines = render_mermaid_graph(parse_procedure(NESTED)).splitlines()
     assert "    inner -->|exit| outer" in lines

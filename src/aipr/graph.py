@@ -58,16 +58,34 @@ def _loop_exit(procedure: Procedure, loop: Loop) -> str:
     return parent.name if parent else loop.exit
 
 
+def _first_element(procedure: Procedure, loop: Loop) -> str:
+    """The first thing written in the body: a nested loop when it opens the body, else a step."""
+    if not loop.steps:
+        return ""
+    opening = [
+        other
+        for other in _loops_starting_at_name(procedure, loop.steps[0])
+        if other.line > loop.line
+    ]
+    return opening[0].name if opening else loop.steps[0]
+
+
 def _loop_text_line(procedure: Procedure, loop: Loop) -> str:
-    first = loop.steps[0] if loop.steps else ""
+    first = _first_element(procedure, loop)
     kind = "for" if loop.form == "for" else "loop"
     return (
         f"{loop.name} [{kind}] {loop_label(loop)} -> {first}, exit -> {_loop_exit(procedure, loop)}"
     )
 
 
+def _loops_starting_at_name(procedure: Procedure, step_name: str) -> list[Loop]:
+    """Loops whose body opens at the step, outermost first (the order they are written in)."""
+    starting = [loop for loop in procedure.loops if loop.steps and loop.steps[0] == step_name]
+    return sorted(starting, key=lambda loop: loop.line)
+
+
 def _loops_starting_at(procedure: Procedure, step: Step) -> list[Loop]:
-    return [loop for loop in procedure.loops if loop.steps and loop.steps[0] == step.name]
+    return _loops_starting_at_name(procedure, step.name)
 
 
 def _mermaid_target(target: str) -> str:
@@ -85,7 +103,7 @@ def _mermaid_edges(step: Step) -> list[str]:
 
 
 def _mermaid_loop_edges(procedure: Procedure, loop: Loop) -> list[str]:
-    edges = [f"    {loop.name} --> {loop.steps[0]}"] if loop.steps else []
+    edges = [f"    {loop.name} --> {_first_element(procedure, loop)}"] if loop.steps else []
     edges.append(f"    {loop.name} -->|exit| {_mermaid_target(_loop_exit(procedure, loop))}")
     return edges
 
