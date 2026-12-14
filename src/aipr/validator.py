@@ -160,27 +160,38 @@ def _jumps(step: Step) -> list[tuple[str, int]]:
 
 
 def validate_no_cycle_without_loop(procedure: Procedure) -> None:
-    """Refuse a flow outside any loop that goes back to a step that already led to it."""
-    outside = {step.name: step for step in procedure.steps if not step.loop}
-    done: set[str] = set()
-    for first in outside:
-        _walk(outside, first, [], done)
+    """Refuse a flow that, within one body, goes back to a node that already led to it."""
+    scopes = [""] + [loop.name for loop in procedure.loops]
+    for scope in scopes:
+        edges: dict[str, list[tuple[str, int]]] = {}
+        for loop in procedure.loops:
+            parent = procedure.parent_loop(loop)
+            if (parent.name if parent else "") == scope:
+                edges[loop.name] = [(loop.exit, loop.exit_line)]
+        for step in procedure.steps:
+            if (step.loop or "") == scope:
+                edges[step.name] = _jumps(step)
+        done: set[str] = set()
+        for first in edges:
+            _walk(edges, first, [], done)
 
 
-def _walk(steps: dict[str, Step], name: str, path: list[str], done: set[str]) -> None:
-    """Depth-first walk that refuses the first edge leading back to a step on the path."""
+def _walk(
+    edges: dict[str, list[tuple[str, int]]], name: str, path: list[str], done: set[str]
+) -> None:
+    """Depth-first walk that refuses the first edge leading back to a node on the path."""
     if name in done:
         return
     path.append(name)
-    for target, line in _jumps(steps[name]):
-        if target not in steps:
+    for target, line in edges[name]:
+        if target not in edges:
             continue
         if target in path:
             raise ProcedureError(
                 f"procedure.aip:{line}: error cycle_without_loop: {name} "
                 f"goes back to {target} and there is no Loop"
             )
-        _walk(steps, target, path, done)
+        _walk(edges, target, path, done)
     path.pop()
     done.add(name)
 

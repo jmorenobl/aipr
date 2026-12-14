@@ -663,6 +663,16 @@ def test_branch_back_to_an_earlier_step_without_loop_is_rejected() -> None:
         validate_no_cycle_without_loop(Procedure("p", steps))
 
 
+def test_step_of_a_loop_body_going_back_without_continue_is_a_cycle() -> None:
+    steps = (
+        Step("a", "agent", next_step="b", next_line=3, loop="L"),
+        Step("b", "agent", next_step="a", next_line=4, loop="L"),
+    )
+    loop = Loop("L", "", 2, False, ("a", "b"), "end", 6, 1, form="times")
+    with pytest.raises(ProcedureError, match=r"procedure.aip:4: error cycle_without_loop"):
+        validate_no_cycle_without_loop(Procedure("p", steps, (loop,)))
+
+
 def test_forward_flow_without_loop_is_accepted() -> None:
     steps = (Step("a", "agent", next_step="b", next_line=3), Step("b", "end"))
     validate_no_cycle_without_loop(Procedure("p", steps))
