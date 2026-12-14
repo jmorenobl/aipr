@@ -477,11 +477,18 @@ def validate_aggregation_bars(procedure: Procedure) -> None:
                 )
 
 
+def _keys_produced_as(procedure: Procedure, field_type: str) -> set[str]:
+    return {
+        field.name
+        for step in procedure.steps
+        for field in step.produces
+        if field.type == field_type
+    }
+
+
 def validate_choice_comparisons(procedure: Procedure) -> None:
     """Refuse an aggregation over a choice answer that does not say which label it compares."""
-    choice_keys = {
-        field.name for step in procedure.steps for field in step.produces if field.type == "choice"
-    }
+    choice_keys = _keys_produced_as(procedure, "choice")
     for step in procedure.steps:
         for aggregation in step.aggregations:
             if aggregation.source in choice_keys and not aggregation.operator:
@@ -494,12 +501,7 @@ def validate_choice_comparisons(procedure: Procedure) -> None:
 def validate_comparison_labels(procedure: Procedure) -> None:
     """Refuse a comparison with a label the choice lacks, or a true_or_false with a non-boolean."""
     labels = _choice_labels(procedure)
-    boolean_keys = {
-        field.name
-        for step in procedure.steps
-        for field in step.produces
-        if field.type == "true_or_false"
-    }
+    boolean_keys = _keys_produced_as(procedure, "true_or_false")
     for step in procedure.steps:
         for aggregation in step.aggregations:
             if not aggregation.operator:
