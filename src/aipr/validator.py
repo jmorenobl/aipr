@@ -1,6 +1,7 @@
 """Cross-checks between procedure.aip and aipr.toml; pure, no I/O."""
 
 import re
+from collections.abc import Iterator
 from pathlib import PurePosixPath, PureWindowsPath
 
 from aipr.errors import ProcedureError
@@ -680,29 +681,36 @@ def _label_mismatch(
     return ""
 
 
-def validate_comparison_labels(procedure: Procedure) -> None:
-    """Refuse a comparison with a label the choice lacks, or a true_or_false with a non-boolean."""
-    labels, boolean_keys = _answer_label_maps(procedure)
-    decisions = {
+def _answers_by_decision(procedure: Procedure) -> dict[str, list[str]]:
+    """The `<decision>.<question>` names of each key a decision produces."""
+    return {
         field.name: [f"{field.name}.{ask.name}" for ask in step.questions]
         for step in procedure.steps
         if step.kind == "decide"
         for field in step.produces
     }
+
+
+def _label_comparisons(procedure: Procedure) -> Iterator[tuple[int, str, str]]:
+    """Every (line, answer, compared value) of an aggregation or Until that compares."""
+    decisions = _answers_by_decision(procedure)
     for step in procedure.steps:
         for aggregation in step.aggregations:
-            if not aggregation.operator:
-                continue
-            for source in decisions.get(aggregation.source, [aggregation.source]):
-                problem = _label_mismatch(source, aggregation.value, labels, boolean_keys)
-                if problem:
-                    raise ProcedureError(
-                        f"procedure.aip:{aggregation.line}: error unknown_label: {problem}"
-                    )
-    for loop in (loop for loop in procedure.loops if loop.form == "until" and loop.until_operator):
-        problem = _label_mismatch(loop.until, loop.until_value, labels, boolean_keys)
+            if aggregation.operator:
+                for source in decisions.get(aggregation.source, [aggregation.source]):
+                    yield aggregation.line, source, aggregation.value
+    for loop in procedure.loops:
+        if loop.form == "until" and loop.until_operator:
+            yield loop.line, loop.until, loop.until_value
+
+
+def validate_comparison_labels(procedure: Procedure) -> None:
+    """Refuse a comparison with a label the choice lacks, or a true_or_false with a non-boolean."""
+    labels, boolean_keys = _answer_label_maps(procedure)
+    for line, source, value in _label_comparisons(procedure):
+        problem = _label_mismatch(source, value, labels, boolean_keys)
         if problem:
-            raise ProcedureError(f"procedure.aip:{loop.line}: error unknown_label: {problem}")
+            raise ProcedureError(f"procedure.aip:{line}: error unknown_label: {problem}")
 
 
 def validate_unique_aggregations(procedure: Procedure) -> None:
