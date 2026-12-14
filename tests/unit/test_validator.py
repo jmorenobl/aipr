@@ -5,6 +5,7 @@ import pytest
 from aipr.errors import ProcedureError
 from aipr.model import Aggregation, Config, Field, Loop, Procedure, Step, StepConfig
 from aipr.validator import (
+    procedure_warnings,
     validate_aggregation_bars,
     validate_aggregation_plain_sources,
     validate_aggregation_sources_read,
@@ -28,6 +29,14 @@ from aipr.validator import (
     validate_unique_aggregations,
     validate_unique_names,
 )
+
+
+def test_decide_without_read_gets_a_warning() -> None:
+    procedure = Procedure("p", (Step("d", "decide", line=8), Step("e", "decide", reads=("x",))))
+    assert procedure_warnings(procedure) == (
+        "procedure.aip:8: warning decide_reads_nothing: Decide d has no Read, "
+        "so the model judges nothing but its questions",
+    )
 
 
 @pytest.mark.parametrize("key", ["index", "iterations"])

@@ -688,6 +688,16 @@ def validate_safe_checks(config: Config) -> None:
                 )
 
 
+def procedure_warnings(procedure: Procedure) -> tuple[str, ...]:
+    """Warnings for a valid procedure, as "procedure.aip:<line>: warning <code>: <text>"."""
+    return tuple(
+        f"procedure.aip:{step.line}: warning decide_reads_nothing: Decide {step.name} has no Read, "
+        "so the model judges nothing but its questions"
+        for step in procedure.steps
+        if step.kind == "decide" and not step.reads
+    )
+
+
 def validate_config(procedure: Procedure, config: Config) -> None:
     """Refuse an aipr.toml that configures a step that is not a Task_Agent."""
     agents = {step.name for step in procedure.steps if step.kind == "agent"}

@@ -20,6 +20,7 @@ from aipr.make import make_procedure
 from aipr.model import JsonObject, JsonValue
 from aipr.runner import RunResult, run_procedure
 from aipr.trace import format_entry, trace_entries
+from aipr.validator import procedure_warnings
 
 EXIT_OK = 0
 EXIT_INVALID_PROCEDURE = 1
@@ -131,9 +132,13 @@ def _validate(args: argparse.Namespace) -> int:
         report: JsonObject = {"ok": False, "diagnostics": [_diagnostic(error)]}
         print(json.dumps(report))
         return EXIT_INVALID_PROCEDURE
+    warnings = procedure_warnings(procedure)
     if args.json:
-        print(json.dumps({"ok": True, "diagnostics": []}))
+        diagnostics = [_diagnostic(ProcedureError(text)) for text in warnings]
+        print(json.dumps({"ok": True, "diagnostics": diagnostics}))
     else:
+        for text in warnings:
+            print(text)
         print(f"ok {procedure.name}: {len(procedure.steps)} steps")
     return EXIT_OK
 
