@@ -39,6 +39,12 @@ def test_decide_without_read_gets_a_warning() -> None:
     )
 
 
+def test_decide_without_questions_is_missing_clause() -> None:
+    procedure = Procedure("p", (Step("d", "decide", line=8),))
+    with pytest.raises(ProcedureError, match="8: error missing_clause: Decide d asks no question"):
+        validate_aggregations_present(procedure)
+
+
 @pytest.mark.parametrize("key", ["index", "iterations"])
 def test_reserved_key_produced_by_a_step_is_rejected(key: str) -> None:
     step = Step("a", "agent", produces=(Field(key, "integer", line=7),))
