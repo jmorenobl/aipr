@@ -69,6 +69,13 @@ def test_bar_on_an_agent_answer_is_confidence_on_agent_answer() -> None:
         validate_aggregation_bars(_barred("agent", 0.7))
 
 
+def test_bar_on_an_input_is_confidence_on_input() -> None:
+    with pytest.raises(
+        ProcedureError, match=r"procedure\.aip:17: error confidence_on_input: passed"
+    ):
+        validate_aggregation_bars(_barred("start", 0.5))
+
+
 def test_agent_answer_without_a_bar_is_accepted() -> None:
     validate_aggregation_bars(_barred("agent", None))
 

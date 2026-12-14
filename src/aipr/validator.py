@@ -443,12 +443,26 @@ def _agent_answer_keys(procedure: Procedure) -> set[str]:
 def validate_aggregation_bars(procedure: Procedure) -> None:
     """Refuse a probability bar on an answer that an agent produced: it carries no probability."""
     agent_keys = _agent_answer_keys(procedure)
+    input_keys = {
+        field.name
+        for step in procedure.steps
+        if step.kind == "start"
+        for field in step.produces
+        if field.type in ("true_or_false", "choice")
+    }
     for step in (step for step in procedure.steps if step.kind == "aggregate"):
         for aggregation in step.aggregations:
-            if aggregation.bar is not None and aggregation.source in agent_keys:
+            if aggregation.bar is None:
+                continue
+            if aggregation.source in agent_keys:
                 raise ProcedureError(
                     f"procedure.aip:{aggregation.line}: error confidence_on_agent_answer: "
                     f"{aggregation.source} is an agent's answer and has no probability to bar"
+                )
+            if aggregation.source in input_keys:
+                raise ProcedureError(
+                    f"procedure.aip:{aggregation.line}: error confidence_on_input: "
+                    f"{aggregation.source} is an input and has no probability to bar"
                 )
 
 
