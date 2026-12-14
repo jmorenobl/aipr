@@ -4,6 +4,7 @@ import pytest
 
 from aipr.errors import ProcedureError
 from aipr.model import Aggregation, Config, Field, Loop, Procedure, Question, Step, StepConfig
+from aipr.parser import parse_procedure
 from aipr.validator import (
     procedure_warnings,
     validate_aggregation_bars,
@@ -45,6 +46,124 @@ def test_criterion_for_missing_label_is_unknown_label() -> None:
     procedure = Procedure("p", (Step("d", "decide", questions=(question,)),))
     with pytest.raises(ProcedureError, match=r"procedure\.aip:11: error unknown_label: furious"):
         validate_question_labels(procedure)
+
+
+_NESTED = """Procedure p
+  "d"
+
+Start "s" {
+  tickets: list
+  Next_Step outer
+}
+
+For outer Over tickets As ticket, At_Most 5, Collect reply Into replies {
+  Task_Agent draft "d" {
+    Read ticket
+    Produce reply: string
+    Next_Step inner
+  }
+
+  Loop inner 2 Times {
+    Task_Agent fix "f" {
+      Read reply
+      Produce note: string
+      Continue
+    }
+
+    Continue
+  }
+
+  Next_Step end
+}
+
+End "e" {
+  Read replies
+}
+"""
+
+
+def test_next_step_to_a_nested_loop_in_the_same_body_is_accepted() -> None:
+    validate_loop_flow(parse_procedure(_NESTED))
+
+
+def _reading_inner_iterations(outer: str) -> str:
+    return f"""Procedure p "P."
+
+Start "S." {{
+  tickets: list "T."
+  Next_Step outer
+}}
+
+{outer} {{
+  Loop inner 2 Times {{
+    Task_Agent draft "D." {{
+      Produce reply: string "R."
+      Continue
+    }}
+
+    Continue
+  }}
+
+  Next_Step report
+}}
+
+Task_Agent report "R." {{
+  Read inner.iterations
+  Produce out: string "O."
+  Next_Step end
+}}
+
+End "E." {{
+  Read out
+}}
+"""
+
+
+def test_iterations_of_a_loop_inside_a_for_are_unavailable_after_it() -> None:
+    source = _reading_inner_iterations("For outer Over tickets As ticket, At_Most 3")
+    with pytest.raises(ProcedureError, match=r"error unavailable_key: inner\.iterations"):
+        validate_reads_available(parse_procedure(source))
+
+
+def test_iterations_of_a_loop_inside_a_loop_are_available_after_it() -> None:
+    source = _reading_inner_iterations("Loop outer 2 Times")
+    validate_reads_available(parse_procedure(source))
+
+
+def test_inner_loop_exit_outside_the_outer_body_is_flow_leaves_body() -> None:
+    source = """Procedure p "P."
+
+Start "S." {
+  d: string "D."
+  Next_Step outer
+}
+
+Loop outer 2 Times {
+  Loop inner 2 Times {
+    Task_Agent fix "f" {
+      Read d
+      Produce d: string "D."
+      Continue
+    }
+
+    Next_Step publish
+  }
+
+  Next_Step publish
+}
+
+Task_Agent publish "p" {
+  Read d
+  Produce url: string "U."
+  Next_Step end
+}
+
+End "e" {
+  Read url
+}
+"""
+    with pytest.raises(ProcedureError, match=r"procedure.aip:16: error flow_leaves_body"):
+        validate_loop_flow(parse_procedure(source))
 
 
 def test_decide_without_read_gets_a_warning() -> None:
@@ -574,6 +693,38 @@ def test_start_input_named_like_the_over_item_is_rejected_at_the_loop_line() -> 
         validate_duplicate_producers(Procedure("p", (start, base.steps[1]), base.loops))
 
 
+def test_two_steps_of_one_pass_producing_the_same_key_are_duplicate_producer() -> None:
+    text = """Procedure polish "Twice."
+
+Start "Input." {
+  topic: string "The topic."
+  Next_Step rounds
+}
+
+Loop rounds 2 Times {
+  Task_Agent write "Write." {
+    Read topic
+    Produce draft: string "The draft."
+    Next_Step rewrite
+  }
+
+  Task_Agent rewrite "Rewrite." {
+    Read draft
+    Produce draft: string "The new draft."
+    Continue
+  }
+
+  Next_Step end
+}
+
+End "Done." {
+  Read draft
+}
+"""
+    with pytest.raises(ProcedureError, match=r"procedure.aip:17: error duplicate_producer: draft"):
+        validate_duplicate_producers(parse_procedure(text))
+
+
 def test_step_going_outside_its_loop_is_rejected() -> None:
     with pytest.raises(ProcedureError, match=r"procedure.aip:12: error flow_leaves_body"):
         validate_loop_flow(_looped("publish"))
@@ -586,6 +737,16 @@ def test_branch_back_to_an_earlier_step_without_loop_is_rejected() -> None:
     )
     with pytest.raises(ProcedureError, match=r"procedure.aip:9: error cycle_without_loop"):
         validate_no_cycle_without_loop(Procedure("p", steps))
+
+
+def test_step_of_a_loop_body_going_back_without_continue_is_a_cycle() -> None:
+    steps = (
+        Step("a", "agent", next_step="b", next_line=3, loop="L"),
+        Step("b", "agent", next_step="a", next_line=4, loop="L"),
+    )
+    loop = Loop("L", "", 2, False, ("a", "b"), "end", 6, 1, form="times")
+    with pytest.raises(ProcedureError, match=r"procedure.aip:4: error cycle_without_loop"):
+        validate_no_cycle_without_loop(Procedure("p", steps, (loop,)))
 
 
 def test_forward_flow_without_loop_is_accepted() -> None:
@@ -608,6 +769,15 @@ def test_branch_into_the_middle_of_a_body_is_rejected() -> None:
 
 def test_branch_to_the_first_step_of_a_body_is_accepted() -> None:
     validate_loop_entry(_jumper("check"))
+
+
+def test_outer_step_going_to_the_first_step_of_an_inner_body_is_rejected() -> None:
+    outline = Step("outline", "agent", next_step="improve", next_line=12, loop="outer")
+    improve = Step("improve", "agent", loop="inner")
+    outer = Loop("outer", "", 2, False, ("outline",), "end", 30, 5, form="times")
+    inner = Loop("inner", "", 2, False, ("improve",), "outer", 25, 14, form="times")
+    with pytest.raises(ProcedureError, match=r"procedure.aip:12: error jump_into_body"):
+        validate_loop_entry(Procedure("p", (outline, improve), (outer, inner)))
 
 
 def test_step_going_to_a_sibling_in_its_loop_is_accepted() -> None:
@@ -658,6 +828,13 @@ def test_two_steps_with_the_same_name_are_refused() -> None:
     twice = Procedure("p", (Step("hello", "agent"), Step("hello", "agent")))
     with pytest.raises(ProcedureError, match="error duplicate_step: hello"):
         validate_unique_names(twice)
+
+
+def test_a_loop_named_like_a_step_is_refused_on_its_header() -> None:
+    loop = Loop("hello", "", 2, False, (), "end", 0, 9, form="times")
+    clash = Procedure("p", (Step("hello", "agent", line=3),), loops=(loop,))
+    with pytest.raises(ProcedureError, match=r"procedure.aip:9: error duplicate_step: hello"):
+        validate_unique_names(clash)
 
 
 def test_distinct_step_names_are_accepted() -> None:

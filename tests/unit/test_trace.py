@@ -22,6 +22,31 @@ def test_body_entry_ends_with_its_pass() -> None:
     assert format_entry(entry) == "fix agent ok attempts=1 pass=2"
 
 
+def test_a_step_inside_nested_loops_shows_the_pass_of_every_loop() -> None:
+    entry: JsonObject = {
+        "step": "fix",
+        "kind": "agent",
+        "status": "ok",
+        "attempts": 1,
+        "pass": 2,
+        "passes": [{"loop": "outer", "pass": 1}, {"loop": "inner", "pass": 2}],
+    }
+    assert format_entry(entry) == "fix agent ok attempts=1 pass=1.2"
+
+
+def test_a_nested_loop_exit_shows_the_passes_of_the_loops_around_it() -> None:
+    entry: JsonObject = {
+        "step": "inner",
+        "kind": "loop",
+        "status": "ok",
+        "iterations": 2,
+        "reason": "times",
+        "pass": 1,
+        "passes": [{"loop": "outer", "pass": 1}],
+    }
+    assert format_entry(entry) == "inner loop ok iterations=2 reason=times pass=1"
+
+
 def test_loop_entry_has_iterations_and_reason_but_no_attempts() -> None:
     entry: JsonObject = {
         "step": "revise",

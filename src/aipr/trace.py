@@ -22,9 +22,11 @@ def format_entry(entry: JsonObject, detailed: bool = False) -> str:
     """One trace line: '<step> <kind> <status> attempts=<n>', plus one line per attempt."""
     values: list[JsonValue] = [entry.get("step"), entry.get("kind"), entry.get("status")]
     head = " ".join(str(value) for value in values)
+    pass_mark = _pass_mark(entry)
     if entry.get("kind") == "loop":
-        return f"{head} iterations={entry.get('iterations')} reason={entry.get('reason')}"
-    pass_mark = f" pass={entry['pass']}" if "pass" in entry else ""
+        return (
+            f"{head} iterations={entry.get('iterations')} reason={entry.get('reason')}{pass_mark}"
+        )
     lines = [head + f" attempts={entry.get('attempts')}{pass_mark}"]
     log = entry.get("log")
     if detailed and isinstance(log, list):
@@ -32,6 +34,15 @@ def format_entry(entry: JsonObject, detailed: bool = False) -> str:
             if isinstance(attempt, dict):
                 lines.append(_format_attempt(number, attempt))
     return "\n".join(lines)
+
+
+def _pass_mark(entry: JsonObject) -> str:
+    """' pass=<p1>.<p2>…', the pass of every loop around the entry, outermost first."""
+    passes = entry.get("passes")
+    if isinstance(passes, list):
+        numbers = [each["pass"] for each in passes if isinstance(each, dict)]
+        return " pass=" + ".".join(str(number) for number in numbers)
+    return f" pass={entry['pass']}" if "pass" in entry else ""
 
 
 def _format_attempt(number: int, attempt: JsonObject) -> str:

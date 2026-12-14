@@ -71,9 +71,11 @@ def _interpolate(text: str, state: JsonObject, assets: Mapping[str, str]) -> str
 def _loop_lines(loop_pass: LoopPass | None) -> list[str]:
     if loop_pass is None:
         return []
-    lines = [f"{loop_pass.word} {loop_pass.loop}: pass {loop_pass.number} of {loop_pass.at_most}"]
-    if loop_pass.number == loop_pass.at_most and loop_pass.word == "Loop":
-        lines.append("This is the last pass: no pass follows it.")
+    lines: list[str] = []
+    for each in (*loop_pass.enclosing, loop_pass):
+        lines.append(f"{each.word} {each.loop}: pass {each.number} of {each.at_most}")
+        if each.number == each.at_most and each.word == "Loop":
+            lines.append("This is the last pass: no pass follows it.")
     return lines
 
 

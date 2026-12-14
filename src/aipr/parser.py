@@ -31,6 +31,8 @@ KINDS = {
     "end": "end",
 }
 UNSUPPORTED = {"for", "loop"}
+_NESTED = 2
+"""How many loops are open when the innermost one is nested."""
 _UNTYPED_PRODUCERS = {"aggregate": "aggregate", "decide": "decision"}
 """The step kinds whose Produce names a key without a type, and the type the key gets."""
 
@@ -482,23 +484,48 @@ class _Reader:
         self.variables = variables
         self.steps: list[Step] = []
         self.draft: _Draft | None = None
-        self.loop: _Loop | None = None
+        self.open_loops: list[_Loop] = []
         self.loops: list[Loop] = []
+
+    @property
+    def loop(self) -> _Loop | None:
+        """The innermost loop being read, if any."""
+        return self.open_loops[-1] if self.open_loops else None
 
     def feed(self, number: int, line: str) -> None:
         if self.draft is not None:
             self._in_step(self.draft, number, line)
-        elif self.loop is not None and line == "}":
-            self._close_loop(self.loop)
-        elif self.loop is not None and (found := _NEXT.match(line)):
-            self.loop.exit = found["name"]
-            self.loop.exit_line = number
+        elif self.loop is not None and self._feed_loop_line(self.loop, number, line):
+            return
         elif _LOOP_LIKE.match(line):
             self._open_loop(number, line)
         elif found := _BLOCK.match(line):
             self._open_step(number, found)
         elif self.steps or self.loop:
             raise ProcedureError(f"procedure.aip:{number}: error unknown_key: {line}")
+
+    def _feed_loop_line(self, loop: _Loop, number: int, line: str) -> bool:
+        """Consume a closing brace or exit line of the innermost loop; False for any other line."""
+        if line == "}":
+            self._close_loop(loop)
+        elif found := _NEXT.match(line):
+            loop.exit = found["name"]
+            loop.exit_line = number
+        elif _CONTINUE.match(line):
+            self._exit_by_continue(loop, number)
+        else:
+            return False
+        return True
+
+    def _exit_by_continue(self, loop: _Loop, number: int) -> None:
+        """A nested loop may end by Continue, which ends the pass of the loop around it."""
+        if len(self.open_loops) < _NESTED:
+            raise ProcedureError(
+                f"procedure.aip:{number}: error continue_outside_loop: "
+                f"Continue ends Loop {loop.name}, which is not inside another loop"
+            )
+        loop.exit = CONTINUE_TARGET
+        loop.exit_line = number
 
     def _open_step(self, number: int, found: re.Match[str]) -> None:
         self.draft = _open_block(found, self.variables)
@@ -562,10 +589,8 @@ class _Reader:
 
     def _open_loop(self, number: int, line: str) -> None:
         loop = self._loop_header(number, line)
-        if self.loop is not None:
-            raise ProcedureError(f"error unsupported: nested Loop {loop.name} is not supported")
         loop.first = len(self.steps)
-        self.loop = loop
+        self.open_loops.append(loop)
 
     def _close_loop(self, loop: _Loop) -> None:
         body = self.steps[loop.first :]
@@ -578,7 +603,9 @@ class _Reader:
                 f"procedure.aip:{loop.header_line}: error missing_loop_exit: "
                 f"Loop {loop.name} needs a closing Next_Step"
             )
-        self.steps[loop.first :] = [replace(step, loop=loop.name) for step in body]
+        self.steps[loop.first :] = [
+            step if step.loop else replace(step, loop=loop.name) for step in body
+        ]
         self.loops.append(
             Loop(
                 loop.name,
@@ -599,7 +626,7 @@ class _Reader:
                 loop.until_bar,
             )
         )
-        self.loop = None
+        self.open_loops.pop()
 
     def finish(self, last_line: int) -> tuple[list[Step], list[Loop]]:
         if self.draft is not None:
@@ -631,7 +658,7 @@ def _check_graph(steps: list[Step], loops: list[Loop]) -> None:
     for step in steps:
         _check_step_targets(step, known)
     for loop in loops:
-        if loop.exit not in known:
+        if loop.exit not in known and loop.exit != CONTINUE_TARGET:
             raise ProcedureError(f"error unknown_step: {loop.exit}")
 
 

@@ -92,6 +92,33 @@ def test_over_without_at_most_is_missing_cap_on_its_header_line() -> None:
         parse_procedure(TIMES_SOURCE.replace("{header}", header))
 
 
+NESTED_SOURCE = (
+    'Procedure p "P."\n\nStart "In." {\n  Next_Step outer\n}\n\n'
+    "Loop outer 2 Times {\n"
+    "  Loop inner 3 Times {\n"
+    '    Task_Agent fix "Fix." {\n      Continue\n    }\n'
+    "    Next_Step review\n  }\n"
+    '  Task_Agent review "Review." {\n    Continue\n  }\n'
+    '  Next_Step end\n}\n\nEnd "Done." {\n}\n'
+)
+
+
+def test_nested_loop_keeps_its_steps_in_the_innermost_loop() -> None:
+    procedure = parse_procedure(NESTED_SOURCE)
+    assert [(step.name, step.loop) for step in procedure.steps[1:3]] == [
+        ("fix", "inner"),
+        ("review", "outer"),
+    ]
+
+
+def test_nested_loop_body_belongs_to_the_loop_that_contains_it() -> None:
+    procedure = parse_procedure(NESTED_SOURCE)
+    assert [(loop.name, loop.steps) for loop in procedure.loops] == [
+        ("inner", ("fix",)),
+        ("outer", ("fix", "review")),
+    ]
+
+
 ROUTE_SOURCE = (
     'Procedure p "P."\n\nStart "In." {\n  Next_Step again\n}\n\n'
     "{header}\n"
@@ -324,9 +351,9 @@ def test_other_loop_form_is_unsupported() -> None:
         parse_procedure(LOOP_SOURCE.replace("Until ok, At_Most 3, Else_Fail", "Times 3"))
 
 
-def test_nested_loop_is_unsupported() -> None:
+def test_nested_loop_left_open_is_refused_at_the_end() -> None:
     header = "Loop again Until ok, At_Most 3, Else_Fail {"
-    with pytest.raises(ProcedureError, match="unsupported"):
+    with pytest.raises(ProcedureError, match="end_in_loop"):
         parse_procedure(LOOP_SOURCE.replace("  Execute", f"  {header}\n  Execute", 1))
 
 

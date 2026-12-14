@@ -20,14 +20,28 @@ def _successors(procedure: Procedure, step: Step) -> set[str]:
     targets = list(step.targets)
     loop = procedure.find_loop(step.loop)
     if (step.continues or CONTINUE_TARGET in targets) and loop:
-        targets += [loop.steps[0], loop.exit]
+        targets += [loop.steps[0], *procedure.exit_targets(loop)]
     return {_enter(procedure, name) for name in targets if name}
 
 
 def _loop_keys(procedure: Procedure, step: Step) -> set[str]:
     """The loop keys aipr reads: `<loop>.iterations` outside the loop body, the Over item inside."""
-    keys = {f"{loop.name}.iterations" for loop in procedure.loops if step.name not in loop.steps}
+    keys = {
+        f"{loop.name}.iterations"
+        for loop in procedure.loops
+        if step.name not in loop.steps and not _hidden_by_for(procedure, loop, step)
+    }
     return keys | {loop.item for loop in procedure.loops if loop.item and step.name in loop.steps}
+
+
+def _hidden_by_for(procedure: Procedure, loop: Loop, step: Step) -> bool:
+    """A For pass leaves nothing behind, so the loops inside it have no iterations outside it."""
+    parent = procedure.parent_loop(loop)
+    while parent is not None:
+        if parent.form == "for" and step.name not in parent.steps:
+            return True
+        parent = procedure.parent_loop(parent)
+    return False
 
 
 def _keys_before(procedure: Procedure, target: Step) -> set[str]:
@@ -56,11 +70,8 @@ def validate_duplicate_producers(procedure: Procedure) -> None:
     """Refuse a step that produces a key an earlier step on its path already produced."""
     _validate_item_producers(procedure)
     _validate_into_producers(procedure)
-    by_name = {step.name: step for step in procedure.steps}
     for step in procedure.steps:
-        if step.loop:
-            continue
-        earlier = [by_name[name] for name in _steps_before(procedure, step) if name != step.name]
+        earlier = _earlier_steps_on_path(procedure, step)
         for field in step.produces:
             for other in earlier:
                 if any(f.name == field.name for f in other.produces):
@@ -70,10 +81,43 @@ def validate_duplicate_producers(procedure: Procedure) -> None:
                     )
 
 
-def _steps_before(procedure: Procedure, target: Step) -> set[str]:
+def _earlier_steps_on_path(procedure: Procedure, step: Step) -> list[Step]:
+    """Steps that run before `step`: within its own pass if it is in a loop, else on any path."""
+    before = _steps_before(procedure, step, pass_only=bool(step.loop))
+    mine = _loop_names_around(procedure, step)
+    return [
+        other
+        for other in procedure.steps
+        if other.name in before
+        and other.name != step.name
+        and (not mine or mine <= _loop_names_around(procedure, other))
+    ]
+
+
+def _loop_names_around(procedure: Procedure, step: Step) -> set[str]:
+    """Names of every loop whose body holds `step`, nested ones included."""
+    return {loop.name for loop in _enclosing_loops(procedure, step.loop)}
+
+
+def _pass_successors(procedure: Procedure, step: Step) -> set[str]:
+    """Where `step` leads without going back to a loop head."""
+    targets = [name for name in step.targets if name]
+    loop = procedure.find_loop(step.loop)
+    if (
+        (step.continues or CONTINUE_TARGET in step.targets)
+        and loop
+        and loop.exit != CONTINUE_TARGET
+    ):
+        targets.append(loop.exit)
+    return {_enter(procedure, name) for name in targets}
+
+
+def _steps_before(procedure: Procedure, target: Step, pass_only: bool = False) -> set[str]:
+    """Steps that can run before `target`; `pass_only` ignores the edges back to a loop head."""
     predecessors: dict[str, set[str]] = {step.name: set() for step in procedure.steps}
     for step in procedure.steps:
-        for name in _successors(procedure, step) & predecessors.keys():
+        reached = _pass_successors(procedure, step) if pass_only else _successors(procedure, step)
+        for name in reached & predecessors.keys():
             predecessors[name].add(step.name)
     seen: set[str] = set()
     pending = [target.name]
@@ -85,19 +129,43 @@ def _steps_before(procedure: Procedure, target: Step) -> set[str]:
 
 
 def validate_unique_names(procedure: Procedure) -> None:
-    """Refuse two steps that share a name."""
+    """Refuse two steps or loops that share a name; they share one namespace."""
+    named = [(step.line, step.name) for step in procedure.steps]
+    named += [(loop.line, loop.name) for loop in procedure.loops]
     seen: set[str] = set()
-    for step in procedure.steps:
-        if step.name in seen:
+    for line, name in sorted(named, key=lambda item: item[0]):
+        if name in seen:
             raise ProcedureError(
-                f"procedure.aip: error duplicate_step: {step.name} is defined more than once"
+                f"procedure.aip:{line}: error duplicate_step: {name} is defined more than once"
             )
-        seen.add(step.name)
+        seen.add(name)
+
+
+def _loop_bodies(procedure: Procedure) -> dict[str, set[str]]:
+    """For each loop, the names a flow inside it may go to: its steps and its nested loops."""
+    bodies = {loop.name: set(loop.steps) for loop in procedure.loops}
+    for inner in procedure.loops:
+        parent = procedure.parent_loop(inner)
+        if parent:
+            bodies[parent.name].add(inner.name)
+    return bodies
+
+
+def _validate_loop_exits(procedure: Procedure, bodies: dict[str, set[str]]) -> None:
+    """Refuse a nested loop whose exit line goes outside the loop that contains it."""
+    for loop in procedure.loops:
+        parent = procedure.parent_loop(loop)
+        if parent and loop.exit != CONTINUE_TARGET and loop.exit not in bodies[parent.name]:
+            raise ProcedureError(
+                f"procedure.aip:{loop.exit_line}: error flow_leaves_body: Loop {loop.name} "
+                f"exits to {loop.exit}, which is outside Loop {parent.name}"
+            )
 
 
 def validate_loop_flow(procedure: Procedure) -> None:
     """Refuse a body step whose Next_Step or branch goes to a step outside its loop."""
-    bodies = {loop.name: set(loop.steps) for loop in procedure.loops}
+    bodies = _loop_bodies(procedure)
+    _validate_loop_exits(procedure, bodies)
     for step in procedure.steps:
         if not step.loop:
             continue
@@ -111,7 +179,6 @@ def validate_loop_flow(procedure: Procedure) -> None:
 
 def validate_loop_entry(procedure: Procedure) -> None:
     """Refuse a step outside a loop that jumps into its body past the first step."""
-    owner = {name: loop for loop in procedure.loops for name in loop.steps}
     for step in procedure.steps:
         jumps = [(step.next_step, step.next_line)]
         jumps += [
@@ -119,12 +186,13 @@ def validate_loop_entry(procedure: Procedure) -> None:
             for (_, target), line in zip(step.branches, step.branch_lines, strict=False)
         ]
         for target, line in jumps:
-            loop = owner.get(target)
-            if loop and step.loop != loop.name and target != loop.steps[0]:
-                raise ProcedureError(
-                    f"procedure.aip:{line}: error jump_into_body: {step.name} "
-                    f"goes to {target}, which is inside Loop {loop.name}"
-                )
+            for loop in procedure.loops:
+                entered = loop.steps if procedure.parent_loop(loop) else loop.steps[1:]
+                if step.name not in loop.steps and target in entered:
+                    raise ProcedureError(
+                        f"procedure.aip:{line}: error jump_into_body: {step.name} "
+                        f"goes to {target}, which is inside Loop {loop.name}"
+                    )
 
 
 def _jumps(step: Step) -> list[tuple[str, int]]:
@@ -138,27 +206,38 @@ def _jumps(step: Step) -> list[tuple[str, int]]:
 
 
 def validate_no_cycle_without_loop(procedure: Procedure) -> None:
-    """Refuse a flow outside any loop that goes back to a step that already led to it."""
-    outside = {step.name: step for step in procedure.steps if not step.loop}
-    done: set[str] = set()
-    for first in outside:
-        _walk(outside, first, [], done)
+    """Refuse a flow that, within one body, goes back to a node that already led to it."""
+    scopes = [""] + [loop.name for loop in procedure.loops]
+    for scope in scopes:
+        edges: dict[str, list[tuple[str, int]]] = {}
+        for loop in procedure.loops:
+            parent = procedure.parent_loop(loop)
+            if (parent.name if parent else "") == scope:
+                edges[loop.name] = [(loop.exit, loop.exit_line)]
+        for step in procedure.steps:
+            if (step.loop or "") == scope:
+                edges[step.name] = _jumps(step)
+        done: set[str] = set()
+        for first in edges:
+            _walk(edges, first, [], done)
 
 
-def _walk(steps: dict[str, Step], name: str, path: list[str], done: set[str]) -> None:
-    """Depth-first walk that refuses the first edge leading back to a step on the path."""
+def _walk(
+    edges: dict[str, list[tuple[str, int]]], name: str, path: list[str], done: set[str]
+) -> None:
+    """Depth-first walk that refuses the first edge leading back to a node on the path."""
     if name in done:
         return
     path.append(name)
-    for target, line in _jumps(steps[name]):
-        if target not in steps:
+    for target, line in edges[name]:
+        if target not in edges:
             continue
         if target in path:
             raise ProcedureError(
                 f"procedure.aip:{line}: error cycle_without_loop: {name} "
                 f"goes back to {target} and there is no Loop"
             )
-        _walk(steps, target, path, done)
+        _walk(edges, target, path, done)
     path.pop()
     done.add(name)
 
@@ -188,7 +267,12 @@ def validate_reads(procedure: Procedure) -> None:
     aggregate_keys = _keys_produced_by_kind(procedure, "aggregate")
     decision_keys = _keys_produced_by_kind(procedure, "decide")
     for step in procedure.steps:
-        known = _keys_before(procedure, step) | _loop_keys(procedure, step) | into_keys
+        known = (
+            _keys_before(procedure, step)
+            | _loop_keys(procedure, step)
+            | {f"{loop.name}.iterations" for loop in procedure.loops}
+            | into_keys
+        )
         for key in step.reads:
             if key not in known:
                 raise _unproduced_read_error(step, key, aggregate_keys, decision_keys)
@@ -240,8 +324,9 @@ def _flow_edges(procedure: Procedure) -> list[tuple[str, str]]:
     by_name = {step.name: step for step in procedure.steps}
     for loop in procedure.loops:
         edges.extend(
-            (name, _enter(procedure, loop.exit))
+            (name, _enter(procedure, target))
             for name in loop.steps
+            for target in procedure.exit_targets(loop)
             if loop.form == "until"
             and any(field.name == loop.until_key for field in by_name[name].produces)
         )
@@ -264,12 +349,24 @@ def _edge_keys(
     target: str,
 ) -> set[str] | None:
     """The keys an edge carries; a For pass leaves only the Into list behind, None for no edge."""
-    loop = procedure.find_loop(procedure.step(source).loop)
-    if loop is None or loop.form != "for" or target in loop.steps[1:]:
-        return available[source] | made[source]
-    if target == loop.steps[0]:
-        return None
-    return available[loop.steps[0]] | ({loop.into} if loop.into else set())
+    enclosing = _enclosing_loops(procedure, procedure.step(source).loop)
+    for loop in (loop for loop in reversed(enclosing) if loop.form == "for"):
+        if target in loop.steps[1:]:
+            continue
+        if target == loop.steps[0]:
+            return None
+        return available[loop.steps[0]] | ({loop.into} if loop.into else set())
+    return available[source] | made[source]
+
+
+def _enclosing_loops(procedure: Procedure, name: str) -> list[Loop]:
+    """The loops around the loop `name`, itself included, innermost first."""
+    chain: list[Loop] = []
+    loop = procedure.find_loop(name)
+    while loop is not None:
+        chain.append(loop)
+        loop = procedure.parent_loop(loop)
+    return chain
 
 
 def _guaranteed_keys(procedure: Procedure) -> dict[str, set[str]]:
@@ -334,7 +431,7 @@ def _check_collect(procedure: Procedure, loop: Loop, available: dict[str, set[st
             f"procedure.aip:{loop.line}: error unknown_key: {loop.collect} "
             f"is collected by For {loop.name} but no step of its body produces it"
         )
-    for step in body:
+    for step in (step for step in body if step.loop == loop.name):
         written = available[step.name] | _produced_names(step)
         if _ends_pass(step) and loop.collect not in written:
             raise ProcedureError(

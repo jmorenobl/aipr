@@ -68,6 +68,8 @@ class _Run:
     loop_keys: JsonObject = field(default_factory=dict)
     resolutions: dict[str, JsonObject | None] = field(default_factory=dict)
     """The latest Until check of each loop, kept for its trace entry."""
+    passes: list[LoopPass] = field(default_factory=list)
+    """The passes running now, outermost loop first."""
     scope: JsonObject = field(default_factory=dict)
     """The Over item of the pass running now; it belongs to the loop, not to the state."""
 
@@ -81,7 +83,7 @@ class _Run:
                     return after
                 name = after
                 continue
-            outcome = self._step(self.procedure.step(name), None)
+            outcome = self._step(self.procedure.step(name))
             if isinstance(outcome, RunResult):
                 return outcome
             if outcome.result is not None:
@@ -117,9 +119,19 @@ class _Run:
             return tail, holder[tail]
         return None
 
-    def _step(self, step: Step, loop_pass: LoopPass | None) -> StepOutcome | RunResult:
+    def _marks(self) -> JsonObject:
+        """The pass of the innermost loop around, and of every loop around, outermost first."""
+        if not self.passes:
+            return {}
+        listed: list[JsonValue] = [{"loop": each.loop, "pass": each.number} for each in self.passes]
+        return {"pass": self.passes[-1].number, "passes": listed}
+
+    def _step(self, step: Step) -> StepOutcome | RunResult:
         visible, state = self._visible(step)
-        marks: JsonObject = {} if loop_pass is None else {"pass": loop_pass.number}
+        marks = self._marks()
+        loop_pass = (
+            replace(self.passes[-1], enclosing=tuple(self.passes[:-1])) if self.passes else None
+        )
         try:
             outcome = self.executors[step.kind](visible, state, loop_pass)
         except StepFailedError as failure:
@@ -194,12 +206,13 @@ class _Run:
 
     def _each(self, loop: Loop, scopes: list[JsonObject], reason: str) -> str | RunResult:
         """One pass per scope, in order; no answer is checked and no cap can be hit."""
+        outer = self.scope
         for number, scope in enumerate(scopes, 1):
-            self.scope = scope
+            self.scope = {**outer, **scope}
             ended = self._pass(loop, number, len(scopes))
             if isinstance(ended, RunResult):
                 return ended
-        self.scope = {}
+        self.scope = outer
         return self._leave(loop, len(scopes), reason)
 
     def _items(self, loop: Loop) -> list[JsonValue] | RunResult:
@@ -227,31 +240,61 @@ class _Run:
             return items
         entry = dict(self.state)
         collected: list[JsonValue] = []
+        outer = self.scope
         for number, item in enumerate(items, 1):
             self.state = dict(entry)
-            self.scope = {loop.item: item}
+            self.scope = {**outer, loop.item: item}
             ended = self._pass(loop, number, len(items))
             if isinstance(ended, RunResult):
                 return ended
             collected.append(self.state.get(loop.collect))
-        self.scope = {}
+        self.scope = outer
         self.state = {**entry, loop.into: collected} if loop.into else entry
         return self._leave(loop, len(items), "items")
 
     def _pass(self, loop: Loop, number: int, total: int) -> bool | RunResult:
-        """One pass from the first body step; True when the Until key held inside the body."""
-        loop_pass = LoopPass(loop.name, number, total, "For" if loop.form == "for" else "Loop")
-        name = loop.steps[0]
+        """One pass from the first body element; True when the Until key held inside the body."""
+        self.passes.append(
+            LoopPass(loop.name, number, total, "For" if loop.form == "for" else "Loop")
+        )
+        try:
+            return self._walk_body(loop)
+        finally:
+            self.passes.pop()
+
+    def _walk_body(self, loop: Loop) -> bool | RunResult:
+        name = self.procedure.first_element(loop)
         while name:
-            step = self.procedure.step(name)
-            outcome = self._step(step, loop_pass)
-            if isinstance(outcome, RunResult):
-                return outcome
-            if any(item.name == loop.until_key for item in step.produces) and self._holds(loop):
-                return True
-            ends_pass = step.continues or outcome.next_step == CONTINUE_TARGET
-            name = "" if ends_pass else outcome.next_step
+            nested = self.procedure.find_loop(name)
+            moved = (
+                self._after_nested(loop, nested)
+                if nested is not None
+                else self._after_step(loop, name)
+            )
+            if not isinstance(moved, str):
+                return moved
+            name = moved
         return False
+
+    def _after_nested(self, loop: Loop, nested: Loop) -> str | bool | RunResult:
+        """Run a nested loop: the next element name ("" ends the pass), or how the pass ended."""
+        after = self._loop(nested)
+        if isinstance(after, RunResult):
+            return after
+        if loop.form == "until" and self._holds(loop):
+            return True
+        return "" if after == CONTINUE_TARGET else after
+
+    def _after_step(self, loop: Loop, name: str) -> str | bool | RunResult:
+        """Run a body step: the next element name ("" ends the pass), or how the pass ended."""
+        step = self.procedure.step(name)
+        outcome = self._step(step)
+        if isinstance(outcome, RunResult):
+            return outcome
+        if any(item.name == loop.until_key for item in step.produces) and self._holds(loop):
+            return True
+        ends_pass = step.continues or outcome.next_step == CONTINUE_TARGET
+        return "" if ends_pass else outcome.next_step
 
     def _close(self, loop: Loop, passes: int, status: str, reason: str) -> None:
         closing: JsonObject = {
@@ -260,6 +303,7 @@ class _Run:
             "status": status,
             "iterations": passes,
             "reason": reason,
+            **self._marks(),
         }
         if loop.form == "until":
             closing["resolution"] = self.resolutions.get(loop.name)
