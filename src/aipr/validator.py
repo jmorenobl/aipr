@@ -773,8 +773,8 @@ def _plain_keys(procedure: Procedure) -> set[str]:
     }
 
 
-def validate_aggregation_decision_questions(procedure: Procedure) -> None:
-    """Refuse an aggregation over a question its decision does not have."""
+def _questions_by_key(procedure: Procedure) -> dict[str, set[str]]:
+    """The question names of each key a decision produces, also under a For's Into list."""
     questions = {
         field.name: {ask.name for ask in step.questions}
         for step in procedure.steps
@@ -784,6 +784,12 @@ def validate_aggregation_decision_questions(procedure: Procedure) -> None:
     for loop in procedure.loops:
         if loop.into and loop.collect in questions:
             questions[loop.into] = questions[loop.collect]
+    return questions
+
+
+def validate_aggregation_decision_questions(procedure: Procedure) -> None:
+    """Refuse an aggregation over a question its decision does not have."""
+    questions = _questions_by_key(procedure)
     for step in procedure.steps:
         for aggregation in step.aggregations:
             base, _, member = aggregation.source.partition(".")
