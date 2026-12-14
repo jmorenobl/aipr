@@ -264,23 +264,35 @@ class _Run:
         name = self.procedure.first_element(loop)
         while name:
             nested = self.procedure.find_loop(name)
-            if nested is not None:
-                after = self._loop(nested)
-                if isinstance(after, RunResult):
-                    return after
-                if loop.form == "until" and self._holds(loop):
-                    return True
-                name = "" if after == CONTINUE_TARGET else after
-                continue
-            step = self.procedure.step(name)
-            outcome = self._step(step)
-            if isinstance(outcome, RunResult):
-                return outcome
-            if any(item.name == loop.until_key for item in step.produces) and self._holds(loop):
-                return True
-            ends_pass = step.continues or outcome.next_step == CONTINUE_TARGET
-            name = "" if ends_pass else outcome.next_step
+            moved = (
+                self._after_nested(loop, nested)
+                if nested is not None
+                else self._after_step(loop, name)
+            )
+            if not isinstance(moved, str):
+                return moved
+            name = moved
         return False
+
+    def _after_nested(self, loop: Loop, nested: Loop) -> str | bool | RunResult:
+        """Run a nested loop: the next element name ("" ends the pass), or how the pass ended."""
+        after = self._loop(nested)
+        if isinstance(after, RunResult):
+            return after
+        if loop.form == "until" and self._holds(loop):
+            return True
+        return "" if after == CONTINUE_TARGET else after
+
+    def _after_step(self, loop: Loop, name: str) -> str | bool | RunResult:
+        """Run a body step: the next element name ("" ends the pass), or how the pass ended."""
+        step = self.procedure.step(name)
+        outcome = self._step(step)
+        if isinstance(outcome, RunResult):
+            return outcome
+        if any(item.name == loop.until_key for item in step.produces) and self._holds(loop):
+            return True
+        ends_pass = step.continues or outcome.next_step == CONTINUE_TARGET
+        return "" if ends_pass else outcome.next_step
 
     def _close(self, loop: Loop, passes: int, status: str, reason: str) -> None:
         closing: JsonObject = {
