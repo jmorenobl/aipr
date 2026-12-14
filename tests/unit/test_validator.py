@@ -86,6 +86,42 @@ def test_next_step_to_a_nested_loop_in_the_same_body_is_accepted() -> None:
     validate_loop_flow(parse_procedure(_NESTED))
 
 
+def test_inner_loop_exit_outside_the_outer_body_is_flow_leaves_body() -> None:
+    source = """Procedure p "P."
+
+Start "S." {
+  d: string "D."
+  Next_Step outer
+}
+
+Loop outer 2 Times {
+  Loop inner 2 Times {
+    Task_Agent fix "f" {
+      Read d
+      Produce d: string "D."
+      Continue
+    }
+
+    Next_Step publish
+  }
+
+  Next_Step publish
+}
+
+Task_Agent publish "p" {
+  Read d
+  Produce url: string "U."
+  Next_Step end
+}
+
+End "e" {
+  Read url
+}
+"""
+    with pytest.raises(ProcedureError, match=r"procedure.aip:16: error flow_leaves_body"):
+        validate_loop_flow(parse_procedure(source))
+
+
 def test_decide_without_read_gets_a_warning() -> None:
     procedure = Procedure("p", (Step("d", "decide", line=8), Step("e", "decide", reads=("x",))))
     assert procedure_warnings(procedure) == (

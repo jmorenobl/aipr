@@ -106,6 +106,13 @@ def validate_loop_flow(procedure: Procedure) -> None:
         }
         for loop in procedure.loops
     }
+    for loop in procedure.loops:
+        parent = procedure.parent_loop(loop)
+        if parent and loop.exit != CONTINUE_TARGET and loop.exit not in bodies[parent.name]:
+            raise ProcedureError(
+                f"procedure.aip:{loop.exit_line}: error flow_leaves_body: Loop {loop.name} "
+                f"exits to {loop.exit}, which is outside Loop {parent.name}"
+            )
     for step in procedure.steps:
         if not step.loop:
             continue
