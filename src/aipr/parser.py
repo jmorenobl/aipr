@@ -260,16 +260,17 @@ def _split_variables(text: str) -> tuple[str, dict[str, str]]:
 
 
 def _check_aggregate_produce(draft: _Draft, number: int, line: str) -> None:
-    """An Aggregate's Produce names a key and gives it no type."""
+    """An Aggregate's or a Decide's Produce names a key and gives it no type."""
     produced = _PRODUCE.match(line)
     if (
-        draft.kind == "aggregate"
+        draft.kind in _UNTYPED_PRODUCERS
         and produced
         and not _PRODUCED_KEY.match(produced["field"].strip())
     ):
+        label = draft.kind.capitalize()
         raise ProcedureError(
             f"procedure.aip:{number}: error syntax_error: "
-            f"the Produce of Aggregate {draft.name} takes a key without a type"
+            f"the Produce of {label} {draft.name} takes a key without a type"
         )
 
 
