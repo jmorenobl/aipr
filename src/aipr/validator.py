@@ -699,6 +699,10 @@ def validate_comparison_labels(procedure: Procedure) -> None:
                     raise ProcedureError(
                         f"procedure.aip:{aggregation.line}: error unknown_label: {problem}"
                     )
+    for loop in (loop for loop in procedure.loops if loop.form == "until" and loop.until_operator):
+        problem = _label_mismatch(loop.until, loop.until_value, labels, boolean_keys)
+        if problem:
+            raise ProcedureError(f"procedure.aip:{loop.line}: error unknown_label: {problem}")
 
 
 def validate_unique_aggregations(procedure: Procedure) -> None:

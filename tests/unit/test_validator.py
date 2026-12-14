@@ -186,6 +186,14 @@ def test_choice_compared_with_its_label_is_accepted() -> None:
     validate_comparison_labels(_compared(Field("tone", "choice", labels=("calm",)), "calm"))
 
 
+def test_until_compared_with_missing_label_is_unknown_label() -> None:
+    procedure = _compared(Field("tone", "choice", labels=("calm",)), "calm")
+    loop = Loop("l", "tone", 3, False, ("measure",), "end", 9, 7, until_operator="==")
+    loop = replace(loop, until_value="happy")
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:7: error unknown_label: happy"):
+        validate_comparison_labels(replace(procedure, loops=(loop,)))
+
+
 def test_true_or_false_compared_with_other_value_is_unknown_label() -> None:
     with pytest.raises(ProcedureError, match=r"procedure\.aip:19: error unknown_label: ok"):
         validate_comparison_labels(_compared(Field("ok", "true_or_false"), "yes"))
