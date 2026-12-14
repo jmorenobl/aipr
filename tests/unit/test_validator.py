@@ -763,6 +763,29 @@ def test_over_a_key_that_is_not_a_list_is_a_type_mismatch() -> None:
         validate_loop_until(Procedure("p", (start,), (loop,)))
 
 
+def _until_on_aggregation(name: str) -> Procedure:
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        produces=(Field("summary", ""),),
+        aggregations=(Aggregation("all_pass", "all", "passed", line=3),),
+    )
+    loop = Loop("l", f"summary.{name}", 3, False, ("summarize",), "end", 8, 5)
+    return Procedure("p", (aggregate,), (loop,))
+
+
+def test_until_on_an_aggregation_the_key_lacks_is_unknown_field() -> None:
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:5: error unknown_field: summary has no aggregation all_good",
+    ):
+        validate_loop_until(_until_on_aggregation("all_good"))
+
+
+def test_until_on_an_aggregation_the_key_has_is_accepted() -> None:
+    validate_loop_until(_until_on_aggregation("all_pass"))
+
+
 def test_reading_an_unproduced_key_is_refused_with_its_line() -> None:
     with pytest.raises(ProcedureError, match=r"procedure\.aip:9: error unknown_key: mood"):
         validate_reads(_flow(("name", "mood")))

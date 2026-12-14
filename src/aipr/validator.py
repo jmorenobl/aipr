@@ -443,6 +443,19 @@ def _check_until_key(loop: Loop, types_by_key: dict[str, set[str]]) -> None:
         )
 
 
+def _check_until_aggregation(loop: Loop, procedure: Procedure) -> None:
+    """Refuse an Until on an aggregation the Aggregate producing the key does not have."""
+    names: set[str] = set()
+    for step in procedure.steps:
+        if step.kind == "aggregate" and any(f.name == loop.until_key for f in step.produces):
+            names |= {aggregation.name for aggregation in step.aggregations}
+    if names and loop.until_aggregation not in names:
+        raise ProcedureError(
+            f"procedure.aip:{loop.line}: error unknown_field: "
+            f"{loop.until_key} has no aggregation {loop.until_aggregation}"
+        )
+
+
 def validate_loop_until(procedure: Procedure) -> None:
     """Refuse a loop whose Until key no step of the procedure produces."""
     types_by_key: dict[str, set[str]] = {}
@@ -453,6 +466,8 @@ def validate_loop_until(procedure: Procedure) -> None:
         _check_over_list(over, types_by_key)
     for loop in (loop for loop in procedure.loops if loop.form == "until"):
         _check_until_key(loop, types_by_key)
+        if loop.until_aggregation:
+            _check_until_aggregation(loop, procedure)
 
 
 def _choice_labels(procedure: Procedure) -> dict[str, tuple[str, ...]]:
