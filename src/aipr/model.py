@@ -110,6 +110,8 @@ class LoopPass:
     at_most: int
     word: str = "Loop"
     """`Loop`, or `For` when the passes are independent and none follows another."""
+    enclosing: tuple["LoopPass", ...] = ()
+    """The passes of the loops around this one, outermost first."""
 
 
 @dataclass(frozen=True)

@@ -129,7 +129,9 @@ class _Run:
     def _step(self, step: Step) -> StepOutcome | RunResult:
         visible, state = self._visible(step)
         marks = self._marks()
-        loop_pass = self.passes[-1] if self.passes else None
+        loop_pass = (
+            replace(self.passes[-1], enclosing=tuple(self.passes[:-1])) if self.passes else None
+        )
         try:
             outcome = self.executors[step.kind](visible, state, loop_pass)
         except StepFailedError as failure:

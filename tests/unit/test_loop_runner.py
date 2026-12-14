@@ -253,6 +253,18 @@ def test_prompt_on_the_last_pass_says_so() -> None:
     assert prompt[2] == "This is the last pass: no pass follows it."
 
 
+def test_prompt_in_nested_loops_names_each_loop_outermost_first() -> None:
+    outer = LoopPass("outer", 2, 2)
+    inner = LoopPass("inner", 1, 2, enclosing=(outer,))
+    prompt = build_prompt(CHECK, {}, None, inner).splitlines()
+    assert prompt[:4] == [
+        "Step: check",
+        "Loop outer: pass 2 of 2",
+        "This is the last pass: no pass follows it.",
+        "Loop inner: pass 1 of 2",
+    ]
+
+
 def test_prompt_outside_a_loop_has_no_loop_line() -> None:
     assert "Loop" not in build_prompt(CHECK, {}, None)
 
