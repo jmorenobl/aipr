@@ -46,9 +46,6 @@ _VARIABLE = re.compile(
     r'^(?P<name>\w+)[ \t]*=[ \t]*(?:"""(?P<long>.*?)"""|"(?P<short>[^"\n]*)")[ \t]*$',
     re.MULTILINE | re.DOTALL,
 )
-_REQUIRES = re.compile(
-    r"^requires\s+(?P<interpreter>[A-Za-z][\w.]*)\s+(?P<version>\d+(?:\.\d+)*)$", re.IGNORECASE
-)
 _USE = re.compile(r"^use\s+(?P<paths>.+)$", re.IGNORECASE)
 _USE_ITEM = re.compile(
     r'\s*(?P<path>[^\s,"]+)(?:\s+(?:"(?P<quoted>[^"]*)"|(?P<alias>[^\s,"]+)))?\s*(?:,|$)'
@@ -690,15 +687,57 @@ def _check_step_targets(step: Step, known: set[str]) -> None:
             raise ProcedureError(f"error unknown_step: {target}")
 
 
+_REQUIRES_LINE = re.compile(r"^requires(?:\s+(?P<rest>.*))?$", re.IGNORECASE)
+_NAME_WORD = re.compile(r"^[A-Za-z][\w.]*$")
+_VERSION_WORD = re.compile(r"^\d+(?:\.\d+)*$")
+
+
+def _requires_error(number: int, message: str) -> ProcedureError:
+    return ProcedureError(f"procedure.aip:{number}: error syntax_error: {message}")
+
+
+def _bad_character(number: int, word: str) -> ProcedureError | None:
+    bad = next((c for c in word if not (c.isalnum() or c in "._")), None)
+    return None if bad is None else _requires_error(number, f"unexpected character '{bad}'")
+
+
+def _parse_requires(number: int, rest: str) -> tuple[str, str]:
+    words = rest.split()
+    if not words:
+        raise _requires_error(
+            number, "expected an interpreter after 'Requires', such as 'python 3.10'"
+        )
+    interpreter = words[0]
+    if (error := _bad_character(number, interpreter)) is not None:
+        raise error
+    if not _NAME_WORD.match(interpreter):
+        raise _requires_error(
+            number, "expected an interpreter after 'Requires', such as 'python 3.10'"
+        )
+    prefix = f"expected a version after 'Requires {interpreter.lower()}'"
+    if not words[1:]:
+        raise _requires_error(number, prefix)
+    version = words[1]
+    if (error := _bad_character(number, version)) is not None:
+        raise error
+    if not _VERSION_WORD.match(version):
+        raise _requires_error(number, f"{prefix}, got '{version}'")
+    if extra := words[2:]:
+        raise _requires_error(
+            number, f"unexpected '{extra[0]}' after 'Requires {interpreter.lower()} {version}'"
+        )
+    return interpreter.lower(), version
+
+
 def _header_requires(lines: list[tuple[int, str]]) -> tuple[tuple[str, str], ...]:
-    """The well-formed Requires lines between the Procedure line and the first step or loop."""
+    """The Requires lines between the Procedure line and the first step or loop."""
     found: list[tuple[str, str]] = []
-    for _, line in lines:
+    for number, line in lines:
         if _LOOP_LIKE.match(line) or _BLOCK.match(line):
             break
-        required = _REQUIRES.match(line)
+        required = _REQUIRES_LINE.match(line)
         if required:
-            found.append((required["interpreter"].lower(), required["version"]))
+            found.append(_parse_requires(number, required["rest"] or ""))
     return tuple(found)
 
 
@@ -710,9 +749,10 @@ def parse_procedure(text: str) -> Procedure:
     header = next((found for _, line in lines if (found := _HEADER.match(line))), None)
     if header is None:
         raise ProcedureError("error syntax_error: no Procedure header")
+    requires = _header_requires(lines)
     steps, loops = _read_steps(lines, variables)
     _check_graph(steps, loops)
-    return Procedure(header["name"], tuple(steps), tuple(loops), _header_requires(lines))
+    return Procedure(header["name"], tuple(steps), tuple(loops), requires)
 
 
 def parse_config(text: str) -> Config:

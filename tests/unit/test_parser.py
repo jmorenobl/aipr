@@ -25,6 +25,29 @@ End "The summary." {
 """
 
 
+@pytest.mark.parametrize(
+    ("line", "message"),
+    [
+        ("Requires", "expected an interpreter after 'Requires', such as 'python 3.10'"),
+        ("Requires python", "expected a version after 'Requires python'"),
+        ("Requires python x", "expected a version after 'Requires python', got 'x'"),
+        ("Requires python 3 4", "unexpected '4' after 'Requires python 3'"),
+        ("Requires python>=3", "unexpected character '>'"),
+        ("Requires python 3=", "unexpected character '='"),
+        ("Requires 3 4", "expected an interpreter after 'Requires', such as 'python 3.10'"),
+    ],
+)
+def test_malformed_requires_is_a_syntax_error_on_its_line(line: str, message: str) -> None:
+    text = SOURCE.replace('summary "Summarise a text."', f'summary "Summarise a text."\n{line}')
+    with pytest.raises(ProcedureError, match=f"procedure.aip:2: error syntax_error: {message}"):
+        parse_procedure(text)
+
+
+def test_well_formed_requires_is_lowercased_in_the_model() -> None:
+    text = SOURCE.replace('"Summarise a text."', '"Summarise a text."\nRequires PYTHON 3.10')
+    assert parse_procedure(text).requires == (("python", "3.10"),)
+
+
 def _step_with_use(use_line: str, header: str = "") -> Step:
     text = SOURCE.replace(
         "  Read text\n  Produce tone", f"  Read text\n  {use_line}\n  Produce tone"
