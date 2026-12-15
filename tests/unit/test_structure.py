@@ -87,6 +87,24 @@ def test_a_start_that_does_not_say_where_it_goes_is_missing_next_step() -> None:
 
 
 @pytest.mark.parametrize(
+    ("reads", "count"),
+    [("", "no key"), ("  Read a, b\n", "2 keys")],
+    ids=["no_read", "two_keys"],
+)
+def test_a_route_that_does_not_read_one_key_is_route_reads_one(reads: str, count: str) -> None:
+    block = f'Route by_tone "Branch." {{\n{reads}  true -> end\n}}'
+    source = f'Procedure hello "Say hello."\nStart {{\n  Next_Step by_tone\n}}\n{block}\n{END}'
+
+    with pytest.raises(ProcedureError) as raised:
+        validate_structure(parse_procedure(source))
+
+    assert str(raised.value) == (
+        f"procedure.aip:5: error route_reads_one: Route by_tone reads {count}, "
+        "and a Route reads one answer"
+    )
+
+
+@pytest.mark.parametrize(
     "block",
     [
         'Loop again 2 Times {\n  Task_Agent a "A." {\n    Continue\n  }\n  Next_Step end\n}',

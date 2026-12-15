@@ -29,14 +29,26 @@ def _require_way_on(step: Step) -> None:
     )
 
 
+def _require_one_read(step: Step) -> None:
+    count = len(step.reads)
+    if count == 1:
+        return
+    read = f"{count} keys" if count else "no key"
+    raise ProcedureError(
+        f"procedure.aip:{step.line}: error route_reads_one: "
+        f"{KIND_NAMES[step.kind]} {step.name} reads {read}, and a Route reads one answer"
+    )
+
+
 _STEP_CHECKS: dict[str, tuple[StepCheck, ...]] = {
     "start": (_require_way_on,),
     "agent": (_require_way_on,),
     "script": (_require_script, _require_way_on),
     "decide": (_require_way_on,),
     "aggregate": (_require_way_on,),
+    "route": (_require_one_read,),
 }
-"""The checks of each step kind, run in order; a Route and an End have none."""
+"""The checks of each step kind, run in order; an End has none."""
 
 
 def validate_structure(procedure: Procedure) -> None:
