@@ -114,7 +114,7 @@ things.
 | **Who drives** | The agent calls `run` and `resume`; the runtime is a state machine that waits at each `Task_Agent` step. | The orchestrator walks the graph and launches the agent as a subprocess at each `Task_Agent` step. The agent never sees the whole procedure and never decides what runs next. |
 | **Which agent** | Whoever calls the runtime: Claude Code over MCP, an SDK client, or `aip agent` (a chat model over an OpenAI-compatible endpoint). | Any agent CLI that reads a prompt on stdin and prints JSON: `claude -p`, `codex exec`, `opencode run`… with its own tools, and your subscription. |
 | **What is checked** | The shape of the answer: keys, types, labels. | The shape first, then **verification gates** per step: deterministic checks, and an optional judge only if the checks pass. A rejected answer goes back to the agent with the reason. |
-| **Scope** | The whole AIP 0.9 language, a catalog server, run records, audit queries and a console. | A subset of the language (see below), local run files, a trace, and run records the AIP console can read. |
+| **Scope** | The whole AIP 0.9 language, a catalog server, run records, audit queries and a console. | A subset of the language (see below), local run files, a trace, and an export of runs the AIP console can read (frozen). |
 
 The gates come from Lictor's philosophy: deterministic checks as many as possible, an LLM judge
 only for what needs judgement, and only after the deterministic checks pass.
@@ -131,7 +131,7 @@ Python 3.12 or later. aipr uses only the standard library at runtime.
 ## Commands
 
 ```bash
-aipr validate <folder> [--json]          # check a procedure; codes match the AIP compiler
+aipr validate <folder> [--json]          # check a procedure; codes follow the AIP 0.9 spec
 aipr graph <folder> [--format mermaid]   # steps, their kind and their flow
 aipr run <folder> --inputs JSON --agent-cmd CMD [--runs-dir DIR] [--max-attempts N] [--aip-home DIR]
 aipr trace <run_id> [--runs-dir DIR] [--step NAME] [--json]
@@ -169,12 +169,13 @@ $ AIP_HOME=~/aip-runs npx aip-console billing-support-agent
 
 The record names the folder and the working folder by their absolute paths and carries the
 same bundle id the reference compiler gives the folder. aipr's own run file and `aipr trace`
-do not change. What the record cannot do yet: reach an AIP server (the catalog and the audit
-queries) or be resumed with `aip resume`. Each step's entry outside loops carries what the
-reference writes: when it was written, its own time, what it read and produced, and the fields
-of its kind (an agent task's prompt, references and wait, a script's stdin, a route's branch, a
-decision's model, an aggregation's resolutions). Every failure code and the loops' own entries
-come in the next batches.
+do not change. Each step's entry outside loops carries when it was written, its own time,
+what it read and produced, and the fields of its kind.
+
+This export is a convenience, not part of the language: it was built against the reference
+runtime at commit `fc820df` and is frozen there. aipr does not follow later changes to the
+record format, and it does not write the loops' own entries, the fields of each failure code,
+or anything an AIP server needs.
 
 ### The decision model
 
@@ -219,9 +220,13 @@ not empty.
 
 ## Compatibility
 
-aipr reads the same procedure folders as AIP 0.9 (`procedure.aip` plus `assets/`, `references/`
-and `scripts/`), calls scripts with the same stdin/stdout JSON contract, and reuses the
-reference compiler's diagnostic codes. The gates live in a separate `aipr.toml` beside
+aipr aims to be compatible with the AIP 0.9 **language**, not with the reference tool: the same
+procedure must mean the same thing in both. It reads the same procedure folders
+(`procedure.aip` plus `assets/`, `references/` and `scripts/`), calls scripts with the stdin/stdout
+JSON contract, and uses the diagnostic codes the spec names. How a run is driven, what is
+checked and what the user sees are aipr's own. Where the spec is silent, aipr decides and
+records the decision in [`docs/interpretations.md`](docs/interpretations.md), with the scenario
+that fixes it; that file also lists the known divergences that are still to be fixed. The gates live in a separate `aipr.toml` beside
 `procedure.aip`, so a procedure stays portable: the reference runtime ignores that file.
 
 Supported today: `Start`, `Task_Agent`, `Execute`, `Route` and `End`, named strings, the header
@@ -274,9 +279,12 @@ accepting a change only when deterministic checks passed.
    skill, comparing success, time and tokens.~~ Done.
 3. ~~`Decide`, `Confidence_Below`, conditions in `Until` and a `Decide` as an `Aggregate`
    source, and nested loops.~~ Done.
-4. Writing runs in the reference runtime's record format, so they show up in the AIP console.
-   In progress: the record's frame, its bundle id, status, error and each step's entry outside
-   loops are done (`--aip-home`); failures, one per code, and loops come next.
+4. ~~Writing runs in the reference runtime's record format (`--aip-home`), so they show up in
+   the AIP console.~~ Frozen after the record's frame and each step's entry outside loops.
+5. The language as the AIP 0.9 spec defines it, in this order: answers as answer objects in the
+   state and in what scripts receive (`Read x.value` for the plain value); `Requires`; a parser
+   where line breaks carry no meaning; `score` and `History` in `Decide`; `<loop>.index`; the
+   diagnostics the spec names that aipr lacks.
 
 ## Development
 
