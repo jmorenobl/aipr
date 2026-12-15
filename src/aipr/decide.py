@@ -92,19 +92,27 @@ def _choice_answer(raw: JsonObject) -> JsonObject | None:
     }
 
 
+def _level_chances(raw: JsonObject, count: int) -> tuple[JsonObject, list[float]] | None:
+    """The probabilities of levels "0" to "count-1", when each one is a number."""
+    levels = raw.get("probabilities")
+    if not isinstance(levels, dict) or set(levels) != {str(n) for n in range(count)}:
+        return None
+    chances = [_number(levels[str(n)]) for n in range(count)]
+    numbers = [chance for chance in chances if chance is not None]
+    return (levels, numbers) if len(numbers) == count else None
+
+
 def _score_answer(raw: JsonObject, labels: tuple[str, ...]) -> JsonObject | None:
     """A score answer: levels are numbered from 0 and the likeliest label is the value."""
     if raw.get("type") != "score":
         return None
     if _number(raw.get("score")) is None or _number(raw.get("confidence")) is None:
         return None
-    levels = raw.get("probabilities")
-    if not isinstance(levels, dict) or set(levels) != {str(n) for n in range(len(labels))}:
+    found = _level_chances(raw, len(labels))
+    if found is None:
         return None
-    chances = [_number(levels[str(n)]) for n in range(len(labels))]
-    if any(chance is None for chance in chances):
-        return None
-    best = max(range(len(labels)), key=lambda n: (chances[n] or 0.0, -n))
+    levels, chances = found
+    best = max(range(len(labels)), key=lambda n: (chances[n], -n))
     return {
         "value": labels[best],
         "confidence": raw["confidence"],
