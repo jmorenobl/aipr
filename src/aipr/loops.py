@@ -63,12 +63,21 @@ def _read_until(cursor: Cursor, draft: LoopDraft) -> None:
     draft.condition = read_condition(cursor, draft.header_line)
 
 
-def _read_over(cursor: Cursor, draft: LoopDraft) -> None:
+def _read_linked_pair(
+    cursor: Cursor, line: int, opener: str, first_what: str, link: str, second_what: str
+) -> tuple[str, str]:
+    """Read `<opener> <first> <link> <second>`, as in `Over items As item`."""
     cursor.advance()
-    line = draft.header_line
-    draft.items = cursor.expect_word("a list after 'Over'", line).text
-    cursor.expect_one_of(("as",), f"'As' after '{draft.items}'", line)
-    draft.item = cursor.expect_word("a name after 'As'", line).text
+    first = cursor.expect_word(f"{first_what} after '{opener}'", line).text
+    cursor.expect_one_of((link.lower(),), f"'{link}' after '{first}'", line)
+    second = cursor.expect_word(f"{second_what} after '{link}'", line).text
+    return first, second
+
+
+def _read_over(cursor: Cursor, draft: LoopDraft) -> None:
+    draft.items, draft.item = _read_linked_pair(
+        cursor, draft.header_line, "Over", "a list", "As", "a name"
+    )
 
 
 def _read_times(cursor: Cursor, draft: LoopDraft) -> None:
@@ -84,11 +93,9 @@ def _option_at_most(cursor: Cursor, draft: LoopDraft) -> None:
 
 
 def _option_collect(cursor: Cursor, draft: LoopDraft) -> None:
-    cursor.advance()
-    line = draft.header_line
-    draft.collect = cursor.expect_word("a key after 'Collect'", line).text
-    cursor.expect_one_of(("into",), f"'Into' after '{draft.collect}'", line)
-    draft.into = cursor.expect_word("a name after 'Into'", line).text
+    draft.collect, draft.into = _read_linked_pair(
+        cursor, draft.header_line, "Collect", "a key", "Into", "a name"
+    )
 
 
 def _option_else(cursor: Cursor, draft: LoopDraft) -> None:
