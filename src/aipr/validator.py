@@ -5,7 +5,17 @@ from collections.abc import Iterator
 from pathlib import PurePosixPath, PureWindowsPath
 
 from aipr.errors import ProcedureError
-from aipr.model import CONTINUE_TARGET, Config, Loop, Procedure, Question, Step
+from aipr.model import (
+    ANSWER_TYPES,
+    CONTINUE_TARGET,
+    LABELED_TYPES,
+    Config,
+    Field,
+    Loop,
+    Procedure,
+    Question,
+    Step,
+)
 from aipr.paths import last_word
 
 _INTERPOLATED = re.compile(r"\{([A-Za-z_][\w.]*)\}")
@@ -295,7 +305,7 @@ def _refuse_field_of_plain_key(procedure: Procedure, step: Step, key: str) -> No
     if not field:
         return
     kind = _produced_types(procedure).get(base)
-    if kind is None or kind in _ANSWER_TYPES:
+    if kind is None or kind in ANSWER_TYPES:
         return
     article = "an" if kind in ("integer", "object") else "a"
     raise ProcedureError(
@@ -348,7 +358,7 @@ def _unproduced_read_error(
     if member and base in decision_keys:
         return _decision_read_error(procedure, step, base, member)
     answer_type = _produced_types(procedure).get(base) if member else None
-    if answer_type in _ANSWER_TYPES:
+    if answer_type in ANSWER_TYPES:
         return ProcedureError(
             f"procedure.aip:{step.reads_line}: error unknown_field: "
             f"{base} is a {answer_type} answer; its fields are value and confidence"
@@ -377,9 +387,6 @@ def _decision_read_error(
             "its fields are value and confidence"
         )
     return ProcedureError(f"{prefix}{base} has no question {question}")
-
-
-_ANSWER_TYPES = ("choice", "true_or_false")
 
 
 def _produced_types(procedure: Procedure) -> dict[str, str]:
@@ -614,15 +621,17 @@ def _check_until_key(loop: Loop, types_by_key: dict[str, set[str]]) -> None:
         )
     if loop.until_aggregation:
         return
-    if not types_by_key[loop.until] & {"true_or_false", "choice"}:
+    if not types_by_key[loop.until] & set(ANSWER_TYPES):
         raise ProcedureError(
             f"procedure.aip:{loop.line}: error condition_on_plain_value: {loop.until} "
             f"is the Until of Loop {loop.name} but it is a plain value"
         )
-    if "choice" in types_by_key[loop.until] and not loop.until_operator:
+    labeled = types_by_key[loop.until] & set(LABELED_TYPES)
+    if labeled and not loop.until_operator:
         raise ProcedureError(
             f"procedure.aip:{loop.line}: error comparison_required: {loop.until} "
-            f"is a choice, so the Until of Loop {loop.name} must compare it with == or !="
+            f"is a {sorted(labeled)[0]}, so the Until of Loop {loop.name} "
+            "must compare it with == or !="
         )
 
 
@@ -656,12 +665,12 @@ def validate_loop_until(procedure: Procedure) -> None:
 
 def _check_until_decision_choice(loop: Loop, procedure: Procedure) -> None:
     """Refuse an Until on a choice question of a Decide that does not compare it."""
-    if loop.until_operator or loop.until not in _choice_decision_answers(procedure):
+    if loop.until_operator or loop.until not in _labeled_decision_answers(procedure):
         return
     raise ProcedureError(
         f"procedure.aip:{loop.line}: error comparison_required: "
-        f"{loop.until} is a choice, so the Until of Loop {loop.name} must compare it "
-        "with == or !="
+        f"{loop.until} is a {_decision_answer_type(procedure, loop.until)}, so the Until of "
+        f"Loop {loop.name} must compare it with == or !="
     )
 
 
@@ -670,7 +679,7 @@ def _choice_labels(procedure: Procedure) -> dict[str, tuple[str, ...]]:
         field.name: field.labels
         for step in procedure.steps
         for field in step.produces
-        if field.type == "choice"
+        if field.type in LABELED_TYPES
     }
 
 
@@ -722,7 +731,7 @@ def _answer_keys_of(procedure: Procedure, kind: str) -> set[str]:
         for step in procedure.steps
         if step.kind == kind
         for field in step.produces
-        if field.type in ("true_or_false", "choice")
+        if field.type in ANSWER_TYPES
     }
 
 
@@ -814,58 +823,78 @@ def _keys_produced_as(procedure: Procedure, field_type: str) -> set[str]:
     }
 
 
-def _direct_choice_questions(procedure: Procedure) -> list[tuple[str, str]]:
-    """The (decision key, question name) of every choice question of every Decide."""
-    return [
-        (field.name, ask.name)
+def _labeled_decision_answers(procedure: Procedure) -> dict[str, str]:
+    """The type of each `<decision>.<question>` labeled answer, also through For lists."""
+    direct = [
+        (field.name, ask.name, ask.type)
         for step in procedure.steps
         if step.kind == "decide"
         for field in step.produces
         for ask in step.questions
-        if ask.type == "choice"
+        if ask.type in LABELED_TYPES
     ]
+    return {
+        f"{key}.{name}": kind for key, name, kind in direct + _collected_answers(procedure, direct)
+    }
 
 
-def _choice_decision_answers(procedure: Procedure) -> list[str]:
-    """The `<decision>.<question>` names of every choice question, also through For lists."""
-    direct = _direct_choice_questions(procedure)
-    collected = [
-        (loop.into, name)
+def _collected_answers(
+    procedure: Procedure, direct: list[tuple[str, str, str]]
+) -> list[tuple[str, str, str]]:
+    """The decision answers again under the Into list of each loop that collects them."""
+    return [
+        (loop.into, name, kind)
         for loop in procedure.loops
         if loop.into
-        for key, name in direct
+        for key, name, kind in direct
         if key == loop.collect
     ]
-    return [f"{key}.{name}" for key, name in direct + collected]
 
 
-def _choice_culprit(source: str, choice_keys: set[str], choice_answers: list[str]) -> str:
-    """The choice answer an aggregation source names, or an empty string when it names none."""
-    if source in choice_keys:
-        return source
+def _decision_answer_type(procedure: Procedure, answer: str) -> str:
+    return _labeled_decision_answers(procedure).get(answer, "choice")
+
+
+def _labeled_keys(procedure: Procedure) -> dict[str, str]:
+    """The labeled type of each key a step declares, also under a loop's Into list."""
+    keys = {
+        field.name: field.type
+        for step in procedure.steps
+        for field in step.produces
+        if field.type in LABELED_TYPES
+    }
+    keys |= {
+        loop.into: keys[loop.collect]
+        for loop in procedure.loops
+        if loop.into and loop.collect in keys
+    }
+    return keys
+
+
+def _labeled_culprit(
+    source: str, labeled_keys: dict[str, str], answers: dict[str, str]
+) -> tuple[str, str]:
+    """The labeled answer an aggregation source names and its type; empty when it names none."""
+    if source in labeled_keys:
+        return source, labeled_keys[source]
     prefix = f"{source}."
-    return next(
-        (answer for answer in choice_answers if answer.startswith(prefix)),
-        source if source in choice_answers else "",
-    )
+    named = next((answer for answer in answers if answer.startswith(prefix)), source)
+    return (named, answers[named]) if named in answers else ("", "")
 
 
 def validate_choice_comparisons(procedure: Procedure) -> None:
-    """Refuse an aggregation over a choice answer that does not say which label it compares."""
-    choice_keys = _keys_produced_as(procedure, "choice")
-    choice_keys |= {
-        loop.into for loop in procedure.loops if loop.into and loop.collect in choice_keys
-    }
-    choice_answers = _choice_decision_answers(procedure)
+    """Refuse an aggregation over a labeled answer that does not say which label it compares."""
+    labeled_keys = _labeled_keys(procedure)
+    answers = _labeled_decision_answers(procedure)
     for step in procedure.steps:
         for aggregation in step.aggregations:
             if aggregation.operator:
                 continue
-            culprit = _choice_culprit(aggregation.source, choice_keys, choice_answers)
+            culprit, kind = _labeled_culprit(aggregation.source, labeled_keys, answers)
             if culprit:
                 raise ProcedureError(
                     f"procedure.aip:{aggregation.line}: error comparison_required: "
-                    f"{culprit} is a choice and needs == or != with a label"
+                    f"{culprit} is a {kind} and needs == or != with a label"
                 )
 
 
@@ -977,8 +1006,8 @@ def _label_problem(question: Question) -> str:
     labels = question.labels
     if question.type == "true_or_false" and labels:
         return "a true_or_false question takes no labels"
-    if question.type == "choice" and len(labels) < _MIN_CHOICE_LABELS:
-        return "a choice question needs at least two labels"
+    if question.type in LABELED_TYPES and len(labels) < _MIN_CHOICE_LABELS:
+        return f"a {question.type} question needs at least two labels"
     if len(set(labels)) != len(labels):
         return "a label is repeated"
     return ""
@@ -987,6 +1016,8 @@ def _label_problem(question: Question) -> str:
 def validate_question_labels(procedure: Procedure) -> None:
     """Refuse a question whose labels do not fit its type."""
     for step in procedure.steps:
+        if step.kind not in ("decide", "aggregate"):
+            _check_key_labels(step.produces)
         seen: set[str] = set()
         for question in step.questions:
             problem = _label_problem(question)
@@ -1001,6 +1032,24 @@ def validate_question_labels(procedure: Procedure) -> None:
                 )
             seen.add(question.name)
             _check_criteria_labels(question)
+
+
+def _check_key_labels(fields: tuple[Field, ...]) -> None:
+    """Refuse a declared choice or score key with too few or repeated labels."""
+    for field in fields:
+        problem = ""
+        if field.type not in LABELED_TYPES:
+            if field.labels:
+                article = "an" if field.type in ("integer", "object") else "a"
+                problem = f"{article} {field.type} key takes no labels"
+        elif len(field.labels) < _MIN_CHOICE_LABELS:
+            problem = f"a {field.type} key needs at least two labels"
+        elif len(set(field.labels)) != len(field.labels):
+            problem = "a label is repeated"
+        if problem:
+            raise ProcedureError(
+                f"procedure.aip:{field.line}: error question_labels: {field.name}: {problem}"
+            )
 
 
 def _check_criteria_labels(question: Question) -> None:
@@ -1029,7 +1078,7 @@ def _plain_keys(procedure: Procedure) -> set[str]:
         for step in procedure.steps
         if step.kind not in ("decide", "aggregate")
         for field in step.produces
-        if field.type not in ("true_or_false", "choice")
+        if field.type not in ANSWER_TYPES
     }
     collected = {loop.into for loop in procedure.loops if loop.into and loop.collect in plain}
     return plain | collected

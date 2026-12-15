@@ -6,6 +6,7 @@ from dataclasses import dataclass, field, replace
 from aipr.aggregate import resolve_answer
 from aipr.errors import StepFailedError
 from aipr.executors import Executor, StepOutcome, no_clock, read_state
+from aipr.history import run_history
 from aipr.model import (
     CONTINUE_TARGET,
     Aggregation,
@@ -15,6 +16,7 @@ from aipr.model import (
     LoopPass,
     Procedure,
     Step,
+    StepContext,
 )
 from aipr.paths import last_word, resolve_path
 from aipr.ports import RunStore
@@ -162,30 +164,35 @@ class _Run:
         listed: list[JsonValue] = [{"loop": each.loop, "pass": each.number} for each in self.passes]
         return {"pass": self.passes[-1].number, "passes": listed}
 
+    def _record_failure(self, step: Step, failure: StepFailedError, marks: JsonObject) -> RunResult:
+        """Trace the failed step, save the failed run and report it."""
+        failed = _entry(step.name, step.kind, "failed", len(failure.attempt_log)) | marks
+        if failure.attempt_log:
+            failed["log"] = failure.attempt_log
+        self.trace.append(failed)
+        detail: JsonObject = {
+            "code": failure.code,
+            "step": step.name,
+            "message": failure.reason,
+            **failure.details,
+        }
+        self.store.save(
+            self.run_id, _record(self.run_id, "failed", self.state, self.trace, None, detail)
+        )
+        return RunResult(self.run_id, False, {}, step.name, failure.reason)
+
     def _step(self, step: Step) -> StepOutcome | RunResult:
         visible, state = self._visible(step)
         marks = self._marks()
         loop_pass = (
             replace(self.passes[-1], enclosing=tuple(self.passes[:-1])) if self.passes else None
         )
+        history = run_history(self.trace, self.procedure, self.passes) if step.history else None
         began = self.monotonic()
         try:
-            outcome = self.executors[step.kind](visible, state, loop_pass)
+            outcome = self.executors[step.kind](visible, state, StepContext(loop_pass, history))
         except StepFailedError as failure:
-            failed = _entry(step.name, step.kind, "failed", len(failure.attempt_log)) | marks
-            if failure.attempt_log:
-                failed["log"] = failure.attempt_log
-            self.trace.append(failed)
-            detail: JsonObject = {
-                "code": failure.code,
-                "step": step.name,
-                "message": failure.reason,
-                **failure.details,
-            }
-            self.store.save(
-                self.run_id, _record(self.run_id, "failed", self.state, self.trace, None, detail)
-            )
-            return RunResult(self.run_id, False, {}, step.name, failure.reason)
+            return self._record_failure(step, failure, marks)
         self.state.update(outcome.updates)
         entry = _entry(step.name, step.kind, "ok", outcome.attempts) | marks | outcome.extra
         if step.kind == "route":

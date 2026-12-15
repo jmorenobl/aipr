@@ -8,6 +8,11 @@ type JsonValue = str | int | float | bool | list[JsonValue] | dict[str, JsonValu
 type JsonObject = dict[str, JsonValue]
 
 
+ANSWER_TYPES = ("true_or_false", "choice", "score")
+"""The types whose values are answer objects."""
+LABELED_TYPES = ("choice", "score")
+"""The answer types whose values are one of a list of labels."""
+
 CONTINUE_TARGET = "Continue"
 """The branch target that ends a loop pass; it is not the name of any step."""
 
@@ -95,6 +100,8 @@ class Step:
     """A Decide's questions, in order."""
     references: tuple[tuple[str, str], ...] = ()
     """Each `Use` item under references/ with its description, in the order written."""
+    history: bool = False
+    """Whether a Decide sends the run so far to the decision model."""
 
     @property
     def targets(self) -> tuple[str, ...]:
@@ -114,6 +121,15 @@ class LoopPass:
     """`Loop`, or `For` when the passes are independent and none follows another."""
     enclosing: tuple["LoopPass", ...] = ()
     """The passes of the loops around this one, outermost first."""
+
+
+@dataclass(frozen=True)
+class StepContext:
+    """What the runner hands an executor besides the step and the state."""
+
+    loop_pass: LoopPass | None = None
+    history: tuple[JsonObject, ...] | None = None
+    """The run so far; only set for a step that asks for it."""
 
 
 @dataclass(frozen=True)

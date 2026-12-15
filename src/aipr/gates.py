@@ -4,7 +4,7 @@ import json
 from collections.abc import Callable, Sequence
 
 from aipr.jsonio import parse_agent_answer
-from aipr.model import Field, JsonObject, JsonValue
+from aipr.model import LABELED_TYPES, Field, JsonObject, JsonValue
 from aipr.ports import AgentPort, ScriptPort
 
 type Gate = Callable[[JsonObject, JsonObject], str | None]
@@ -24,7 +24,7 @@ def _reject_field(field: Field, output: JsonObject) -> str | None:
     value = output[field.name]
     if field.type in _ANSWER_FIELDS and isinstance(value, dict) and "value" in value:
         value = value["value"]
-    if field.type == "choice" and value not in field.labels:
+    if field.type in LABELED_TYPES and value not in field.labels:
         return f"{field.name}: {value!r} is not one of the labels {list(field.labels)}"
     accepts = _TYPES.get(field.type)
     if accepts is not None and not accepts(value):
@@ -35,6 +35,7 @@ def _reject_field(field: Field, output: JsonObject) -> str | None:
 _ANSWER_FIELDS: dict[str, tuple[str, ...]] = {
     "true_or_false": ("value", "confidence", "noul"),
     "choice": ("value", "confidence", "probabilities"),
+    "score": ("value", "confidence", "score", "probabilities"),
 }
 
 

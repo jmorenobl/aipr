@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import PurePosixPath
 
-from aipr.model import JsonObject, JsonValue, Procedure
+from aipr.model import ANSWER_TYPES, JsonObject, JsonValue, Procedure
 
 RESOURCE_FOLDERS = ("assets", "references", "scripts")
 _KIND_NAMES = {
@@ -72,9 +72,6 @@ def _pass_marks(entry: JsonObject) -> tuple[JsonValue, list[JsonValue]]:
     return number - 1, marks
 
 
-_ANSWER_TYPES = ("choice", "true_or_false")
-
-
 def _answer_object(value: JsonValue) -> JsonValue:
     """A plain value as an answer object; an object that already has a value stays as it is."""
     if isinstance(value, dict) and "value" in value:
@@ -98,7 +95,7 @@ def _wrap_key(producers: Mapping[str, tuple[str, str]], key: str, value: JsonVal
     kind, declared = producers.get(key, ("", ""))
     if kind == "aggregate" and isinstance(value, dict):
         return {name: _answer_object(held) for name, held in value.items()}
-    if kind in ("agent", "script") and declared in _ANSWER_TYPES:
+    if kind in ("agent", "script") and declared in ANSWER_TYPES:
         return _answer_object(value)
     return value
 
@@ -147,29 +144,40 @@ def _wrap_result(
     return written
 
 
-def _history(trace: list[JsonValue], procedure: Procedure) -> list[JsonValue]:
+def history_keys(entry: JsonObject, procedure: Procedure) -> JsonObject | None:
+    """The six keys a finished step has in the record; None for an entry that is not a step."""
+    kind = _KIND_NAMES.get(str(entry.get("kind")))
+    if kind is None or entry.get("status") != "ok":
+        return None
     producers = _producers(procedure)
+    current, passes = _pass_marks(entry)
+    reads = _step_reads(procedure, entry.get("step"))
+    return {
+        "step": entry.get("step"),
+        "kind": kind,
+        "pass": current,
+        "passes": passes,
+        "input": _wrap_input(producers, reads, entry.get("input")),
+        "result": _wrap_result(producers, str(entry.get("kind")), reads, entry.get("result")),
+    }
+
+
+def _history(trace: list[JsonValue], procedure: Procedure) -> list[JsonValue]:
     history: list[JsonValue] = []
     for entry in trace:
-        if not isinstance(entry, dict) or entry.get("status") != "ok":
+        if not isinstance(entry, dict):
             continue
-        kind = _KIND_NAMES.get(str(entry.get("kind")))
-        if kind is None:
+        keys = history_keys(entry, procedure)
+        if keys is None:
             continue
-        current, passes = _pass_marks(entry)
-        reads = _step_reads(procedure, entry.get("step"))
-        result = _wrap_result(producers, str(entry.get("kind")), reads, entry.get("result"))
         history.append(
             {
-                "step": entry.get("step"),
-                "kind": kind,
-                "pass": current,
-                "passes": passes,
+                **{key: keys[key] for key in ("step", "kind", "pass", "passes")},
                 "at": entry.get("at"),
                 "seconds": entry.get("seconds"),
-                "input": _wrap_input(producers, reads, entry.get("input")),
-                "result": result,
-                **_kind_fields(kind, entry),
+                "input": keys["input"],
+                "result": keys["result"],
+                **_kind_fields(str(keys["kind"]), entry),
             }
         )
     return history

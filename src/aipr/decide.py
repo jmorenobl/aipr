@@ -9,11 +9,15 @@ from http import HTTPStatus
 from aipr.errors import StepFailedError
 from aipr.executors import StepOutcome, no_clock, read_state
 from aipr.jsonio import parse_object
-from aipr.model import DecisionModelConfig, JsonObject, JsonValue, LoopPass, Question, Step
+from aipr.model import DecisionModelConfig, JsonObject, JsonValue, Question, Step, StepContext
 from aipr.ports import DecisionPort
 
 NOUL_TRUE_FROM = 0.5
 """A noul probability from here up answers true."""
+
+
+_WIRE_TYPES = {"true_or_false": "noul", "choice": "choice", "score": "score"}
+"""The type name each question type goes by on the wire."""
 
 
 def _render(value: JsonValue) -> str:
@@ -32,20 +36,31 @@ def _instructions(question: Question, state: JsonObject) -> str:
 def _question_body(question: Question, state: JsonObject) -> JsonObject:
     criteria = dict(question.criteria)
     body: JsonObject = {
-        "type": "noul" if question.type == "true_or_false" else "choice",
+        "type": _WIRE_TYPES[question.type],
         "instructions": _instructions(question, state),
     }
-    if question.type == "choice":
+    if question.type == "score":
+        body["criteria"] = [criteria.get(label, label) for label in question.labels]
+    elif question.type == "choice":
         body["criteria"] = {label: criteria.get(label, label) for label in question.labels}
     elif criteria:
         body["criteria"] = dict[str, JsonValue](criteria)
     return body
 
 
-def build_request(step: Step, state: JsonObject, model: str) -> JsonObject:
-    """The body posted to the decision model."""
+def build_request(
+    step: Step,
+    state: JsonObject,
+    model: str,
+    history: tuple[JsonObject, ...] | None = None,
+) -> JsonObject:
+    """The body posted to the decision model; the run so far goes inside `state`."""
     questions: JsonObject = {item.name: _question_body(item, state) for item in step.questions}
-    return {"model": model, "state": read_state(step, state), "questions": questions}
+    reads = read_state(step, state)
+    if history is None:
+        return {"model": model, "state": reads, "questions": questions}
+    sent: JsonObject = {"state": reads, "history": list[JsonValue](history)}
+    return {"model": model, "state": sent, "questions": questions}
 
 
 def _number(value: JsonValue) -> float | None:
@@ -77,18 +92,52 @@ def _choice_answer(raw: JsonObject) -> JsonObject | None:
     }
 
 
+def _level_chances(raw: JsonObject, count: int) -> tuple[JsonObject, list[float]] | None:
+    """The probabilities of levels "0" to "count-1", when each one is a number."""
+    levels = raw.get("probabilities")
+    if not isinstance(levels, dict) or set(levels) != {str(n) for n in range(count)}:
+        return None
+    chances = [_number(levels[str(n)]) for n in range(count)]
+    numbers = [chance for chance in chances if chance is not None]
+    return (levels, numbers) if len(numbers) == count else None
+
+
+def _score_answer(raw: JsonObject, labels: tuple[str, ...]) -> JsonObject | None:
+    """A score answer: levels are numbered from 0 and the likeliest label is the value."""
+    if raw.get("type") != "score":
+        return None
+    if _number(raw.get("score")) is None or _number(raw.get("confidence")) is None:
+        return None
+    found = _level_chances(raw, len(labels))
+    if found is None:
+        return None
+    levels, chances = found
+    best = max(range(len(labels)), key=lambda n: (chances[n], -n))
+    return {
+        "value": labels[best],
+        "confidence": raw["confidence"],
+        "score": raw["score"],
+        "probabilities": {label: levels[str(n)] for n, label in enumerate(labels)},
+    }
+
+
 def _read_answer(question: Question, answers: JsonObject) -> JsonObject:
     """The stored answer to one question; the reason it fails otherwise."""
     raw = answers.get(question.name)
     if raw is None:
         raise ValueError(f"no answer to {question.name}")
-    kind = "noul" if question.type == "true_or_false" else "choice"
+    kind = _WIRE_TYPES[question.type]
     kept = None
     if isinstance(raw, dict):
-        kept = _noul_answer(raw) if kind == "noul" else _choice_answer(raw)
+        if question.type == "true_or_false":
+            kept = _noul_answer(raw)
+        elif question.type == "score":
+            kept = _score_answer(raw, question.labels)
+        else:
+            kept = _choice_answer(raw)
     if kept is None:
         raise ValueError(f"{question.name}: not a {kind} answer")
-    if kind == "choice" and kept["value"] not in question.labels:
+    if question.type == "choice" and kept["value"] not in question.labels:
         raise ValueError(
             f"{question.name}: {kept['value']!r} is not one of the labels {list(question.labels)}"
         )
@@ -104,8 +153,9 @@ class DecideExecutor:
     monotonic: Callable[[], float] = no_clock
 
     def __call__(
-        self, step: Step, state: JsonObject, _loop_pass: LoopPass | None = None, /
+        self, step: Step, state: JsonObject, context: StepContext | None = None, /
     ) -> StepOutcome:
+        history = context.history if context is not None else None
         if self.model is None:
             raise StepFailedError(
                 step.name,
@@ -114,7 +164,8 @@ class DecideExecutor:
                 code="no_decision_model",
             )
         asked_at = self.monotonic()
-        reply = self.port.post(self.model.url, build_request(step, state, self.model.model))
+        request = build_request(step, state, self.model.model, history)
+        reply = self.port.post(self.model.url, request)
         model_seconds = round(self.monotonic() - asked_at, 3)
         reply_object = self._reply_object(step, reply.status, reply.text)
         answers = reply_object["answers"]
@@ -134,7 +185,7 @@ class DecideExecutor:
             extra={
                 "answered_by": answered_by,
                 "model_seconds": model_seconds,
-                "history_sent": False,
+                "history_sent": history is not None,
             },
         )
 
