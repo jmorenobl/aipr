@@ -1,11 +1,13 @@
 """Unit tests of the executors and the runner, with in-memory fakes of the ports."""
 
+from collections.abc import Callable
+
 import pytest
 
 from aipr.errors import StepFailedError, UsageError
 from aipr.executors import build_prompt, build_registry, execute_end, execute_start
 from aipr.jsonio import parse_agent_answer, parse_object
-from aipr.model import Config, Field, JsonObject, Procedure, Step, StepConfig
+from aipr.model import Config, Field, JsonObject, JsonValue, Procedure, Step, StepConfig
 from aipr.ports import ScriptResult
 from aipr.runner import RunResult, run_procedure
 
@@ -67,6 +69,26 @@ def test_run_file_is_written_after_every_step() -> None:
     store = FakeStore()
     _run(FakeAgent('{"summary": "ok"}'), FakeScripts(), store)
     assert (len(store.saved), set(store.ids)) == (3, {"r1"})
+
+
+def _trace_with_stamp(stamp: Callable[[], str] | None) -> list[JsonValue]:
+    store = FakeStore()
+    registry = build_registry(FakeAgent('{"summary": "ok"}'), FakeScripts(), Config(()), 3)
+    run_procedure(PROCEDURE, {"text": "hi"}, registry, store, "r1", stamp)
+    trace = store.saved[-1]["trace"]
+    assert isinstance(trace, list)
+    return trace
+
+
+def test_each_ok_step_is_stamped_when_the_run_is_recorded() -> None:
+    ticks = iter(["t1", "t2", "t3"])
+    trace = _trace_with_stamp(lambda: next(ticks))
+    assert [entry["at"] for entry in trace if isinstance(entry, dict)] == ["t1", "t2", "t3"]
+
+
+def test_steps_are_not_stamped_without_a_clock() -> None:
+    trace = _trace_with_stamp(None)
+    assert all(isinstance(entry, dict) and "at" not in entry for entry in trace)
 
 
 def test_agent_is_asked_once_when_the_answer_passes() -> None:

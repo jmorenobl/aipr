@@ -81,7 +81,15 @@ def _history(trace: list[JsonValue]) -> list[JsonValue]:
         if kind is None:
             continue
         current, passes = _pass_marks(entry)
-        history.append({"step": entry.get("step"), "kind": kind, "pass": current, "passes": passes})
+        history.append(
+            {
+                "step": entry.get("step"),
+                "kind": kind,
+                "pass": current,
+                "passes": passes,
+                "at": entry.get("at"),
+            }
+        )
     return history
 
 

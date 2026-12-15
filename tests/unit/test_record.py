@@ -24,12 +24,13 @@ def _done_run() -> JsonObject:
         "result": {"a": 1},
         "state": {"a": 1},
         "trace": [
-            {"step": "s", "kind": "start", "status": "ok", "attempts": 1},
+            {"step": "s", "kind": "start", "status": "ok", "attempts": 1, "at": "a1"},
             {
                 "step": "t",
                 "kind": "script",
                 "status": "ok",
                 "attempts": 1,
+                "at": "a2",
                 "pass": 2,
                 "passes": [{"loop": "l", "pass": 2}],
             },
@@ -76,8 +77,14 @@ def test_history_skips_loops_and_failed_steps_and_counts_passes_from_zero() -> N
     run = build_record(_done_run(), _procedure(), META)["run"]
     assert isinstance(run, dict)
     assert run["history"] == [
-        {"step": "s", "kind": "Start", "pass": None, "passes": []},
-        {"step": "t", "kind": "Execute", "pass": 1, "passes": [{"loop": "l", "pass": 1}]},
+        {"step": "s", "kind": "Start", "pass": None, "passes": [], "at": "a1"},
+        {
+            "step": "t",
+            "kind": "Execute",
+            "pass": 1,
+            "passes": [{"loop": "l", "pass": 1}],
+            "at": "a2",
+        },
     ]
 
 

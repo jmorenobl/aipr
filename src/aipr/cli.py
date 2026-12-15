@@ -31,7 +31,7 @@ from aipr.loader import load_folder
 from aipr.make import make_procedure
 from aipr.model import Config, JsonObject, JsonValue, Procedure
 from aipr.ports import AgentPort, DecisionPort
-from aipr.record import RecordMeta, build_record, bundle_id
+from aipr.record import RecordMeta, build_record, bundle_id, format_instant
 from aipr.runner import RunResult, run_procedure
 from aipr.skill import build_skill_prompt, read_skill_answer
 from aipr.trace import format_entry, trace_entries
@@ -247,7 +247,9 @@ def _run(args: argparse.Namespace) -> RunResult:
     home.prepare()
     source, files = read_bundle(args.folder)
     created = clock.now()
-    result = run_procedure(procedure, inputs, registry, store, run_id)
+    result = run_procedure(
+        procedure, inputs, registry, store, run_id, lambda: format_instant(clock.now())
+    )
     meta = RecordMeta(
         bundle_id(source, files),
         str(args.folder.resolve()),

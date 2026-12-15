@@ -1,6 +1,6 @@
 """The runner: a plain loop over the state machine that writes the run file after every step."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 
 from aipr.aggregate import resolve_answer
@@ -80,6 +80,8 @@ class _Run:
     """The passes running now, outermost loop first."""
     scope: JsonObject = field(default_factory=dict)
     """The Over item of the pass running now; it belongs to the loop, not to the state."""
+    stamp: Callable[[], str] | None = None
+    """Tells when a step finished, for the trace entry; none when no one records the run."""
 
     def execute(self) -> RunResult:
         name = self.procedure.steps[0].name
@@ -159,6 +161,8 @@ class _Run:
             return RunResult(self.run_id, False, {}, step.name, failure.reason)
         self.state.update(outcome.updates)
         entry = _entry(step.name, step.kind, "ok", outcome.attempts) | marks | outcome.extra
+        if self.stamp is not None:
+            entry["at"] = self.stamp()
         if outcome.attempt_log:
             entry["log"] = outcome.attempt_log
         self.trace.append(entry)
@@ -372,6 +376,7 @@ def run_procedure(
     executors: Mapping[str, Executor],
     store: RunStore,
     run_id: str,
+    stamp: Callable[[], str] | None = None,
 ) -> RunResult:
     """Walk the procedure from Start to End; a failed step ends the run with its reason."""
-    return _Run(procedure, executors, store, run_id, dict(inputs)).execute()
+    return _Run(procedure, executors, store, run_id, dict(inputs), stamp=stamp).execute()
