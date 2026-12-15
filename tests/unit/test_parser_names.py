@@ -112,6 +112,19 @@ def test_names_used_above_their_definitions_are_not_unused() -> None:
     assert parse_procedure(USES + definitions(list(USE_LINES))).unused_strings == ()
 
 
+@pytest.mark.parametrize("keyword", ["Start", "End"])
+def test_word_after_start_or_end_is_its_description_by_name(keyword: str) -> None:
+    source = ONCE + PROCEDURE.replace(
+        f'{keyword} "{"in" if keyword == "Start" else "out"}"', f"{keyword} text"
+    )
+
+    procedure = parse_procedure(source)
+
+    step = next(step for step in procedure.steps if step.kind == keyword.lower())
+    assert (step.name, step.instruction) == (keyword.lower(), "one")
+    assert procedure.unused_strings == ()
+
+
 @pytest.mark.parametrize("keyword", ["Do_Not_Use_When", "Avoid"])
 def test_undefined_name_of_a_header_clause_is_at_the_line_of_its_keyword(keyword: str) -> None:
     source = f'Procedure p "x"\n  {keyword}\n    nothing\nEnd "out" {{\n}}\n'

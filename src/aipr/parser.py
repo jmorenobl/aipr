@@ -31,6 +31,7 @@ from aipr.model import (
 
 KEYWORDS = frozenset({*CLAUSE_WORDS, *OPENERS, *ALIASES})
 """Every word that opens something somewhere, in lower case."""
+_UNNAMED = frozenset({"start", "end"})
 _NESTED = 2
 """How many loops are open when the innermost one is nested."""
 _NAMED_STRING_INSIDE = "a named string is written at top level, not inside a step or a loop"
@@ -167,7 +168,9 @@ class _Reader:
         cursor = self.cursor
         if cursor.at_word(1):
             cursor.accept_word(("on", "with"))
-        name = cursor.advance().text if cursor.at_word() else keyword.text.lower()
+        # Start and End have no name: a word there is their description, by named string.
+        named = cursor.at_word() and (kind not in _UNNAMED or cursor.at_string(1))
+        name = cursor.advance().text if named else keyword.text.lower()
         instruction = cursor.description(keyword.line)
         cursor.expect_sign("{", f"'{{' after '{cursor.previous_text}'", keyword.line)
         return StepDraft(kind, name, instruction, keyword.line)
