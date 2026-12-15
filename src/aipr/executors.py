@@ -288,7 +288,7 @@ def execute_aggregate(
     for aggregation in step.aggregations:
         resolved = resolve(aggregation, state)
         resolutions[aggregation.name] = list[JsonValue](resolved)
-        summary[aggregation.name] = fold(aggregation.mode, resolved)
+        summary[aggregation.name] = {"value": fold(aggregation.mode, resolved)}
     return StepOutcome(
         {step.produces[0].name: summary},
         step.next_step,

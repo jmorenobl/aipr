@@ -92,7 +92,7 @@ def test_fold_of_nothing() -> None:
     assert (fold("all", []), fold("any", []), fold("none", [])) == (True, False, True)
 
 
-def test_aggregate_step_writes_a_flat_boolean_per_aggregation() -> None:
+def test_aggregate_step_writes_an_answer_object_per_aggregation() -> None:
     step = Step(
         "summarize",
         "aggregate",
@@ -101,7 +101,7 @@ def test_aggregate_step_writes_a_flat_boolean_per_aggregation() -> None:
         next_step="end",
     )
     outcome = execute_aggregate(step, {"passed": True})
-    assert outcome.updates == {"summary": {"passed": True}}
+    assert outcome.updates == {"summary": {"passed": {"value": True}}}
     assert outcome.next_step == "end"
     assert outcome.extra["resolutions"] == {
         "passed": [
