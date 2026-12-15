@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from pathlib import PurePosixPath, PureWindowsPath
 from typing import NoReturn
 
+from aipr import loop_keys
 from aipr.errors import ProcedureError
 from aipr.loop_keys import (
     body_keys,
@@ -12,6 +13,7 @@ from aipr.loop_keys import (
     exited_keys,
     is_loop_path,
     keys_behind,
+    name_problem,
     unavailable,
     unknown_field,
 )
@@ -624,18 +626,14 @@ def required_end_keys(procedure: Procedure) -> tuple[str, ...]:
     return tuple(key for key in end.reads if key in available)
 
 
-RESERVED_KEYS = frozenset({"index", "iterations"})
+RESERVED_KEYS = loop_keys.RESERVED_KEYS
 
 
 def validate_reserved_keys(procedure: Procedure) -> None:
-    """Refuse a step that produces a key the runtime keeps for itself."""
-    for step in procedure.steps:
-        for produced in step.produces:
-            if step.kind != "start" and produced.name in RESERVED_KEYS:
-                raise ProcedureError(
-                    f"procedure.aip:{produced.line}: error reserved_key: {produced.name} "
-                    f"is produced in {step.name} but the runtime keeps it"
-                )
+    """Refuse a name the runtime keeps for itself, or a value named like a loop."""
+    problem = name_problem(procedure)
+    if problem:
+        raise ProcedureError(problem)
 
 
 def _check_over_list(loop: Loop, types_by_key: dict[str, set[str]]) -> None:

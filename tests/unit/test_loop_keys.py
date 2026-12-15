@@ -6,8 +6,8 @@ from dataclasses import replace
 import pytest
 
 from aipr.errors import ProcedureError
-from aipr.loop_keys import body_keys, exit_marks, keys_behind, loop_view
-from aipr.model import JsonObject, Loop, LoopPass, Procedure, Question, Step
+from aipr.loop_keys import body_keys, exit_marks, keys_behind, loop_view, name_problem
+from aipr.model import Field, JsonObject, Loop, LoopPass, Procedure, Question, Step
 from aipr.validator import (
     validate_loop_until,
     validate_reads,
@@ -251,3 +251,38 @@ def test_route_on_a_loop_key_is_condition_on_plain_value(key: str) -> None:
     loop = Loop("outer", "", 2, False, ("choose",), "end", 9, 1, "times")
     with pytest.raises(ProcedureError, match=f"error condition_on_plain_value: {key} "):
         validate_route_plain_reads(Procedure("p", (route,), (loop,)))
+
+
+def named(loop: str = "polish", key: str = "draft", item: str = "", into: str = "") -> Procedure:
+    step = Step("improve", "agent", produces=(Field(key, "string", line=9),))
+    node = Loop(loop, "", 2, False, ("improve",), "end", 12, 8, "for", "notes", item, into=into)
+    return Procedure("p", (step,), (node,))
+
+
+@pytest.mark.parametrize(
+    ("procedure", "problem"),
+    [
+        (named(loop="index"), "8: error reserved_key: index is the name of a loop"),
+        (named(key="index"), "9: error reserved_key: index is produced in improve"),
+        (named(item="iterations"), "8: error reserved_key: iterations is the item of For polish"),
+        (named(into="index"), "8: error reserved_key: index is the Into list of For polish"),
+        (named(key="polish"), "9: error duplicate_name: polish is produced in improve"),
+        (named(item="polish"), "8: error duplicate_name: polish is the item of For polish"),
+        (named(into="polish"), "8: error duplicate_name: polish is the Into list of For polish"),
+    ],
+    ids=[
+        "loop",
+        "produced",
+        "item",
+        "into",
+        "produced like a loop",
+        "item like a loop",
+        "into like a loop",
+    ],
+)
+def test_a_name_that_is_already_held_is_refused(procedure: Procedure, problem: str) -> None:
+    assert name_problem(procedure).startswith(f"procedure.aip:{problem} but ")
+
+
+def test_names_nobody_holds_are_accepted() -> None:
+    assert name_problem(named(item="note", into="notes_done")) == ""

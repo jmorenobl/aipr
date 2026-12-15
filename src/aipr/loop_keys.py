@@ -1,8 +1,36 @@
 """The key every loop has, written by the runtime: what may be read of it and what it holds."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 
 from aipr.model import JsonObject, Loop, LoopPass, Procedure, Step
+
+RESERVED_KEYS = frozenset({"index", "iterations"})
+
+
+def _declared_names(procedure: Procedure) -> Iterator[tuple[int, str, str]]:
+    """Every (line, name, what it is) a procedure gives to a loop or to a value."""
+    for step in procedure.steps:
+        for field in step.produces:
+            yield field.line, field.name, f"is produced in {step.name}"
+    for loop in procedure.loops:
+        yield loop.line, loop.name, "is the name of a loop"
+        if loop.item:
+            yield loop.line, loop.item, f"is the item of {loop.word} {loop.name}"
+        if loop.into:
+            yield loop.line, loop.into, f"is the Into list of For {loop.name}"
+
+
+def name_problem(procedure: Procedure) -> str:
+    """The diagnostic for the first name that the runtime or a loop already holds; empty if none."""
+    loops = {loop.name for loop in procedure.loops}
+    for line, name, role in sorted(_declared_names(procedure), key=lambda each: each[0]):
+        head = f"procedure.aip:{line}: error"
+        if name in RESERVED_KEYS:
+            return f"{head} reserved_key: {name} {role} but the runtime keeps it"
+        # Two loops of one name are a duplicate_step, told apart before this.
+        if name in loops and role != "is the name of a loop":
+            return f"{head} duplicate_name: {name} {role} but it is the name of a loop"
+    return ""
 
 
 def body_keys(procedure: Procedure, step: Step) -> set[str]:
