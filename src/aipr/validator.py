@@ -10,6 +10,7 @@ from aipr.model import (
     CONTINUE_TARGET,
     LABELED_TYPES,
     Config,
+    Field,
     Loop,
     Procedure,
     Question,
@@ -1015,6 +1016,8 @@ def _label_problem(question: Question) -> str:
 def validate_question_labels(procedure: Procedure) -> None:
     """Refuse a question whose labels do not fit its type."""
     for step in procedure.steps:
+        if step.kind not in ("decide", "aggregate"):
+            _check_key_labels(step.produces)
         seen: set[str] = set()
         for question in step.questions:
             problem = _label_problem(question)
@@ -1029,6 +1032,22 @@ def validate_question_labels(procedure: Procedure) -> None:
                 )
             seen.add(question.name)
             _check_criteria_labels(question)
+
+
+def _check_key_labels(fields: tuple[Field, ...]) -> None:
+    """Refuse a declared choice or score key with too few or repeated labels."""
+    for field in fields:
+        if field.type not in LABELED_TYPES:
+            continue
+        problem = ""
+        if len(field.labels) < _MIN_CHOICE_LABELS:
+            problem = f"a {field.type} key needs at least two labels"
+        elif len(set(field.labels)) != len(field.labels):
+            problem = "a label is repeated"
+        if problem:
+            raise ProcedureError(
+                f"procedure.aip:{field.line}: error question_labels: {field.name}: {problem}"
+            )
 
 
 def _check_criteria_labels(question: Question) -> None:
