@@ -33,7 +33,7 @@ End "The summary." {
         ("Requires python x", "expected a version after 'Requires python', got 'x'"),
         ("Requires python 3 4", "unexpected '4' after 'Requires python 3'"),
         ("Requires python>=3", "unexpected character '>'"),
-        ("Requires python 3=", "unexpected character '='"),
+        ("Requires python 3=", "unexpected '=' after 'Requires python 3'"),
         ("Requires 3 4", "expected an interpreter after 'Requires', such as 'python 3.10'"),
     ],
 )
@@ -236,9 +236,10 @@ def test_end_inside_loop_body_is_end_in_loop_on_its_line() -> None:
         parse_procedure(text)
 
 
-def test_line_outside_any_step_is_unknown_key() -> None:
+def test_word_outside_any_step_is_a_syntax_error() -> None:
     text = SOURCE.replace('End "The summary."', 'Bogus_Keyword hello\n\nEnd "The summary."')
-    with pytest.raises(ProcedureError, match="unknown_key: Bogus_Keyword hello"):
+    message = "procedure.aip:14: error syntax_error: expected a step, a loop or a named string"
+    with pytest.raises(ProcedureError, match=f"{message}, got 'Bogus_Keyword'"):
         parse_procedure(text)
 
 
@@ -453,9 +454,10 @@ def test_loop_without_exit_is_refused_on_its_header_line() -> None:
         parse_procedure(text)
 
 
-def test_line_between_loop_steps_is_unknown_key() -> None:
+def test_word_between_loop_steps_is_a_syntax_error() -> None:
     text = LOOP_SOURCE.replace("  Task_Agent", "  bogus\n  Task_Agent")
-    with pytest.raises(ProcedureError, match="unknown_key: bogus"):
+    message = "syntax_error: expected a step, a loop or the loop's exit, got 'bogus'"
+    with pytest.raises(ProcedureError, match=message):
         parse_procedure(text)
 
 
@@ -472,13 +474,14 @@ def test_loop_exit_to_nowhere_is_refused() -> None:
         )
 
 
-def test_unknown_keyword_is_refused() -> None:
-    with pytest.raises(ProcedureError, match="unknown_key"):
+def test_unknown_keyword_is_a_syntax_error() -> None:
+    with pytest.raises(ProcedureError, match=r"2: error syntax_error: .* got 'Bogus'"):
         parse_procedure('Procedure p "x"\nBogus thing "x" {\n}\n')
 
 
-def test_unknown_line_in_a_block_is_refused() -> None:
-    with pytest.raises(ProcedureError, match="unknown_key"):
+def test_unknown_word_in_a_block_is_a_syntax_error() -> None:
+    message = "3: error syntax_error: expected a clause or '}', got 'what'"
+    with pytest.raises(ProcedureError, match=message):
         parse_procedure('Procedure p "x"\nStart "i" {\n  what is this\n}\n')
 
 
