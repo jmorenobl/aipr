@@ -114,7 +114,7 @@ things.
 | **Who drives** | The agent calls `run` and `resume`; the runtime is a state machine that waits at each `Task_Agent` step. | The orchestrator walks the graph and launches the agent as a subprocess at each `Task_Agent` step. The agent never sees the whole procedure and never decides what runs next. |
 | **Which agent** | Whoever calls the runtime: Claude Code over MCP, an SDK client, or `aip agent` (a chat model over an OpenAI-compatible endpoint). | Any agent CLI that reads a prompt on stdin and prints JSON: `claude -p`, `codex exec`, `opencode run`… with its own tools, and your subscription. |
 | **What is checked** | The shape of the answer: keys, types, labels. | The shape first, then **verification gates** per step: deterministic checks, and an optional judge only if the checks pass. A rejected answer goes back to the agent with the reason. |
-| **Scope** | The whole AIP 0.9 language, a catalog server, run records, audit queries and a console. | A subset of the language (see below), local run files and a trace. |
+| **Scope** | The whole AIP 0.9 language, a catalog server, run records, audit queries and a console. | A subset of the language (see below), local run files, a trace, and run records the AIP console can read. |
 
 The gates come from Lictor's philosophy: deterministic checks as many as possible, an LLM judge
 only for what needs judgement, and only after the deterministic checks pass.
@@ -133,7 +133,7 @@ Python 3.12 or later. aipr uses only the standard library at runtime.
 ```bash
 aipr validate <folder> [--json]          # check a procedure; codes match the AIP compiler
 aipr graph <folder> [--format mermaid]   # steps, their kind and their flow
-aipr run <folder> --inputs JSON --agent-cmd CMD [--runs-dir DIR] [--max-attempts N]
+aipr run <folder> --inputs JSON --agent-cmd CMD [--runs-dir DIR] [--max-attempts N] [--aip-home DIR]
 aipr trace <run_id> [--runs-dir DIR] [--step NAME] [--json]
 aipr make "<description>" --out <folder> --agent-cmd CMD [--context FILE]... [--max-attempts N]
 aipr bench <folder> --inputs JSON --agent-cmd CMD [--skill-cmd CMD] [--repeat N] [--check SCRIPT] [--json]
@@ -154,6 +154,24 @@ max_attempts = 3
 ```
 
 A check that fails prints its reason, and that reason goes back to the agent like a type error.
+
+### Runs in the AIP console
+
+With `--aip-home DIR`, `aipr run` also writes the run as the AIP reference runtime records it,
+in `DIR/runs/<run_id>.json`, once the run is done or has failed. `aip runs` reads it, and so
+does the AIP console started on the procedure folder:
+
+```console
+$ aipr run billing-support-agent --inputs '{"message": "..."}' \
+    --agent-cmd "claude -p --output-format json" --aip-home ~/aip-runs
+$ AIP_HOME=~/aip-runs npx aip-console billing-support-agent
+```
+
+The record names the folder and the working folder by their absolute paths and carries the
+same bundle id the reference compiler gives the folder. aipr's own run file and `aipr trace`
+do not change. What the record cannot do yet: reach an AIP server (the catalog and the audit
+queries), be resumed with `aip resume`, or show each step's inputs, prompt and timing; aipr
+writes those in the next batches.
 
 ### The decision model
 
@@ -229,15 +247,15 @@ Nobody wrote aipr's code by hand. A person wrote the contract, and
 [Lictor](https://github.com/jmorenobl/lictor) had agents implement it scenario by scenario,
 accepting a change only when deterministic checks passed.
 
-- **The specification is [`features/`](features/):** 377 Gherkin scenarios with IDs (`@RUN-005`,
+- **The specification is [`features/`](features/):** 393 Gherkin scenarios with IDs (`@RUN-005`,
   `@GAT-010`…), covering validation, the graph, runs, loops, aggregates, decisions, gates, traces,
-  `make` and `bench`.
+  records in the reference format, `make` and `bench`.
 - **Every change passes the same gates:** ruff, mypy `--strict`, unit and acceptance tests,
   complexity and duplication limits, and protected architecture tests (the core never prints,
   never launches processes and has no mutable globals).
-- **The tests are checked too**, with mutation testing: 90 % of the mutants are killed, and line
+- **The tests are checked too**, with mutation testing: 89 % of the mutants are killed, and line
   and branch coverage is 93 %.
-- **The suite is fast:** 798 tests run in about 30 seconds. The test agents are small scripts and the
+- **The suite is fast:** 829 tests run in about 30 seconds. The test agents are small scripts and the
   decision model is a fake HTTP server on 127.0.0.1, so no model is called.
 
 | Layer | Where | What it does |
@@ -254,6 +272,8 @@ accepting a change only when deterministic checks passed.
 3. ~~`Decide`, `Confidence_Below`, conditions in `Until` and a `Decide` as an `Aggregate`
    source, and nested loops.~~ Done.
 4. Writing runs in the reference runtime's record format, so they show up in the AIP console.
+   In progress: the record's frame, its bundle id, status, error and step kinds are done
+   (`--aip-home`); each step's inputs, results, prompts and timings, failures and loops come next.
 
 ## Development
 
