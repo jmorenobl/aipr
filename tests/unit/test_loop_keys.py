@@ -1,13 +1,14 @@
 """Unit tests of the loop keys: what a body step may read and what the keys hold."""
 
 from collections.abc import Sequence
+from dataclasses import replace
 
 import pytest
 
 from aipr.errors import ProcedureError
-from aipr.loop_keys import body_keys, loop_view
+from aipr.loop_keys import body_keys, exit_marks, keys_behind, loop_view
 from aipr.model import JsonObject, Loop, LoopPass, Procedure, Step
-from aipr.validator import validate_route_plain_reads
+from aipr.validator import validate_reads, validate_reads_available, validate_route_plain_reads
 
 INNER_STEP = Step("improve", "agent", loop="inner")
 OUTER_STEP = Step("note", "agent", loop="outer")
@@ -33,6 +34,65 @@ NESTED = Procedure(
 )
 def test_body_keys_are_those_of_every_loop_around(step: Step, keys: set[str]) -> None:
     assert body_keys(NESTED, step) == keys
+
+
+def reading(key: str, at: str) -> Procedure:
+    """A two-pass loop between `first` and `last`, with the step `at` reading `key`."""
+
+    def step(name: str, kind: str = "agent", **fields: str) -> Step:
+        reads = (key,) if name == at else ()
+        return Step(name, kind, reads=reads, reads_line=7, **fields)
+
+    steps = (
+        step("first", next_step="polish"),
+        step("improve", loop="polish", next_step="@continue"),
+        step("last", next_step="end"),
+        step("end", "end"),
+    )
+    loop = Loop("polish", "", 2, False, ("improve",), "last", 3, 4, "times")
+    body = replace(steps[1], next_step="", continues=True)
+    return Procedure("p", (steps[0], body, *steps[2:]), (loop,))
+
+
+@pytest.mark.parametrize("at", ["last", "end"])
+@pytest.mark.parametrize("key", ["iterations", "polish", "polish.iterations"])
+def test_exit_key_is_readable_after_the_loop(key: str, at: str) -> None:
+    validate_reads(reading(key, at))
+    validate_reads_available(reading(key, at))
+
+
+@pytest.mark.parametrize("key", ["iterations", "polish", "polish.iterations"])
+def test_exit_key_read_before_the_loop_is_unavailable_key(key: str) -> None:
+    with pytest.raises(ProcedureError, match=f"error unavailable_key: {key} "):
+        validate_reads_available(reading(key, "first"))
+
+
+@pytest.mark.parametrize("key", ["iterations", "polish"])
+def test_route_on_an_exit_key_is_condition_on_plain_value(key: str) -> None:
+    route = Step("choose", "route", reads=(key,), reads_line=4)
+    loop = Loop("polish", "", 2, False, ("improve",), "choose", 3, 4, "times")
+    with pytest.raises(ProcedureError, match=f"error condition_on_plain_value: {key} "):
+        validate_route_plain_reads(Procedure("p", (route,), (loop,)))
+
+
+BEHIND = Loop("a", "", 2, False, ("x",), "y", 1, 1, "times")
+
+
+@pytest.mark.parametrize(
+    ("target", "keys"),
+    [("y", {"iterations", "a", "a.iterations"}), ("x", set[str]())],
+    ids=["leaving", "staying"],
+)
+def test_keys_behind_an_edge(target: str, keys: set[str]) -> None:
+    procedure = Procedure("p", (), (BEHIND,))
+    assert keys_behind(procedure, exit_marks(procedure.loops, target)) == keys
+
+
+def test_bare_iterations_is_behind_when_each_path_left_a_different_loop() -> None:
+    other = replace(BEHIND, name="b", steps=("z",))
+    procedure = Procedure("p", (), (BEHIND, other))
+    common = exit_marks((BEHIND,), "y") & exit_marks((other,), "y")
+    assert keys_behind(procedure, common) == {"iterations"}
 
 
 @pytest.mark.parametrize(

@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 
-from aipr.model import JsonObject, LoopPass, Procedure, Step
+from aipr.model import JsonObject, Loop, LoopPass, Procedure, Step
 
 
 def body_keys(procedure: Procedure, step: Step) -> set[str]:
@@ -10,6 +10,33 @@ def body_keys(procedure: Procedure, step: Step) -> set[str]:
     around = [loop.name for loop in procedure.loops if step.name in loop.steps]
     keys = {key for name in around for key in (name, f"{name}.index")}
     return keys | {"index"} if around else keys
+
+
+_SOME_EXIT = "exited some loop"
+
+
+def _exit_mark(loop: str) -> str:
+    # The space keeps a mark apart from every key a procedure can spell.
+    return f"exited {loop}"
+
+
+def exit_marks(around: Sequence[Loop], target: str) -> set[str]:
+    """What a flow to the step `target` leaves behind, out of the loops `around` its source."""
+    marks = {_exit_mark(loop.name) for loop in around if target not in loop.steps}
+    return marks | {_SOME_EXIT} if marks else marks
+
+
+def exited_keys(loops: Sequence[Loop]) -> set[str]:
+    """The loop keys readable once `loops` have exited."""
+    keys = {key for loop in loops for key in (loop.name, f"{loop.name}.iterations")}
+    return keys | {"iterations"} if keys else keys
+
+
+def keys_behind(procedure: Procedure, marks: set[str]) -> set[str]:
+    """The loop keys of the exits that `marks` records."""
+    keys = exited_keys([loop for loop in procedure.loops if _exit_mark(loop.name) in marks])
+    # Each path may have left a different loop, which is still enough for bare `iterations`.
+    return keys | {"iterations"} if _SOME_EXIT in marks else keys
 
 
 def loop_view(passes: Sequence[LoopPass], exited: Mapping[str, int]) -> JsonObject:
