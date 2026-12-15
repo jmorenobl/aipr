@@ -504,6 +504,16 @@ def test_reading_a_field_a_decision_answer_lacks_is_unknown_field() -> None:
         validate_reads(Procedure("p", (decide, reader)))
 
 
+def test_a_field_of_a_question_the_decision_lacks_names_the_question_alone() -> None:
+    decide = Step("classify", "decide", produces=(Field("classification", "decision"),))
+    reader = Step("reply", "agent", reads=("classification.mood.value",), reads_line=18)
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:18: error unknown_field: classification has no question mood$",
+    ):
+        validate_reads(Procedure("p", (decide, reader)))
+
+
 def test_reading_a_question_the_decision_lacks_is_unknown_field() -> None:
     decide = Step("classify", "decide", produces=(Field("classification", "decision"),))
     reader = Step("reply", "agent", reads=("classification.mood",), reads_line=18)

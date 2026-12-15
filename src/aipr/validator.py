@@ -376,7 +376,7 @@ def _decision_read_error(
             f"{prefix}{base}.{question} is a {asked[question]} answer; "
             "its fields are value and confidence"
         )
-    return ProcedureError(f"{prefix}{base} has no question {member}")
+    return ProcedureError(f"{prefix}{base} has no question {question}")
 
 
 _ANSWER_TYPES = ("choice", "true_or_false")
