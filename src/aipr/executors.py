@@ -74,7 +74,12 @@ def _interpolate(text: str, state: JsonObject, assets: Mapping[str, str]) -> str
     with_assets = re.sub(
         r"\{assets\[([^\]]+)\]\}", lambda found: assets.get(found[1], found[0]), text
     )
-    return re.sub(r"\{(\w+(?:\.\w+)*)\}", lambda found: _fill(found, state), with_assets)
+    return fill_paths(with_assets, state)
+
+
+def fill_paths(text: str, state: JsonObject) -> str:
+    """The text with each `{path}` the state holds replaced by its value."""
+    return re.sub(r"\{(\w+(?:\.\w+)*)\}", lambda found: _fill(found, state), text)
 
 
 def _fill(found: re.Match[str], state: JsonObject) -> str:

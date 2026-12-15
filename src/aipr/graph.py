@@ -103,7 +103,7 @@ def _mermaid_loop_edges(procedure: Procedure, loop: Loop) -> list[str]:
 
 def _mermaid_loop_block(procedure: Procedure, loop: Loop) -> list[str]:
     """The subgraph of a loop; nested loops are subgraphs where their body is written."""
-    word = "For" if loop.form == "for" else "Loop"
+    word = loop.word
     nested = {
         child.steps[0]: child
         for child in procedure.loops

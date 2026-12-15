@@ -199,9 +199,10 @@ def test_reserved_key_produced_by_a_step_is_rejected(key: str) -> None:
         validate_reserved_keys(Procedure("p", (step,)))
 
 
-def test_reserved_key_as_start_input_is_not_flagged_here() -> None:
-    step = Step("s", "start", produces=(Field("index", "integer"),))
-    validate_reserved_keys(Procedure("p", (step,)))
+def test_reserved_key_as_start_input_is_rejected() -> None:
+    step = Step("s", "start", produces=(Field("index", "integer", line=4),))
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:4: error reserved_key: index"):
+        validate_reserved_keys(Procedure("p", (step,)))
 
 
 @pytest.mark.parametrize("path", ["../outside.py", "/etc/x.py", "a/../../x.py", "C:\\x.py"])

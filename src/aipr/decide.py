@@ -1,13 +1,12 @@
 """The Decide executor: builds the decision model's request and reads its answers."""
 
 import json
-import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from http import HTTPStatus
 
 from aipr.errors import StepFailedError
-from aipr.executors import StepOutcome, no_clock, read_state
+from aipr.executors import StepOutcome, fill_paths, no_clock, read_state
 from aipr.jsonio import parse_object
 from aipr.model import DecisionModelConfig, JsonObject, JsonValue, Question, Step, StepContext
 from aipr.ports import DecisionPort
@@ -24,20 +23,11 @@ def _render(value: JsonValue) -> str:
     return value if isinstance(value, str) else json.dumps(value)
 
 
-def _instructions(question: Question, state: JsonObject) -> str:
-    """The question's text with each `{key}` replaced by the value the state holds."""
-    return re.sub(
-        r"\{(\w+)\}",
-        lambda found: _render(state[found[1]]) if found[1] in state else found[0],
-        question.instruction,
-    )
-
-
 def _question_body(question: Question, state: JsonObject) -> JsonObject:
     criteria = dict(question.criteria)
     body: JsonObject = {
         "type": _WIRE_TYPES[question.type],
-        "instructions": _instructions(question, state),
+        "instructions": fill_paths(question.instruction, state),
     }
     if question.type == "score":
         body["criteria"] = [criteria.get(label, label) for label in question.labels]

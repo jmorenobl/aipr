@@ -206,6 +206,21 @@ def test_loop_keys_stay_out_of_the_state_of_the_run_file(
     assert store.saved[-1]["state"] == {"draft": "d0", "passed": {"value": True}, "url": "u"}
 
 
+def test_body_step_reads_the_pass_bare_by_name_and_as_the_whole_loop(store: FakeStore) -> None:
+    procedure = _times_procedure(2)
+    start, body, *rest = procedure.steps
+    reading = replace(body, reads=("index", "again"), instruction="Pass {again.index}.")
+    agent = ScriptedAgent('{"draft": "one"}', '{"draft": "two"}')
+    registry = build_registry(agent, PrintingScripts(), Config(), 1)
+    run_procedure(
+        replace(procedure, steps=(start, reading, *rest)), {"draft": "d0"}, registry, store, "r1"
+    )
+    assert agent.prompts[1].splitlines()[3:5] == [
+        "Pass 1.",
+        'State: {"again": {"index": 1}, "index": 1}',
+    ]
+
+
 def test_cap_without_the_key_failing_the_run_names_the_loop(
     scripts: PrintingScripts, store: FakeStore
 ) -> None:

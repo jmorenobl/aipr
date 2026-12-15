@@ -3,8 +3,20 @@
 import re
 from collections.abc import Iterator
 from pathlib import PurePosixPath, PureWindowsPath
+from typing import NoReturn
 
+from aipr import loop_keys
 from aipr.errors import ProcedureError
+from aipr.loop_keys import (
+    body_keys,
+    exit_marks,
+    exited_keys,
+    is_loop_path,
+    keys_behind,
+    name_problem,
+    unavailable,
+    unknown_field,
+)
 from aipr.model import (
     ANSWER_TYPES,
     CONTINUE_TARGET,
@@ -36,13 +48,16 @@ def _successors(procedure: Procedure, step: Step) -> set[str]:
 
 
 def _loop_keys(procedure: Procedure, step: Step) -> set[str]:
-    """The loop keys aipr reads: `<loop>.iterations` outside the loop body, the Over item inside."""
-    keys = {
-        f"{loop.name}.iterations"
-        for loop in procedure.loops
-        if step.name not in loop.steps and not _hidden_by_for(procedure, loop, step)
-    }
-    return keys | {loop.item for loop in procedure.loops if loop.item and step.name in loop.steps}
+    """What the body of a loop lets `step` read: the loop keys and the Over item."""
+    items = {loop.item for loop in procedure.loops if loop.item and step.name in loop.steps}
+    return items | body_keys(procedure, step)
+
+
+def _end_keys(procedure: Procedure, end: Step) -> set[str]:
+    """The exit keys End may read even if only some paths leave their loop."""
+    return exited_keys(
+        [loop for loop in procedure.loops if not _hidden_by_for(procedure, loop, end)]
+    )
 
 
 def _hidden_by_for(procedure: Procedure, loop: Loop, step: Step) -> bool:
@@ -274,29 +289,38 @@ def validate_reachable(procedure: Procedure) -> None:
 
 def validate_reads(procedure: Procedure) -> None:
     """Refuse a step that reads a key no earlier step produces."""
-    into_keys = {loop.into for loop in procedure.loops if loop.into}
+    into_keys = _into_keys(procedure)
     aggregate_keys = _keys_produced_by_kind(procedure, "aggregate")
     decision_keys = _keys_produced_by_kind(procedure, "decide")
+    available = _guaranteed_keys(procedure) if procedure.steps else {}
     for step in procedure.steps:
-        known = (
-            _keys_before(procedure, step)
-            | _loop_keys(procedure, step)
-            | {f"{loop.name}.iterations" for loop in procedure.loops}
-            | into_keys
-        )
+        known = _keys_before(procedure, step) | _loop_keys(procedure, step) | into_keys
         _refuse_ambiguous_reads(step)
+        _refuse_unknown_loop_fields(procedure, step, _behind(procedure, step, available[step.name]))
         for key in step.reads:
             _refuse_field_of_plain_key(procedure, step, key)
-            if _answer_field_base(key) in known:
-                continue
-            if key not in known:
+            if not {key, _answer_field_base(key)} & known and not is_loop_path(procedure, key):
                 raise _unproduced_read_error(procedure, step, key, aggregate_keys, decision_keys)
         for key, line in _interpolated_keys(step):
-            if key not in known:
+            if key not in known and not is_loop_path(procedure, key):
                 raise ProcedureError(
                     f"procedure.aip:{line}: error unknown_key: {key} "
                     f"is read in {step.name} before any step produces it"
                 )
+
+
+def _behind(procedure: Procedure, step: Step, guaranteed: set[str]) -> set[str]:
+    """The loop keys of the exits `step` may count on, given what every path to it carries."""
+    behind = keys_behind(procedure, guaranteed)
+    return behind | _end_keys(procedure, step) if step.kind == "end" else behind
+
+
+def _refuse_unknown_loop_fields(procedure: Procedure, step: Step, behind: set[str]) -> None:
+    """Refuse a read, from Read or from a question, of a field a loop key does not have."""
+    for key, line in _reads_with_lines(step):
+        problem = unknown_field(procedure, step, key, behind)
+        if problem:
+            raise ProcedureError(f"procedure.aip:{line}: error unknown_field: {problem}")
 
 
 def _refuse_field_of_plain_key(procedure: Procedure, step: Step, key: str) -> None:
@@ -338,6 +362,16 @@ def _interpolated_keys(step: Step) -> list[tuple[str, int]]:
     return [
         (key, ask.line) for ask in step.questions for key in _INTERPOLATED.findall(ask.instruction)
     ]
+
+
+def _reads_with_lines(step: Step) -> list[tuple[str, int]]:
+    """Every key `step` reads, from Read and then from its questions, each with its line."""
+    return [(key, step.reads_line) for key in step.reads] + _interpolated_keys(step)
+
+
+def _into_keys(procedure: Procedure) -> set[str]:
+    """The names of the Into lists of the loops."""
+    return {loop.into for loop in procedure.loops if loop.into}
 
 
 def _keys_produced_by_kind(procedure: Procedure, kind: str) -> set[str]:
@@ -431,15 +465,19 @@ def _edge_keys(
     source: str,
     target: str,
 ) -> set[str] | None:
-    """The keys an edge carries; a For pass leaves only the Into list behind, None for no edge."""
+    """The keys and exit marks an edge carries, None for no edge.
+
+    A For pass leaves only the Into list behind.
+    """
     enclosing = _enclosing_loops(procedure, procedure.step(source).loop)
     for loop in (loop for loop in reversed(enclosing) if loop.form == "for"):
         if target in loop.steps[1:]:
             continue
         if target == loop.steps[0]:
             return None
-        return available[loop.steps[0]] | ({loop.into} if loop.into else set())
-    return available[source] | made[source]
+        left = exit_marks(_enclosing_loops(procedure, loop.name), target)
+        return available[loop.steps[0]] | left | ({loop.into} if loop.into else set())
+    return available[source] | made[source] | exit_marks(enclosing, target)
 
 
 def _enclosing_loops(procedure: Procedure, name: str) -> list[Loop]:
@@ -453,10 +491,12 @@ def _enclosing_loops(procedure: Procedure, name: str) -> list[Loop]:
 
 
 def _guaranteed_keys(procedure: Procedure) -> dict[str, set[str]]:
-    """Keys written on every path that reaches each step (fixpoint over the flow)."""
+    """Keys written, and loops exited, on every path to each step (fixpoint over the flow)."""
     incoming = _predecessors(procedure)
     made = {step.name: _produced_names(step) for step in procedure.steps}
-    every = set().union(*made.values(), *(loop.into for loop in procedure.loops if loop.into))
+    every = set().union(*made.values())
+    every |= _into_keys(procedure)
+    every |= exit_marks(procedure.loops, "")
     available = {name: set(every) for name in incoming}
     available[procedure.steps[0].name] = set()
     changed = True
@@ -565,16 +605,16 @@ def validate_reads_available(procedure: Procedure) -> None:
     available = _guaranteed_keys(procedure)
     for_only = _for_only_keys(procedure)
     for step in procedure.steps:
-        reads = [(key, step.reads_line) for key in step.reads] + _interpolated_keys(step)
-        for key, line in reads:
-            if step.kind == "end" and key not in for_only:
+        reachable = available[step.name] | _loop_keys(procedure, step)
+        reachable |= _behind(procedure, step, available[step.name])
+        for key, line in _reads_with_lines(step):
+            if step.kind == "end" and key not in for_only and not is_loop_path(procedure, key):
                 continue
-            reachable = available[step.name] | _loop_keys(procedure, step)
             if key not in reachable and _answer_field_base(key) not in reachable:
-                raise ProcedureError(
-                    f"procedure.aip:{line}: error unavailable_key: {key} "
-                    f"is read in {step.name} but not every path to it produces it"
-                )
+                # `unavailable` has nothing to say about a key that is not a loop path.
+                why = unavailable(procedure, step, key)
+                why = why or f"{key} is read in {step.name} but not every path to it produces it"
+                raise ProcedureError(f"procedure.aip:{line}: error unavailable_key: {why}")
 
 
 def required_end_keys(procedure: Procedure) -> tuple[str, ...]:
@@ -586,18 +626,14 @@ def required_end_keys(procedure: Procedure) -> tuple[str, ...]:
     return tuple(key for key in end.reads if key in available)
 
 
-RESERVED_KEYS = frozenset({"index", "iterations"})
+RESERVED_KEYS = loop_keys.RESERVED_KEYS
 
 
 def validate_reserved_keys(procedure: Procedure) -> None:
-    """Refuse a step that produces a key the runtime keeps for itself."""
-    for step in procedure.steps:
-        for produced in step.produces:
-            if step.kind != "start" and produced.name in RESERVED_KEYS:
-                raise ProcedureError(
-                    f"procedure.aip:{produced.line}: error reserved_key: {produced.name} "
-                    f"is produced in {step.name} but the runtime keeps it"
-                )
+    """Refuse a name the runtime keeps for itself, or a value named like a loop."""
+    problem = name_problem(procedure)
+    if problem:
+        raise ProcedureError(problem)
 
 
 def _check_over_list(loop: Loop, types_by_key: dict[str, set[str]]) -> None:
@@ -613,19 +649,41 @@ def _check_over_list(loop: Loop, types_by_key: dict[str, set[str]]) -> None:
         )
 
 
-def _check_until_key(loop: Loop, types_by_key: dict[str, set[str]]) -> None:
+def _refuse_until_on_loop_key(procedure: Procedure, loop: Loop) -> NoReturn:
+    """A loop key is a plain value, once it is readable where the Until looks at it."""
+    body = [procedure.step(name) for name in loop.steps]
+    # A step of a nested loop would see the keys of a loop that is not running at this Until.
+    point = next((step for step in body if step.loop == loop.name), body[0])
+    behind = _behind(procedure, point, _guaranteed_keys(procedure)[point.name])
+    problem = unknown_field(procedure, point, loop.until, behind)
+    if problem:
+        raise ProcedureError(f"procedure.aip:{loop.line}: error unknown_field: {problem}")
+    if loop.until not in behind | body_keys(procedure, point):
+        why = unavailable(procedure, point, loop.until)
+        raise ProcedureError(f"procedure.aip:{loop.line}: error unavailable_key: {why}")
+    raise _plain_until_error(loop)
+
+
+def _plain_until_error(loop: Loop) -> ProcedureError:
+    return ProcedureError(
+        f"procedure.aip:{loop.line}: error condition_on_plain_value: {loop.until} "
+        f"is the Until of Loop {loop.name} but it is a plain value"
+    )
+
+
+def _check_until_key(procedure: Procedure, loop: Loop, types_by_key: dict[str, set[str]]) -> None:
+    """Refuse an Until whose key is not produced or does not fit the way it is tested."""
     if loop.until_key not in types_by_key:
         raise ProcedureError(
             f"procedure.aip:{loop.line}: error unknown_key: {loop.until} "
             f"is the Until of Loop {loop.name} but no step produces it"
         )
     if loop.until_aggregation:
+        _check_until_aggregation(loop, procedure)
+        _check_until_decision_choice(loop, procedure)
         return
     if not types_by_key[loop.until] & set(ANSWER_TYPES):
-        raise ProcedureError(
-            f"procedure.aip:{loop.line}: error condition_on_plain_value: {loop.until} "
-            f"is the Until of Loop {loop.name} but it is a plain value"
-        )
+        raise _plain_until_error(loop)
     labeled = types_by_key[loop.until] & set(LABELED_TYPES)
     if labeled and not loop.until_operator:
         raise ProcedureError(
@@ -657,10 +715,9 @@ def validate_loop_until(procedure: Procedure) -> None:
     for over in (loop for loop in procedure.loops if loop.form in ("over", "for")):
         _check_over_list(over, types_by_key)
     for loop in (loop for loop in procedure.loops if loop.form == "until"):
-        _check_until_key(loop, types_by_key)
-        if loop.until_aggregation:
-            _check_until_aggregation(loop, procedure)
-            _check_until_decision_choice(loop, procedure)
+        if is_loop_path(procedure, loop.until):
+            _refuse_until_on_loop_key(procedure, loop)
+        _check_until_key(procedure, loop, types_by_key)
 
 
 def _check_until_decision_choice(loop: Loop, procedure: Procedure) -> None:
@@ -1135,7 +1192,7 @@ def validate_route_plain_reads(procedure: Procedure) -> None:
         if step.kind != "route":
             continue
         for key in step.reads:
-            if key in plain:
+            if key in plain | body_keys(procedure, step) | exited_keys(procedure.loops):
                 raise ProcedureError(
                     f"procedure.aip:{step.reads_line}: error condition_on_plain_value: "
                     f"{key} is not an answer and a Route cannot branch on it"

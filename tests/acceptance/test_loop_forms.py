@@ -85,3 +85,18 @@ def test_lfm_018() -> None: ...
 
 @scenario(FEATURE, "A run that fails inside a fold keeps the item out of its state")
 def test_lfm_020() -> None: ...
+
+
+@scenario(FEATURE, "A counted loop may also carry At_Most, and the graph shows it by its count")
+def test_lfm_021() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "A counted loop runs exactly its count of passes even when its At_Most is smaller",
+)
+def test_lfm_022() -> None: ...
+
+
+@scenario(FEATURE, "A counted loop with At_Most still takes no Else_Exit")
+def test_lfm_023() -> None: ...
