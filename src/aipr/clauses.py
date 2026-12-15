@@ -103,7 +103,7 @@ def read_field(cursor: Cursor, line: int, opener: str) -> Field:
     cursor.expect_sign(":", f"':' after '{name.text}'", line)
     kind = cursor.expect_word(f"a type after '{name.text}:'", line)
     labels = read_labels(cursor, line) if cursor.at_sign("[") else ()
-    return Field(name.text, kind.text.lower(), cursor.description(), labels, line)
+    return Field(name.text, kind.text.lower(), cursor.description(line), labels, line)
 
 
 def _read(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
@@ -147,7 +147,7 @@ def _prompt(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
 
 def _use(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
     def read_item(what: str) -> tuple[str, str]:
-        return cursor.list_word(what, keyword.line).text, cursor.description()
+        return cursor.list_word(what, keyword.line).text, cursor.description(keyword.line)
 
     for path, described in cursor.comma_separated("a path", keyword.text, read_item):
         draft.uses.append(path)
@@ -237,7 +237,8 @@ def _question(cursor: Cursor) -> Question:
     cursor.advance()
     kind = cursor.expect_one_of(QUESTION_TYPES, f"a type after '{name.text}:'", name.line)
     labels = read_labels(cursor, name.line) if cursor.at_sign("[") else ()
-    return Question(name.text, kind.text.lower(), labels, cursor.description(), line=name.line)
+    instruction = cursor.description(name.line)
+    return Question(name.text, kind.text.lower(), labels, instruction, line=name.line)
 
 
 def _criterion(cursor: Cursor, question: Question) -> Question:

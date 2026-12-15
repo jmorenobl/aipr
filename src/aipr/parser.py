@@ -99,7 +99,7 @@ class _Reader:
             raise ProcedureError("error syntax_error: no Procedure header")
         cursor.advance()
         name = cursor.expect_word("a name after 'Procedure'", keyword.line)
-        cursor.description()
+        cursor.description(keyword.line)
         self._header()
         while cursor.peek() is not None:
             self._item(_TOP_LEVEL, "a step, a loop or a named string")
@@ -161,7 +161,7 @@ class _Reader:
         if cursor.at_word(1):
             cursor.accept_word(("on", "with"))
         name = cursor.advance().text if cursor.at_word() else keyword.text.lower()
-        instruction = cursor.description()
+        instruction = cursor.description(keyword.line)
         cursor.expect_sign("{", f"'{{' after '{cursor.previous_text}'", keyword.line)
         return StepDraft(kind, name, instruction, keyword.line)
 
@@ -242,10 +242,10 @@ class _Reader:
             )
         self.requires.append((interpreter, version))
 
-    def skip_descriptions(self, _keyword: Token) -> None:
-        """Use_When, Do_Not_Use_When and Avoid take the strings after them; none is checked."""
+    def skip_descriptions(self, keyword: Token) -> None:
+        """Use_When, Do_Not_Use_When and Avoid take the strings after them; none is kept."""
         while self.cursor.has_description():
-            self.cursor.description()
+            self.cursor.description(keyword.line)
 
 
 def _refuse_header_word(_reader: _Reader, keyword: Token) -> None:

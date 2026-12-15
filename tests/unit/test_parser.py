@@ -258,6 +258,7 @@ EXTENDED = '''Procedure ext
 # a comment
 ask_prompt = """Ask about
 {text}"""
+alias = "The reference."
 
 Start "Input." {
   text: string "The text."

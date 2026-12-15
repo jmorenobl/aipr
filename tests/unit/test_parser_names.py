@@ -39,3 +39,72 @@ def test_names_that_differ_only_in_case_are_two_names() -> None:
     source = ONCE + 'Text = "two"\n' + PROCEDURE
 
     assert parse_procedure(source).name == "p"
+
+
+USES = """Procedure p about
+  Use_When
+    when
+Start "in" {
+  topic: string
+    topic_text
+  Next_Step ask
+}
+Task_Agent ask
+  ask_text {
+  Read topic
+  Use references/r.md
+    style
+  Produce answer: string
+    answer_text
+  Next_Step judge
+}
+Decide judge "Judge." {
+  Read answer
+  Answer_Questions {
+    good: true_or_false
+      question
+  }
+  Produce verdict
+  Next_Step end
+}
+End "out" {
+}
+"""
+USE_LINES = {
+    "about": 1,
+    "when": 2,
+    "topic_text": 5,
+    "ask_text": 9,
+    "style": 12,
+    "answer_text": 14,
+    "question": 21,
+}
+
+
+def definitions(names: list[str]) -> str:
+    return "".join(f'{name} = "a text"\n' for name in names)
+
+
+def test_every_name_may_be_defined_below_its_use() -> None:
+    assert parse_procedure(USES + definitions(list(USE_LINES))).name == "p"
+
+
+@pytest.mark.parametrize(("missing", "line"), USE_LINES.items())
+def test_undefined_name_is_unknown_name_at_the_line_of_its_clause(missing: str, line: int) -> None:
+    source = USES + definitions([name for name in USE_LINES if name != missing])
+
+    with pytest.raises(ProcedureError) as raised:
+        parse_procedure(source)
+
+    assert str(raised.value) == (
+        f"procedure.aip:{line}: error unknown_name: "
+        f"{missing} is used where a string goes, but no named string has that name"
+    )
+
+
+@pytest.mark.parametrize("keyword", ["Do_Not_Use_When", "Avoid"])
+def test_undefined_name_of_a_header_clause_is_at_the_line_of_its_keyword(keyword: str) -> None:
+    source = f'Procedure p "x"\n  {keyword}\n    nothing\nEnd "out" {{\n}}\n'
+
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:2: error unknown_name: nothing "):
+        parse_procedure(source)

@@ -159,14 +159,22 @@ class Cursor:
             and not self._qualified(0)
         )
 
-    def description(self) -> str:
-        """The optional description: a string, or the name of a named string."""
+    def description(self, line: int) -> str:
+        """The optional description: a string, or the name of a named string.
+
+        `line` is that of the clause that uses it, which may be above the name itself.
+        """
         if not self.has_description():
             return ""
         token = self.advance()
         if token.kind is TokenKind.STRING:
             return token.value
-        return self.variables.get(token.text, "")
+        if token.text not in self.variables:
+            raise ProcedureError(
+                f"procedure.aip:{line}: error unknown_name: {token.text} is used where a "
+                "string goes, but no named string has that name"
+            )
+        return self.variables[token.text]
 
     def text_since(self, start: int) -> str:
         """The tokens from `start` to the next `{`, as written, joined by a space."""
