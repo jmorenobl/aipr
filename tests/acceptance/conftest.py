@@ -871,6 +871,7 @@ def _skill_answers(world: World, docstring: str) -> None:
 @given(parsers.re(r"^the test agent takes (?P<seconds>\d+) seconds per answer$"))
 def _agent_takes(world: World, seconds: str) -> None:
     world.agent.set_delay(int(seconds))
+    world.monkeypatch.setattr("aipr.adapters.clock.monotonic", world.agent.fake_now)
 
 
 @when(parsers.re(r'^I bench the procedure "(?P<name>[^"]+)" with inputs:$'))
@@ -897,7 +898,7 @@ def _value_is(world: World, path: str, value: str) -> None:
 
 @then(parsers.re(r'^the value at "(?P<path>[^"]+)" is:$'))
 def _value_is_object(world: World, path: str, docstring: str) -> None:
-    assert _value_at(world, path) == json.loads(docstring), world.outcome.stdout
+    assert _value_at(world, path) == json.loads(world.expand(docstring)), world.outcome.stdout
 
 
 @then(parsers.re(r'^the value at "(?P<path>[^"]+)" has no key "(?P<key>[^"]+)"$'))
@@ -924,6 +925,24 @@ def _wall_clock(world: World, first: str, later: str) -> None:
         return readings.pop(0) if readings else later_reading
 
     world.monkeypatch.setattr("aipr.adapters.clock.now", fake_now)
+
+
+@given(parsers.re(r"^the wall clock reads, in turn:$"))
+def _wall_clock_in_turn(world: World, docstring: str) -> None:
+    readings = [
+        datetime.fromisoformat(line.strip()) for line in docstring.splitlines() if line.strip()
+    ]
+
+    def fake_now() -> datetime:
+        return readings.pop(0) if len(readings) > 1 else readings[0]
+
+    world.monkeypatch.setattr("aipr.adapters.clock.now", fake_now)
+
+
+@then(parsers.re(r'^the value at "(?P<path>[^"]+)" is the program name of the test agent$'))
+def _value_is_agent_program(world: World, path: str) -> None:
+    expected = Path(shlex.split(world.agent.command)[0]).name
+    assert _value_at(world, path) == expected, world.outcome.stdout
 
 
 @when(parsers.re(r'^I read the AIP record of that run in "(?P<home>[^"]+)"$'))
