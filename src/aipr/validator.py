@@ -275,6 +275,7 @@ def validate_reads(procedure: Procedure) -> None:
         )
         _refuse_ambiguous_reads(step)
         for key in step.reads:
+            _refuse_field_of_plain_key(procedure, step, key)
             if _answer_field_base(key) in known:
                 continue
             if key not in known:
@@ -285,6 +286,28 @@ def validate_reads(procedure: Procedure) -> None:
                     f"procedure.aip:{line}: error unknown_key: {key} "
                     f"is read in {step.name} before any step produces it"
                 )
+
+
+def _refuse_field_of_plain_key(procedure: Procedure, step: Step, key: str) -> None:
+    """Refuse `<key>.<field>` when the key is a plain value, not an answer."""
+    base, _, field = key.partition(".")
+    if not field:
+        return
+    plain = {
+        item.name: item.type
+        for other in procedure.steps
+        if other.kind not in ("aggregate", "decide")
+        for item in other.produces
+        if item.type not in ("choice", "true_or_false")
+    }
+    kind = plain.get(base)
+    if kind is None:
+        return
+    article = "an" if kind in ("integer", "object") else "a"
+    raise ProcedureError(
+        f"procedure.aip:{step.reads_line}: error unknown_field: "
+        f"{base} is {article} {kind} and has no field {field}"
+    )
 
 
 def _refuse_ambiguous_reads(step: Step) -> None:
