@@ -9,6 +9,7 @@ import sys
 import threading
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import override
@@ -909,6 +910,60 @@ def _value_lacks_key(world: World, path: str, key: str) -> None:
 @then(parsers.re(r"^the runs folder holds (?P<count>\d+) run files$"), converters={"count": int})
 def _runs_folder_holds(world: World, count: int) -> None:
     assert len(list(world.runs_dir.glob("*.json"))) == count
+
+
+# ---------------------------------------------------------------- AIP record
+
+
+@given(parsers.re(r'^the wall clock reads "(?P<first>[^"]+)", then "(?P<later>[^"]+)"$'))
+def _wall_clock(world: World, first: str, later: str) -> None:
+    readings = [datetime.fromisoformat(first)]
+    later_reading = datetime.fromisoformat(later)
+
+    def fake_now() -> datetime:
+        return readings.pop(0) if readings else later_reading
+
+    world.monkeypatch.setattr("aipr.adapters.clock.now", fake_now)
+
+
+@when(parsers.re(r'^I read the AIP record of that run in "(?P<home>[^"]+)"$'))
+def _read_record(world: World, home: str) -> None:
+    path = world.root / home / "runs" / f"{world.run_id()}.json"
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    world.outcome = Outcome(0, text, "")
+
+
+@then(parsers.re(r'^the value at "(?P<path>[^"]+)" is the id of that run$'))
+def _value_is_run_id(world: World, path: str) -> None:
+    expected = world.run_id()
+    assert expected, "no run file was written"
+    assert _value_at(world, path) == expected, world.outcome.stdout
+
+
+@then(parsers.re(r'^the value at "(?P<path>[^"]+)" is the real path of "(?P<folder>[^"]+)"$'))
+def _value_is_real_path(world: World, path: str, folder: str) -> None:
+    assert _value_at(world, path) == str((world.root / folder).resolve())
+
+
+@then(parsers.re(r'^the value at "(?P<path>[^"]+)" is the real path of the working folder$'))
+def _value_is_working_folder(world: World, path: str) -> None:
+    assert _value_at(world, path) == str(world.root.resolve())
+
+
+@then(
+    parsers.re(r'^the value at "(?P<path>[^"]+)" has (?P<count>\d+) items$'),
+    converters={"count": int},
+)
+def _value_has_items(world: World, path: str, count: int) -> None:
+    value = _value_at(world, path)
+    assert isinstance(value, list), world.outcome.stdout
+    assert len(value) == count, world.outcome.stdout
+
+
+@then(parsers.re(r'^no AIP record exists in "(?P<home>[^"]+)"$'))
+def _no_record(world: World, home: str) -> None:
+    runs = world.root / home / "runs"
+    assert not runs.exists() or list(runs.glob("*.json")) == []
 
 
 @then(
