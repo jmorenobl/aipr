@@ -254,7 +254,9 @@ steps may share a line; strings decode `\"`, `\\`, `\n` and `\t`, may span lines
 triple-quoted or named. `score` answers speak labels like `choice` (the decision model's levels
 are mapped to their labels), and `History true` sends the decision model the run so far. A loop's name is a key a step can
 read: `<loop>.index` inside its body, `<loop>.iterations` after it, and the bare `index` and
-`iterations`.
+`iterations`. Named strings that are defined twice, used without a definition or never used
+are reported, and so is a procedure whose shape is wrong (no `Start`, a step that says nowhere to
+go, a Route that reads two keys, a type that is not one of the language's).
 
 The compatibility fixtures in [`tests/fixtures/aip/`](tests/fixtures/aip/) are the
 `billing-support`, `billing-support-agent`, `dynamic-policy`, `fixed-policy`, `make_procedure` and
@@ -268,7 +270,7 @@ Nobody wrote aipr's code by hand. A person wrote the contract, and
 [Lictor](https://github.com/jmorenobl/lictor) had agents implement it scenario by scenario,
 accepting a change only when deterministic checks passed.
 
-- **The specification is [`features/`](features/):** 584 Gherkin scenarios with IDs (`@RUN-005`,
+- **The specification is [`features/`](features/):** 623 Gherkin scenarios with IDs (`@RUN-005`,
   `@GAT-010`…), covering validation, the graph, runs, loops, aggregates, decisions, gates, traces,
   records in the reference format, `make` and `bench`.
 - **Every change passes the same gates:** ruff, mypy `--strict`, unit and acceptance tests,
@@ -276,7 +278,7 @@ accepting a change only when deterministic checks passed.
   never launches processes and has no mutable globals).
 - **The tests are checked too**, with mutation testing: 89 % of the mutants are killed, and line
   and branch coverage is 94 %.
-- **The suite is fast:** 1206 tests run in about a minute. The test agents are small scripts and the
+- **The suite is fast:** 1328 tests run in about a minute. The test agents are small scripts and the
   decision model is a fake HTTP server on 127.0.0.1, so no model is called.
 
 | Layer | Where | What it does |
@@ -298,7 +300,8 @@ accepting a change only when deterministic checks passed.
    the state and in what scripts receive (`Read x.value` for the plain value)~~ (done);
    ~~`Requires`~~ (done); ~~a parser
    where line breaks carry no meaning~~ (done); ~~`score` and `History` in `Decide`~~ (done); ~~`<loop>.index`, `index`, `iterations` and `Times, At_Most`~~
-   (done); the diagnostics the spec names that aipr lacks.
+   (done); the diagnostics the spec names that aipr lacks (named strings and the shape of a
+   procedure done; Route labels, then resources and aliases, still to come).
 
 ## Development
 
