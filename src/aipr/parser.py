@@ -45,7 +45,7 @@ def _unclosed(name: str, line: int) -> ProcedureError:
 
 
 def named_strings(tokens: tuple[Token, ...]) -> dict[str, str]:
-    """Every `name = "text"` of the file; if a name is defined twice the last one holds."""
+    """Every `name = "text"` of the file, known before reading so a use may precede it."""
     found: dict[str, str] = {}
     for name, sign, text in zip(tokens, tokens[1:], tokens[2:], strict=False):
         if name.kind is TokenKind.WORD and sign.text == "=" and text.kind is TokenKind.STRING:
@@ -88,6 +88,7 @@ class _Reader:
         self.loops: list[Loop] = []
         self.open_loops: list[LoopDraft] = []
         self.requires: list[tuple[str, str]] = []
+        self.string_lines: dict[str, int] = {}
 
     def read(self) -> Procedure:
         cursor = self.cursor
@@ -120,6 +121,13 @@ class _Reader:
         if not cursor.at_string():
             raise cursor.expected(f"a string after '{name.text} ='", name.line)
         cursor.advance()
+        if name.text in self.string_lines:
+            raise ProcedureError(
+                f"procedure.aip:{name.line}: error duplicate_name: "
+                f"{name.text} is already a named string, defined on line "
+                f"{self.string_lines[name.text]}"
+            )
+        self.string_lines[name.text] = name.line
 
     def _item(self, registry: Mapping[str, Callable[["_Reader", Token], None]], what: str) -> None:
         """One member of the top level or of a loop body, chosen by its keyword."""
