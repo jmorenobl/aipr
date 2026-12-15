@@ -6,6 +6,7 @@ from pathlib import PurePosixPath, PureWindowsPath
 
 from aipr.errors import ProcedureError
 from aipr.model import CONTINUE_TARGET, Config, Loop, Procedure, Question, Step
+from aipr.paths import last_word
 
 _INTERPOLATED = re.compile(r"\{([A-Za-z_][\w.]*)\}")
 
@@ -293,15 +294,8 @@ def _refuse_field_of_plain_key(procedure: Procedure, step: Step, key: str) -> No
     base, _, field = key.partition(".")
     if not field:
         return
-    plain = {
-        item.name: item.type
-        for other in procedure.steps
-        if other.kind not in ("aggregate", "decide")
-        for item in other.produces
-        if item.type not in ("choice", "true_or_false")
-    }
-    kind = plain.get(base)
-    if kind is None:
+    kind = _produced_types(procedure).get(base)
+    if kind is None or kind in _ANSWER_TYPES:
         return
     article = "an" if kind in ("integer", "object") else "a"
     raise ProcedureError(
@@ -314,7 +308,7 @@ def _refuse_ambiguous_reads(step: Step) -> None:
     """Refuse two different reads of one step that reach it under the same last word."""
     first_by_word: dict[str, str] = {}
     for key in step.reads:
-        word = key.rpartition(".")[2]
+        word = last_word(key)
         earlier = first_by_word.setdefault(word, key)
         if earlier != key:
             raise ProcedureError(
@@ -353,8 +347,8 @@ def _unproduced_read_error(
         )
     if member and base in decision_keys:
         return _decision_read_error(procedure, step, base, member)
-    answer_type = _answer_types(procedure).get(base) if member else None
-    if answer_type is not None:
+    answer_type = _produced_types(procedure).get(base) if member else None
+    if answer_type in _ANSWER_TYPES:
         return ProcedureError(
             f"procedure.aip:{step.reads_line}: error unknown_field: "
             f"{base} is a {answer_type} answer; its fields are value and confidence"
@@ -385,14 +379,16 @@ def _decision_read_error(
     return ProcedureError(f"{prefix}{base} has no question {member}")
 
 
-def _answer_types(procedure: Procedure) -> dict[str, str]:
-    """The type of each choice or true_or_false key an agent or script step produces."""
+_ANSWER_TYPES = ("choice", "true_or_false")
+
+
+def _produced_types(procedure: Procedure) -> dict[str, str]:
+    """The declared type of each key a step other than an Aggregate or a Decide produces."""
     return {
         field.name: field.type
         for step in procedure.steps
         if step.kind not in ("aggregate", "decide")
         for field in step.produces
-        if field.type in ("choice", "true_or_false")
     }
 
 

@@ -19,6 +19,7 @@ from aipr.gates import (
 )
 from aipr.jsonio import parse_agent_answer
 from aipr.model import Config, JsonObject, JsonValue, LoopPass, Step
+from aipr.paths import resolve_path
 from aipr.ports import AgentPort, ScriptPort
 
 
@@ -75,12 +76,10 @@ def _interpolate(text: str, state: JsonObject, assets: Mapping[str, str]) -> str
 
 def _fill(found: re.Match[str], state: JsonObject) -> str:
     """The value a `{path}` names, as text; the braces stay when the state lacks it."""
-    current: JsonValue = state
-    for word in found[1].split("."):
-        if not isinstance(current, dict) or word not in current:
-            return found[0]
-        current = current[word]
-    return current if isinstance(current, str) else json.dumps(current)
+    held, value = resolve_path(state, found[1])
+    if not held:
+        return found[0]
+    return value if isinstance(value, str) else json.dumps(value)
 
 
 def _loop_lines(loop_pass: LoopPass | None) -> list[str]:

@@ -16,6 +16,7 @@ from aipr.model import (
     Procedure,
     Step,
 )
+from aipr.paths import last_word, resolve_path
 from aipr.ports import RunStore
 
 
@@ -151,13 +152,8 @@ class _Run:
         """A dotted path arrives under its last word, whatever its depth."""
         if "." not in key:
             return None
-        words = key.split(".")
-        current: JsonValue = state
-        for word in words:
-            if not isinstance(current, dict) or word not in current:
-                return None
-            current = current[word]
-        return words[-1], current
+        held, value = resolve_path(state, key)
+        return (last_word(key), value) if held else None
 
     def _marks(self) -> JsonObject:
         """The pass of the innermost loop around, and of every loop around, outermost first."""
@@ -313,22 +309,10 @@ class _Run:
             ended = self._pass(loop, number, len(items))
             if isinstance(ended, RunResult):
                 return ended
-            collected.append(self._collected_answer(loop))
+            collected.append(self.state.get(loop.collect))
         self.scope = outer
         self.state = {**entry, loop.into: collected} if loop.into else entry
         return self._leave(loop, len(items), "items")
-
-    def _collected_answer(self, loop: Loop) -> JsonValue:
-        """The collected value; a plain answer becomes an answer object."""
-        value = self.state.get(loop.collect)
-        is_answer = any(
-            item.name == loop.collect and item.type in ("choice", "true_or_false")
-            for step in self.procedure.steps
-            for item in step.produces
-        )
-        if is_answer and not isinstance(value, dict):
-            return {"value": value}
-        return value
 
     def _pass(self, loop: Loop, number: int, total: int) -> bool | RunResult:
         """One pass from the first body element; True when the Until key held inside the body."""
