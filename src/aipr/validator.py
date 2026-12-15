@@ -626,16 +626,17 @@ def validate_reserved_keys(procedure: Procedure) -> None:
         raise ProcedureError(problem)
 
 
-def _check_over_list(loop: Loop, types_by_key: dict[str, set[str]]) -> None:
-    if loop.items not in types_by_key:
+def _check_over_list(procedure: Procedure, loop: Loop, types_by_key: dict[str, set[str]]) -> None:
+    subject = f"{loop.items} is the list of {loop.word} {loop.name}"
+    # A loop key is a number or an object of the runtime's, whether or not it is readable here.
+    loop_key = is_loop_path(procedure, loop.items)
+    if not loop_key and loop.items not in types_by_key:
         raise ProcedureError(
-            f"procedure.aip:{loop.line}: error unknown_key: {loop.items} "
-            f"is the list of Loop {loop.name} but nothing produces it"
+            f"procedure.aip:{loop.line}: error unknown_key: {subject} but nothing produces it"
         )
-    if "list" not in types_by_key[loop.items]:
+    if loop_key or "list" not in types_by_key[loop.items]:
         raise ProcedureError(
-            f"procedure.aip:{loop.line}: error type_mismatch: {loop.items} "
-            f"is the list of Loop {loop.name} but it is not a list"
+            f"procedure.aip:{loop.line}: error type_mismatch: {subject} but it is not a list"
         )
 
 
@@ -703,7 +704,7 @@ def validate_loop_until(procedure: Procedure) -> None:
         for field in step.produces:
             types_by_key.setdefault(field.name, set()).add(field.type)
     for over in (loop for loop in procedure.loops if loop.form in ("over", "for")):
-        _check_over_list(over, types_by_key)
+        _check_over_list(procedure, over, types_by_key)
     for loop in (loop for loop in procedure.loops if loop.form == "until"):
         if is_loop_path(procedure, loop.until):
             _refuse_until_on_loop_key(procedure, loop)

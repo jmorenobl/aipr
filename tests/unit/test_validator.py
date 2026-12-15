@@ -1029,6 +1029,29 @@ def test_over_a_key_that_is_not_a_list_is_a_type_mismatch() -> None:
         validate_loop_until(Procedure("p", (start,), (loop,)))
 
 
+@pytest.mark.parametrize("items", ["index", "iterations", "polish", "polish.iterations"])
+@pytest.mark.parametrize(("form", "word"), [("over", "Loop"), ("for", "For")])
+def test_loop_key_as_the_list_of_a_fold_is_a_type_mismatch(
+    items: str, form: str, word: str
+) -> None:
+    polish = Loop("polish", "", 2, False, ("improve",), "recount", 9, 5, form="times")
+    recount = Loop(
+        "recount", "", 3, False, ("note",), "end", 30, 18, form=form, items=items, item="n"
+    )
+    with pytest.raises(
+        ProcedureError,
+        match=rf"procedure\.aip:18: error type_mismatch: {items} is the list of {word} recount "
+        "but it is not a list",
+    ):
+        validate_loop_until(Procedure("p", (), (polish, recount)))
+
+
+def test_for_over_a_key_nothing_produces_says_for() -> None:
+    loop = Loop("l", "", 3, False, ("e",), "end", 9, 5, form="for", items="notes", item="n")
+    with pytest.raises(ProcedureError, match=r"error unknown_key: notes is the list of For l "):
+        validate_loop_until(Procedure("p", (), (loop,)))
+
+
 def _until_on_aggregation(name: str) -> Procedure:
     aggregate = Step(
         "summarize",
