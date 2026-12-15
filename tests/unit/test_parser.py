@@ -25,6 +25,68 @@ End "The summary." {
 """
 
 
+@pytest.mark.parametrize(
+    ("line", "message"),
+    [
+        ("Requires", "expected an interpreter after 'Requires', such as 'python 3.10'"),
+        ("Requires python", "expected a version after 'Requires python'"),
+        ("Requires python x", "expected a version after 'Requires python', got 'x'"),
+        ("Requires python 3 4", "unexpected '4' after 'Requires python 3'"),
+        ("Requires python>=3", "unexpected character '>'"),
+        ("Requires python 3=", "unexpected character '='"),
+        ("Requires 3 4", "expected an interpreter after 'Requires', such as 'python 3.10'"),
+    ],
+)
+def test_malformed_requires_is_a_syntax_error_on_its_line(line: str, message: str) -> None:
+    text = SOURCE.replace('summary "Summarise a text."', f'summary "Summarise a text."\n{line}')
+    with pytest.raises(ProcedureError, match=f"procedure.aip:2: error syntax_error: {message}"):
+        parse_procedure(text)
+
+
+@pytest.mark.parametrize(
+    ("line", "word"),
+    [
+        ("Requires python 3.11", "Requires"),
+        ("trigger_when something", "Use_When"),
+        ("ANTI_PATTERN", "Avoid"),
+        ("Do_Not_Use_When never", "Do_Not_Use_When"),
+    ],
+)
+def test_header_line_after_the_first_step_is_a_syntax_error(line: str, word: str) -> None:
+    between = SOURCE.replace("\nTask_Agent", f"\n{line}\n\nTask_Agent", 1)
+    inside = SOURCE.replace("  Read text\n", f"  Read text\n  {line}\n", 1)
+    for text in (between, inside):
+        number = text.splitlines().index(next(s for s in text.splitlines() if line in s)) + 1
+        with pytest.raises(
+            ProcedureError,
+            match=f"procedure.aip:{number}: error syntax_error: '{word}' belongs in the header",
+        ):
+            parse_procedure(text)
+
+
+def test_branch_label_named_like_a_header_word_is_not_a_header_line() -> None:
+    text = SOURCE.replace("  Read text\n", "  Read text\n  avoid -> end\n", 1)
+    assert parse_procedure(text).steps[1].name == "summarise"
+
+
+def test_well_formed_requires_is_lowercased_in_the_model() -> None:
+    text = SOURCE.replace('"Summarise a text."', '"Summarise a text."\nRequires PYTHON 3.10')
+    assert parse_procedure(text).requires == (("python", "3.10"),)
+
+
+def test_requires_of_another_interpreter_is_unsupported_on_its_line() -> None:
+    text = SOURCE.replace(
+        'summary "Summarise a text."', 'summary "Summarise a text."\nRequires node 20'
+    )
+    message = (
+        "procedure.aip:2: error unsupported: Requires node 20: "
+        "aipr runs python scripts only; write Requires python <version>"
+    )
+    with pytest.raises(ProcedureError) as raised:
+        parse_procedure(text)
+    assert str(raised.value) == message
+
+
 def _step_with_use(use_line: str, header: str = "") -> Step:
     text = SOURCE.replace(
         "  Read text\n  Produce tone", f"  Read text\n  {use_line}\n  Produce tone"

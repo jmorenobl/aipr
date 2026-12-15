@@ -171,6 +171,8 @@ class Procedure:
     name: str
     steps: tuple[Step, ...]
     loops: tuple[Loop, ...] = ()
+    requires: tuple[tuple[str, str], ...] = ()
+    """The header's Requires lines, each an (interpreter, version) pair."""
 
     def step(self, name: str) -> Step:
         for candidate in self.steps:

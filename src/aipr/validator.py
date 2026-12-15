@@ -1116,6 +1116,18 @@ def validate_safe_paths(procedure: Procedure) -> None:
                 )
 
 
+def validate_requires_declared(procedure: Procedure) -> None:
+    """Refuse a procedure that runs a script but declares no Requires in its header."""
+    first = next((step for step in procedure.steps if step.kind == "script"), None)
+    if first is None or procedure.requires:
+        return
+    raise ProcedureError(
+        f"procedure.aip:{first.line}: error missing_requires: Execute {first.name} runs a "
+        "script, but the header declares no Requires; add Requires <interpreter> <version>, "
+        "such as Requires python 3.10"
+    )
+
+
 def validate_safe_checks(config: Config) -> None:
     """Refuse a check path that is absolute or climbs out with '..'."""
     for name, settings in config.steps:

@@ -489,6 +489,33 @@ def _in_questions(draft: _Draft, number: int, line: str, variables: dict[str, st
     return True
 
 
+_HEADER_WORDS = {
+    "requires": "Requires",
+    "use_when": "Use_When",
+    "trigger_when": "Use_When",
+    "do_not_use_when": "Do_Not_Use_When",
+    "avoid": "Avoid",
+    "anti_pattern": "Avoid",
+}
+_HEADER_LINE = re.compile(
+    r"^(?P<word>requires|use_when|trigger_when|do_not_use_when|avoid|anti_pattern)"
+    r"(?:\s+(?!->|:)|$)",
+    re.IGNORECASE,
+)
+
+
+def _refuse_header_line(number: int, line: str) -> None:
+    """Header lines written after the first step are a syntax_error."""
+    found = _HEADER_LINE.match(line)
+    if found:
+        word = _HEADER_WORDS[found["word"].lower()]
+        raise ProcedureError(
+            f"procedure.aip:{number}: error syntax_error: '{word}' belongs in the header, "
+            "before the first step: the header is the lines under 'Procedure <name>', "
+            "and it ends at the first step, loop or named string"
+        )
+
+
 class _Reader:
     """Reads the blocks of a procedure line by line."""
 
@@ -514,6 +541,7 @@ class _Reader:
         elif found := _BLOCK.match(line):
             self._open_step(number, found)
         elif self.steps or self.loop:
+            _refuse_header_line(number, line)
             raise ProcedureError(f"procedure.aip:{number}: error unknown_key: {line}")
 
     def _feed_loop_line(self, loop: _Loop, number: int, line: str) -> bool:
@@ -558,6 +586,7 @@ class _Reader:
                 f"procedure.aip:{number}: error unsupported: History is not supported"
             )
         if line != "}":
+            _refuse_header_line(number, line)
             _apply_numbered_line(draft, number, line)
             return
         if self.loop is None:
@@ -687,6 +716,66 @@ def _check_step_targets(step: Step, known: set[str]) -> None:
             raise ProcedureError(f"error unknown_step: {target}")
 
 
+_REQUIRES_LINE = re.compile(r"^requires(?:\s+(?P<rest>.*))?$", re.IGNORECASE)
+_NAME_WORD = re.compile(r"^[A-Za-z][\w.]*$")
+_VERSION_WORD = re.compile(r"^\d+(?:\.\d+)*$")
+
+
+def _requires_error(number: int, message: str) -> ProcedureError:
+    return ProcedureError(f"procedure.aip:{number}: error syntax_error: {message}")
+
+
+def _bad_character(number: int, word: str) -> ProcedureError | None:
+    bad = next((c for c in word if not (c.isalnum() or c in "._")), None)
+    return None if bad is None else _requires_error(number, f"unexpected character '{bad}'")
+
+
+def _parse_requires(number: int, rest: str) -> tuple[str, str]:
+    words = rest.split()
+    if not words:
+        raise _requires_error(
+            number, "expected an interpreter after 'Requires', such as 'python 3.10'"
+        )
+    interpreter = words[0]
+    if (error := _bad_character(number, interpreter)) is not None:
+        raise error
+    if not _NAME_WORD.match(interpreter):
+        raise _requires_error(
+            number, "expected an interpreter after 'Requires', such as 'python 3.10'"
+        )
+    prefix = f"expected a version after 'Requires {interpreter.lower()}'"
+    if not words[1:]:
+        raise _requires_error(number, prefix)
+    version = words[1]
+    if (error := _bad_character(number, version)) is not None:
+        raise error
+    if not _VERSION_WORD.match(version):
+        raise _requires_error(number, f"{prefix}, got '{version}'")
+    if extra := words[2:]:
+        raise _requires_error(
+            number, f"unexpected '{extra[0]}' after 'Requires {interpreter.lower()} {version}'"
+        )
+    return interpreter.lower(), version
+
+
+def _header_requires(lines: list[tuple[int, str]]) -> tuple[tuple[str, str], ...]:
+    """The Requires lines between the Procedure line and the first step or loop."""
+    found: list[tuple[str, str]] = []
+    for number, line in lines:
+        if _LOOP_LIKE.match(line) or _BLOCK.match(line):
+            break
+        required = _REQUIRES_LINE.match(line)
+        if required:
+            interpreter, version = _parse_requires(number, required["rest"] or "")
+            if interpreter != "python":
+                raise ProcedureError(
+                    f"procedure.aip:{number}: error unsupported: Requires {interpreter} "
+                    f"{version}: aipr runs python scripts only; write Requires python <version>"
+                )
+            found.append((interpreter, version))
+    return tuple(found)
+
+
 def parse_procedure(text: str) -> Procedure:
     """Parse procedure.aip; raises ProcedureError with an AIP diagnostic code."""
     body, variables = _split_variables(text)
@@ -695,9 +784,10 @@ def parse_procedure(text: str) -> Procedure:
     header = next((found for _, line in lines if (found := _HEADER.match(line))), None)
     if header is None:
         raise ProcedureError("error syntax_error: no Procedure header")
+    requires = _header_requires(lines)
     steps, loops = _read_steps(lines, variables)
     _check_graph(steps, loops)
-    return Procedure(header["name"], tuple(steps), tuple(loops))
+    return Procedure(header["name"], tuple(steps), tuple(loops), requires)
 
 
 def parse_config(text: str) -> Config:
