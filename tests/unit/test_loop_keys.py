@@ -131,6 +131,34 @@ def test_exit_key_read_before_the_loop_is_unavailable_key(key: str) -> None:
         validate_reads_available(reading(key, "first"))
 
 
+@pytest.mark.parametrize(
+    ("key", "at", "why"),
+    [
+        (
+            "polish.iterations",
+            "first",
+            "polish.iterations is read in first, where Loop polish is neither running nor behind "
+            "on every path",
+        ),
+        (
+            "polish.index",
+            "first",
+            "polish.index is read in first, where Loop polish is neither running nor behind "
+            "on every path",
+        ),
+        ("index", "last", "index is read in last, which is in no loop body"),
+        ("index", "end", "index is read in end, which is in no loop body"),
+        ("iterations", "first", "iterations is read in first, but no loop has exited on every "),
+    ],
+    ids=["count before", "pass before", "bare index", "bare index in End", "bare count before"],
+)
+def test_loop_key_without_a_value_is_unavailable_key(key: str, at: str, why: str) -> None:
+    procedure = reading(key, at)
+    validate_reads(procedure)
+    with pytest.raises(ProcedureError, match=f"procedure.aip:7: error unavailable_key: {why}"):
+        validate_reads_available(procedure)
+
+
 @pytest.mark.parametrize("key", ["iterations", "polish"])
 def test_route_on_an_exit_key_is_condition_on_plain_value(key: str) -> None:
     route = Step("choose", "route", reads=(key,), reads_line=4)

@@ -30,6 +30,31 @@ def unknown_field(procedure: Procedure, step: Step, path: str, behind: set[str])
     return f"{path}: {name} is the key of {loop.word} {name}, which has only {only} {where}"
 
 
+_BARE_UNAVAILABLE = {
+    "index": "which is in no loop body",
+    "iterations": "but no loop has exited on every path to it",
+}
+
+
+def is_loop_path(procedure: Procedure, path: str) -> bool:
+    """Whether `path` reads a loop key: bare `index` or `iterations`, or a loop by its name."""
+    return path in _BARE_UNAVAILABLE or procedure.find_loop(path.partition(".")[0]) is not None
+
+
+def unavailable(procedure: Procedure, step: Step, path: str) -> str:
+    """Why the loop path `path` has no value when `step` runs."""
+    bare = _BARE_UNAVAILABLE.get(path)
+    if bare:
+        return f"{path} is read in {step.name}, {bare}"
+    loop = procedure.find_loop(path.partition(".")[0])
+    if loop is None:
+        return ""
+    return (
+        f"{path} is read in {step.name}, where {loop.word} {loop.name} "
+        "is neither running nor behind on every path"
+    )
+
+
 _SOME_EXIT = "exited some loop"
 
 

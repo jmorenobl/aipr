@@ -5,7 +5,15 @@ from collections.abc import Iterator
 from pathlib import PurePosixPath, PureWindowsPath
 
 from aipr.errors import ProcedureError
-from aipr.loop_keys import body_keys, exit_marks, exited_keys, keys_behind, unknown_field
+from aipr.loop_keys import (
+    body_keys,
+    exit_marks,
+    exited_keys,
+    is_loop_path,
+    keys_behind,
+    unavailable,
+    unknown_field,
+)
 from aipr.model import (
     ANSWER_TYPES,
     CONTINUE_TARGET,
@@ -283,22 +291,17 @@ def validate_reads(procedure: Procedure) -> None:
     decision_keys = _keys_produced_by_kind(procedure, "decide")
     available = _guaranteed_keys(procedure) if procedure.steps else {}
     for step in procedure.steps:
-        known = (
-            _keys_before(procedure, step)
-            | _loop_keys(procedure, step)
-            | exited_keys(procedure.loops)
-            | into_keys
-        )
+        known = _keys_before(procedure, step) | _loop_keys(procedure, step) | into_keys
         _refuse_ambiguous_reads(step)
         _refuse_unknown_loop_fields(procedure, step, _behind(procedure, step, available[step.name]))
         for key in step.reads:
             _refuse_field_of_plain_key(procedure, step, key)
-            if _answer_field_base(key) in known:
+            if _answer_field_base(key) in known or is_loop_path(procedure, key):
                 continue
             if key not in known:
                 raise _unproduced_read_error(procedure, step, key, aggregate_keys, decision_keys)
         for key, line in _interpolated_keys(step):
-            if key not in known:
+            if key not in known and not is_loop_path(procedure, key):
                 raise ProcedureError(
                     f"procedure.aip:{line}: error unknown_key: {key} "
                     f"is read in {step.name} before any step produces it"
@@ -591,19 +594,18 @@ def validate_reads_available(procedure: Procedure) -> None:
         return
     available = _guaranteed_keys(procedure)
     for_only = _for_only_keys(procedure)
-    judged_at_end = for_only | exited_keys(procedure.loops)
     for step in procedure.steps:
         reads = [(key, step.reads_line) for key in step.reads] + _interpolated_keys(step)
         reachable = available[step.name] | _loop_keys(procedure, step)
         reachable |= _behind(procedure, step, available[step.name])
         for key, line in reads:
-            if step.kind == "end" and key not in judged_at_end:
+            loop_path = is_loop_path(procedure, key)
+            if step.kind == "end" and key not in for_only and not loop_path:
                 continue
             if key not in reachable and _answer_field_base(key) not in reachable:
-                raise ProcedureError(
-                    f"procedure.aip:{line}: error unavailable_key: {key} "
-                    f"is read in {step.name} but not every path to it produces it"
-                )
+                why = unavailable(procedure, step, key) if loop_path else ""
+                why = why or f"{key} is read in {step.name} but not every path to it produces it"
+                raise ProcedureError(f"procedure.aip:{line}: error unavailable_key: {why}")
 
 
 def required_end_keys(procedure: Procedure) -> tuple[str, ...]:
