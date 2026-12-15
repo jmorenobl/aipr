@@ -18,7 +18,7 @@ from aipr.gates import (
     value_only_gate,
 )
 from aipr.jsonio import parse_agent_answer
-from aipr.model import Config, JsonObject, JsonValue, LoopPass, Step
+from aipr.model import Config, JsonObject, JsonValue, LoopPass, Step, StepContext
 from aipr.paths import resolve_path
 from aipr.ports import AgentPort, ScriptPort
 from aipr.requirements import unmet
@@ -43,14 +43,16 @@ def no_clock() -> float:
 
 
 class Executor(Protocol):
-    """Runs one step; the third argument says which Loop pass the step is in, if any."""
+    """Runs one step; the third argument says where in the run the step is."""
 
     def __call__(
-        self, step: Step, state: JsonObject, loop_pass: LoopPass | None = None, /
+        self, step: Step, state: JsonObject, context: StepContext | None = None, /
     ) -> StepOutcome: ...
 
 
-def execute_start(step: Step, state: JsonObject, _loop_pass: LoopPass | None = None) -> StepOutcome:
+def execute_start(
+    step: Step, state: JsonObject, _context: StepContext | None = None
+) -> StepOutcome:
     """Refuse the run when an input the Start step declares is missing."""
     missing = [item.name for item in step.produces if item.name not in state]
     if missing:
@@ -58,7 +60,7 @@ def execute_start(step: Step, state: JsonObject, _loop_pass: LoopPass | None = N
     return StepOutcome(next_step=step.next_step)
 
 
-def execute_end(step: Step, state: JsonObject, _loop_pass: LoopPass | None = None) -> StepOutcome:
+def execute_end(step: Step, state: JsonObject, _context: StepContext | None = None) -> StepOutcome:
     """Close the run with the keys the End step reads."""
     return StepOutcome(result=read_state(step, state))
 
@@ -129,8 +131,9 @@ class AgentExecutor:
     monotonic: Callable[[], float] = no_clock
 
     def __call__(
-        self, step: Step, state: JsonObject, loop_pass: LoopPass | None = None
+        self, step: Step, state: JsonObject, context: StepContext | None = None
     ) -> StepOutcome:
+        loop_pass = context.loop_pass if context is not None else None
         settings = self.config.for_step(step.name)
         shape_gates: list[Gate] = [type_gate(step.produces), value_only_gate(step.produces)]
         gates: list[Gate] = [checks_gate(self.scripts, settings.checks)]
@@ -222,7 +225,9 @@ def _confidence_check(step: Step, answer: JsonValue) -> _ConfidenceCheck | None:
     return _ConfidenceCheck(fired, entry)
 
 
-def execute_route(step: Step, state: JsonObject, _loop_pass: LoopPass | None = None) -> StepOutcome:
+def execute_route(
+    step: Step, state: JsonObject, _context: StepContext | None = None
+) -> StepOutcome:
     """Follow the branch whose label equals the value of the key the step reads."""
     for key in step.reads:
         fired = _confidence_check(step, state.get(key))
@@ -279,7 +284,7 @@ class ScriptExecutor:
         return kept
 
     def __call__(
-        self, step: Step, state: JsonObject, _loop_pass: LoopPass | None = None
+        self, step: Step, state: JsonObject, _context: StepContext | None = None
     ) -> StepOutcome:
         self._check_requires(step)
         payload: JsonObject = {
@@ -305,7 +310,7 @@ class ScriptExecutor:
 
 
 def execute_aggregate(
-    step: Step, state: JsonObject, _loop_pass: LoopPass | None = None
+    step: Step, state: JsonObject, _context: StepContext | None = None
 ) -> StepOutcome:
     """Fold each aggregation over its source and write one flat boolean per aggregation."""
     resolutions: dict[str, JsonValue] = {}

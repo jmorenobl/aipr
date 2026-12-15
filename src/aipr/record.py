@@ -147,29 +147,40 @@ def _wrap_result(
     return written
 
 
-def _history(trace: list[JsonValue], procedure: Procedure) -> list[JsonValue]:
+def history_keys(entry: JsonObject, procedure: Procedure) -> JsonObject | None:
+    """The six keys a finished step has in the record; None for an entry that is not a step."""
+    kind = _KIND_NAMES.get(str(entry.get("kind")))
+    if kind is None or entry.get("status") != "ok":
+        return None
     producers = _producers(procedure)
+    current, passes = _pass_marks(entry)
+    reads = _step_reads(procedure, entry.get("step"))
+    return {
+        "step": entry.get("step"),
+        "kind": kind,
+        "pass": current,
+        "passes": passes,
+        "input": _wrap_input(producers, reads, entry.get("input")),
+        "result": _wrap_result(producers, str(entry.get("kind")), reads, entry.get("result")),
+    }
+
+
+def _history(trace: list[JsonValue], procedure: Procedure) -> list[JsonValue]:
     history: list[JsonValue] = []
     for entry in trace:
-        if not isinstance(entry, dict) or entry.get("status") != "ok":
+        if not isinstance(entry, dict):
             continue
-        kind = _KIND_NAMES.get(str(entry.get("kind")))
-        if kind is None:
+        keys = history_keys(entry, procedure)
+        if keys is None:
             continue
-        current, passes = _pass_marks(entry)
-        reads = _step_reads(procedure, entry.get("step"))
-        result = _wrap_result(producers, str(entry.get("kind")), reads, entry.get("result"))
         history.append(
             {
-                "step": entry.get("step"),
-                "kind": kind,
-                "pass": current,
-                "passes": passes,
+                **{key: keys[key] for key in ("step", "kind", "pass", "passes")},
                 "at": entry.get("at"),
                 "seconds": entry.get("seconds"),
-                "input": _wrap_input(producers, reads, entry.get("input")),
-                "result": result,
-                **_kind_fields(kind, entry),
+                "input": keys["input"],
+                "result": keys["result"],
+                **_kind_fields(str(keys["kind"]), entry),
             }
         )
     return history

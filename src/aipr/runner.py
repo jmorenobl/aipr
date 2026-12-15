@@ -6,6 +6,7 @@ from dataclasses import dataclass, field, replace
 from aipr.aggregate import resolve_answer
 from aipr.errors import StepFailedError
 from aipr.executors import Executor, StepOutcome, no_clock, read_state
+from aipr.history import run_history
 from aipr.model import (
     CONTINUE_TARGET,
     Aggregation,
@@ -15,6 +16,7 @@ from aipr.model import (
     LoopPass,
     Procedure,
     Step,
+    StepContext,
 )
 from aipr.paths import last_word, resolve_path
 from aipr.ports import RunStore
@@ -168,9 +170,10 @@ class _Run:
         loop_pass = (
             replace(self.passes[-1], enclosing=tuple(self.passes[:-1])) if self.passes else None
         )
+        history = run_history(self.trace, self.procedure, self.passes) if step.history else None
         began = self.monotonic()
         try:
-            outcome = self.executors[step.kind](visible, state, loop_pass)
+            outcome = self.executors[step.kind](visible, state, StepContext(loop_pass, history))
         except StepFailedError as failure:
             failed = _entry(step.name, step.kind, "failed", len(failure.attempt_log)) | marks
             if failure.attempt_log:

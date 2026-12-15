@@ -119,6 +119,15 @@ class LoopPass:
 
 
 @dataclass(frozen=True)
+class StepContext:
+    """What the runner hands an executor besides the step and the state."""
+
+    loop_pass: LoopPass | None = None
+    history: tuple[JsonObject, ...] | None = None
+    """The run so far; only set for a step that asks for it."""
+
+
+@dataclass(frozen=True)
 class Loop:
     """A Loop block: not a step, it owns the steps of its body."""
 
