@@ -129,6 +129,8 @@ def test_history_skips_loops_and_failed_steps_and_counts_passes_from_zero() -> N
             "seconds": None,
             "input": None,
             "result": None,
+            "script": None,
+            "stdin": None,
         },
     ]
 

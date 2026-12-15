@@ -276,7 +276,7 @@ class ScriptExecutor:
         rejection = type_gate(step.produces)(state, values) or unexpected_field(step.produces, kept)
         if rejection:
             raise StepFailedError(step.name, rejection, code="invalid_output")
-        return StepOutcome(kept, step.next_step)
+        return StepOutcome(kept, step.next_step, extra={"script": step.script, "stdin": payload})
 
 
 def execute_aggregate(

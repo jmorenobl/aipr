@@ -195,6 +195,8 @@ _KIND_FIELDS: dict[str, tuple[tuple[str, JsonValue], ...]] = {
         ("model_seconds", 0.0),
         ("history_sent", False),
     ),
+    "Aggregate": (("resolutions", None),),
+    "Execute": (("script", None), ("stdin", None)),
     "Route": (("read", None), ("check", None), ("value", None), ("to", None)),
 }
 
