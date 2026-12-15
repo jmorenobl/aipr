@@ -32,15 +32,18 @@ default.
 | What | Spec | aipr today | Plan |
 |---|---|---|---|
 | Interpreters other than python, and `Command` | The glossary launches a script with the interpreter from `Requires`, or with `Command` | Python scripts only: another interpreter is `unsupported`; `Command` is not read | A batch of its own |
-| A `Start` input of type `choice` or `true_or_false` | §2.2 treats it as an answer (`confidence_on_input`); the reference accepts `Read approved.value` on one | Stored as it arrives; a field read on it is not supported | To decide, with a scenario |
+| A `Start` input of type `choice`, `score` or `true_or_false` | §2.2 treats it as an answer (`confidence_on_input`); the reference accepts `Read approved.value` on one | Stored as it arrives; a field read on it is not supported | To decide, with a scenario |
 | A field an answer does not carry at run time (`Read tone.confidence` on an agent's answer) | Silent; the reference compiles it and fails the run at the step (`invalid_input`) | Compiles; the step does not receive the field | To decide, with a scenario |
-| `score` questions and `History` in `Decide` | Defined | `unsupported` | Roadmap 5 |
 | `<loop>.index` | Defined | Not supported | Roadmap 5 |
 | `<loop>.iterations` read inside its own body | `unknown_field` in the reference | `unavailable_key` | To check against the spec |
 | `Read name: string "…"` and several keys in one `Produce` (`Produce a: string "…", b: string "…"`) | Valid (§2.1) | A `syntax_error` | A batch of its own |
 | The order of a step's clauses, and which clauses each kind of step admits | A `syntax_error` when broken (§2.1, "Steps") | Not checked | A batch of its own |
 | A list a `For` collects, read by a step in a later loop | Available after the `For` (the reference accepts it) | `unavailable_key` | To fix, with a scenario |
 | `unused_name` for a named string used as the description of a field | The spec counts any use where a string would go; the reference reports `unused_name` (info) | Batch 6 adds `unused_name`; such a use will count | Roadmap 5, batch 6 |
+| A Route branch for a value a script's, an agent's or an input's answer cannot take | `unknown_label` (§2.2) | Checked only for a `Decide`'s answer | To fix, with a scenario |
+| A Route with both wrong and missing branches | One mistake, one error (§2.2): `unknown_label` | `missing_branch` | To fix, with a scenario |
+| A Route on an agent's or a script's `true_or_false` key | `missing_branch` when a value has no branch; `true`/`false` lowercase | No `missing_branch`; `TRUE -> end` accepted | To fix, with a scenario |
+| Types written in another case (`TRUE_OR_FALSE`, `SCORE`) | Types are lowercase identifiers, never keywords (§6) | Accepted | To fix, with a scenario |
 
 ## Decisions
 
@@ -63,4 +66,9 @@ default.
 | A string never closed | `syntax_error` "unterminated string…" on the line of the opening quote of the string that reaches the end of the file; when a quote is missing earlier, the later ones pair up shifted and that is the last quote of the file. | PAR-031..033 |
 | Text that does not parse | A `syntax_error` "expected <what>, got <found>" (§2.1 table: "the file does not parse"); `unknown_key` is only a key no step produces. `unclosed_step` stays for a step left open where a clause would start. | PAR-034..044, VAL-012 |
 | Named strings | Only at top level (above `Procedure` or between steps and loops), anywhere in the file, used where a string would go, also before their definition; inside a step or a loop body a `syntax_error`. The header ends at the first step, loop or named string below `Procedure`. | PAR-023..030 |
+| `score` | An answer type with labels, as `choice`, wherever `choice` goes: Decide questions, declared keys of `Execute`, `Task_Agent` and `Start`, Routes, conditions, `Confidence_Below`. Readable fields stay `value` and `confidence`. | `features/score.feature`, `features/score_run.feature` |
+| A `score` reply from the decision model | The request sends the rubric as an array in level order (a level without a criterion sends its label). The answer stores `value` = the most probable level's label (the first in rubric order on a tie: the spec is silent, the reference does the same), `confidence` and `score` as the model gives them, `probabilities` keyed by label; `legend` is dropped. No maximum of levels: that is the model's limit (d3: 2 to 10), which fails the step with its HTTP error. | SCR-001..006, SCR-018 |
+| Labels of a declared key | `question_labels` also for a key declared on `Produce` or `Start`: a `choice` or `score` key needs two labels, other types take none, no label twice (§2.2 table). | SCO-020..023 |
+| `History true` | `History` is a keyword in any case; `true`/`false` are values, lowercase only (`History TRUE` is a `syntax_error`, as in the reference). With `History true` the request's `state` is `{"state": <reads>, "history": [...]}`: inside `state`, because d3 ignores unknown top-level fields, and not mixed with the reads, because a key may be called `history`. Without it the request is unchanged (the reference always double-wraps `state`). | HIS-001..005, HIS-010, REC-030 |
+| What the history holds | One entry per step that ended ok before the `Decide`, in trace order, with the six keys of runtime.md's record entry: `step`, `kind`, `pass`, `passes`, `input`, `result`. No timings (runtime.md: batching changes only timings, so a result must not depend on them), no prompts or stdin (they repeat `input`), no loop-exit entries. A `For` pass sees what was written before that run of the `For` and its own pass, never a sibling (§2.6); a `Loop` pass sees earlier passes; after a `For`, all its passes. | HIS-006..009, HIS-011 |
 | The record of a run | aipr's own run file and `aipr trace`. The reference-format export (`--aip-home`) is frozen at `fc820df`. | `features/record*.feature` |
