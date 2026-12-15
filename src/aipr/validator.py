@@ -3,6 +3,7 @@
 import re
 from collections.abc import Iterator
 from pathlib import PurePosixPath, PureWindowsPath
+from typing import NoReturn
 
 from aipr.errors import ProcedureError
 from aipr.loop_keys import (
@@ -650,6 +651,28 @@ def _check_over_list(loop: Loop, types_by_key: dict[str, set[str]]) -> None:
         )
 
 
+def _refuse_until_on_loop_key(procedure: Procedure, loop: Loop) -> NoReturn:
+    """A loop key is a plain value, once it is readable where the Until looks at it."""
+    body = [procedure.step(name) for name in loop.steps]
+    # A step of a nested loop would see the keys of a loop that is not running at this Until.
+    point = next((step for step in body if step.loop == loop.name), body[0])
+    behind = _behind(procedure, point, _guaranteed_keys(procedure)[point.name])
+    problem = unknown_field(procedure, point, loop.until, behind)
+    if problem:
+        raise ProcedureError(f"procedure.aip:{loop.line}: error unknown_field: {problem}")
+    if loop.until not in behind | body_keys(procedure, point):
+        why = unavailable(procedure, point, loop.until)
+        raise ProcedureError(f"procedure.aip:{loop.line}: error unavailable_key: {why}")
+    raise _plain_until_error(loop)
+
+
+def _plain_until_error(loop: Loop) -> ProcedureError:
+    return ProcedureError(
+        f"procedure.aip:{loop.line}: error condition_on_plain_value: {loop.until} "
+        f"is the Until of Loop {loop.name} but it is a plain value"
+    )
+
+
 def _check_until_key(loop: Loop, types_by_key: dict[str, set[str]]) -> None:
     if loop.until_key not in types_by_key:
         raise ProcedureError(
@@ -659,10 +682,7 @@ def _check_until_key(loop: Loop, types_by_key: dict[str, set[str]]) -> None:
     if loop.until_aggregation:
         return
     if not types_by_key[loop.until] & set(ANSWER_TYPES):
-        raise ProcedureError(
-            f"procedure.aip:{loop.line}: error condition_on_plain_value: {loop.until} "
-            f"is the Until of Loop {loop.name} but it is a plain value"
-        )
+        raise _plain_until_error(loop)
     labeled = types_by_key[loop.until] & set(LABELED_TYPES)
     if labeled and not loop.until_operator:
         raise ProcedureError(
@@ -694,6 +714,8 @@ def validate_loop_until(procedure: Procedure) -> None:
     for over in (loop for loop in procedure.loops if loop.form in ("over", "for")):
         _check_over_list(over, types_by_key)
     for loop in (loop for loop in procedure.loops if loop.form == "until"):
+        if is_loop_path(procedure, loop.until):
+            _refuse_until_on_loop_key(procedure, loop)
         _check_until_key(loop, types_by_key)
         if loop.until_aggregation:
             _check_until_aggregation(loop, procedure)

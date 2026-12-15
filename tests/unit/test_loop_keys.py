@@ -8,7 +8,12 @@ import pytest
 from aipr.errors import ProcedureError
 from aipr.loop_keys import body_keys, exit_marks, keys_behind, loop_view
 from aipr.model import JsonObject, Loop, LoopPass, Procedure, Question, Step
-from aipr.validator import validate_reads, validate_reads_available, validate_route_plain_reads
+from aipr.validator import (
+    validate_loop_until,
+    validate_reads,
+    validate_reads_available,
+    validate_route_plain_reads,
+)
 
 INNER_STEP = Step("improve", "agent", loop="inner")
 OUTER_STEP = Step("note", "agent", loop="outer")
@@ -208,6 +213,36 @@ def test_bare_iterations_is_behind_when_each_path_left_a_different_loop() -> Non
 )
 def test_loop_view(passes: Sequence[LoopPass], exited: dict[str, int], view: JsonObject) -> None:
     assert loop_view(passes, exited) == view
+
+
+def watching(path: str) -> Procedure:
+    """The nested loops, with `inner` an Until on `path`."""
+    outer, inner = NESTED.loops
+    until = replace(inner, form="until", until=path)
+    return replace(NESTED, loops=(outer, until))
+
+
+@pytest.mark.parametrize("path", ["index", "outer", "outer.index"])
+def test_until_on_a_readable_loop_key_is_condition_on_plain_value(path: str) -> None:
+    message = (
+        f"procedure.aip:2: error condition_on_plain_value: {path} is the Until of Loop inner "
+        "but it is a plain value"
+    )
+    with pytest.raises(ProcedureError, match=message):
+        validate_loop_until(watching(path))
+
+
+@pytest.mark.parametrize(
+    ("path", "message"),
+    [
+        ("outer.iterations", "unknown_field: outer.iterations: outer is the key of Loop outer"),
+        ("iterations", "unavailable_key: iterations is read in improve, but no loop has exited"),
+    ],
+    ids=["no such field", "not behind"],
+)
+def test_until_on_an_unreadable_loop_key_is_judged_as_a_read(path: str, message: str) -> None:
+    with pytest.raises(ProcedureError, match=f"procedure.aip:2: error {message}"):
+        validate_loop_until(watching(path))
 
 
 @pytest.mark.parametrize("key", ["index", "outer", "outer.index"])
