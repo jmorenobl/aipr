@@ -6,6 +6,7 @@ from pathlib import Path
 from aipr.errors import ProcedureError
 from aipr.model import Config, Procedure, Step
 from aipr.parser import parse_config, parse_procedure
+from aipr.structure import validate_structure
 from aipr.validator import (
     validate_aggregation_bars,
     validate_aggregation_decision_questions,
@@ -68,6 +69,7 @@ def _require_checks(folder: Path, config: Config) -> None:
 def load_folder(folder: Path) -> tuple[Procedure, Config]:
     """Parse and validate procedure.aip and the optional aipr.toml of a folder."""
     parsed = parse_procedure(_read_text(folder / "procedure.aip"))
+    validate_structure(parsed)
     validate_safe_paths(parsed)
     procedure = replace(parsed, steps=tuple(_attach_files(folder, step) for step in parsed.steps))
     validate_requires_declared(procedure)
