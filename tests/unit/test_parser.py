@@ -261,6 +261,62 @@ def test_produce_key_without_a_type_is_missing_type_on_the_produce_line(rest: st
     assert str(raised.value) == message
 
 
+@pytest.mark.parametrize(
+    "kind",
+    [
+        "string",
+        "integer",
+        "float",
+        "number",
+        "boolean",
+        "list",
+        "array",
+        "object",
+        "true_or_false",
+        "choice",
+        "score",
+        "decision",
+        "aggregation",
+    ],
+)
+def test_produce_type_of_the_language_is_kept_as_written(kind: str) -> None:
+    step = f'Task_Agent hello "Hi." {{\n  Produce greeting: {kind}\n  Next_Step end\n}}\n'
+    text = f'Procedure p "P."\n{step}End "E." {{\n}}\n'
+
+    assert parse_procedure(text).steps[0].produces[0].type == kind
+
+
+@pytest.mark.parametrize(
+    ("written", "found"),
+    [
+        ("STRING", "'STRING'"),
+        ("String", "'String'"),
+        ("text", "'text'"),
+        ('"The greeting."', "a string"),
+        ("\n  Next_Step end", "'Next_Step'"),
+    ],
+)
+@pytest.mark.parametrize("opener", ['Start "In." {\n  ', 'Task_Agent a "A." {\n  Produce '])
+def test_word_that_is_no_type_is_a_syntax_error(opener: str, written: str, found: str) -> None:
+    text = f'Procedure p "P."\n{opener}greeting: {written}\n}}\n'
+    message = f"procedure.aip:3: error syntax_error: expected a type after 'greeting:', got {found}"
+
+    with pytest.raises(ProcedureError) as raised:
+        parse_procedure(text)
+
+    assert str(raised.value) == message
+
+
+def test_question_type_in_capitals_is_a_syntax_error() -> None:
+    text = 'Procedure p "P."\nDecide d "D." {\n  Answer_Questions {\n    tone: CHOICE [a, b]\n'
+    message = "procedure.aip:4: error syntax_error: expected a type after 'tone:', got 'CHOICE'"
+
+    with pytest.raises(ProcedureError) as raised:
+        parse_procedure(text)
+
+    assert str(raised.value) == message
+
+
 def test_word_outside_any_step_is_a_syntax_error() -> None:
     text = SOURCE.replace('End "The summary."', 'Bogus_Keyword hello\n\nEnd "The summary."')
     message = "procedure.aip:14: error syntax_error: expected a step, a loop or a named string"

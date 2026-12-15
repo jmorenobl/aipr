@@ -1,6 +1,6 @@
 """The clauses of a step block: one handler per keyword, chosen from a registry."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field
 
 from aipr.conditions import NUMBER, read_condition
@@ -17,7 +17,8 @@ QUESTION_TYPES = ("true_or_false", "choice", "score")
 LANGUAGE_TYPES = frozenset(
     {
         *QUESTION_TYPES,
-        *UNTYPED_PRODUCERS.values(),
+        "decision",
+        "aggregation",
         "string",
         "integer",
         "float",
@@ -111,13 +112,21 @@ def read_labels(cursor: Cursor, line: int) -> tuple[str, ...]:
     return tuple(labels)
 
 
+def _read_type(cursor: Cursor, types: Collection[str], name: str, line: int) -> str:
+    """The type after `name:`. Types are not keywords: their case counts."""
+    token = cursor.peek()
+    if token is None or not cursor.at_word() or token.text not in types:
+        raise cursor.expected(f"a type after '{name}:'", line)
+    return cursor.advance().text
+
+
 def read_field(cursor: Cursor, line: int, opener: str) -> Field:
     """`name: type [labels] [description]`, the name being next."""
     name = cursor.expect_word(f"a key after '{opener}'", line)
     cursor.expect_sign(":", f"':' after '{name.text}'", line)
-    kind = cursor.expect_word(f"a type after '{name.text}:'", line)
+    kind = _read_type(cursor, LANGUAGE_TYPES, name.text, line)
     labels = read_labels(cursor, line) if cursor.at_sign("[") else ()
-    return Field(name.text, kind.text.lower(), cursor.description(line), labels, line)
+    return Field(name.text, kind, cursor.description(line), labels, line)
 
 
 def _read(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
@@ -260,10 +269,10 @@ def _aggregations(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
 def _question(cursor: Cursor) -> Question:
     name = cursor.advance()
     cursor.advance()
-    kind = cursor.expect_one_of(QUESTION_TYPES, f"a type after '{name.text}:'", name.line)
+    kind = _read_type(cursor, QUESTION_TYPES, name.text, name.line)
     labels = read_labels(cursor, name.line) if cursor.at_sign("[") else ()
     instruction = cursor.description(name.line)
-    return Question(name.text, kind.text.lower(), labels, instruction, line=name.line)
+    return Question(name.text, kind, labels, instruction, line=name.line)
 
 
 def _criterion(cursor: Cursor, question: Question) -> Question:
