@@ -618,3 +618,132 @@ Feature: Counted loops and folds over a list
       """
       {"draft": "rough draft", "notes": ["shorter", "warmer"]}
       """
+
+  @LFM-021
+  Scenario: A counted loop may also carry At_Most, and the graph shows it by its count
+    Given a procedure folder "tidy" with procedure.aip:
+      """
+      Procedure tidy "Improve a draft a fixed number of times."
+        Requires python 3.10
+
+      Start "Input." {
+        draft: string "The draft."
+        Next_Step polish
+      }
+
+      Loop polish 2 Times, At_Most 5 {
+        Task_Agent improve "Improve the draft." {
+          Read draft
+          Produce draft: string "The improved draft."
+          Continue
+        }
+
+        Next_Step publish
+      }
+
+      Execute publish "Publish the draft." {
+        Read draft, polish.iterations
+        Run_Script scripts/publish.py
+        Produce url: string "Where it was published."
+        Next_Step end
+      }
+
+      End "The published draft." {
+        Read url
+      }
+      """
+    When I run "aipr graph tidy"
+    Then the exit code is 0
+    And the output contains the line "polish [loop] 2 Times -> improve, exit -> publish"
+
+  @LFM-022
+  Scenario: A counted loop runs exactly its count of passes even when its At_Most is smaller
+    Given a procedure folder "tidy" with procedure.aip:
+      """
+      Procedure tidy "Improve a draft a fixed number of times."
+        Requires python 3.10
+
+      Start "Input." {
+        draft: string "The draft."
+        Next_Step polish
+      }
+
+      Loop polish 3 Times, At_Most 2 {
+        Task_Agent improve "Improve the draft." {
+          Read draft
+          Produce draft: string "The improved draft."
+          Continue
+        }
+
+        Next_Step publish
+      }
+
+      Execute publish "Publish the draft." {
+        Read draft, polish.iterations
+        Run_Script scripts/publish.py
+        Produce url: string "Where it was published."
+        Next_Step end
+      }
+
+      End "The published draft." {
+        Read url
+      }
+      """
+    And a test agent that always answers step "improve" with:
+      """
+      {"draft": "better draft"}
+      """
+    And I have run the procedure "tidy" with inputs:
+      """
+      {"draft": "rough draft"}
+      """
+    When I trace that run
+    Then the exit code is 0
+    And the output contains the line "polish loop ok iterations=3 reason=times"
+    And the test agent was called 3 times for step "improve"
+    And prompt 3 the test agent received for step "improve" contains:
+      """
+      Loop polish: pass 3 of 3
+      This is the last pass: no pass follows it.
+      """
+    And the script "scripts/publish.py" received a JSON object whose "state" is:
+      """
+      {"draft": "better draft", "iterations": 3}
+      """
+
+  @LFM-023
+  Scenario: A counted loop with At_Most still takes no Else_Exit
+    Given a procedure folder "tidy" with procedure.aip:
+      """
+      Procedure tidy "Improve a draft a fixed number of times."
+        Requires python 3.10
+
+      Start "Input." {
+        draft: string "The draft."
+        Next_Step polish
+      }
+
+      Loop polish 2 Times, At_Most 5, Else_Exit {
+        Task_Agent improve "Improve the draft." {
+          Read draft
+          Produce draft: string "The improved draft."
+          Continue
+        }
+
+        Next_Step publish
+      }
+
+      Execute publish "Publish the draft." {
+        Read draft, polish.iterations
+        Run_Script scripts/publish.py
+        Produce url: string "Where it was published."
+        Next_Step end
+      }
+
+      End "The published draft." {
+        Read url
+      }
+      """
+    When I run "aipr validate tidy"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:9: error syntax_error: Else_Fail and Else_Exit only belong to Loop Until"
