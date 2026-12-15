@@ -304,6 +304,15 @@ def test_steps_keep_declaration_order_and_kinds() -> None:
     ]
 
 
+@pytest.mark.parametrize("position", [0, 1, 2])
+def test_start_comes_first_wherever_it_is_written(position: int) -> None:
+    blocks = ["End {\n}\n", "Task_Agent work {\n  Next_Step end\n}\n"]
+    blocks.insert(position, "Start {\n  Next_Step work\n}\n")
+    steps = parse_procedure('Procedure p "d"\n' + "".join(blocks)).steps
+    others = [name for name in ("end", "work", "start") if name != "start"]
+    assert [step.name for step in steps] == ["start", *others]
+
+
 def test_start_fields_are_the_inputs() -> None:
     start = parse_procedure(SOURCE).step("start")
     assert [(item.name, item.type) for item in start.produces] == [("text", "string")]

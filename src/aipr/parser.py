@@ -110,9 +110,8 @@ class _Reader:
             for string, line in self.string_lines.items()
             if string not in cursor.used_names
         )
-        return Procedure(
-            name.text, tuple(self.steps), tuple(self.loops), tuple(self.requires), unused
-        )
+        steps = _start_first(self.steps)
+        return Procedure(name.text, steps, tuple(self.loops), tuple(self.requires), unused)
 
     def _header(self) -> None:
         """The clauses under `Procedure`; the header ends at the first step, loop or string."""
@@ -256,6 +255,11 @@ class _Reader:
         """Use_When, Do_Not_Use_When and Avoid take the strings after them; none is kept."""
         while self.cursor.has_description():
             self.cursor.description(keyword.line)
+
+
+def _start_first(steps: list[Step]) -> tuple[Step, ...]:
+    """The top-level Start ahead of the other steps, which keep the order of the file."""
+    return tuple(sorted(steps, key=lambda step: step.kind != "start" or bool(step.loop)))
 
 
 def _refuse_header_word(_reader: _Reader, keyword: Token) -> None:

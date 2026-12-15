@@ -187,7 +187,11 @@ class Loop:
 
 @dataclass(frozen=True)
 class Procedure:
-    """A validated procedure: steps in declaration order, the first one is Start."""
+    """A procedure whose execution begins at `steps[0]`.
+
+    The parser puts the top-level Start first, wherever it is written; the other steps keep
+    the order of the file.
+    """
 
     name: str
     steps: tuple[Step, ...]
