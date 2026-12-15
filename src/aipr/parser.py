@@ -47,6 +47,9 @@ _VARIABLE = re.compile(
     re.MULTILINE | re.DOTALL,
 )
 _USE = re.compile(r"^use\s+(?P<paths>.+)$", re.IGNORECASE)
+_USE_ITEM = re.compile(
+    r'\s*(?P<path>[^\s,"]+)(?:\s+(?:"(?P<quoted>[^"]*)"|(?P<alias>[^\s,"]+)))?\s*(?:,|$)'
+)
 _PROMPT = re.compile(r"^prompt\s+(?P<path>\S+)$", re.IGNORECASE)
 _READ = re.compile(r"^reads?\s+(?P<keys>.+)$", re.IGNORECASE)
 _NEXT = re.compile(r"^next(?:_step)?\s+(?P<name>\S+)$", re.IGNORECASE)
@@ -135,6 +138,8 @@ class _Draft:
     confidence_line: int = 0
     questions: list[Question] = field(default_factory=list)
     in_questions: bool = False
+    variables: dict[str, str] = field(default_factory=dict)
+    references: list[tuple[str, str]] = field(default_factory=list)
 
     def freeze(self) -> Step:
         return Step(
@@ -158,6 +163,7 @@ class _Draft:
             confidence_target=self.confidence_target,
             confidence_line=self.confidence_line,
             questions=tuple(self.questions),
+            references=tuple(self.references),
         )
 
 
@@ -194,8 +200,14 @@ def _on_script(draft: _Draft, found: re.Match[str]) -> None:
 
 
 def _on_use(draft: _Draft, found: re.Match[str]) -> None:
-    """`Use a.md, b.md alias`: the path is the first word of each comma-separated item."""
-    draft.uses += [item.split()[0] for item in found["paths"].split(",") if item.strip()]
+    """`Use a.md, b.md "text"`: items are comma-separated, a quoted text may hold commas."""
+    for item in _USE_ITEM.finditer(found["paths"]):
+        path = item["path"]
+        draft.uses.append(path)
+        if path.startswith("references/"):
+            quoted = item["quoted"]
+            described = quoted if quoted is not None else draft.variables.get(item["alias"] or "")
+            draft.references.append((path, described or ""))
 
 
 def _on_prompt(draft: _Draft, found: re.Match[str]) -> None:
@@ -250,7 +262,7 @@ def _open_block(found: re.Match[str], variables: dict[str, str]) -> _Draft:
         raise ProcedureError(f"error unknown_key: {found['kind']}")
     name = found["name"] or keyword
     instruction = found["desc"] or variables.get(found["ref"] or "", "")
-    return _Draft(KINDS[keyword], name, instruction)
+    return _Draft(KINDS[keyword], name, instruction, variables=variables)
 
 
 def _split_variables(text: str) -> tuple[str, dict[str, str]]:

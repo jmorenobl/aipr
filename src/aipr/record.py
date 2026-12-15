@@ -170,6 +170,9 @@ def _history(trace: list[JsonValue], procedure: Procedure) -> list[JsonValue]:
             "input": _wrap_input(producers, reads, entry.get("input")),
             "result": result,
         }
+        if kind == "Task_Agent":
+            item["prompt"] = entry.get("prompt")
+            item["references"] = entry.get("references", [])
         if kind == "Route":
             item["read"] = entry.get("read")
             item["check"] = entry.get("check")

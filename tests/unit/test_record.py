@@ -168,6 +168,8 @@ def test_answers_are_written_as_answer_objects() -> None:
             "at": None,
             "input": {"m": "hi"},
             "result": {"tone": {"value": "x"}},
+            "prompt": None,
+            "references": [],
         },
         {
             "step": "r",

@@ -79,12 +79,17 @@ def _loop_lines(loop_pass: LoopPass | None) -> list[str]:
     return lines
 
 
+def render_instruction(step: Step, state: JsonObject) -> str:
+    """The step's own text with `{key}` and `{assets[name]}` filled in, no aipr lines."""
+    return _interpolate(step.instruction, state, dict(step.assets))
+
+
 def build_prompt(
     step: Step, state: JsonObject, rejection: str | None, loop_pass: LoopPass | None = None
 ) -> str:
     """The prompt for one attempt; a rejection reason is added from the second attempt on."""
     reads = read_state(step, state)
-    instruction = _interpolate(step.instruction, state, dict(step.assets))
+    instruction = render_instruction(step, state)
     lines = [f"Step: {step.name}", *_loop_lines(loop_pass), instruction]
     lines.append(f"State: {json.dumps(reads, sort_keys=True)}")
     lines.append("Answer with one JSON object with these keys:")
@@ -131,7 +136,18 @@ class AgentExecutor:
             log.append({"answer": answer, "rejection": rejection})
             if rejection is None:
                 kept = _kept_answers(step, answer)
-                return StepOutcome(kept, step.next_step, attempt, attempt_log=log)
+                return StepOutcome(
+                    kept,
+                    step.next_step,
+                    attempt,
+                    attempt_log=log,
+                    extra={
+                        "prompt": render_instruction(step, state),
+                        "references": [
+                            {"path": path, "description": text} for path, text in step.references
+                        ],
+                    },
+                )
         raise StepFailedError(
             step.name,
             f"rejected after {limit} attempts: {rejection}",
