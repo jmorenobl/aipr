@@ -194,6 +194,8 @@ class Procedure:
     loops: tuple[Loop, ...] = ()
     requires: tuple[tuple[str, str], ...] = ()
     """The header's Requires lines, each an (interpreter, version) pair."""
+    unused_strings: tuple[tuple[str, int], ...] = ()
+    """The named strings nothing uses, each a (name, line of definition) pair, in file order."""
 
     def step(self, name: str) -> Step:
         for candidate in self.steps:

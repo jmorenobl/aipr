@@ -150,7 +150,7 @@ def _graph(args: argparse.Namespace) -> int:
 
 def _diagnostic(error: ProcedureError) -> JsonObject:
     """Split a message shaped "<severity> <code>: <text>" into its parts."""
-    found = re.search(r"\b(error|warning) (\w+): ", str(error))
+    found = re.search(r"\b(error|warning|info) (\w+): ", str(error))
     if found is None:
         return {"severity": "error", "code": "invalid", "message": str(error)}
     return {

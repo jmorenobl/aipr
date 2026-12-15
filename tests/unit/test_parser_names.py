@@ -102,6 +102,16 @@ def test_undefined_name_is_unknown_name_at_the_line_of_its_clause(missing: str, 
     )
 
 
+def test_names_nothing_uses_are_kept_in_file_order_with_their_lines() -> None:
+    source = 'zeta = "z"\nused = "u"\n' + PROCEDURE.replace('"x"', "used") + 'alpha = "a"\n'
+
+    assert parse_procedure(source).unused_strings == (("zeta", 1), ("alpha", 9))
+
+
+def test_names_used_above_their_definitions_are_not_unused() -> None:
+    assert parse_procedure(USES + definitions(list(USE_LINES))).unused_strings == ()
+
+
 @pytest.mark.parametrize("keyword", ["Do_Not_Use_When", "Avoid"])
 def test_undefined_name_of_a_header_clause_is_at_the_line_of_its_keyword(keyword: str) -> None:
     source = f'Procedure p "x"\n  {keyword}\n    nothing\nEnd "out" {{\n}}\n'

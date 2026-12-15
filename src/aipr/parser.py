@@ -104,7 +104,14 @@ class _Reader:
         while cursor.peek() is not None:
             self._item(_TOP_LEVEL, "a step, a loop or a named string")
         _check_graph(self.steps, self.loops)
-        return Procedure(name.text, tuple(self.steps), tuple(self.loops), tuple(self.requires))
+        unused = tuple(
+            (string, line)
+            for string, line in self.string_lines.items()
+            if string not in cursor.used_names
+        )
+        return Procedure(
+            name.text, tuple(self.steps), tuple(self.loops), tuple(self.requires), unused
+        )
 
     def _header(self) -> None:
         """The clauses under `Procedure`; the header ends at the first step, loop or string."""

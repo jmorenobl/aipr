@@ -32,6 +32,7 @@ class Cursor:
         self.tokens = tokens
         self.keywords = keywords
         self.variables = variables
+        self.used_names: set[str] = set()
         self.pos = 0
 
     @property
@@ -174,6 +175,7 @@ class Cursor:
                 f"procedure.aip:{line}: error unknown_name: {token.text} is used where a "
                 "string goes, but no named string has that name"
             )
+        self.used_names.add(token.text)
         return self.variables[token.text]
 
     def text_since(self, start: int) -> str:
