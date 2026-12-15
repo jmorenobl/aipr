@@ -70,7 +70,17 @@ def _interpolate(text: str, state: JsonObject, assets: Mapping[str, str]) -> str
     with_assets = re.sub(
         r"\{assets\[([^\]]+)\]\}", lambda found: assets.get(found[1], found[0]), text
     )
-    return re.sub(r"\{(\w+)\}", lambda found: str(state.get(found[1], found[0])), with_assets)
+    return re.sub(r"\{(\w+(?:\.\w+)*)\}", lambda found: _fill(found, state), with_assets)
+
+
+def _fill(found: re.Match[str], state: JsonObject) -> str:
+    """The value a `{path}` names, as text; the braces stay when the state lacks it."""
+    current: JsonValue = state
+    for word in found[1].split("."):
+        if not isinstance(current, dict) or word not in current:
+            return found[0]
+        current = current[word]
+    return current if isinstance(current, str) else json.dumps(current)
 
 
 def _loop_lines(loop_pass: LoopPass | None) -> list[str]:
