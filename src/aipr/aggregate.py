@@ -70,7 +70,10 @@ def resolve_answer(aggregation: Aggregation, source: str, answer: JsonValue) -> 
 def _is_flag_object(found: JsonValue) -> bool:
     """Whether the value is a non-empty object of plain booleans, as an Aggregate writes."""
     return (
-        isinstance(found, dict) and bool(found) and all(isinstance(v, bool) for v in found.values())
+        isinstance(found, dict)
+        and bool(found)
+        and "value" not in found
+        and all(isinstance(v, bool) for v in found.values())
     )
 
 

@@ -6,6 +6,7 @@ from pathlib import PurePosixPath, PureWindowsPath
 
 from aipr.errors import ProcedureError
 from aipr.model import CONTINUE_TARGET, Config, Loop, Procedure, Question, Step
+from aipr.paths import last_word
 
 _INTERPOLATED = re.compile(r"\{([A-Za-z_][\w.]*)\}")
 
@@ -273,15 +274,53 @@ def validate_reads(procedure: Procedure) -> None:
             | {f"{loop.name}.iterations" for loop in procedure.loops}
             | into_keys
         )
+        _refuse_ambiguous_reads(step)
         for key in step.reads:
+            _refuse_field_of_plain_key(procedure, step, key)
+            if _answer_field_base(key) in known:
+                continue
             if key not in known:
-                raise _unproduced_read_error(step, key, aggregate_keys, decision_keys)
+                raise _unproduced_read_error(procedure, step, key, aggregate_keys, decision_keys)
         for key, line in _interpolated_keys(step):
             if key not in known:
                 raise ProcedureError(
                     f"procedure.aip:{line}: error unknown_key: {key} "
                     f"is read in {step.name} before any step produces it"
                 )
+
+
+def _refuse_field_of_plain_key(procedure: Procedure, step: Step, key: str) -> None:
+    """Refuse `<key>.<field>` when the key is a plain value, not an answer."""
+    base, _, field = key.partition(".")
+    if not field:
+        return
+    kind = _produced_types(procedure).get(base)
+    if kind is None or kind in _ANSWER_TYPES:
+        return
+    article = "an" if kind in ("integer", "object") else "a"
+    raise ProcedureError(
+        f"procedure.aip:{step.reads_line}: error unknown_field: "
+        f"{base} is {article} {kind} and has no field {field}"
+    )
+
+
+def _refuse_ambiguous_reads(step: Step) -> None:
+    """Refuse two different reads of one step that reach it under the same last word."""
+    first_by_word: dict[str, str] = {}
+    for key in step.reads:
+        word = last_word(key)
+        earlier = first_by_word.setdefault(word, key)
+        if earlier != key:
+            raise ProcedureError(
+                f"procedure.aip:{step.reads_line}: error ambiguous_read: "
+                f"{earlier} and {key} both reach {step.name} as {word}"
+            )
+
+
+def _answer_field_base(key: str) -> str:
+    """The key an answer's `<key>.value` or `<key>.confidence` read belongs to, else the read."""
+    base, _, field = key.rpartition(".")
+    return base if field in ("value", "confidence") and base else key
 
 
 def _interpolated_keys(step: Step) -> list[tuple[str, int]]:
@@ -297,7 +336,7 @@ def _keys_produced_by_kind(procedure: Procedure, kind: str) -> set[str]:
 
 
 def _unproduced_read_error(
-    step: Step, key: str, aggregate_keys: set[str], decision_keys: set[str]
+    procedure: Procedure, step: Step, key: str, aggregate_keys: set[str], decision_keys: set[str]
 ) -> ProcedureError:
     """The error for a read no step produces: unknown_field for an Aggregate's or Decide's."""
     base, _, member = key.partition(".")
@@ -307,13 +346,50 @@ def _unproduced_read_error(
             f"{base} has no aggregation {member}"
         )
     if member and base in decision_keys:
+        return _decision_read_error(procedure, step, base, member)
+    answer_type = _produced_types(procedure).get(base) if member else None
+    if answer_type in _ANSWER_TYPES:
         return ProcedureError(
-            f"procedure.aip:{step.reads_line}: error unknown_field: {base} has no question {member}"
+            f"procedure.aip:{step.reads_line}: error unknown_field: "
+            f"{base} is a {answer_type} answer; its fields are value and confidence"
         )
     return ProcedureError(
         f"procedure.aip:{step.reads_line}: error unknown_key: {key} "
         f"is read in {step.name} before any step produces it"
     )
+
+
+def _decision_read_error(
+    procedure: Procedure, step: Step, base: str, member: str
+) -> ProcedureError:
+    """The unknown_field error for a read `<decision>.<member>` that names no question."""
+    question = member.partition(".")[0]
+    asked = {
+        ask.name: ask.type
+        for other in procedure.steps
+        if other.kind == "decide"
+        for ask in other.questions
+    }
+    prefix = f"procedure.aip:{step.reads_line}: error unknown_field: "
+    if question in asked and "." in member:
+        return ProcedureError(
+            f"{prefix}{base}.{question} is a {asked[question]} answer; "
+            "its fields are value and confidence"
+        )
+    return ProcedureError(f"{prefix}{base} has no question {question}")
+
+
+_ANSWER_TYPES = ("choice", "true_or_false")
+
+
+def _produced_types(procedure: Procedure) -> dict[str, str]:
+    """The declared type of each key a step other than an Aggregate or a Decide produces."""
+    return {
+        field.name: field.type
+        for step in procedure.steps
+        if step.kind not in ("aggregate", "decide")
+        for field in step.produces
+    }
 
 
 def _flow_edges(procedure: Procedure) -> list[tuple[str, str]]:
@@ -486,7 +562,8 @@ def validate_reads_available(procedure: Procedure) -> None:
         for key, line in reads:
             if step.kind == "end" and key not in for_only:
                 continue
-            if key not in available[step.name] | _loop_keys(procedure, step):
+            reachable = available[step.name] | _loop_keys(procedure, step)
+            if key not in reachable and _answer_field_base(key) not in reachable:
                 raise ProcedureError(
                     f"procedure.aip:{line}: error unavailable_key: {key} "
                     f"is read in {step.name} but not every path to it produces it"

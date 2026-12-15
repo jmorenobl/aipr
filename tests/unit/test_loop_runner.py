@@ -203,7 +203,7 @@ def test_loop_keys_stay_out_of_the_state_of_the_run_file(
     scripts: PrintingScripts, store: FakeStore
 ) -> None:
     _run(_procedure(3), ScriptedAgent('{"passed": true}'), scripts, store)
-    assert store.saved[-1]["state"] == {"draft": "d0", "passed": True, "url": "u"}
+    assert store.saved[-1]["state"] == {"draft": "d0", "passed": {"value": True}, "url": "u"}
 
 
 def test_cap_without_the_key_failing_the_run_names_the_loop(

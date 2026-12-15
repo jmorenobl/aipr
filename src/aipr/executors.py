@@ -19,6 +19,7 @@ from aipr.gates import (
 )
 from aipr.jsonio import parse_agent_answer
 from aipr.model import Config, JsonObject, JsonValue, LoopPass, Step
+from aipr.paths import resolve_path
 from aipr.ports import AgentPort, ScriptPort
 
 
@@ -70,7 +71,15 @@ def _interpolate(text: str, state: JsonObject, assets: Mapping[str, str]) -> str
     with_assets = re.sub(
         r"\{assets\[([^\]]+)\]\}", lambda found: assets.get(found[1], found[0]), text
     )
-    return re.sub(r"\{(\w+)\}", lambda found: str(state.get(found[1], found[0])), with_assets)
+    return re.sub(r"\{(\w+(?:\.\w+)*)\}", lambda found: _fill(found, state), with_assets)
+
+
+def _fill(found: re.Match[str], state: JsonObject) -> str:
+    """The value a `{path}` names, as text; the braces stay when the state lacks it."""
+    held, value = resolve_path(state, found[1])
+    if not held:
+        return found[0]
+    return value if isinstance(value, str) else json.dumps(value)
 
 
 def _loop_lines(loop_pass: LoopPass | None) -> list[str]:
@@ -122,14 +131,12 @@ class AgentExecutor:
         self, step: Step, state: JsonObject, loop_pass: LoopPass | None = None
     ) -> StepOutcome:
         settings = self.config.for_step(step.name)
-        gates: list[Gate] = [
-            type_gate(step.produces),
-            value_only_gate(step.produces),
-            checks_gate(self.scripts, settings.checks),
-        ]
+        shape_gates: list[Gate] = [type_gate(step.produces), value_only_gate(step.produces)]
+        gates: list[Gate] = [checks_gate(self.scripts, settings.checks)]
         if settings.judge and self.judges is not None:
             gates.append(judge_gate(self.judges(settings.judge), settings.criteria))
         limit = settings.max_attempts or self.default_attempts
+        reads = read_state(step, state)
         rejection: str | None = None
         log: list[JsonValue] = []
         waited = 0.0
@@ -143,10 +150,13 @@ class AgentExecutor:
                 rejection = "the answer is not a JSON object"
                 log.append({"answer": raw_answer, "rejection": rejection})
                 continue
-            rejection = run_gates(gates, state, answer)
-            log.append({"answer": answer, "rejection": rejection})
+            rejection = run_gates(shape_gates, reads, answer)
+            kept: JsonObject = {}
             if rejection is None:
                 kept = _kept_answers(step, answer)
+                rejection = run_gates(gates, reads, {**answer, **kept})
+            log.append({"answer": answer, "rejection": rejection})
+            if rejection is None:
                 return StepOutcome(
                     kept,
                     step.next_step,
@@ -169,17 +179,15 @@ class AgentExecutor:
         )
 
 
-def _plain_answer(value: JsonValue) -> JsonValue:
-    """An answer object that only carries its value is stored as the plain value."""
-    if isinstance(value, dict) and set(value) == {"value"}:
-        return value["value"]
-    return value
+def _answer_object(value: JsonValue) -> JsonValue:
+    """A plain value as an answer object; an object is kept as it is."""
+    return value if isinstance(value, dict) else {"value": value}
 
 
 def _kept_answers(step: Step, printed: JsonObject) -> JsonObject:
-    """The produced keys of a script's output, answer objects reduced to plain values."""
+    """The produced keys of an output, each choice or true_or_false as an answer object."""
     return {
-        item.name: _plain_answer(printed[item.name])
+        item.name: _answer_object(printed[item.name])
         if item.type in ("choice", "true_or_false")
         else printed[item.name]
         for item in step.produces
@@ -288,7 +296,7 @@ def execute_aggregate(
     for aggregation in step.aggregations:
         resolved = resolve(aggregation, state)
         resolutions[aggregation.name] = list[JsonValue](resolved)
-        summary[aggregation.name] = fold(aggregation.mode, resolved)
+        summary[aggregation.name] = {"value": fold(aggregation.mode, resolved)}
     return StepOutcome(
         {step.produces[0].name: summary},
         step.next_step,

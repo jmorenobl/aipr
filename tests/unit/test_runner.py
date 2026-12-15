@@ -192,6 +192,15 @@ def test_step_reads_an_aggregation_under_its_own_name() -> None:
     assert (result.done, result.result) == (True, {"summary": {"ok": True}})
 
 
+def test_end_reads_a_deep_path_under_its_last_word() -> None:
+    first = Step("first", "start", next_step="done")
+    end = Step("done", "end", reads=("decision.tone.value",))
+    registry = build_registry(FakeAgent(), FakeScripts(), Config(()), 1)
+    state = {"decision": {"tone": {"value": "angry", "confidence": 0.9}}}
+    result = run_procedure(Procedure("p", (first, end)), state, registry, FakeStore(), "r1")
+    assert result.result == {"value": "angry"}
+
+
 def test_parse_object_rejects_non_objects() -> None:
     assert parse_object("[1]") is None
 

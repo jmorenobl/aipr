@@ -34,6 +34,18 @@ from aipr.validator import (
 )
 
 
+def test_two_reads_ending_in_the_same_word_are_ambiguous() -> None:
+    procedure = parse_procedure(
+        'Procedure p "P."\n\n'
+        'Start "Input." {\n  a: string "A."\n  b: string "B."\n  Next_Step s\n}\n\n'
+        'Execute s "S." {\n  Read a.value, b.value\n  Run_Script scripts/s.py\n'
+        '  Produce o: string "O."\n  Next_Step end\n}\n\n'
+        'End "E." {\n  Read o\n}\n'
+    )
+    with pytest.raises(ProcedureError, match=r"ambiguous_read: a\.value and b\.value both reach s"):
+        validate_reads(procedure)
+
+
 def test_criterion_for_missing_label_is_unknown_label() -> None:
     question = Question(
         "tone",
@@ -476,6 +488,32 @@ def test_reading_an_aggregation_the_key_lacks_is_unknown_field() -> None:
         validate_reads(_route_reading("summary.shipped"))
 
 
+def test_reading_a_field_a_decision_answer_lacks_is_unknown_field() -> None:
+    decide = Step(
+        "classify",
+        "decide",
+        questions=(Question("tone", "choice", ("angry", "calm"), "How?"),),
+        produces=(Field("classification", "decision"),),
+    )
+    reader = Step("reply", "agent", reads=("classification.tone.probabilities",), reads_line=18)
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:18: error unknown_field: classification\.tone is a choice answer; "
+        r"its fields are value and confidence",
+    ):
+        validate_reads(Procedure("p", (decide, reader)))
+
+
+def test_a_field_of_a_question_the_decision_lacks_names_the_question_alone() -> None:
+    decide = Step("classify", "decide", produces=(Field("classification", "decision"),))
+    reader = Step("reply", "agent", reads=("classification.mood.value",), reads_line=18)
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:18: error unknown_field: classification has no question mood$",
+    ):
+        validate_reads(Procedure("p", (decide, reader)))
+
+
 def test_reading_a_question_the_decision_lacks_is_unknown_field() -> None:
     decide = Step("classify", "decide", produces=(Field("classification", "decision"),))
     reader = Step("reply", "agent", reads=("classification.mood",), reads_line=18)
@@ -484,6 +522,17 @@ def test_reading_a_question_the_decision_lacks_is_unknown_field() -> None:
         match=r"procedure\.aip:18: error unknown_field: classification has no question mood",
     ):
         validate_reads(Procedure("p", (decide, reader)))
+
+
+def test_reading_a_field_an_answer_lacks_is_unknown_field() -> None:
+    asker = Step("ask", "agent", produces=(Field("urgent", "true_or_false"),))
+    reader = Step("look", "script", reads=("urgent.noul",), reads_line=17)
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:17: error unknown_field: urgent is a true_or_false answer; "
+        r"its fields are value and confidence",
+    ):
+        validate_reads(Procedure("p", (asker, reader)))
 
 
 def _interpolating(key: str) -> Procedure:

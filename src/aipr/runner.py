@@ -16,6 +16,7 @@ from aipr.model import (
     Procedure,
     Step,
 )
+from aipr.paths import last_word, resolve_path
 from aipr.ports import RunStore
 
 
@@ -148,12 +149,11 @@ class _Run:
 
     @staticmethod
     def _aggregation_field(key: str, state: JsonObject) -> tuple[str, JsonValue] | None:
-        """`<key>.<aggregation>` of an Aggregate's answer arrives under the aggregation's name."""
-        head, dot, tail = key.partition(".")
-        holder = state.get(head)
-        if dot and isinstance(holder, dict) and tail in holder:
-            return tail, holder[tail]
-        return None
+        """A dotted path arrives under its last word, whatever its depth."""
+        if "." not in key:
+            return None
+        held, value = resolve_path(state, key)
+        return (last_word(key), value) if held else None
 
     def _marks(self) -> JsonObject:
         """The pass of the innermost loop around, and of every loop around, outermost first."""
