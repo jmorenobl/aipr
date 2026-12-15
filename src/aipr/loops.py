@@ -89,7 +89,8 @@ def _read_times(cursor: Cursor, draft: LoopDraft) -> None:
 def _option_at_most(cursor: Cursor, draft: LoopDraft) -> None:
     cursor.advance()
     number = cursor.expect_word("a number after 'At_Most'", draft.header_line, DIGITS)
-    draft.at_most = int(number.text)
+    if draft.form != "times":  # the count of a Times loop is its cap
+        draft.at_most = int(number.text)
 
 
 def _option_collect(cursor: Cursor, draft: LoopDraft) -> None:
@@ -122,7 +123,7 @@ class _Form:
 FORMS = {
     ("loop", "until"): _Form("until", "Loop", _read_until, ("at_most", *ELSE_OPTIONS)),
     ("loop", "over"): _Form("over", "Loop", _read_over, ("at_most",)),
-    ("loop", COUNT): _Form("times", "Loop", _read_times, ()),
+    ("loop", COUNT): _Form("times", "Loop", _read_times, ("at_most",)),
     ("for", "over"): _Form("for", "For", _read_over, ("at_most", "collect")),
 }
 """The forms of a loop header, by the loop word and the word after its name."""

@@ -142,9 +142,17 @@ def test_times_loop_is_a_loop_node_with_its_count() -> None:
     assert (loop.form, loop.at_most, loop.steps) == ("times", 2, ("fix",))
 
 
-def test_zero_times_is_missing_cap_on_its_header_line() -> None:
+@pytest.mark.parametrize("cap", [1, 5])
+def test_at_most_after_times_leaves_the_count_as_the_cap(cap: int) -> None:
+    header = f"Loop again 2 Times, At_Most {cap} {{"
+    loop = parse_procedure(TIMES_SOURCE.replace("{header}", header)).loops[0]
+    assert (loop.form, loop.at_most) == ("times", 2)
+
+
+@pytest.mark.parametrize("header", ["Loop again 0 Times {", "Loop again 0 Times, At_Most 5 {"])
+def test_zero_times_is_missing_cap_on_its_header_line(header: str) -> None:
     with pytest.raises(ProcedureError, match=r"procedure\.aip:7: error missing_cap"):
-        parse_procedure(TIMES_SOURCE.replace("{header}", "Loop again 0 Times {"))
+        parse_procedure(TIMES_SOURCE.replace("{header}", header))
 
 
 def test_else_fail_after_times_is_syntax_error_on_its_header_line() -> None:
