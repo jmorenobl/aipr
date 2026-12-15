@@ -673,13 +673,16 @@ def _plain_until_error(loop: Loop) -> ProcedureError:
     )
 
 
-def _check_until_key(loop: Loop, types_by_key: dict[str, set[str]]) -> None:
+def _check_until_key(procedure: Procedure, loop: Loop, types_by_key: dict[str, set[str]]) -> None:
+    """Refuse an Until whose key is not produced or does not fit the way it is tested."""
     if loop.until_key not in types_by_key:
         raise ProcedureError(
             f"procedure.aip:{loop.line}: error unknown_key: {loop.until} "
             f"is the Until of Loop {loop.name} but no step produces it"
         )
     if loop.until_aggregation:
+        _check_until_aggregation(loop, procedure)
+        _check_until_decision_choice(loop, procedure)
         return
     if not types_by_key[loop.until] & set(ANSWER_TYPES):
         raise _plain_until_error(loop)
@@ -716,10 +719,7 @@ def validate_loop_until(procedure: Procedure) -> None:
     for loop in (loop for loop in procedure.loops if loop.form == "until"):
         if is_loop_path(procedure, loop.until):
             _refuse_until_on_loop_key(procedure, loop)
-        _check_until_key(loop, types_by_key)
-        if loop.until_aggregation:
-            _check_until_aggregation(loop, procedure)
-            _check_until_decision_choice(loop, procedure)
+        _check_until_key(procedure, loop, types_by_key)
 
 
 def _check_until_decision_choice(loop: Loop, procedure: Procedure) -> None:
