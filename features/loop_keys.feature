@@ -915,3 +915,157 @@ Feature: Loop keys
     When I run "aipr validate batch"
     Then the exit code is 1
     And the output contains the line "procedure.aip:8: error duplicate_name: polish is the Into list of For each but it is the name of a loop"
+
+  @LKY-025
+  Scenario: An aggregation over a loop's count is condition_on_plain_value
+    Given a procedure folder "tidy" with procedure.aip:
+      """
+      Procedure tidy "Improve a draft twice, then sum up."
+
+      Start "Input." {
+        draft: string "The draft."
+        Next_Step polish
+      }
+
+      Loop polish 2 Times {
+        Task_Agent improve "Improve this draft: {draft}" {
+          Read draft
+          Produce draft: string "The improved draft."
+          Continue
+        }
+
+        Next_Step summarize
+      }
+
+      Aggregate summarize "The passes that ran." {
+        Read polish
+        Aggregations {
+          all_ran: All polish.iterations
+        }
+        Produce summary
+        Next_Step end
+      }
+
+      End "The draft." {
+        Read draft
+      }
+      """
+    When I run "aipr validate tidy"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:21: error condition_on_plain_value: polish.iterations is not an answer and cannot be aggregated"
+
+  @LKY-026
+  Scenario: An aggregation over the bare index is condition_on_plain_value
+    Given a procedure folder "tidy" with procedure.aip:
+      """
+      Procedure tidy "Improve a draft twice, summing up each pass."
+
+      Start "Input." {
+        draft: string "The draft."
+        Next_Step polish
+      }
+
+      Loop polish 2 Times {
+        Task_Agent improve "Improve this draft: {draft}" {
+          Read draft
+          Produce draft: string "The improved draft."
+          Next_Step summarize
+        }
+
+        Aggregate summarize "The pass." {
+          Read index
+          Aggregations {
+            any_pass: Any index
+          }
+          Produce summary
+          Continue
+        }
+
+        Next_Step end
+      }
+
+      End "The draft." {
+        Read draft
+      }
+      """
+    When I run "aipr validate tidy"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:18: error condition_on_plain_value: index is not an answer and cannot be aggregated"
+
+  @LKY-027
+  Scenario: A loop's key as the list of a fold is type_mismatch
+    Given a procedure folder "tidy" with procedure.aip:
+      """
+      Procedure tidy "Improve a draft twice, then go over the passes."
+
+      Start "Input." {
+        draft: string "The draft."
+        Next_Step polish
+      }
+
+      Loop polish 2 Times {
+        Task_Agent improve "Improve this draft: {draft}" {
+          Read draft
+          Produce draft: string "The improved draft."
+          Continue
+        }
+
+        Next_Step recount
+      }
+
+      Loop recount Over polish As pass, At_Most 3 {
+        Task_Agent note "Write a note on this pass: {pass}" {
+          Read pass
+          Produce remark: string "The note."
+          Continue
+        }
+
+        Next_Step end
+      }
+
+      End "The draft." {
+        Read draft
+      }
+      """
+    When I run "aipr validate tidy"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:18: error type_mismatch: polish is the list of Loop recount but it is not a list"
+
+  @LKY-028
+  Scenario: A loop's count as the list of a For is type_mismatch
+    Given a procedure folder "tidy" with procedure.aip:
+      """
+      Procedure tidy "Improve a draft twice, then go over the passes."
+
+      Start "Input." {
+        draft: string "The draft."
+        Next_Step polish
+      }
+
+      Loop polish 2 Times {
+        Task_Agent improve "Improve this draft: {draft}" {
+          Read draft
+          Produce draft: string "The improved draft."
+          Continue
+        }
+
+        Next_Step recount
+      }
+
+      For recount Over polish.iterations As pass, At_Most 3 {
+        Task_Agent note "Write a note on this pass: {pass}" {
+          Read pass
+          Produce remark: string "The note."
+          Continue
+        }
+
+        Next_Step end
+      }
+
+      End "The draft." {
+        Read draft
+      }
+      """
+    When I run "aipr validate tidy"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:18: error type_mismatch: polish.iterations is the list of For recount but it is not a list"
