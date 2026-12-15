@@ -80,6 +80,29 @@ def test_outer_loop_count_read_in_an_inner_body_is_unknown_field() -> None:
         validate_reads(replace(NESTED, steps=(step, OUTER_STEP, AFTER)))
 
 
+@pytest.mark.parametrize("at", ["last", "end"])
+@pytest.mark.parametrize(
+    ("form", "word", "path"),
+    [
+        ("times", "Loop", "polish.index"),
+        ("times", "Loop", "polish.count"),
+        ("for", "For", "polish.index"),
+    ],
+    ids=["pass", "no such field", "for"],
+)
+def test_other_field_read_after_the_loop_is_unknown_field(
+    form: str, word: str, path: str, at: str
+) -> None:
+    procedure = reading(path, at)
+    looped = replace(procedure, loops=(replace(procedure.loops[0], form=form),))
+    message = (
+        f"procedure.aip:7: error unknown_field: {path}: polish is the key of {word} polish, "
+        "which has only iterations after it exits"
+    )
+    with pytest.raises(ProcedureError, match=message):
+        validate_reads(looped)
+
+
 @pytest.mark.parametrize("key", ["index", "polish", "polish.index"])
 def test_pass_key_is_readable_in_the_body(key: str) -> None:
     validate_reads(reading(key, "improve"))

@@ -281,6 +281,7 @@ def validate_reads(procedure: Procedure) -> None:
     into_keys = {loop.into for loop in procedure.loops if loop.into}
     aggregate_keys = _keys_produced_by_kind(procedure, "aggregate")
     decision_keys = _keys_produced_by_kind(procedure, "decide")
+    available = _guaranteed_keys(procedure) if procedure.steps else {}
     for step in procedure.steps:
         known = (
             _keys_before(procedure, step)
@@ -289,7 +290,7 @@ def validate_reads(procedure: Procedure) -> None:
             | into_keys
         )
         _refuse_ambiguous_reads(step)
-        _refuse_unknown_loop_fields(procedure, step)
+        _refuse_unknown_loop_fields(procedure, step, _behind(procedure, step, available[step.name]))
         for key in step.reads:
             _refuse_field_of_plain_key(procedure, step, key)
             if _answer_field_base(key) in known:
@@ -304,11 +305,17 @@ def validate_reads(procedure: Procedure) -> None:
                 )
 
 
-def _refuse_unknown_loop_fields(procedure: Procedure, step: Step) -> None:
+def _behind(procedure: Procedure, step: Step, guaranteed: set[str]) -> set[str]:
+    """The loop keys of the exits `step` may count on, given what every path to it carries."""
+    behind = keys_behind(procedure, guaranteed)
+    return behind | _end_keys(procedure, step) if step.kind == "end" else behind
+
+
+def _refuse_unknown_loop_fields(procedure: Procedure, step: Step, behind: set[str]) -> None:
     """Refuse a read, from Read or from a question, of a field a loop key does not have."""
     reads = [(key, step.reads_line) for key in step.reads] + _interpolated_keys(step)
     for key, line in reads:
-        problem = unknown_field(procedure, step, key)
+        problem = unknown_field(procedure, step, key, behind)
         if problem:
             raise ProcedureError(f"procedure.aip:{line}: error unknown_field: {problem}")
 
@@ -588,9 +595,7 @@ def validate_reads_available(procedure: Procedure) -> None:
     for step in procedure.steps:
         reads = [(key, step.reads_line) for key in step.reads] + _interpolated_keys(step)
         reachable = available[step.name] | _loop_keys(procedure, step)
-        reachable |= keys_behind(procedure, available[step.name])
-        if step.kind == "end":
-            reachable |= _end_keys(procedure, step)
+        reachable |= _behind(procedure, step, available[step.name])
         for key, line in reads:
             if step.kind == "end" and key not in judged_at_end:
                 continue
