@@ -166,6 +166,7 @@ def _history(trace: list[JsonValue], procedure: Procedure) -> list[JsonValue]:
                 "pass": current,
                 "passes": passes,
                 "at": entry.get("at"),
+                "seconds": entry.get("seconds"),
                 "input": _wrap_input(producers, reads, entry.get("input")),
                 "result": result,
                 **_kind_fields(kind, entry),
@@ -187,6 +188,12 @@ _KIND_FIELDS: dict[str, tuple[tuple[str, JsonValue], ...]] = {
         ("prompt", None),
         ("references", []),
         ("answered_by", {"agent": "", "session": None}),
+        ("waited_seconds", 0.0),
+    ),
+    "Decide": (
+        ("answered_by", None),
+        ("model_seconds", 0.0),
+        ("history_sent", False),
     ),
     "Route": (("read", None), ("check", None), ("value", None), ("to", None)),
 }

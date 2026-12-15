@@ -35,6 +35,11 @@ class StepOutcome:
     """Further keys for the step's trace entry."""
 
 
+def no_clock() -> float:
+    """The clock of a run nobody times: it never moves."""
+    return 0.0
+
+
 class Executor(Protocol):
     """Runs one step; the third argument says which Loop pass the step is in, if any."""
 
@@ -111,6 +116,7 @@ class AgentExecutor:
     default_attempts: int
     judges: Callable[[str], AgentPort] | None = None
     agent_name: str = ""
+    monotonic: Callable[[], float] = no_clock
 
     def __call__(
         self, step: Step, state: JsonObject, loop_pass: LoopPass | None = None
@@ -126,8 +132,12 @@ class AgentExecutor:
         limit = settings.max_attempts or self.default_attempts
         rejection: str | None = None
         log: list[JsonValue] = []
+        waited = 0.0
         for attempt in range(1, limit + 1):
-            raw_answer = self.agent.ask(build_prompt(step, state, rejection, loop_pass))
+            prompt = build_prompt(step, state, rejection, loop_pass)
+            asked_at = self.monotonic()
+            raw_answer = self.agent.ask(prompt)
+            waited += self.monotonic() - asked_at
             answer = parse_agent_answer(raw_answer)
             if answer is None:
                 rejection = "the answer is not a JSON object"
@@ -148,6 +158,7 @@ class AgentExecutor:
                         "references": [
                             {"path": path, "description": text} for path, text in step.references
                         ],
+                        "waited_seconds": round(waited, 3),
                     },
                 )
         raise StepFailedError(
