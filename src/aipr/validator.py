@@ -352,22 +352,7 @@ def _unproduced_read_error(
             f"{base} has no aggregation {member}"
         )
     if member and base in decision_keys:
-        question, _, _ = member.partition(".")
-        asked = {
-            ask.name: ask.type
-            for other in procedure.steps
-            if other.kind == "decide"
-            for ask in other.questions
-        }
-        if question in asked and "." in member:
-            return ProcedureError(
-                f"procedure.aip:{step.reads_line}: error unknown_field: "
-                f"{base}.{question} is a {asked[question]} answer; "
-                "its fields are value and confidence"
-            )
-        return ProcedureError(
-            f"procedure.aip:{step.reads_line}: error unknown_field: {base} has no question {member}"
-        )
+        return _decision_read_error(procedure, step, base, member)
     answer_type = _answer_types(procedure).get(base) if member else None
     if answer_type is not None:
         return ProcedureError(
@@ -378,6 +363,26 @@ def _unproduced_read_error(
         f"procedure.aip:{step.reads_line}: error unknown_key: {key} "
         f"is read in {step.name} before any step produces it"
     )
+
+
+def _decision_read_error(
+    procedure: Procedure, step: Step, base: str, member: str
+) -> ProcedureError:
+    """The unknown_field error for a read `<decision>.<member>` that names no question."""
+    question = member.partition(".")[0]
+    asked = {
+        ask.name: ask.type
+        for other in procedure.steps
+        if other.kind == "decide"
+        for ask in other.questions
+    }
+    prefix = f"procedure.aip:{step.reads_line}: error unknown_field: "
+    if question in asked and "." in member:
+        return ProcedureError(
+            f"{prefix}{base}.{question} is a {asked[question]} answer; "
+            "its fields are value and confidence"
+        )
+    return ProcedureError(f"{prefix}{base} has no question {member}")
 
 
 def _answer_types(procedure: Procedure) -> dict[str, str]:
