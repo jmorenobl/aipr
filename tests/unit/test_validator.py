@@ -498,6 +498,17 @@ def test_reading_a_question_the_decision_lacks_is_unknown_field() -> None:
         validate_reads(Procedure("p", (decide, reader)))
 
 
+def test_reading_a_field_an_answer_lacks_is_unknown_field() -> None:
+    asker = Step("ask", "agent", produces=(Field("urgent", "true_or_false"),))
+    reader = Step("look", "script", reads=("urgent.noul",), reads_line=17)
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:17: error unknown_field: urgent is a true_or_false answer; "
+        r"its fields are value and confidence",
+    ):
+        validate_reads(Procedure("p", (asker, reader)))
+
+
 def _interpolating(key: str) -> Procedure:
     ask = Question("ok", "true_or_false", instruction=f"Follows {{{key}}}?", line=11)
     decide = Step("check", "decide", questions=(ask,), produces=(Field("verdict", "decision"),))

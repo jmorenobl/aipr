@@ -278,7 +278,7 @@ def validate_reads(procedure: Procedure) -> None:
             if _answer_field_base(key) in known:
                 continue
             if key not in known:
-                raise _unproduced_read_error(step, key, aggregate_keys, decision_keys)
+                raise _unproduced_read_error(procedure, step, key, aggregate_keys, decision_keys)
         for key, line in _interpolated_keys(step):
             if key not in known:
                 raise ProcedureError(
@@ -319,7 +319,7 @@ def _keys_produced_by_kind(procedure: Procedure, kind: str) -> set[str]:
 
 
 def _unproduced_read_error(
-    step: Step, key: str, aggregate_keys: set[str], decision_keys: set[str]
+    procedure: Procedure, step: Step, key: str, aggregate_keys: set[str], decision_keys: set[str]
 ) -> ProcedureError:
     """The error for a read no step produces: unknown_field for an Aggregate's or Decide's."""
     base, _, member = key.partition(".")
@@ -332,10 +332,27 @@ def _unproduced_read_error(
         return ProcedureError(
             f"procedure.aip:{step.reads_line}: error unknown_field: {base} has no question {member}"
         )
+    answer_type = _answer_types(procedure).get(base) if member else None
+    if answer_type is not None:
+        return ProcedureError(
+            f"procedure.aip:{step.reads_line}: error unknown_field: "
+            f"{base} is a {answer_type} answer; its fields are value and confidence"
+        )
     return ProcedureError(
         f"procedure.aip:{step.reads_line}: error unknown_key: {key} "
         f"is read in {step.name} before any step produces it"
     )
+
+
+def _answer_types(procedure: Procedure) -> dict[str, str]:
+    """The type of each choice or true_or_false key an agent or script step produces."""
+    return {
+        field.name: field.type
+        for step in procedure.steps
+        if step.kind not in ("aggregate", "decide")
+        for field in step.produces
+        if field.type in ("choice", "true_or_false")
+    }
 
 
 def _flow_edges(procedure: Procedure) -> list[tuple[str, str]]:
