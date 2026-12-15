@@ -489,6 +489,33 @@ def _in_questions(draft: _Draft, number: int, line: str, variables: dict[str, st
     return True
 
 
+_HEADER_WORDS = {
+    "requires": "Requires",
+    "use_when": "Use_When",
+    "trigger_when": "Use_When",
+    "do_not_use_when": "Do_Not_Use_When",
+    "avoid": "Avoid",
+    "anti_pattern": "Avoid",
+}
+_HEADER_LINE = re.compile(
+    r"^(?P<word>requires|use_when|trigger_when|do_not_use_when|avoid|anti_pattern)"
+    r"(?:\s+(?!->|:)|$)",
+    re.IGNORECASE,
+)
+
+
+def _refuse_header_line(number: int, line: str) -> None:
+    """Header lines written after the first step are a syntax_error."""
+    found = _HEADER_LINE.match(line)
+    if found:
+        word = _HEADER_WORDS[found["word"].lower()]
+        raise ProcedureError(
+            f"procedure.aip:{number}: error syntax_error: '{word}' belongs in the header, "
+            "before the first step: the header is the lines under 'Procedure <name>', "
+            "and it ends at the first step, loop or named string"
+        )
+
+
 class _Reader:
     """Reads the blocks of a procedure line by line."""
 
@@ -514,6 +541,7 @@ class _Reader:
         elif found := _BLOCK.match(line):
             self._open_step(number, found)
         elif self.steps or self.loop:
+            _refuse_header_line(number, line)
             raise ProcedureError(f"procedure.aip:{number}: error unknown_key: {line}")
 
     def _feed_loop_line(self, loop: _Loop, number: int, line: str) -> bool:
@@ -558,6 +586,7 @@ class _Reader:
                 f"procedure.aip:{number}: error unsupported: History is not supported"
             )
         if line != "}":
+            _refuse_header_line(number, line)
             _apply_numbered_line(draft, number, line)
             return
         if self.loop is None:

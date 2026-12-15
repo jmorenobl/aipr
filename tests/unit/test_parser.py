@@ -43,6 +43,32 @@ def test_malformed_requires_is_a_syntax_error_on_its_line(line: str, message: st
         parse_procedure(text)
 
 
+@pytest.mark.parametrize(
+    ("line", "word"),
+    [
+        ("Requires python 3.11", "Requires"),
+        ("trigger_when something", "Use_When"),
+        ("ANTI_PATTERN", "Avoid"),
+        ("Do_Not_Use_When never", "Do_Not_Use_When"),
+    ],
+)
+def test_header_line_after_the_first_step_is_a_syntax_error(line: str, word: str) -> None:
+    between = SOURCE.replace("\nTask_Agent", f"\n{line}\n\nTask_Agent", 1)
+    inside = SOURCE.replace("  Read text\n", f"  Read text\n  {line}\n", 1)
+    for text in (between, inside):
+        number = text.splitlines().index(next(s for s in text.splitlines() if line in s)) + 1
+        with pytest.raises(
+            ProcedureError,
+            match=f"procedure.aip:{number}: error syntax_error: '{word}' belongs in the header",
+        ):
+            parse_procedure(text)
+
+
+def test_branch_label_named_like_a_header_word_is_not_a_header_line() -> None:
+    text = SOURCE.replace("  Read text\n", "  Read text\n  avoid -> end\n", 1)
+    assert parse_procedure(text).steps[1].name == "summarise"
+
+
 def test_well_formed_requires_is_lowercased_in_the_model() -> None:
     text = SOURCE.replace('"Summarise a text."', '"Summarise a text."\nRequires PYTHON 3.10')
     assert parse_procedure(text).requires == (("python", "3.10"),)
