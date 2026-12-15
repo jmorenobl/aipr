@@ -125,6 +125,56 @@ def test_word_after_start_or_end_is_its_description_by_name(keyword: str) -> Non
     assert procedure.unused_strings == ()
 
 
+def decide(entries: str) -> str:
+    return (
+        'Procedure p "x"\n'
+        'Decide judge "Judge." {\n'
+        "  Answer_Questions {\n"
+        f"{entries}"
+        "  }\n"
+        "  Produce verdict\n"
+        "  Next_Step end\n"
+        "}\n"
+        'End "out" {\n'
+        "}\n"
+    )
+
+
+TONE = '    tone: choice [angry, calm] "How?"\n'
+
+
+def test_named_string_may_be_the_text_of_a_criterion() -> None:
+    entries = TONE + '    angry: text\n    calm: "Else."\n    sure: true_or_false\n'
+
+    procedure = parse_procedure(ONCE + decide(entries))
+
+    step = next(step for step in procedure.steps if step.kind == "decide")
+    assert [question.name for question in step.questions] == ["tone", "sure"]
+    assert step.questions[0].criteria == (("angry", "one"), ("calm", "Else."))
+    assert procedure.unused_strings == ()
+
+
+def test_undefined_text_of_a_criterion_is_unknown_name_at_the_line_of_the_criterion() -> None:
+    source = decide(TONE + "    angry:\n      nothing\n")
+
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:5: error unknown_name: nothing "):
+        parse_procedure(source)
+
+
+@pytest.mark.parametrize(
+    ("entries", "message"),
+    [
+        ("    angry: text\n", "expected a type after 'angry:', got 'text'"),
+        (TONE + "    angry: STRING\n", "expected a type after 'angry:', got 'STRING'"),
+        (TONE + "    mood: pick [a, b]\n", "expected a type after 'mood:', got 'pick'"),
+        (TONE + '    mood: pick "How?"\n', "expected a type after 'mood:', got 'pick'"),
+    ],
+)
+def test_word_that_is_no_criterion_text_opens_a_question(entries: str, message: str) -> None:
+    with pytest.raises(ProcedureError, match=message):
+        parse_procedure(ONCE + decide(entries))
+
+
 @pytest.mark.parametrize("keyword", ["Do_Not_Use_When", "Avoid"])
 def test_undefined_name_of_a_header_clause_is_at_the_line_of_its_keyword(keyword: str) -> None:
     source = f'Procedure p "x"\n  {keyword}\n    nothing\nEnd "out" {{\n}}\n'

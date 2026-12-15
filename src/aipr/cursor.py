@@ -147,9 +147,9 @@ class Cursor:
             items.append(read_item(f"{noun} after ','"))
         return items
 
-    def has_description(self) -> bool:
+    def has_description(self, offset: int = 0) -> bool:
         """A string, or a word that is no keyword and is not a name, a label or a named string."""
-        token = self.peek()
+        token = self.peek(offset)
         if token is None:
             return False
         if token.kind is TokenKind.STRING:
@@ -157,7 +157,7 @@ class Cursor:
         return (
             token.kind is TokenKind.WORD
             and token.text.lower() not in self.keywords
-            and not self._qualified(0)
+            and not self._qualified(offset)
         )
 
     def description(self, line: int) -> str:

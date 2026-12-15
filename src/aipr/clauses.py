@@ -14,6 +14,20 @@ UNTYPED_PRODUCERS = {"aggregate": "aggregate", "decide": "decision"}
 """The step kinds whose Produce names a key without a type, and the type the key gets."""
 AGGREGATION_MODES = ("all", "any", "none")
 QUESTION_TYPES = ("true_or_false", "choice", "score")
+LANGUAGE_TYPES = frozenset(
+    {
+        *QUESTION_TYPES,
+        *UNTYPED_PRODUCERS.values(),
+        "string",
+        "integer",
+        "float",
+        "number",
+        "boolean",
+        "list",
+        "array",
+        "object",
+    }
+)
 
 
 @dataclass
@@ -244,7 +258,7 @@ def _question(cursor: Cursor) -> Question:
 def _criterion(cursor: Cursor, question: Question) -> Question:
     label = cursor.advance()
     cursor.advance()
-    text = cursor.advance().value
+    text = cursor.description(label.line)
     return Question(
         question.name,
         question.type,
@@ -256,13 +270,31 @@ def _criterion(cursor: Cursor, question: Question) -> Question:
     )
 
 
+def _criterion_text_ahead(cursor: Cursor) -> bool:
+    """Whether what follows `<word> :` is the text of a criterion, not the type of a question.
+
+    A named string for that text is a word that writes no type and is followed by neither
+    labels nor an instruction.
+    """
+    if cursor.at_string(2):
+        return True
+    word = cursor.peek(2)
+    return (
+        word is not None
+        and cursor.has_description(2)
+        and word.text.lower() not in LANGUAGE_TYPES
+        and not cursor.at_sign("[", 3)
+        and not cursor.at_string(3)
+    )
+
+
 def _questions(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
     _block_open(cursor, keyword)
     while not cursor.accept("}"):
         if not _entry_ahead(cursor) or (cursor.at_string(2) and not draft.questions):
             token = cursor.peek()
             raise cursor.expected("a question or '}'", token.line if token else keyword.line)
-        if cursor.at_string(2):
+        if draft.questions and _criterion_text_ahead(cursor):
             draft.questions[-1] = _criterion(cursor, draft.questions[-1])
         else:
             draft.questions.append(_question(cursor))
