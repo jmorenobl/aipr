@@ -414,6 +414,21 @@ def test_aggregation_over_a_plain_value_is_condition_on_plain_value() -> None:
         validate_aggregation_plain_sources(procedure)
 
 
+@pytest.mark.parametrize("source", ["index", "iterations", "polish", "polish.iterations"])
+def test_aggregation_over_a_loop_key_is_condition_on_plain_value(source: str) -> None:
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("all_ran", "all", source, line=21),),
+    )
+    loop = Loop("polish", "", 2, False, ("improve",), "summarize", 17, 10, form="times")
+    with pytest.raises(
+        ProcedureError,
+        match=rf"procedure\.aip:21: error condition_on_plain_value: {source} is not an answer",
+    ):
+        validate_aggregation_plain_sources(Procedure("p", (aggregate,), (loop,)))
+
+
 def test_aggregation_over_a_list_collected_from_a_plain_key_is_condition_on_plain_value() -> None:
     annotate = Step("annotate", "agent", produces=(Field("note", "string"),))
     aggregate = Step(

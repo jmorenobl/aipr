@@ -1163,7 +1163,7 @@ def validate_aggregation_plain_sources(procedure: Procedure) -> None:
     plain = _plain_keys(procedure)
     for step in procedure.steps:
         for aggregation in step.aggregations:
-            if aggregation.source in plain:
+            if aggregation.source in plain or is_loop_path(procedure, aggregation.source):
                 raise ProcedureError(
                     f"procedure.aip:{aggregation.line}: error condition_on_plain_value: "
                     f"{aggregation.source} is not an answer and cannot be aggregated"
