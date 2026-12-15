@@ -43,23 +43,34 @@ with verification gates before the run moves on. See [README.md](README.md) for 
     json` envelope)
   - the CLI, which only parses arguments and prints
 - **Messages** (diagnostics, rejection reasons, trace lines) are in English, follow the wording in
-  the scenarios and `lictor.json`, and use the reference compiler's diagnostic codes
+  the scenarios and `lictor.json`, and use the diagnostic codes the AIP 0.9 spec names
   (`missing_end`, `unknown_step`, `unreachable_step`, `unknown_key`, `missing_branch`,
-  `missing_file`, `syntax_error`…). aipr's own codes are `unsupported` (for a step kind or a
-  loop form aipr does not support yet), `unclosed_step`, `unsafe_path` and `invalid_config` (a
-  value in `aipr.toml` with the wrong type or shape). No other code may be invented.
+  `missing_file`, `syntax_error`…) for the cases it names. aipr's own codes are `unsupported`
+  (for a step kind or a loop form aipr does not support yet), `unclosed_step`, `unsafe_path` and
+  `invalid_config` (a value in `aipr.toml` with the wrong type or shape). A new aipr code is
+  allowed only for something that is aipr's own (gates, `aipr.toml`, the CLI), with a scenario
+  that fixes it and an entry in `docs/interpretations.md`; never as a new name for a case the
+  spec already names.
 
-## Compatibility with AIP
+## Compatibility with the AIP language
 
-- Read procedure folders exactly as AIP 0.9 does: `procedure.aip`, `assets/`, `references/`,
-  `scripts/`. Keywords are case-insensitive and accept the documented aliases.
+aipr is compatible with the AIP 0.9 language, not with the reference tool: the same procedure
+means the same thing in both. The spec is pinned at AIP commit `fc820df`;
+`docs/interpretations.md` says which documents are normative and records every decision where
+the spec is silent.
+
+- Read procedure folders as the AIP 0.9 spec defines them: `procedure.aip`, `assets/`,
+  `references/`, `scripts/`. Keywords are case-insensitive and accept the documented aliases.
 - Scripts get `{"state": ..., "assets": ..., "expects": ...}` on stdin and print one JSON object,
-  the same contract as the reference runtime.
+  as the spec defines it: what the step read, as it is, answers included as answer objects.
 - Never put aipr-only configuration inside `procedure.aip`. It goes in `aipr.toml`, so the same
-  procedure still runs on the reference runtime.
-- To check what AIP itself does, read the language spec at
-  [docs/language/spec.md](https://github.com/zach-blumenfeld/aip/blob/main/docs/language/spec.md)
-  or run its compiler (`aip compile --check --json <folder>`). **Do not copy code from the AIP
+  procedure still runs on any AIP runtime.
+- To settle a doubt, read the language spec
+  ([docs/language/spec.md](https://github.com/zach-blumenfeld/aip/blob/main/docs/language/spec.md))
+  and the parts of `docs/language/runtime.md` on the state, the result and failures. The
+  reference tool (`aip compile --check --json`, `aip run`) is a witness to check by hand where
+  the spec is silent, never an oracle: a scenario follows the spec, and a decision where the
+  spec is silent goes to `docs/interpretations.md`. **Do not copy code from the AIP
   repository**: aipr is an independent implementation, and `NOTICE` says so.
 
 ## Safety
