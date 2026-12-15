@@ -1037,10 +1037,12 @@ def validate_question_labels(procedure: Procedure) -> None:
 def _check_key_labels(fields: tuple[Field, ...]) -> None:
     """Refuse a declared choice or score key with too few or repeated labels."""
     for field in fields:
-        if field.type not in LABELED_TYPES:
-            continue
         problem = ""
-        if len(field.labels) < _MIN_CHOICE_LABELS:
+        if field.type not in LABELED_TYPES:
+            if field.labels:
+                article = "an" if field.type in ("integer", "object") else "a"
+                problem = f"{article} {field.type} key takes no labels"
+        elif len(field.labels) < _MIN_CHOICE_LABELS:
             problem = f"a {field.type} key needs at least two labels"
         elif len(set(field.labels)) != len(field.labels):
             problem = "a label is repeated"
