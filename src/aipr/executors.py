@@ -132,7 +132,12 @@ class AgentExecutor:
             if rejection is None:
                 kept = _kept_answers(step, answer)
                 return StepOutcome(kept, step.next_step, attempt, attempt_log=log)
-        raise StepFailedError(step.name, f"rejected after {limit} attempts: {rejection}", log)
+        raise StepFailedError(
+            step.name,
+            f"rejected after {limit} attempts: {rejection}",
+            log,
+            code="invalid_output",
+        )
 
 
 def _plain_answer(value: JsonValue) -> JsonValue:
@@ -191,7 +196,11 @@ def execute_route(step: Step, state: JsonObject, _loop_pass: LoopPass | None = N
             if branch_label == label:
                 extra: JsonObject = {"check": fired.entry} if fired else {}
                 return StepOutcome(next_step=target, extra=extra)
-    raise StepFailedError(step.name, f"no branch matches {[state.get(k) for k in step.reads]}")
+    raise StepFailedError(
+        step.name,
+        f"no branch matches {[state.get(k) for k in step.reads]}",
+        code="no_branch",
+    )
 
 
 @dataclass(frozen=True)
@@ -211,15 +220,28 @@ class ScriptExecutor:
         result = self.scripts.run(step.script, payload)
         printed = parse_agent_answer(result.output) if result.ok else None
         if printed is None:
-            raise StepFailedError(step.name, f"{step.script} did not print a JSON object")
+            raise StepFailedError(
+                step.name,
+                f"{step.script} did not print a JSON object",
+                code="script_failed",
+                details={
+                    "script": step.script,
+                    "exit_code": result.exit_code,
+                    "stderr": result.stderr,
+                },
+            )
         missing = [item.name for item in step.produces if item.name not in printed]
         if missing:
-            raise StepFailedError(step.name, f"{step.script} did not produce: {', '.join(missing)}")
+            raise StepFailedError(
+                step.name,
+                f"{step.script} did not produce: {', '.join(missing)}",
+                code="invalid_output",
+            )
         kept = _kept_answers(step, printed)
         values = {name: answer_value(value) for name, value in kept.items()}
         rejection = type_gate(step.produces)(state, values) or unexpected_field(step.produces, kept)
         if rejection:
-            raise StepFailedError(step.name, rejection)
+            raise StepFailedError(step.name, rejection, code="invalid_output")
         return StepOutcome(kept, step.next_step)
 
 

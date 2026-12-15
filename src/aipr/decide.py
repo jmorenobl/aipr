@@ -109,6 +109,7 @@ class DecideExecutor:
                 step.name,
                 f"no_decision_model: {step.name} is a decision and no decision model is "
                 "configured; set decision_model in aipr.toml",
+                code="no_decision_model",
             )
         reply = self.port.post(self.model.url, build_request(step, state, self.model.model))
         reply_object = self._reply_object(step, reply.status, reply.text)
@@ -117,7 +118,7 @@ class DecideExecutor:
         try:
             stored = {item.name: _read_answer(item, answers) for item in step.questions}
         except ValueError as error:
-            raise StepFailedError(step.name, str(error)) from error
+            raise StepFailedError(step.name, str(error), code="decision_model_failed") from error
         answered = reply_object.get("model")
         answered_by: JsonObject = {
             "model": answered if isinstance(answered, str) else self.model.model,
@@ -135,6 +136,7 @@ class DecideExecutor:
             step.name,
             f"decision_model_failed: the decision model {self.model.model} at "
             f"{self.model.url} failed on {step.name}: {cause}",
+            code="decision_model_failed",
         )
 
     def _reply_object(self, step: Step, status: int | None, text: str) -> JsonObject:

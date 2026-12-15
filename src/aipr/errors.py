@@ -26,9 +26,16 @@ class StepFailedError(AiprError):
     """A step ran out of attempts or crashed (exit code 2)."""
 
     def __init__(
-        self, step: str, reason: str, attempt_log: "list[JsonValue] | None" = None
+        self,
+        step: str,
+        reason: str,
+        attempt_log: "list[JsonValue] | None" = None,
+        code: str = "server",
+        details: "dict[str, JsonValue] | None" = None,
     ) -> None:
         super().__init__(f"step {step} failed: {reason}")
         self.step = step
         self.reason = reason
+        self.code = code
+        self.details: dict[str, JsonValue] = details or {}
         self.attempt_log: list[JsonValue] = attempt_log or []

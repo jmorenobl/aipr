@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import NoReturn
 
 from aipr.adapters import clock
+from aipr.adapters.aiphome import AipHomeStore, read_bundle
 from aipr.adapters.counting import CallLog, CountingAgent, CountingDecisions
 from aipr.adapters.http import UrllibDecisionClient
 from aipr.adapters.processes import SubprocessAgent, SubprocessScripts
@@ -30,6 +31,7 @@ from aipr.loader import load_folder
 from aipr.make import make_procedure
 from aipr.model import Config, JsonObject, JsonValue, Procedure
 from aipr.ports import AgentPort, DecisionPort
+from aipr.record import RecordMeta, build_record, bundle_id
 from aipr.runner import RunResult, run_procedure
 from aipr.skill import build_skill_prompt, read_skill_answer
 from aipr.trace import format_entry, trace_entries
@@ -90,7 +92,9 @@ def _add_run_options(command: argparse.ArgumentParser) -> None:
 def _build_parser() -> argparse.ArgumentParser:
     parser = _Parser(prog="aipr")
     commands = parser.add_subparsers(dest="command", required=True)
-    _add_run_options(commands.add_parser("run", help="run a procedure folder"))
+    run = commands.add_parser("run", help="run a procedure folder")
+    _add_run_options(run)
+    run.add_argument("--aip-home", type=Path)
     validate = commands.add_parser("validate", help="validate a procedure folder")
     validate.add_argument("folder", type=Path)
     validate.add_argument("--json", action="store_true")
@@ -236,7 +240,23 @@ def _run(args: argparse.Namespace) -> RunResult:
     registry = _registry(args, config, SubprocessAgent, UrllibDecisionClient())
     store = FileRunStore(args.runs_dir)
     store.prepare()
-    return run_procedure(procedure, inputs, registry, store, uuid.uuid4().hex[:12])
+    run_id = uuid.uuid4().hex[:12]
+    if args.aip_home is None:
+        return run_procedure(procedure, inputs, registry, store, run_id)
+    home = AipHomeStore(args.aip_home)
+    home.prepare()
+    source, files = read_bundle(args.folder)
+    created = clock.now()
+    result = run_procedure(procedure, inputs, registry, store, run_id)
+    meta = RecordMeta(
+        bundle_id(source, files),
+        str(args.folder.resolve()),
+        str(Path.cwd().resolve()),
+        created,
+        clock.now(),
+    )
+    home.save(run_id, build_record(store.load(run_id), procedure, meta))
+    return result
 
 
 def _aipr_arm(
