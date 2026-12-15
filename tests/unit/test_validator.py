@@ -34,6 +34,18 @@ from aipr.validator import (
 )
 
 
+def test_two_reads_ending_in_the_same_word_are_ambiguous() -> None:
+    procedure = parse_procedure(
+        'Procedure p "P."\n\n'
+        'Start "Input." {\n  a: string "A."\n  b: string "B."\n  Next_Step s\n}\n\n'
+        'Execute s "S." {\n  Read a.value, b.value\n  Run_Script scripts/s.py\n'
+        '  Produce o: string "O."\n  Next_Step end\n}\n\n'
+        'End "E." {\n  Read o\n}\n'
+    )
+    with pytest.raises(ProcedureError, match=r"ambiguous_read: a\.value and b\.value both reach s"):
+        validate_reads(procedure)
+
+
 def test_criterion_for_missing_label_is_unknown_label() -> None:
     question = Question(
         "tone",

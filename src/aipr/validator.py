@@ -273,6 +273,7 @@ def validate_reads(procedure: Procedure) -> None:
             | {f"{loop.name}.iterations" for loop in procedure.loops}
             | into_keys
         )
+        _refuse_ambiguous_reads(step)
         for key in step.reads:
             if _answer_field_base(key) in known:
                 continue
@@ -284,6 +285,19 @@ def validate_reads(procedure: Procedure) -> None:
                     f"procedure.aip:{line}: error unknown_key: {key} "
                     f"is read in {step.name} before any step produces it"
                 )
+
+
+def _refuse_ambiguous_reads(step: Step) -> None:
+    """Refuse two different reads of one step that reach it under the same last word."""
+    first_by_word: dict[str, str] = {}
+    for key in step.reads:
+        word = key.rpartition(".")[2]
+        earlier = first_by_word.setdefault(word, key)
+        if earlier != key:
+            raise ProcedureError(
+                f"procedure.aip:{step.reads_line}: error ambiguous_read: "
+                f"{earlier} and {key} both reach {step.name} as {word}"
+            )
 
 
 def _answer_field_base(key: str) -> str:
