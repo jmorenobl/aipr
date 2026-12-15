@@ -308,24 +308,25 @@ def _check_graph(steps: list[Step], loops: list[Loop]) -> None:
     known = {step.name for step in steps} | {loop.name for loop in loops} | {"end"}
     if not any(step.kind == "end" for step in steps):
         raise ProcedureError("error missing_end: the procedure has no End")
+    starts = {step.name for step in steps if step.kind == "start"}
     for step in steps:
-        _check_step_targets(step, known)
+        for target, line in step.jumps:
+            # A branch may say Continue; a Next_Step that does names no step.
+            if target != CONTINUE_TARGET or target == step.next_step:
+                _check_target(target, line, known, starts)
     for loop in loops:
-        if loop.exit not in known and loop.exit != CONTINUE_TARGET:
-            raise ProcedureError(f"error unknown_step: {loop.exit}")
+        if loop.exit != CONTINUE_TARGET:
+            _check_target(loop.exit, loop.exit_line, known, starts)
 
 
-def _check_step_targets(step: Step, known: set[str]) -> None:
-    if step.next_step and step.next_step not in known:
-        raise ProcedureError(
-            f"procedure.aip:{step.next_line}: error unknown_step: {step.next_step}"
-        )
-    targets = [target for _label, target in step.branches]
-    if step.confidence_target:
-        targets.append(step.confidence_target)
-    for target in targets:
-        if target not in known and target != CONTINUE_TARGET:
-            raise ProcedureError(f"error unknown_step: {target}")
+def _check_target(target: str, line: int, known: set[str], starts: set[str]) -> None:
+    if target in starts:
+        reason = f"{target} is the Start step, and no flow goes to it"
+    elif target not in known:
+        reason = target
+    else:
+        return
+    raise ProcedureError(f"procedure.aip:{line}: error unknown_step: {reason}")
 
 
 def parse_procedure(text: str) -> Procedure:

@@ -409,6 +409,42 @@ def test_next_step_to_nowhere_reports_its_line() -> None:
         parse_procedure(text)
 
 
+@pytest.mark.parametrize(
+    ("original", "replacement", "line"),
+    [
+        ("    Next_Step fix\n", "    Next_Step start\n", 10),
+        ("  Next_Step end\n}\n", "  Next_Step start\n}\n", 16),
+        ("    Continue\n", "    ok -> start\n    Continue\n", 14),
+        ("    Continue\n", "    Confidence_Below 0.5 -> start\n    Continue\n", 14),
+    ],
+    ids=["next_step", "loop_exit", "branch", "confidence_below"],
+)
+def test_no_flow_goes_to_start(original: str, replacement: str, line: int) -> None:
+    message = (
+        rf"procedure\.aip:{line}: error unknown_step: "
+        "start is the Start step, and no flow goes to it"
+    )
+
+    with pytest.raises(ProcedureError, match=message):
+        parse_procedure(LOOP_SOURCE.replace(original, replacement))
+
+
+@pytest.mark.parametrize(
+    ("original", "replacement", "line"),
+    [
+        ("  Next_Step end\n}\n", "  Next_Step nowhere\n}\n", 16),
+        ("    Continue\n", "    ok -> nowhere\n    Continue\n", 14),
+        ("    Continue\n", "    Confidence_Below 0.5 -> nowhere\n    Continue\n", 14),
+    ],
+    ids=["loop_exit", "branch", "confidence_below"],
+)
+def test_unknown_target_reports_its_line(original: str, replacement: str, line: int) -> None:
+    message = rf"procedure\.aip:{line}: error unknown_step: nowhere"
+
+    with pytest.raises(ProcedureError, match=message):
+        parse_procedure(LOOP_SOURCE.replace(original, replacement))
+
+
 def test_unsupported_keyword_is_refused() -> None:
     with pytest.raises(ProcedureError, match="unsupported"):
         parse_procedure('Procedure p "x"\nLoop again "x" {\n}\n')

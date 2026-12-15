@@ -115,6 +115,17 @@ class Step:
     """Whether a Decide sends the run so far to the decision model."""
 
     @property
+    def jumps(self) -> tuple[tuple[str, int], ...]:
+        """Every (target, line) this step can go to, the Confidence_Below one included."""
+        jumps = [(self.next_step, self.next_line)]
+        jumps += [
+            (target, line)
+            for (_, target), line in zip(self.branches, self.branch_lines, strict=False)
+        ]
+        jumps.append((self.confidence_target, self.confidence_line))
+        return tuple((target, line) for target, line in jumps if target)
+
+    @property
     def targets(self) -> tuple[str, ...]:
         """Every step name this step can go to, the Confidence_Below one included."""
         names = (self.next_step, *(target for _, target in self.branches), self.confidence_target)

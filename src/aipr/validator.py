@@ -221,16 +221,6 @@ def validate_loop_entry(procedure: Procedure) -> None:
                     )
 
 
-def _jumps(step: Step) -> list[tuple[str, int]]:
-    jumps = [(step.next_step, step.next_line)] if step.next_step else []
-    jumps += [
-        (target, line) for (_, target), line in zip(step.branches, step.branch_lines, strict=False)
-    ]
-    if step.confidence_target:
-        jumps.append((step.confidence_target, step.confidence_line))
-    return jumps
-
-
 def validate_no_cycle_without_loop(procedure: Procedure) -> None:
     """Refuse a flow that, within one body, goes back to a node that already led to it."""
     scopes = [""] + [loop.name for loop in procedure.loops]
@@ -242,7 +232,7 @@ def validate_no_cycle_without_loop(procedure: Procedure) -> None:
                 edges[loop.name] = [(loop.exit, loop.exit_line)]
         for step in procedure.steps:
             if (step.loop or "") == scope:
-                edges[step.name] = _jumps(step)
+                edges[step.name] = list(step.jumps)
         done: set[str] = set()
         for first in edges:
             _walk(edges, first, [], done)
