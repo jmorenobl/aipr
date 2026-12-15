@@ -132,11 +132,8 @@ class AgentExecutor:
         self, step: Step, state: JsonObject, loop_pass: LoopPass | None = None
     ) -> StepOutcome:
         settings = self.config.for_step(step.name)
-        gates: list[Gate] = [
-            type_gate(step.produces),
-            value_only_gate(step.produces),
-            checks_gate(self.scripts, settings.checks),
-        ]
+        shape_gates: list[Gate] = [type_gate(step.produces), value_only_gate(step.produces)]
+        gates: list[Gate] = [checks_gate(self.scripts, settings.checks)]
         if settings.judge and self.judges is not None:
             gates.append(judge_gate(self.judges(settings.judge), settings.criteria))
         limit = settings.max_attempts or self.default_attempts
@@ -154,10 +151,13 @@ class AgentExecutor:
                 rejection = "the answer is not a JSON object"
                 log.append({"answer": raw_answer, "rejection": rejection})
                 continue
-            rejection = run_gates(gates, reads, answer)
-            log.append({"answer": answer, "rejection": rejection})
+            rejection = run_gates(shape_gates, reads, answer)
+            kept: JsonObject = {}
             if rejection is None:
                 kept = _kept_answers(step, answer)
+                rejection = run_gates(gates, reads, {**answer, **kept})
+            log.append({"answer": answer, "rejection": rejection})
+            if rejection is None:
                 return StepOutcome(
                     kept,
                     step.next_step,
