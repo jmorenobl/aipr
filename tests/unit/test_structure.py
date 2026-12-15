@@ -63,6 +63,19 @@ def test_a_step_that_does_not_say_where_it_goes_is_missing_next_step(
     )
 
 
+@pytest.mark.parametrize("clauses", ["  Next_Step end\n", ""], ids=["goes_on", "goes_nowhere"])
+def test_an_execute_without_run_script_is_missing_clause_first(clauses: str) -> None:
+    block = f'Execute publish "Publish." {{\n{clauses}}}'
+    source = f'Procedure hello "Say hello."\nStart {{\n  Next_Step publish\n}}\n{block}\n{END}'
+
+    with pytest.raises(ProcedureError) as raised:
+        validate_structure(parse_procedure(source))
+
+    assert str(raised.value) == (
+        "procedure.aip:5: error missing_clause: Execute publish has no Run_Script"
+    )
+
+
 def test_a_start_that_does_not_say_where_it_goes_is_missing_next_step() -> None:
     with pytest.raises(ProcedureError) as raised:
         validate_structure(parse_procedure(f'Procedure hello "Say hello."\nStart {{\n}}\n{END}'))

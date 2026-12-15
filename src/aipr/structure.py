@@ -8,6 +8,15 @@ from aipr.model import KIND_NAMES, Procedure, Step
 type StepCheck = Callable[[Step], None]
 
 
+def _require_script(step: Step) -> None:
+    if step.script:
+        return
+    raise ProcedureError(
+        f"procedure.aip:{step.line}: error missing_clause: "
+        f"{KIND_NAMES[step.kind]} {step.name} has no Run_Script"
+    )
+
+
 def _require_way_on(step: Step) -> None:
     if step.next_step or step.continues:
         return
@@ -23,7 +32,7 @@ def _require_way_on(step: Step) -> None:
 _STEP_CHECKS: dict[str, tuple[StepCheck, ...]] = {
     "start": (_require_way_on,),
     "agent": (_require_way_on,),
-    "script": (_require_way_on,),
+    "script": (_require_script, _require_way_on),
     "decide": (_require_way_on,),
     "aggregate": (_require_way_on,),
 }
