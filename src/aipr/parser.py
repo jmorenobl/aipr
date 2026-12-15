@@ -46,6 +46,9 @@ _VARIABLE = re.compile(
     r'^(?P<name>\w+)[ \t]*=[ \t]*(?:"""(?P<long>.*?)"""|"(?P<short>[^"\n]*)")[ \t]*$',
     re.MULTILINE | re.DOTALL,
 )
+_REQUIRES = re.compile(
+    r"^requires\s+(?P<interpreter>[A-Za-z][\w.]*)\s+(?P<version>\d+(?:\.\d+)*)$", re.IGNORECASE
+)
 _USE = re.compile(r"^use\s+(?P<paths>.+)$", re.IGNORECASE)
 _USE_ITEM = re.compile(
     r'\s*(?P<path>[^\s,"]+)(?:\s+(?:"(?P<quoted>[^"]*)"|(?P<alias>[^\s,"]+)))?\s*(?:,|$)'
@@ -687,6 +690,18 @@ def _check_step_targets(step: Step, known: set[str]) -> None:
             raise ProcedureError(f"error unknown_step: {target}")
 
 
+def _header_requires(lines: list[tuple[int, str]]) -> tuple[tuple[str, str], ...]:
+    """The well-formed Requires lines between the Procedure line and the first step or loop."""
+    found: list[tuple[str, str]] = []
+    for _, line in lines:
+        if _LOOP_LIKE.match(line) or _BLOCK.match(line):
+            break
+        required = _REQUIRES.match(line)
+        if required:
+            found.append((required["interpreter"].lower(), required["version"]))
+    return tuple(found)
+
+
 def parse_procedure(text: str) -> Procedure:
     """Parse procedure.aip; raises ProcedureError with an AIP diagnostic code."""
     body, variables = _split_variables(text)
@@ -697,7 +712,7 @@ def parse_procedure(text: str) -> Procedure:
         raise ProcedureError("error syntax_error: no Procedure header")
     steps, loops = _read_steps(lines, variables)
     _check_graph(steps, loops)
-    return Procedure(header["name"], tuple(steps), tuple(loops))
+    return Procedure(header["name"], tuple(steps), tuple(loops), _header_requires(lines))
 
 
 def parse_config(text: str) -> Config:
