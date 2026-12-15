@@ -13,6 +13,7 @@ class ScriptResult:
     ok: bool
     output: str
     exit_code: int = 0
+    stderr: str = ""
 
 
 class AgentPort(Protocol):

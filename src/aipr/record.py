@@ -1,0 +1,149 @@
+"""Converting an aipr run into the record the AIP reference runtime writes (pure, no I/O)."""
+
+import hashlib
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import PurePosixPath
+
+from aipr.model import JsonObject, JsonValue, Procedure
+
+RESOURCE_FOLDERS = ("assets", "references", "scripts")
+_KIND_NAMES = {
+    "start": "Start",
+    "agent": "Task_Agent",
+    "script": "Execute",
+    "route": "Route",
+    "decide": "Decide",
+    "aggregate": "Aggregate",
+    "end": "End",
+}
+_IDENTITY: JsonObject = {"agent": "aipr", "session": None, "user": None}
+
+
+@dataclass(frozen=True)
+class RecordMeta:
+    """What the record needs besides the run itself."""
+
+    bundle_id: str
+    target: str
+    workdir: str
+    created: datetime
+    finished: datetime
+
+
+def is_bundled(path: PurePosixPath) -> bool:
+    """Whether a file of the procedure folder (relative path) enters the bundle id."""
+    return (
+        len(path.parts) > 1
+        and path.parts[0] in RESOURCE_FOLDERS
+        and "__pycache__" not in path.parts[:-1]
+        and path.name != ".DS_Store"
+    )
+
+
+def _sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def bundle_id(source: bytes, files: Mapping[str, bytes]) -> str:
+    """The sha256 of the manifest: the source hash, then each bundled file by sorted path."""
+    lines = ["aip bundle 1", f"source {_sha256(source)}"]
+    lines += [f"file {path} {_sha256(files[path])}" for path in sorted(files)]
+    return _sha256(("".join(f"{line}\n" for line in lines)).encode("utf-8"))
+
+
+def format_instant(instant: datetime) -> str:
+    """UTC with milliseconds (truncated) and +00:00, as the reference writes it."""
+    return instant.isoformat(timespec="milliseconds")
+
+
+def _pass_marks(entry: JsonObject) -> tuple[JsonValue, list[JsonValue]]:
+    number = entry.get("pass")
+    if not isinstance(number, int):
+        return None, []
+    listed = entry.get("passes")
+    outer = listed if isinstance(listed, list) else []
+    marks: list[JsonValue] = [
+        {"loop": each.get("loop"), "pass": each_pass - 1}
+        for each in outer
+        if isinstance(each, dict) and isinstance(each_pass := each.get("pass"), int)
+    ]
+    return number - 1, marks
+
+
+def _history(trace: list[JsonValue]) -> list[JsonValue]:
+    history: list[JsonValue] = []
+    for entry in trace:
+        if not isinstance(entry, dict) or entry.get("status") != "ok":
+            continue
+        kind = _KIND_NAMES.get(str(entry.get("kind")))
+        if kind is None:
+            continue
+        current, passes = _pass_marks(entry)
+        history.append({"step": entry.get("step"), "kind": kind, "pass": current, "passes": passes})
+    return history
+
+
+def _failure(record: JsonObject) -> JsonObject | None:
+    failure = record.get("failure")
+    if record.get("status") == "done":
+        return None
+    return failure if isinstance(failure, dict) else {"code": "server", "step": None}
+
+
+def _error(failure: JsonObject) -> JsonObject:
+    named = ("code", "step", "message")
+    rest = {key: value for key, value in failure.items() if key not in named}
+    return {
+        "error": failure.get("code"),
+        "step": failure.get("step"),
+        "message": failure.get("message"),
+        "pass": None,
+        "passes": [],
+        **rest,
+    }
+
+
+def _position(failure: JsonObject) -> str:
+    step = failure.get("step")
+    return f"step:{step}" if isinstance(step, str) else f"loop:{failure.get('loop')}"
+
+
+def build_record(run: JsonObject, procedure: Procedure, meta: RecordMeta) -> JsonObject:
+    """The reference runtime's record of a finished or failed aipr run."""
+    failure = _failure(run)
+    trace = run.get("trace")
+    created = format_instant(meta.created)
+    finished = format_instant(meta.finished)
+    return {
+        "run_id": run.get("run_id"),
+        "bundle_id": meta.bundle_id,
+        "name": procedure.name,
+        "target": meta.target,
+        "origin": "folder",
+        "workdir": meta.workdir,
+        "revision": None,
+        "server": None,
+        "recorded": False,
+        "scripts": True,
+        "created": created,
+        "updated": finished,
+        "run": {
+            "started": created,
+            "finished": finished,
+            "identity": dict(_IDENTITY),
+            "status": "failed" if failure else "done",
+            "position": _position(failure) if failure else None,
+            "state": run.get("state"),
+            "loops": {},
+            "history": _history(trace if isinstance(trace, list) else []),
+            "pause": None,
+            "error": _error(failure) if failure else None,
+            "frames": [],
+            "passes": [],
+            "result": None if failure else run.get("result"),
+            "requires_checked": False,
+            "batch": 1,
+        },
+    }

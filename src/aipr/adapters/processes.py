@@ -56,4 +56,4 @@ class SubprocessScripts:
             )
         except (OSError, subprocess.TimeoutExpired) as error:
             return ScriptResult(False, f"{script} did not run: {error}", -1)
-        return ScriptResult(done.returncode == 0, done.stdout, done.returncode)
+        return ScriptResult(done.returncode == 0, done.stdout, done.returncode, done.stderr)

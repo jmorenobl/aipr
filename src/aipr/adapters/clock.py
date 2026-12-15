@@ -1,7 +1,7 @@
 """The clock the bench reads, behind one function so a test can replace it."""
 
 import time
-from datetime import datetime
+from datetime import UTC, datetime
 
 
 def monotonic() -> float:
@@ -11,4 +11,4 @@ def monotonic() -> float:
 
 def now() -> datetime:
     """The current wall-clock time, with a UTC zone."""
-    raise NotImplementedError
+    return datetime.now(UTC)
