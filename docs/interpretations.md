@@ -32,13 +32,15 @@ default.
 | What | Spec | aipr today | Plan |
 |---|---|---|---|
 | Interpreters other than python, and `Command` | The glossary launches a script with the interpreter from `Requires`, or with `Command` | Python scripts only: another interpreter is `unsupported`; `Command` is not read | A batch of its own |
-| The header ends at a named string | §2.1: the header ends at the first step, loop or named string | Named strings are read apart and the header ends at the first step or loop | Roadmap 5, parser batch |
 | A `Start` input of type `choice` or `true_or_false` | §2.2 treats it as an answer (`confidence_on_input`); the reference accepts `Read approved.value` on one | Stored as it arrives; a field read on it is not supported | To decide, with a scenario |
 | A field an answer does not carry at run time (`Read tone.confidence` on an agent's answer) | Silent; the reference compiles it and fails the run at the step (`invalid_input`) | Compiles; the step does not receive the field | To decide, with a scenario |
-| Line breaks | Carry no meaning | The parser reads line by line | Roadmap 5 |
 | `score` questions and `History` in `Decide` | Defined | `unsupported` | Roadmap 5 |
 | `<loop>.index` | Defined | Not supported | Roadmap 5 |
 | `<loop>.iterations` read inside its own body | `unknown_field` in the reference | `unavailable_key` | To check against the spec |
+| `Read name: string "…"` and several keys in one `Produce` (`Produce a: string "…", b: string "…"`) | Valid (§2.1) | A `syntax_error` | A batch of its own |
+| The order of a step's clauses, and which clauses each kind of step admits | A `syntax_error` when broken (§2.1, "Steps") | Not checked | A batch of its own |
+| A list a `For` collects, read by a step in a later loop | Available after the `For` (the reference accepts it) | `unavailable_key` | To fix, with a scenario |
+| `unused_name` for a named string used as the description of a field | The spec counts any use where a string would go; the reference reports `unused_name` (info) | Batch 6 adds `unused_name`; such a use will count | Roadmap 5, batch 6 |
 
 ## Decisions
 
@@ -53,4 +55,12 @@ default.
 | What the gates see | aipr's own. A check and the judge see the state the step reads, as a script would, and the agent's answer once normalised to answer objects. A check no longer sees keys the step does not read. | ANS-014, ANS-015, ANS-016, ANS-025 |
 | `Requires` | A header line, `Requires <interpreter> <version>`, keyword and interpreter in any case, the version a dotted number. It may be repeated, every line must be met (the spec does not say it repeats; the reference accepts it). A malformed one is a `syntax_error` on its own line; a header line after the first step, also inside a step, is a `syntax_error` that says it belongs in the header (the reference says, inside a step, that it is not a clause of the step). `missing_requires` once, at the first `Execute`. | `features/requires.feature` (REQ-001..012, REQ-018) |
 | When `Requires` is checked | Just before the first `Execute` a run reaches (runtime.md): the Python that runs the scripts must be at least every version named, compared number by number. Otherwise the step fails with `requires_unmet`, the reference's name for a case the spec does not name, before the script runs. A run that reaches no `Execute` checks nothing. The record's `requires_checked` is true only when the check passed, as in the reference. | REQ-013..017, REC-029 |
+| Line breaks | They carry no meaning (§2.1): a tokenizer reads the whole file and a parser reads clauses from the tokens, so a clause, a list or a step may wrap or share a line. A word where a name is expected is a name even when it spells a keyword; the only exception, to report a trailing comma, is a keyword written with a capital letter as an item of a `Read` or `Use` list. | `features/parser.feature` (PAR-001..010, PAR-045) |
+| A key named like a keyword (`read`, `task`, `output`) | §2.1 lets a key be called like a keyword, so a word where a name is expected is a name, also `read: string` as a `Start` input; the reference rejects that input. | REQ-018, PAR-045 |
+| The line of a diagnostic | The line of the first token of its clause (the keyword, or the name of an input, branch, question, criterion or aggregation); a token error is on the line of the character or of the opening quote. The reference sometimes uses the line of the token at fault (the key inside a wrapped `Read`); aipr keeps one line per clause. | PAR-011..014, PAR-046, PAR-047 |
+| Multi-line double-quoted strings | Keep their line breaks and indentation as written: no trimming, no dedent, as the reference does. | PAR-013, PAR-015, PAR-016, PAR-022 |
+| Escapes | `\"`, `\\`, `\n`, `\t` are decoded, left to right; any other backslash stays as written with the character after it (`\d`, `C:\dir`), as the reference does: the spec lists four escapes and calls nothing else an error. Triple-quoted strings are taken as written. | PAR-017..020 |
+| A string never closed | `syntax_error` "unterminated string…" on the line of the opening quote of the string that reaches the end of the file; when a quote is missing earlier, the later ones pair up shifted and that is the last quote of the file. | PAR-031..033 |
+| Text that does not parse | A `syntax_error` "expected <what>, got <found>" (§2.1 table: "the file does not parse"); `unknown_key` is only a key no step produces. `unclosed_step` stays for a step left open where a clause would start. | PAR-034..044, VAL-012 |
+| Named strings | Only at top level (above `Procedure` or between steps and loops), anywhere in the file, used where a string would go, also before their definition; inside a step or a loop body a `syntax_error`. The header ends at the first step, loop or named string below `Procedure`. | PAR-023..030 |
 | The record of a run | aipr's own run file and `aipr trace`. The reference-format export (`--aip-home`) is frozen at `fc820df`. | `features/record*.feature` |
