@@ -72,7 +72,83 @@ def _pass_marks(entry: JsonObject) -> tuple[JsonValue, list[JsonValue]]:
     return number - 1, marks
 
 
-def _history(trace: list[JsonValue]) -> list[JsonValue]:
+_ANSWER_TYPES = ("choice", "true_or_false")
+
+
+def _answer_object(value: JsonValue) -> JsonValue:
+    """A plain value as an answer object; an object that already has a value stays as it is."""
+    if isinstance(value, dict) and "value" in value:
+        return value
+    return {"value": value}
+
+
+def _producers(procedure: Procedure) -> dict[str, tuple[str, str]]:
+    """For each produced key, the kind of its producing step and the type it declares."""
+    found: dict[str, tuple[str, str]] = {}
+    for step in procedure.steps:
+        if step.kind == "start":
+            continue
+        for item in step.produces:
+            found[item.name] = (step.kind, item.type)
+    return found
+
+
+def _wrap_key(producers: Mapping[str, tuple[str, str]], key: str, value: JsonValue) -> JsonValue:
+    """The value of a whole key as the record writes it."""
+    kind, declared = producers.get(key, ("", ""))
+    if kind == "aggregate" and isinstance(value, dict):
+        return {name: _answer_object(held) for name, held in value.items()}
+    if kind in ("agent", "script") and declared in _ANSWER_TYPES:
+        return _answer_object(value)
+    return value
+
+
+def _wrap_field(producers: Mapping[str, tuple[str, str]], head: str, value: JsonValue) -> JsonValue:
+    """The value of `<key>.<field>`: an aggregation is an answer; a Decide's answers already are."""
+    return _answer_object(value) if producers.get(head, ("", ""))[0] == "aggregate" else value
+
+
+def _wrap_object(producers: Mapping[str, tuple[str, str]], values: JsonValue) -> JsonValue:
+    if not isinstance(values, dict):
+        return values
+    return {key: _wrap_key(producers, key, value) for key, value in values.items()}
+
+
+def _wrap_input(
+    producers: Mapping[str, tuple[str, str]], reads: tuple[str, ...], values: JsonValue
+) -> JsonValue:
+    if not isinstance(values, dict):
+        return values
+    wrapped = dict(values)
+    for read in reads:
+        head, dot, tail = read.partition(".")
+        name = tail if dot else head
+        if name in values:
+            wrapped[name] = (
+                _wrap_field(producers, head, values[name])
+                if dot
+                else _wrap_key(producers, head, values[name])
+            )
+    return wrapped
+
+
+def _wrap_result(
+    producers: Mapping[str, tuple[str, str]],
+    kind: str,
+    reads: tuple[str, ...],
+    written: JsonValue,
+) -> JsonValue:
+    if kind == "aggregate" and isinstance(written, dict):
+        return {name: _answer_object(held) for name, held in written.items()}
+    if kind in ("agent", "script"):
+        return _wrap_object(producers, written)
+    if kind == "end":
+        return _wrap_input(producers, reads, written)
+    return written
+
+
+def _history(trace: list[JsonValue], procedure: Procedure) -> list[JsonValue]:
+    producers = _producers(procedure)
     history: list[JsonValue] = []
     for entry in trace:
         if not isinstance(entry, dict) or entry.get("status") != "ok":
@@ -81,6 +157,10 @@ def _history(trace: list[JsonValue]) -> list[JsonValue]:
         if kind is None:
             continue
         current, passes = _pass_marks(entry)
+        step = next((each for each in procedure.steps if each.name == entry.get("step")), None)
+        reads = step.reads if step is not None and step.kind != "start" else ()
+        written = entry.get("result")
+        result = _wrap_result(producers, str(entry.get("kind")), reads, written)
         history.append(
             {
                 "step": entry.get("step"),
@@ -88,6 +168,8 @@ def _history(trace: list[JsonValue]) -> list[JsonValue]:
                 "pass": current,
                 "passes": passes,
                 "at": entry.get("at"),
+                "input": _wrap_input(producers, reads, entry.get("input")),
+                "result": result,
             }
         )
     return history
@@ -122,6 +204,8 @@ def build_record(run: JsonObject, procedure: Procedure, meta: RecordMeta) -> Jso
     """The reference runtime's record of a finished or failed aipr run."""
     failure = _failure(run)
     trace = run.get("trace")
+    producers = _producers(procedure)
+    done_result = run.get("result")
     created = format_instant(meta.created)
     finished = format_instant(meta.finished)
     return {
@@ -143,14 +227,14 @@ def build_record(run: JsonObject, procedure: Procedure, meta: RecordMeta) -> Jso
             "identity": dict(_IDENTITY),
             "status": "failed" if failure else "done",
             "position": _position(failure) if failure else None,
-            "state": run.get("state"),
+            "state": _wrap_object(producers, run.get("state")),
             "loops": {},
-            "history": _history(trace if isinstance(trace, list) else []),
+            "history": _history(trace if isinstance(trace, list) else [], procedure),
             "pause": None,
             "error": _error(failure) if failure else None,
             "frames": [],
             "passes": [],
-            "result": None if failure else run.get("result"),
+            "result": None if failure else _wrap_object(producers, done_result),
             "requires_checked": False,
             "batch": 1,
         },

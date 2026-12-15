@@ -5,7 +5,7 @@ from dataclasses import dataclass, field, replace
 
 from aipr.aggregate import resolve_answer
 from aipr.errors import StepFailedError
-from aipr.executors import Executor, StepOutcome
+from aipr.executors import Executor, StepOutcome, read_state
 from aipr.model import (
     CONTINUE_TARGET,
     Aggregation,
@@ -53,6 +53,23 @@ def _record(
     if failure is not None:
         record["failure"] = failure
     return record
+
+
+def _step_input(step: Step, visible: Step, state: JsonObject) -> JsonObject:
+    """What the step read: the declared fields for Start, else the keys read that exist."""
+    if step.kind == "start":
+        return {item.name: state[item.name] for item in step.produces if item.name in state}
+    return read_state(visible, state)
+
+
+def _step_result(step: Step, outcome: StepOutcome) -> JsonObject:
+    """What the step produced, with the key of a Decide or Aggregate peeled off."""
+    if outcome.result is not None:
+        return outcome.result
+    if step.kind in ("decide", "aggregate"):
+        held = outcome.updates.get(step.produces[0].name)
+        return held if isinstance(held, dict) else {}
+    return dict(outcome.updates)
 
 
 def _loop_failure(loop: Loop, code: str, reason: str) -> JsonObject:
@@ -161,6 +178,8 @@ class _Run:
             return RunResult(self.run_id, False, {}, step.name, failure.reason)
         self.state.update(outcome.updates)
         entry = _entry(step.name, step.kind, "ok", outcome.attempts) | marks | outcome.extra
+        entry["input"] = _step_input(step, visible, state)
+        entry["result"] = _step_result(step, outcome)
         if self.stamp is not None:
             entry["at"] = self.stamp()
         if outcome.attempt_log:
