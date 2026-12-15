@@ -309,10 +309,22 @@ class _Run:
             ended = self._pass(loop, number, len(items))
             if isinstance(ended, RunResult):
                 return ended
-            collected.append(self.state.get(loop.collect))
+            collected.append(self._collected_answer(loop))
         self.scope = outer
         self.state = {**entry, loop.into: collected} if loop.into else entry
         return self._leave(loop, len(items), "items")
+
+    def _collected_answer(self, loop: Loop) -> JsonValue:
+        """The collected value; a plain answer becomes an answer object."""
+        value = self.state.get(loop.collect)
+        is_answer = any(
+            item.name == loop.collect and item.type in ("choice", "true_or_false")
+            for step in self.procedure.steps
+            for item in step.produces
+        )
+        if is_answer and not isinstance(value, dict):
+            return {"value": value}
+        return value
 
     def _pass(self, loop: Loop, number: int, total: int) -> bool | RunResult:
         """One pass from the first body element; True when the Until key held inside the body."""

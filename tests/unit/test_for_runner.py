@@ -169,6 +169,13 @@ def test_for_collects_one_value_per_item_in_order_and_keeps_the_rest_out() -> No
     assert state == {"tickets": ["a", "b"], "replies": ["ra", "rb"], "summary": "s"}
 
 
+def test_for_collects_answer_keys_as_answer_objects() -> None:
+    text = SOURCE.replace("reply: string", "reply: true_or_false")
+    agent = ScriptedAgent('{"reply": true}', '{"reply": {"value": false}}', '{"summary": "s"}')
+    result = _run(parse_procedure(text), ["a", "b"], agent)
+    assert result.result["replies"] == [{"value": True}, {"value": False}]
+
+
 def test_for_prompt_names_the_pass_and_never_the_last_one() -> None:
     agent = ScriptedAgent('{"reply": "ra"}', '{"reply": "rb"}', '{"summary": "s"}')
     _run(parse_procedure(SOURCE), ["a", "b"], agent)
