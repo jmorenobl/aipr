@@ -832,14 +832,22 @@ def _labeled_decision_answers(procedure: Procedure) -> dict[str, str]:
         for ask in step.questions
         if ask.type in LABELED_TYPES
     ]
-    collected = [
+    return {
+        f"{key}.{name}": kind for key, name, kind in direct + _collected_answers(procedure, direct)
+    }
+
+
+def _collected_answers(
+    procedure: Procedure, direct: list[tuple[str, str, str]]
+) -> list[tuple[str, str, str]]:
+    """The decision answers again under the Into list of each loop that collects them."""
+    return [
         (loop.into, name, kind)
         for loop in procedure.loops
         if loop.into
         for key, name, kind in direct
         if key == loop.collect
     ]
-    return {f"{key}.{name}": kind for key, name, kind in direct + collected}
 
 
 def _decision_answer_type(procedure: Procedure, answer: str) -> str:
