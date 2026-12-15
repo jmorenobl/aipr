@@ -286,7 +286,7 @@ def validate_reachable(procedure: Procedure) -> None:
 
 def validate_reads(procedure: Procedure) -> None:
     """Refuse a step that reads a key no earlier step produces."""
-    into_keys = {loop.into for loop in procedure.loops if loop.into}
+    into_keys = _into_keys(procedure)
     aggregate_keys = _keys_produced_by_kind(procedure, "aggregate")
     decision_keys = _keys_produced_by_kind(procedure, "decide")
     available = _guaranteed_keys(procedure) if procedure.steps else {}
@@ -296,9 +296,7 @@ def validate_reads(procedure: Procedure) -> None:
         _refuse_unknown_loop_fields(procedure, step, _behind(procedure, step, available[step.name]))
         for key in step.reads:
             _refuse_field_of_plain_key(procedure, step, key)
-            if _answer_field_base(key) in known or is_loop_path(procedure, key):
-                continue
-            if key not in known:
+            if not {key, _answer_field_base(key)} & known and not is_loop_path(procedure, key):
                 raise _unproduced_read_error(procedure, step, key, aggregate_keys, decision_keys)
         for key, line in _interpolated_keys(step):
             if key not in known and not is_loop_path(procedure, key):
@@ -316,8 +314,7 @@ def _behind(procedure: Procedure, step: Step, guaranteed: set[str]) -> set[str]:
 
 def _refuse_unknown_loop_fields(procedure: Procedure, step: Step, behind: set[str]) -> None:
     """Refuse a read, from Read or from a question, of a field a loop key does not have."""
-    reads = [(key, step.reads_line) for key in step.reads] + _interpolated_keys(step)
-    for key, line in reads:
+    for key, line in _reads_with_lines(step):
         problem = unknown_field(procedure, step, key, behind)
         if problem:
             raise ProcedureError(f"procedure.aip:{line}: error unknown_field: {problem}")
@@ -362,6 +359,16 @@ def _interpolated_keys(step: Step) -> list[tuple[str, int]]:
     return [
         (key, ask.line) for ask in step.questions for key in _INTERPOLATED.findall(ask.instruction)
     ]
+
+
+def _reads_with_lines(step: Step) -> list[tuple[str, int]]:
+    """Every key `step` reads, from Read and then from its questions, each with its line."""
+    return [(key, step.reads_line) for key in step.reads] + _interpolated_keys(step)
+
+
+def _into_keys(procedure: Procedure) -> set[str]:
+    """The names of the Into lists of the loops."""
+    return {loop.into for loop in procedure.loops if loop.into}
 
 
 def _keys_produced_by_kind(procedure: Procedure, kind: str) -> set[str]:
@@ -485,7 +492,7 @@ def _guaranteed_keys(procedure: Procedure) -> dict[str, set[str]]:
     incoming = _predecessors(procedure)
     made = {step.name: _produced_names(step) for step in procedure.steps}
     every = set().union(*made.values())
-    every |= {loop.into for loop in procedure.loops if loop.into}
+    every |= _into_keys(procedure)
     every |= exit_marks(procedure.loops, "")
     available = {name: set(every) for name in incoming}
     available[procedure.steps[0].name] = set()
@@ -595,15 +602,14 @@ def validate_reads_available(procedure: Procedure) -> None:
     available = _guaranteed_keys(procedure)
     for_only = _for_only_keys(procedure)
     for step in procedure.steps:
-        reads = [(key, step.reads_line) for key in step.reads] + _interpolated_keys(step)
         reachable = available[step.name] | _loop_keys(procedure, step)
         reachable |= _behind(procedure, step, available[step.name])
-        for key, line in reads:
-            loop_path = is_loop_path(procedure, key)
-            if step.kind == "end" and key not in for_only and not loop_path:
+        for key, line in _reads_with_lines(step):
+            if step.kind == "end" and key not in for_only and not is_loop_path(procedure, key):
                 continue
             if key not in reachable and _answer_field_base(key) not in reachable:
-                why = unavailable(procedure, step, key) if loop_path else ""
+                # `unavailable` has nothing to say about a key that is not a loop path.
+                why = unavailable(procedure, step, key)
                 why = why or f"{key} is read in {step.name} but not every path to it produces it"
                 raise ProcedureError(f"procedure.aip:{line}: error unavailable_key: {why}")
 
