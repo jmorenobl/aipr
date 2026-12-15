@@ -110,6 +110,7 @@ class AgentExecutor:
     config: Config
     default_attempts: int
     judges: Callable[[str], AgentPort] | None = None
+    agent_name: str = ""
 
     def __call__(
         self, step: Step, state: JsonObject, loop_pass: LoopPass | None = None
@@ -142,6 +143,7 @@ class AgentExecutor:
                     attempt,
                     attempt_log=log,
                     extra={
+                        "answered_by": {"agent": self.agent_name, "session": None},
                         "prompt": render_instruction(step, state),
                         "references": [
                             {"path": path, "description": text} for path, text in step.references
@@ -289,11 +291,12 @@ def build_registry(
     config: Config,
     default_attempts: int,
     judges: Callable[[str], AgentPort] | None = None,
+    agent_name: str = "",
 ) -> Mapping[str, Executor]:
     """The strategy table the runner dispatches on."""
     return {
         "start": execute_start,
-        "agent": AgentExecutor(agent, scripts, config, default_attempts, judges),
+        "agent": AgentExecutor(agent, scripts, config, default_attempts, judges, agent_name),
         "route": execute_route,
         "script": ScriptExecutor(scripts),
         "aggregate": execute_aggregate,

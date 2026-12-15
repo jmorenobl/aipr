@@ -183,7 +183,11 @@ def _step_reads(procedure: Procedure, name: JsonValue) -> tuple[str, ...]:
 
 
 _KIND_FIELDS: dict[str, tuple[tuple[str, JsonValue], ...]] = {
-    "Task_Agent": (("prompt", None), ("references", [])),
+    "Task_Agent": (
+        ("prompt", None),
+        ("references", []),
+        ("answered_by", {"agent": "", "session": None}),
+    ),
     "Route": (("read", None), ("check", None), ("value", None), ("to", None)),
 }
 

@@ -6,7 +6,7 @@ import re
 import shlex
 import uuid
 from collections.abc import Callable, Mapping
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import NoReturn
 
 from aipr.adapters import clock
@@ -209,6 +209,15 @@ def _read_context(path: Path) -> str:
         raise UsageError(f"cannot read context file {path}") from error
 
 
+def _program_name(command: str) -> str:
+    """The base name of the program an agent command starts, or "" if it cannot be split."""
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        return ""
+    return PurePosixPath(words[0]).name if words else ""
+
+
 def _registry(
     args: argparse.Namespace,
     config: Config,
@@ -222,6 +231,7 @@ def _registry(
             config,
             args.max_attempts,
             agent_for,
+            _program_name(args.agent_cmd),
         ),
         "decide": DecideExecutor(decisions, config.decision_model),
     }

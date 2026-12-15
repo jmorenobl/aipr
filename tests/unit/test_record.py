@@ -170,6 +170,7 @@ def test_answers_are_written_as_answer_objects() -> None:
             "result": {"tone": {"value": "x"}},
             "prompt": None,
             "references": [],
+            "answered_by": {"agent": "", "session": None},
         },
         {
             "step": "r",
