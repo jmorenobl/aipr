@@ -252,7 +252,9 @@ first script a run reaches, aipr checks that the Python that runs scripts meets 
 parser reads tokens, not lines, so line breaks carry no meaning: a clause or a list may wrap and
 steps may share a line; strings decode `\"`, `\\`, `\n` and `\t`, may span lines, and may be
 triple-quoted or named. `score` answers speak labels like `choice` (the decision model's levels
-are mapped to their labels), and `History true` sends the decision model the run so far.
+are mapped to their labels), and `History true` sends the decision model the run so far. A loop's name is a key a step can
+read: `<loop>.index` inside its body, `<loop>.iterations` after it, and the bare `index` and
+`iterations`.
 
 The compatibility fixtures in [`tests/fixtures/aip/`](tests/fixtures/aip/) are the
 `billing-support`, `billing-support-agent`, `dynamic-policy`, `fixed-policy`, `make_procedure` and
@@ -266,15 +268,15 @@ Nobody wrote aipr's code by hand. A person wrote the contract, and
 [Lictor](https://github.com/jmorenobl/lictor) had agents implement it scenario by scenario,
 accepting a change only when deterministic checks passed.
 
-- **The specification is [`features/`](features/):** 543 Gherkin scenarios with IDs (`@RUN-005`,
+- **The specification is [`features/`](features/):** 584 Gherkin scenarios with IDs (`@RUN-005`,
   `@GAT-010`…), covering validation, the graph, runs, loops, aggregates, decisions, gates, traces,
   records in the reference format, `make` and `bench`.
 - **Every change passes the same gates:** ruff, mypy `--strict`, unit and acceptance tests,
   complexity and duplication limits, and protected architecture tests (the core never prints,
   never launches processes and has no mutable globals).
-- **The tests are checked too**, with mutation testing: 88 % of the mutants are killed, and line
-  and branch coverage is 93 %.
-- **The suite is fast:** 1104 tests run in about a minute. The test agents are small scripts and the
+- **The tests are checked too**, with mutation testing: 89 % of the mutants are killed, and line
+  and branch coverage is 94 %.
+- **The suite is fast:** 1206 tests run in about a minute. The test agents are small scripts and the
   decision model is a fake HTTP server on 127.0.0.1, so no model is called.
 
 | Layer | Where | What it does |
@@ -295,8 +297,8 @@ accepting a change only when deterministic checks passed.
 5. The language as the AIP 0.9 spec defines it, in this order: ~~answers as answer objects in
    the state and in what scripts receive (`Read x.value` for the plain value)~~ (done);
    ~~`Requires`~~ (done); ~~a parser
-   where line breaks carry no meaning~~ (done); ~~`score` and `History` in `Decide`~~ (done); `<loop>.index`; the
-   diagnostics the spec names that aipr lacks.
+   where line breaks carry no meaning~~ (done); ~~`score` and `History` in `Decide`~~ (done); ~~`<loop>.index`, `index`, `iterations` and `Times, At_Most`~~
+   (done); the diagnostics the spec names that aipr lacks.
 
 ## Development
 
