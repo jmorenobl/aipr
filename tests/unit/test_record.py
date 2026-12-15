@@ -13,6 +13,39 @@ META = RecordMeta(
 )
 
 
+def test_route_entry_carries_what_it_read_and_where_it_went() -> None:
+    procedure = Procedure(name="demo", steps=(Step("r", "route", reads=("tone",)),))
+    run: JsonObject = {
+        "status": "done",
+        "state": {},
+        "result": {},
+        "trace": [
+            {
+                "step": "r",
+                "kind": "route",
+                "status": "ok",
+                "input": {},
+                "result": {},
+                "read": "d.tone",
+                "value": "calm",
+                "to": "reply",
+            }
+        ],
+    }
+    record = build_record(run, procedure, META)["run"]
+    assert isinstance(record, dict)
+    history = record["history"]
+    assert isinstance(history, list)
+    entry = history[0]
+    assert isinstance(entry, dict)
+    assert [entry["read"], entry["check"], entry["value"], entry["to"]] == [
+        "d.tone",
+        None,
+        "calm",
+        "reply",
+    ]
+
+
 def _procedure() -> Procedure:
     return Procedure(name="demo", steps=())
 
@@ -144,6 +177,10 @@ def test_answers_are_written_as_answer_objects() -> None:
             "at": None,
             "input": {"tone": {"value": "x"}},
             "result": {},
+            "read": None,
+            "check": None,
+            "value": None,
+            "to": None,
         },
     ]
 

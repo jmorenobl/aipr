@@ -178,6 +178,8 @@ class _Run:
             return RunResult(self.run_id, False, {}, step.name, failure.reason)
         self.state.update(outcome.updates)
         entry = _entry(step.name, step.kind, "ok", outcome.attempts) | marks | outcome.extra
+        if step.kind == "route":
+            entry["read"] = step.reads[0] if step.reads else None
         entry["input"] = _step_input(step, visible, state)
         entry["result"] = _step_result(step, outcome)
         if self.stamp is not None:

@@ -161,17 +161,21 @@ def _history(trace: list[JsonValue], procedure: Procedure) -> list[JsonValue]:
         reads = step.reads if step is not None and step.kind != "start" else ()
         written = entry.get("result")
         result = _wrap_result(producers, str(entry.get("kind")), reads, written)
-        history.append(
-            {
-                "step": entry.get("step"),
-                "kind": kind,
-                "pass": current,
-                "passes": passes,
-                "at": entry.get("at"),
-                "input": _wrap_input(producers, reads, entry.get("input")),
-                "result": result,
-            }
-        )
+        item: JsonObject = {
+            "step": entry.get("step"),
+            "kind": kind,
+            "pass": current,
+            "passes": passes,
+            "at": entry.get("at"),
+            "input": _wrap_input(producers, reads, entry.get("input")),
+            "result": result,
+        }
+        if kind == "Route":
+            item["read"] = entry.get("read")
+            item["check"] = entry.get("check")
+            item["value"] = entry.get("value")
+            item["to"] = entry.get("to")
+        history.append(item)
     return history
 
 

@@ -70,7 +70,9 @@ def test_route_follows_the_check_when_confidence_is_below_the_bar() -> None:
 
     assert outcome.next_step == "c"
     assert outcome.extra == {
-        "check": {"below": 0.9, "confidence": 0.5, "fired": True, "reason": "below"}
+        "check": {"below": 0.9, "confidence": 0.5, "fired": True, "reason": "below"},
+        "value": None,
+        "to": "c",
     }
 
 
@@ -79,7 +81,9 @@ def test_route_follows_the_check_when_the_answer_has_no_confidence() -> None:
 
     assert outcome.next_step == "c"
     assert outcome.extra == {
-        "check": {"below": 0.9, "confidence": None, "fired": True, "reason": "absent"}
+        "check": {"below": 0.9, "confidence": None, "fired": True, "reason": "absent"},
+        "value": None,
+        "to": "c",
     }
 
 
@@ -87,10 +91,14 @@ def test_route_follows_the_branch_when_confidence_is_enough() -> None:
     outcome = execute_route(_route(), {"tone": {"value": "calm", "confidence": 0.95}})
 
     assert outcome.next_step == "a"
-    assert outcome.extra == {"check": {"below": 0.9, "confidence": 0.95, "fired": False}}
+    assert outcome.extra == {
+        "check": {"below": 0.9, "confidence": 0.95, "fired": False},
+        "value": "calm",
+        "to": "a",
+    }
 
 
 def test_route_without_check_records_none() -> None:
     step = Step("r", "route", reads=("tone",), branches=(("calm", "a"),))
 
-    assert execute_route(step, {"tone": "calm"}).extra == {}
+    assert execute_route(step, {"tone": "calm"}).extra == {"value": "calm", "to": "a"}

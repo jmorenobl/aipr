@@ -189,12 +189,17 @@ def execute_route(step: Step, state: JsonObject, _loop_pass: LoopPass | None = N
     for key in step.reads:
         fired = _confidence_check(step, state.get(key))
         if fired is not None and fired.fired:
-            return StepOutcome(next_step=step.confidence_target, extra={"check": fired.entry})
+            return StepOutcome(
+                next_step=step.confidence_target,
+                extra={"check": fired.entry, "value": None, "to": step.confidence_target},
+            )
         value = answer_value(state.get(key))
         label = json.dumps(value) if isinstance(value, bool) else str(value)
         for branch_label, target in step.branches:
             if branch_label == label:
-                extra: JsonObject = {"check": fired.entry} if fired else {}
+                extra: JsonObject = {"value": label, "to": target}
+                if fired:
+                    extra["check"] = fired.entry
                 return StepOutcome(next_step=target, extra=extra)
     raise StepFailedError(
         step.name,
