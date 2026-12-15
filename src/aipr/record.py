@@ -157,29 +157,40 @@ def _history(trace: list[JsonValue], procedure: Procedure) -> list[JsonValue]:
         if kind is None:
             continue
         current, passes = _pass_marks(entry)
-        step = next((each for each in procedure.steps if each.name == entry.get("step")), None)
-        reads = step.reads if step is not None and step.kind != "start" else ()
-        written = entry.get("result")
-        result = _wrap_result(producers, str(entry.get("kind")), reads, written)
-        item: JsonObject = {
-            "step": entry.get("step"),
-            "kind": kind,
-            "pass": current,
-            "passes": passes,
-            "at": entry.get("at"),
-            "input": _wrap_input(producers, reads, entry.get("input")),
-            "result": result,
-        }
-        if kind == "Task_Agent":
-            item["prompt"] = entry.get("prompt")
-            item["references"] = entry.get("references", [])
-        if kind == "Route":
-            item["read"] = entry.get("read")
-            item["check"] = entry.get("check")
-            item["value"] = entry.get("value")
-            item["to"] = entry.get("to")
-        history.append(item)
+        reads = _step_reads(procedure, entry.get("step"))
+        result = _wrap_result(producers, str(entry.get("kind")), reads, entry.get("result"))
+        history.append(
+            {
+                "step": entry.get("step"),
+                "kind": kind,
+                "pass": current,
+                "passes": passes,
+                "at": entry.get("at"),
+                "input": _wrap_input(producers, reads, entry.get("input")),
+                "result": result,
+                **_kind_fields(kind, entry),
+            }
+        )
     return history
+
+
+def _step_reads(procedure: Procedure, name: JsonValue) -> tuple[str, ...]:
+    """The keys the named step reads; none for Start or an unknown step."""
+    for step in procedure.steps:
+        if step.name == name:
+            return () if step.kind == "start" else step.reads
+    return ()
+
+
+_KIND_FIELDS: dict[str, tuple[tuple[str, JsonValue], ...]] = {
+    "Task_Agent": (("prompt", None), ("references", [])),
+    "Route": (("read", None), ("check", None), ("value", None), ("to", None)),
+}
+
+
+def _kind_fields(kind: str, entry: JsonObject) -> JsonObject:
+    """The fields only the entries of this kind carry."""
+    return {key: entry.get(key, default) for key, default in _KIND_FIELDS.get(kind, ())}
 
 
 def _failure(record: JsonObject) -> JsonObject | None:
