@@ -231,6 +231,13 @@ def _position(failure: JsonObject) -> str:
     return f"step:{step}" if isinstance(step, str) else f"loop:{failure.get('loop')}"
 
 
+def _requires_checked(trace: list[JsonValue], failure: JsonObject | None) -> bool:
+    """Whether the Requires check passed: an Execute ran and the failure is not requires_unmet."""
+    if failure is not None and failure.get("code") == "requires_unmet":
+        return False
+    return any(isinstance(entry, dict) and entry.get("kind") == "script" for entry in trace)
+
+
 def build_record(run: JsonObject, procedure: Procedure, meta: RecordMeta) -> JsonObject:
     """The reference runtime's record of a finished or failed aipr run."""
     failure = _failure(run)
@@ -266,7 +273,9 @@ def build_record(run: JsonObject, procedure: Procedure, meta: RecordMeta) -> Jso
             "frames": [],
             "passes": [],
             "result": None if failure else _wrap_object(producers, done_result),
-            "requires_checked": False,
+            "requires_checked": _requires_checked(
+                trace if isinstance(trace, list) else [], failure
+            ),
             "batch": 1,
         },
     }
