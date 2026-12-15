@@ -24,7 +24,7 @@ from aipr.adapters.workspace import (
 from aipr.bench import ArmExecutor, ArmRun, Check, check_reason, run_bench
 from aipr.decide import DecideExecutor
 from aipr.errors import AiprError, MakeFailedError, ProcedureError, StepFailedError, UsageError
-from aipr.executors import AgentExecutor, Executor, build_registry
+from aipr.executors import AgentExecutor, Executor, ScriptExecutor, build_registry
 from aipr.graph import render_mermaid_graph, render_text_graph
 from aipr.jsonio import parse_object
 from aipr.loader import load_folder
@@ -223,6 +223,7 @@ def _registry(
     config: Config,
     agent_for: Callable[[str], AgentPort],
     decisions: DecisionPort,
+    requires: tuple[tuple[str, str], ...],
 ) -> Mapping[str, Executor]:
     agent = AgentExecutor(
         agent_for(args.agent_cmd),
@@ -236,6 +237,7 @@ def _registry(
     return {
         **build_registry(agent.agent, agent.scripts, config, args.max_attempts),
         "agent": agent,
+        "script": ScriptExecutor(agent.scripts, requires),
         "decide": DecideExecutor(decisions, config.decision_model, _monotonic),
     }
 
@@ -255,7 +257,7 @@ def _inputs(args: argparse.Namespace) -> JsonObject:
 def _run(args: argparse.Namespace) -> RunResult:
     inputs = _inputs(args)
     procedure, config = load_folder(args.folder)
-    registry = _registry(args, config, SubprocessAgent, UrllibDecisionClient())
+    registry = _registry(args, config, SubprocessAgent, UrllibDecisionClient(), procedure.requires)
     store = FileRunStore(args.runs_dir)
     store.prepare()
     run_id = uuid.uuid4().hex[:12]
@@ -292,6 +294,7 @@ def _aipr_arm(
             config,
             lambda command: CountingAgent(SubprocessAgent(command), log),
             CountingDecisions(UrllibDecisionClient(), log),
+            procedure.requires,
         )
         run = run_procedure(procedure, inputs, registry, store, uuid.uuid4().hex[:12])
         return ArmRun(

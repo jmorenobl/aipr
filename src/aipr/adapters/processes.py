@@ -44,6 +44,9 @@ class SubprocessScripts:
 
     folder: Path
 
+    def interpreter_version(self) -> tuple[int, ...]:
+        return tuple(sys.version_info[:3])
+
     def run(self, script: str, payload: JsonObject) -> ScriptResult:
         try:
             done = subprocess.run(

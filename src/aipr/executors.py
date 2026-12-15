@@ -21,6 +21,7 @@ from aipr.jsonio import parse_agent_answer
 from aipr.model import Config, JsonObject, JsonValue, LoopPass, Step
 from aipr.paths import resolve_path
 from aipr.ports import AgentPort, ScriptPort
+from aipr.requirements import unmet
 
 
 @dataclass(frozen=True)
@@ -250,10 +251,20 @@ class ScriptExecutor:
     """Runs the step script with the keys it reads and keeps what it prints."""
 
     scripts: ScriptPort
+    requires: tuple[tuple[str, str], ...] = ()
 
     def __call__(
         self, step: Step, state: JsonObject, _loop_pass: LoopPass | None = None
     ) -> StepOutcome:
+        if self.requires:
+            lacking = unmet(self.requires, self.scripts.interpreter_version())
+            if lacking:
+                raise StepFailedError(
+                    step.name,
+                    "requires_unmet: this machine lacks what the procedure requires: "
+                    + "; ".join(lacking),
+                    code="requires_unmet",
+                )
         payload: JsonObject = {
             "state": read_state(step, state),
             "assets": dict(step.assets),

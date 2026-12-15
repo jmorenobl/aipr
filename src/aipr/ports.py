@@ -27,6 +27,10 @@ class ScriptPort(Protocol):
 
     def run(self, script: str, payload: JsonObject) -> ScriptResult: ...
 
+    def interpreter_version(self) -> tuple[int, ...]:
+        """The version of the python that runs the scripts."""
+        ...
+
 
 @dataclass(frozen=True)
 class HttpReply:
