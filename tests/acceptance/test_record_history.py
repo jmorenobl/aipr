@@ -80,3 +80,11 @@ def test_rec_027() -> None: ...
     "answer objects",
 )
 def test_rec_028() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "A decision's entry says the history was sent when the Decide has History true, "
+    "with no new field",
+)
+def test_rec_030() -> None: ...
