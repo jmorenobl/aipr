@@ -16,6 +16,10 @@ NOUL_TRUE_FROM = 0.5
 """A noul probability from here up answers true."""
 
 
+_WIRE_TYPES = {"true_or_false": "noul", "choice": "choice", "score": "score"}
+"""The type name each question type goes by on the wire."""
+
+
 def _render(value: JsonValue) -> str:
     return value if isinstance(value, str) else json.dumps(value)
 
@@ -32,10 +36,12 @@ def _instructions(question: Question, state: JsonObject) -> str:
 def _question_body(question: Question, state: JsonObject) -> JsonObject:
     criteria = dict(question.criteria)
     body: JsonObject = {
-        "type": "noul" if question.type == "true_or_false" else "choice",
+        "type": _WIRE_TYPES[question.type],
         "instructions": _instructions(question, state),
     }
-    if question.type == "choice":
+    if question.type == "score":
+        body["criteria"] = [criteria.get(label, label) for label in question.labels]
+    elif question.type == "choice":
         body["criteria"] = {label: criteria.get(label, label) for label in question.labels}
     elif criteria:
         body["criteria"] = dict[str, JsonValue](criteria)
@@ -86,18 +92,44 @@ def _choice_answer(raw: JsonObject) -> JsonObject | None:
     }
 
 
+def _score_answer(raw: JsonObject, labels: tuple[str, ...]) -> JsonObject | None:
+    """A score answer: levels are numbered from 0 and the likeliest label is the value."""
+    if raw.get("type") != "score":
+        return None
+    if _number(raw.get("score")) is None or _number(raw.get("confidence")) is None:
+        return None
+    levels = raw.get("probabilities")
+    if not isinstance(levels, dict) or set(levels) != {str(n) for n in range(len(labels))}:
+        return None
+    chances = [_number(levels[str(n)]) for n in range(len(labels))]
+    if any(chance is None for chance in chances):
+        return None
+    best = max(range(len(labels)), key=lambda n: (chances[n] or 0.0, -n))
+    return {
+        "value": labels[best],
+        "confidence": raw["confidence"],
+        "score": raw["score"],
+        "probabilities": {label: levels[str(n)] for n, label in enumerate(labels)},
+    }
+
+
 def _read_answer(question: Question, answers: JsonObject) -> JsonObject:
     """The stored answer to one question; the reason it fails otherwise."""
     raw = answers.get(question.name)
     if raw is None:
         raise ValueError(f"no answer to {question.name}")
-    kind = "noul" if question.type == "true_or_false" else "choice"
+    kind = _WIRE_TYPES[question.type]
     kept = None
     if isinstance(raw, dict):
-        kept = _noul_answer(raw) if kind == "noul" else _choice_answer(raw)
+        if question.type == "true_or_false":
+            kept = _noul_answer(raw)
+        elif question.type == "score":
+            kept = _score_answer(raw, question.labels)
+        else:
+            kept = _choice_answer(raw)
     if kept is None:
         raise ValueError(f"{question.name}: not a {kind} answer")
-    if kind == "choice" and kept["value"] not in question.labels:
+    if question.type == "choice" and kept["value"] not in question.labels:
         raise ValueError(
             f"{question.name}: {kept['value']!r} is not one of the labels {list(question.labels)}"
         )
