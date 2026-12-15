@@ -38,16 +38,15 @@ default.
 | The order of a step's clauses, and which clauses each kind of step admits | A `syntax_error` when broken (§2.1, "Steps") | Not checked | A batch of its own |
 | A list a `For` collects, read by a step in a later loop | Available after the `For` (the reference accepts it) | `unavailable_key` | To fix, with a scenario |
 | `unused_name` for a named string used as the description of a field | The spec counts any use where a string would go; the reference reports `unused_name` (info) | Batch 6 adds `unused_name`; such a use will count | Roadmap 5, batch 6 |
-| A Route branch for a value a script's, an agent's or an input's answer cannot take | `unknown_label` (§2.2) | Checked only for a `Decide`'s answer | To fix, with a scenario |
-| A Route with both wrong and missing branches | One mistake, one error (§2.2): `unknown_label` | `missing_branch` | To fix, with a scenario |
-| A Route on an agent's or a script's `true_or_false` key | `missing_branch` when a value has no branch; `true`/`false` lowercase | No `missing_branch`; `TRUE -> end` accepted | To fix, with a scenario |
 | Types written in another case (`TRUE_OR_FALSE`, `SCORE`) | Types are lowercase identifiers, never keywords (§6) | Accepted | To fix, with a scenario |
 | A `{key}` in a `Task_Agent` prompt | An interpolation is a read (§2.1), checked like one | Not validated; a key the step's view lacks is left as written | To fix, with a scenario |
 | The alias `Max` for `At_Most` | In the spec's alias table (§6, `At_Most` row) | Not accepted | Roadmap 5, batch 6c, with the other missing aliases |
 | Twelve aliases of §6 (`Agent_Task`, `Input`, `Go_To`, `Run`, `Script`, `Template`, `Uses`, `Asset`, `Reference`, `When`, `Next_Pass`, `Max`) | Accepted | Not accepted | Roadmap 5, batch 6c |
 | The gates' type check for `float`, `boolean`, `list`, `object`, `array` | An answer of the declared type (§2.4) | Any value passes | To fix, with a scenario |
-| Route labels on a script's, an agent's or an input's answer, several wrong branches, `TRUE` | §2.2 `unknown_label`, `missing_branch` | Partly checked | Roadmap 5, batch 6b |
-| A loop key as an `Aggregate` source, an `Over` list or a `Collect` key | A plain value, refused like any plain value | Not checked as a loop key | To fix, with a scenario |
+| `Collect <loop key>` | Ambiguous: a loop's key follows the rules of any key, but no step produces it; the reference accepts the `For`'s own key, an inner loop's and bare `iterations`, and refuses bare `index` and an outer loop's | `unknown_key` | None until the spec says |
+| A source written exactly as the read (`Read classification.polite` with `All classification.polite`, `Read polish.iterations` with `All polish.iterations`) | Valid (the reference compiles it) | `source_not_read` | To fix, with a scenario |
+| A key declared with different labels or types on two arms of a Route | `type_mismatch` (§2.2) | The last declaration wins | With the `type_mismatch` batch |
+| Whether a loop key used as an `Over` list or an `Aggregate` source is readable at that point | Availability applies (the reference gives `unavailable_key` for `For apply Over apply`) | Not judged: the loop key is refused for what it is | To fix, with a scenario |
 
 ## Decisions
 
@@ -83,4 +82,10 @@ default.
 | Where a procedure starts | At its `Start`, wherever it is written (§2.1 «Flow»: file order means nothing); no `Start` is `missing_start`, with no line, as `missing_end` (the reference gives line 1). `Start` and `End` have no name: the word after them is their description by name. | STR-001, STR-002, SRU-001, SRU-002, NAM-010 |
 | The shape of a step | `start_in_loop` (wins over `duplicate_step`, as `end_in_loop`); `missing_type` for any typed `Produce` whose key is not followed by `:`; `missing_next_step` at the step's line, never followed by `unreachable_step`; `missing_clause` for an `Execute` without `Run_Script`; `route_reads_one`; `duplicate_branch` at the second branch, before `missing_branch` (the reference reports both). `unknown_step` carries the line of its flow clause, and a flow into `start` is `unknown_step`, not a cycle. | STR-003..013, STR-017..023 |
 | Types | One of §6's lowercase words (`string`, `integer`, `float`, `number`, `boolean`, `list`, `array`, `object`, `true_or_false`, `choice`, `score`, `decision`, `aggregation`); anything else, capitals included, is a `syntax_error` that expects a type. | STR-014..016, STR-021 |
+| The values of a Route | One rule for the five answer classes (a `choice`, `score` or `true_or_false` key of an `Execute`, a `Task_Agent` or a `Start` input, a decision's question, an aggregation): its labels, or `true` and `false`. `unknown_label` on the first wrong branch, `<v> is not a label of <read> (<values>)`; `missing_branch` and `condition_on_plain_value` on the `Read`. | ROU-001..007, ROU-010..012 |
+| Several wrong branches | One `unknown_label` naming them all in file order (`<v1>, <v2> are not labels of …`), on the first wrong line, and never the `missing_branch` it causes (§2.2, one mistake, one error). | ROU-003, ROU-005..007 |
+| `TRUE`, `Angry` as branch values | Compared as written: `unknown_label`, where the reference gives `syntax_error`. Same rule as `== TRUE`; unlike `History TRUE`, whose grammar admits only `true` and `false`. | ROU-008, ROU-009 |
+| A Route's error against the `unreachable_step` it causes | The Route's own error comes first; `question_labels` and `duplicate_question` still come before the Route that reads them. | ROU-013, ROU-014, ROU-020 |
+| What a Route cannot branch on | Anything that is not an answer is `condition_on_plain_value`: plain types, a `boolean`, `.value` or `.confidence`, an `Into` list, a loop item. | ROU-015..019, ROU-021 |
+| A loop key as a source or a list | As an `Aggregate` source, `condition_on_plain_value`; as an `Over` or `For` list, `type_mismatch` on the header, with the loop's own word (`… is the list of For recount but it is not a list`). | LKY-025..028 |
 | The record of a run | aipr's own run file and `aipr trace`. The reference-format export (`--aip-home`) is frozen at `fc820df`. | `features/record*.feature` |
