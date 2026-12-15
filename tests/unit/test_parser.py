@@ -3,7 +3,7 @@
 import pytest
 
 from aipr.errors import ProcedureError
-from aipr.model import CONTINUE_TARGET
+from aipr.model import CONTINUE_TARGET, Step
 from aipr.parser import parse_config, parse_procedure
 
 SOURCE = """Procedure summary "Summarise a text."
@@ -23,6 +23,28 @@ End "The summary." {
   Read tone
 }
 """
+
+
+def _step_with_use(use_line: str, header: str = "") -> Step:
+    text = SOURCE.replace(
+        "  Read text\n  Produce tone", f"  Read text\n  {use_line}\n  Produce tone"
+    )
+    return parse_procedure(header + text).step("summarise")
+
+
+def test_use_keeps_a_quoted_description_with_commas_for_references_only() -> None:
+    step = _step_with_use('Use assets/a.md, references/b.md "Only for x, y or z."')
+    assert step.references == (("references/b.md", "Only for x, y or z."),)
+    assert step.uses == ("assets/a.md", "references/b.md")
+
+
+def test_use_takes_the_description_from_a_named_text() -> None:
+    step = _step_with_use("Use references/b.md note", 'note = "A named text."\n')
+    assert step.references == (("references/b.md", "A named text."),)
+
+
+def test_use_without_description_gives_an_empty_one() -> None:
+    assert _step_with_use("Use references/b.md").references == (("references/b.md", ""),)
 
 
 def test_decide_history_is_unsupported_on_its_line() -> None:

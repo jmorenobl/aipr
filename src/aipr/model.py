@@ -93,6 +93,8 @@ class Step:
     confidence_line: int = 0
     questions: tuple[Question, ...] = ()
     """A Decide's questions, in order."""
+    references: tuple[tuple[str, str], ...] = ()
+    """Each `Use` item under references/ with its description, in the order written."""
 
     @property
     def targets(self) -> tuple[str, ...]:

@@ -2,11 +2,12 @@
 
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from http import HTTPStatus
 
 from aipr.errors import StepFailedError
-from aipr.executors import StepOutcome, read_state
+from aipr.executors import StepOutcome, no_clock, read_state
 from aipr.jsonio import parse_object
 from aipr.model import DecisionModelConfig, JsonObject, JsonValue, LoopPass, Question, Step
 from aipr.ports import DecisionPort
@@ -100,6 +101,7 @@ class DecideExecutor:
 
     port: DecisionPort
     model: DecisionModelConfig | None
+    monotonic: Callable[[], float] = no_clock
 
     def __call__(
         self, step: Step, state: JsonObject, _loop_pass: LoopPass | None = None, /
@@ -111,7 +113,9 @@ class DecideExecutor:
                 "configured; set decision_model in aipr.toml",
                 code="no_decision_model",
             )
+        asked_at = self.monotonic()
         reply = self.port.post(self.model.url, build_request(step, state, self.model.model))
+        model_seconds = round(self.monotonic() - asked_at, 3)
         reply_object = self._reply_object(step, reply.status, reply.text)
         answers = reply_object["answers"]
         assert isinstance(answers, dict)
@@ -127,7 +131,11 @@ class DecideExecutor:
         return StepOutcome(
             {step.produces[0].name: dict[str, JsonValue](stored)},
             step.next_step,
-            extra={"answered_by": answered_by},
+            extra={
+                "answered_by": answered_by,
+                "model_seconds": model_seconds,
+                "history_sent": False,
+            },
         )
 
     def _failure(self, step: Step, cause: str) -> StepFailedError:

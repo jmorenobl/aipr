@@ -35,6 +35,11 @@ class StepOutcome:
     """Further keys for the step's trace entry."""
 
 
+def no_clock() -> float:
+    """The clock of a run nobody times: it never moves."""
+    return 0.0
+
+
 class Executor(Protocol):
     """Runs one step; the third argument says which Loop pass the step is in, if any."""
 
@@ -79,12 +84,17 @@ def _loop_lines(loop_pass: LoopPass | None) -> list[str]:
     return lines
 
 
+def render_instruction(step: Step, state: JsonObject) -> str:
+    """The step's own text with `{key}` and `{assets[name]}` filled in, no aipr lines."""
+    return _interpolate(step.instruction, state, dict(step.assets))
+
+
 def build_prompt(
     step: Step, state: JsonObject, rejection: str | None, loop_pass: LoopPass | None = None
 ) -> str:
     """The prompt for one attempt; a rejection reason is added from the second attempt on."""
     reads = read_state(step, state)
-    instruction = _interpolate(step.instruction, state, dict(step.assets))
+    instruction = render_instruction(step, state)
     lines = [f"Step: {step.name}", *_loop_lines(loop_pass), instruction]
     lines.append(f"State: {json.dumps(reads, sort_keys=True)}")
     lines.append("Answer with one JSON object with these keys:")
@@ -105,6 +115,8 @@ class AgentExecutor:
     config: Config
     default_attempts: int
     judges: Callable[[str], AgentPort] | None = None
+    agent_name: str = ""
+    monotonic: Callable[[], float] = no_clock
 
     def __call__(
         self, step: Step, state: JsonObject, loop_pass: LoopPass | None = None
@@ -120,8 +132,12 @@ class AgentExecutor:
         limit = settings.max_attempts or self.default_attempts
         rejection: str | None = None
         log: list[JsonValue] = []
+        waited = 0.0
         for attempt in range(1, limit + 1):
-            raw_answer = self.agent.ask(build_prompt(step, state, rejection, loop_pass))
+            prompt = build_prompt(step, state, rejection, loop_pass)
+            asked_at = self.monotonic()
+            raw_answer = self.agent.ask(prompt)
+            waited += self.monotonic() - asked_at
             answer = parse_agent_answer(raw_answer)
             if answer is None:
                 rejection = "the answer is not a JSON object"
@@ -131,7 +147,20 @@ class AgentExecutor:
             log.append({"answer": answer, "rejection": rejection})
             if rejection is None:
                 kept = _kept_answers(step, answer)
-                return StepOutcome(kept, step.next_step, attempt, attempt_log=log)
+                return StepOutcome(
+                    kept,
+                    step.next_step,
+                    attempt,
+                    attempt_log=log,
+                    extra={
+                        "answered_by": {"agent": self.agent_name, "session": None},
+                        "prompt": render_instruction(step, state),
+                        "references": [
+                            {"path": path, "description": text} for path, text in step.references
+                        ],
+                        "waited_seconds": round(waited, 3),
+                    },
+                )
         raise StepFailedError(
             step.name,
             f"rejected after {limit} attempts: {rejection}",
@@ -189,12 +218,17 @@ def execute_route(step: Step, state: JsonObject, _loop_pass: LoopPass | None = N
     for key in step.reads:
         fired = _confidence_check(step, state.get(key))
         if fired is not None and fired.fired:
-            return StepOutcome(next_step=step.confidence_target, extra={"check": fired.entry})
+            return StepOutcome(
+                next_step=step.confidence_target,
+                extra={"check": fired.entry, "value": None, "to": step.confidence_target},
+            )
         value = answer_value(state.get(key))
         label = json.dumps(value) if isinstance(value, bool) else str(value)
         for branch_label, target in step.branches:
             if branch_label == label:
-                extra: JsonObject = {"check": fired.entry} if fired else {}
+                extra: JsonObject = {"value": label, "to": target}
+                if fired:
+                    extra["check"] = fired.entry
                 return StepOutcome(next_step=target, extra=extra)
     raise StepFailedError(
         step.name,
@@ -242,7 +276,7 @@ class ScriptExecutor:
         rejection = type_gate(step.produces)(state, values) or unexpected_field(step.produces, kept)
         if rejection:
             raise StepFailedError(step.name, rejection, code="invalid_output")
-        return StepOutcome(kept, step.next_step)
+        return StepOutcome(kept, step.next_step, extra={"script": step.script, "stdin": payload})
 
 
 def execute_aggregate(
@@ -268,11 +302,12 @@ def build_registry(
     config: Config,
     default_attempts: int,
     judges: Callable[[str], AgentPort] | None = None,
+    agent_name: str = "",
 ) -> Mapping[str, Executor]:
     """The strategy table the runner dispatches on."""
     return {
         "start": execute_start,
-        "agent": AgentExecutor(agent, scripts, config, default_attempts, judges),
+        "agent": AgentExecutor(agent, scripts, config, default_attempts, judges, agent_name),
         "route": execute_route,
         "script": ScriptExecutor(scripts),
         "aggregate": execute_aggregate,

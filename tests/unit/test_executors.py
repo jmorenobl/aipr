@@ -52,6 +52,12 @@ def test_script_keeps_only_the_produced_keys_and_sends_the_contract() -> None:
     ]
 
 
+def test_script_outcome_records_the_script_and_its_stdin() -> None:
+    scripts = FakeScripts(ScriptResult(True, '{"ticket_id": 7}'))
+    outcome = ScriptExecutor(scripts)(SCRIPT, {"message": "hi"})
+    assert outcome.extra == {"script": SCRIPT.script, "stdin": scripts.payloads[0]}
+
+
 def test_script_fails_when_it_exits_with_an_error() -> None:
     with pytest.raises(StepFailedError):
         ScriptExecutor(FakeScripts(ScriptResult(False, "")))(SCRIPT, {})

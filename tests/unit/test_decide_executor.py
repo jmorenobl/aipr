@@ -108,13 +108,13 @@ def test_answers_are_stored_whole_with_the_replying_model() -> None:
             },
         }
     }
-    assert outcome.extra == {"answered_by": {"model": "d3b", "endpoint": "http://model/v1"}}
+    assert outcome.extra["answered_by"] == {"model": "d3b", "endpoint": "http://model/v1"}
 
 
 def test_configured_model_is_named_when_reply_has_none() -> None:
     reply = {key: value for key, value in GOOD.items() if key != "model"}
     outcome = DecideExecutor(FakeClient(ok(reply)), MODEL)(DECISION_STEP, {"message": "hi"})
-    assert outcome.extra == {"answered_by": {"model": "d3", "endpoint": "http://model/v1"}}
+    assert outcome.extra["answered_by"] == {"model": "d3", "endpoint": "http://model/v1"}
 
 
 def test_no_decision_model_fails() -> None:

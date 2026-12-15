@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from pathlib import PurePosixPath
 
-from aipr.model import JsonObject, Procedure
+from aipr.model import Field, JsonObject, Procedure, Step
 from aipr.record import RecordMeta, build_record, bundle_id, format_instant, is_bundled
 
 META = RecordMeta(
@@ -11,6 +11,39 @@ META = RecordMeta(
     datetime(2026, 3, 1, 10, 0, 0, 250999, tzinfo=UTC),
     datetime(2026, 3, 1, 10, 0, 7, tzinfo=UTC),
 )
+
+
+def test_route_entry_carries_what_it_read_and_where_it_went() -> None:
+    procedure = Procedure(name="demo", steps=(Step("r", "route", reads=("tone",)),))
+    run: JsonObject = {
+        "status": "done",
+        "state": {},
+        "result": {},
+        "trace": [
+            {
+                "step": "r",
+                "kind": "route",
+                "status": "ok",
+                "input": {},
+                "result": {},
+                "read": "d.tone",
+                "value": "calm",
+                "to": "reply",
+            }
+        ],
+    }
+    record = build_record(run, procedure, META)["run"]
+    assert isinstance(record, dict)
+    history = record["history"]
+    assert isinstance(history, list)
+    entry = history[0]
+    assert isinstance(entry, dict)
+    assert [entry["read"], entry["check"], entry["value"], entry["to"]] == [
+        "d.tone",
+        None,
+        "calm",
+        "reply",
+    ]
 
 
 def _procedure() -> Procedure:
@@ -24,12 +57,13 @@ def _done_run() -> JsonObject:
         "result": {"a": 1},
         "state": {"a": 1},
         "trace": [
-            {"step": "s", "kind": "start", "status": "ok", "attempts": 1},
+            {"step": "s", "kind": "start", "status": "ok", "attempts": 1, "at": "a1"},
             {
                 "step": "t",
                 "kind": "script",
                 "status": "ok",
                 "attempts": 1,
+                "at": "a2",
                 "pass": 2,
                 "passes": [{"loop": "l", "pass": 2}],
             },
@@ -76,8 +110,88 @@ def test_history_skips_loops_and_failed_steps_and_counts_passes_from_zero() -> N
     run = build_record(_done_run(), _procedure(), META)["run"]
     assert isinstance(run, dict)
     assert run["history"] == [
-        {"step": "s", "kind": "Start", "pass": None, "passes": []},
-        {"step": "t", "kind": "Execute", "pass": 1, "passes": [{"loop": "l", "pass": 1}]},
+        {
+            "step": "s",
+            "kind": "Start",
+            "pass": None,
+            "passes": [],
+            "at": "a1",
+            "seconds": None,
+            "input": None,
+            "result": None,
+        },
+        {
+            "step": "t",
+            "kind": "Execute",
+            "pass": 1,
+            "passes": [{"loop": "l", "pass": 1}],
+            "at": "a2",
+            "seconds": None,
+            "input": None,
+            "result": None,
+            "script": None,
+            "stdin": None,
+        },
+    ]
+
+
+def test_answers_are_written_as_answer_objects() -> None:
+    procedure = Procedure(
+        name="demo",
+        steps=(
+            Step("a", "agent", reads=("m",), produces=(Field("tone", "choice", labels=("x",)),)),
+            Step("r", "route", reads=("tone",)),
+        ),
+    )
+    run: JsonObject = {
+        "status": "done",
+        "state": {"m": "hi", "tone": "x"},
+        "result": {"tone": "x"},
+        "trace": [
+            {
+                "step": "a",
+                "kind": "agent",
+                "status": "ok",
+                "input": {"m": "hi"},
+                "result": {"tone": "x"},
+            },
+            {"step": "r", "kind": "route", "status": "ok", "input": {"tone": "x"}, "result": {}},
+        ],
+    }
+    record = build_record(run, procedure, META)["run"]
+    assert isinstance(record, dict)
+    history = record["history"]
+    assert isinstance(history, list)
+    assert [record["state"], history[0], history[1]] == [
+        {"m": "hi", "tone": {"value": "x"}},
+        {
+            "step": "a",
+            "kind": "Task_Agent",
+            "pass": None,
+            "passes": [],
+            "at": None,
+            "seconds": None,
+            "input": {"m": "hi"},
+            "result": {"tone": {"value": "x"}},
+            "prompt": None,
+            "references": [],
+            "answered_by": {"agent": "", "session": None},
+            "waited_seconds": 0.0,
+        },
+        {
+            "step": "r",
+            "kind": "Route",
+            "pass": None,
+            "passes": [],
+            "at": None,
+            "seconds": None,
+            "input": {"tone": {"value": "x"}},
+            "result": {},
+            "read": None,
+            "check": None,
+            "value": None,
+            "to": None,
+        },
     ]
 
 

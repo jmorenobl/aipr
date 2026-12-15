@@ -6,7 +6,7 @@ import re
 import shlex
 import uuid
 from collections.abc import Callable, Mapping
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import NoReturn
 
 from aipr.adapters import clock
@@ -24,15 +24,15 @@ from aipr.adapters.workspace import (
 from aipr.bench import ArmExecutor, ArmRun, Check, check_reason, run_bench
 from aipr.decide import DecideExecutor
 from aipr.errors import AiprError, MakeFailedError, ProcedureError, StepFailedError, UsageError
-from aipr.executors import Executor, build_registry
+from aipr.executors import AgentExecutor, Executor, build_registry
 from aipr.graph import render_mermaid_graph, render_text_graph
 from aipr.jsonio import parse_object
 from aipr.loader import load_folder
 from aipr.make import make_procedure
 from aipr.model import Config, JsonObject, JsonValue, Procedure
 from aipr.ports import AgentPort, DecisionPort
-from aipr.record import RecordMeta, build_record, bundle_id
-from aipr.runner import RunResult, run_procedure
+from aipr.record import RecordMeta, build_record, bundle_id, format_instant
+from aipr.runner import Clocks, RunResult, run_procedure, run_timed
 from aipr.skill import build_skill_prompt, read_skill_answer
 from aipr.trace import format_entry, trace_entries
 from aipr.validator import procedure_warnings
@@ -209,22 +209,40 @@ def _read_context(path: Path) -> str:
         raise UsageError(f"cannot read context file {path}") from error
 
 
+def _program_name(command: str) -> str:
+    """The base name of the program an agent command starts, or "" if it cannot be split."""
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        return ""
+    return PurePosixPath(words[0]).name if words else ""
+
+
 def _registry(
     args: argparse.Namespace,
     config: Config,
     agent_for: Callable[[str], AgentPort],
     decisions: DecisionPort,
 ) -> Mapping[str, Executor]:
+    agent = AgentExecutor(
+        agent_for(args.agent_cmd),
+        SubprocessScripts(args.folder),
+        config,
+        args.max_attempts,
+        agent_for,
+        _program_name(args.agent_cmd),
+        _monotonic,
+    )
     return {
-        **build_registry(
-            agent_for(args.agent_cmd),
-            SubprocessScripts(args.folder),
-            config,
-            args.max_attempts,
-            agent_for,
-        ),
-        "decide": DecideExecutor(decisions, config.decision_model),
+        **build_registry(agent.agent, agent.scripts, config, args.max_attempts),
+        "agent": agent,
+        "decide": DecideExecutor(decisions, config.decision_model, _monotonic),
     }
+
+
+def _monotonic() -> float:
+    """Read the clock through its module at call time, so a test can replace it."""
+    return clock.monotonic()
 
 
 def _inputs(args: argparse.Namespace) -> JsonObject:
@@ -242,12 +260,13 @@ def _run(args: argparse.Namespace) -> RunResult:
     store.prepare()
     run_id = uuid.uuid4().hex[:12]
     if args.aip_home is None:
-        return run_procedure(procedure, inputs, registry, store, run_id)
+        return run_timed(procedure, inputs, registry, store, run_id, Clocks(None, _monotonic))
     home = AipHomeStore(args.aip_home)
     home.prepare()
     source, files = read_bundle(args.folder)
     created = clock.now()
-    result = run_procedure(procedure, inputs, registry, store, run_id)
+    clocks = Clocks(lambda: format_instant(clock.now()), _monotonic)
+    result = run_timed(procedure, inputs, registry, store, run_id, clocks)
     meta = RecordMeta(
         bundle_id(source, files),
         str(args.folder.resolve()),

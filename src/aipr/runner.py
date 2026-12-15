@@ -1,11 +1,11 @@
 """The runner: a plain loop over the state machine that writes the run file after every step."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 
 from aipr.aggregate import resolve_answer
 from aipr.errors import StepFailedError
-from aipr.executors import Executor, StepOutcome
+from aipr.executors import Executor, StepOutcome, no_clock, read_state
 from aipr.model import (
     CONTINUE_TARGET,
     Aggregation,
@@ -28,6 +28,14 @@ class RunResult:
     result: JsonObject
     failed_step: str = ""
     reason: str = ""
+
+
+@dataclass(frozen=True)
+class Clocks:
+    """The clocks of a run: when a step ended (None: not recorded) and a monotonic one."""
+
+    stamp: Callable[[], str] | None = None
+    monotonic: Callable[[], float] = no_clock
 
 
 def _entry(step: str, kind: str, status: str, attempts: int) -> JsonObject:
@@ -55,6 +63,23 @@ def _record(
     return record
 
 
+def _step_input(step: Step, visible: Step, state: JsonObject) -> JsonObject:
+    """What the step read: the declared fields for Start, else the keys read that exist."""
+    if step.kind == "start":
+        return {item.name: state[item.name] for item in step.produces if item.name in state}
+    return read_state(visible, state)
+
+
+def _step_result(step: Step, outcome: StepOutcome) -> JsonObject:
+    """What the step produced, with the key of a Decide or Aggregate peeled off."""
+    if outcome.result is not None:
+        return outcome.result
+    if step.kind in ("decide", "aggregate"):
+        held = outcome.updates.get(step.produces[0].name)
+        return held if isinstance(held, dict) else {}
+    return dict(outcome.updates)
+
+
 def _loop_failure(loop: Loop, code: str, reason: str) -> JsonObject:
     return {"code": code, "step": None, "message": reason, "loop": loop.name}
 
@@ -80,6 +105,9 @@ class _Run:
     """The passes running now, outermost loop first."""
     scope: JsonObject = field(default_factory=dict)
     """The Over item of the pass running now; it belongs to the loop, not to the state."""
+    stamp: Callable[[], str] | None = None
+    """Tells when a step finished, for the trace entry; none when no one records the run."""
+    monotonic: Callable[[], float] = no_clock
 
     def execute(self) -> RunResult:
         name = self.procedure.steps[0].name
@@ -140,6 +168,7 @@ class _Run:
         loop_pass = (
             replace(self.passes[-1], enclosing=tuple(self.passes[:-1])) if self.passes else None
         )
+        began = self.monotonic()
         try:
             outcome = self.executors[step.kind](visible, state, loop_pass)
         except StepFailedError as failure:
@@ -159,6 +188,15 @@ class _Run:
             return RunResult(self.run_id, False, {}, step.name, failure.reason)
         self.state.update(outcome.updates)
         entry = _entry(step.name, step.kind, "ok", outcome.attempts) | marks | outcome.extra
+        if step.kind == "route":
+            entry["read"] = step.reads[0] if step.reads else None
+        entry["input"] = _step_input(step, visible, state)
+        entry["result"] = _step_result(step, outcome)
+        waited = outcome.extra.get("waited_seconds", 0)
+        waited_seconds = float(waited) if isinstance(waited, int | float) else 0.0
+        entry["seconds"] = max(0.0, round(self.monotonic() - began - waited_seconds, 3))
+        if self.stamp is not None:
+            entry["at"] = self.stamp()
         if outcome.attempt_log:
             entry["log"] = outcome.attempt_log
         self.trace.append(entry)
@@ -372,6 +410,27 @@ def run_procedure(
     executors: Mapping[str, Executor],
     store: RunStore,
     run_id: str,
+    stamp: Callable[[], str] | None = None,
 ) -> RunResult:
     """Walk the procedure from Start to End; a failed step ends the run with its reason."""
-    return _Run(procedure, executors, store, run_id, dict(inputs)).execute()
+    return run_timed(procedure, inputs, executors, store, run_id, Clocks(stamp))
+
+
+def run_timed(
+    procedure: Procedure,
+    inputs: JsonObject,
+    executors: Mapping[str, Executor],
+    store: RunStore,
+    run_id: str,
+    clocks: Clocks,
+) -> RunResult:
+    """Like run_procedure, with the clocks that time each step."""
+    return _Run(
+        procedure,
+        executors,
+        store,
+        run_id,
+        dict(inputs),
+        stamp=clocks.stamp,
+        monotonic=clocks.monotonic,
+    ).execute()
