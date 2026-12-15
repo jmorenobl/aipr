@@ -140,6 +140,7 @@ class AgentExecutor:
         if settings.judge and self.judges is not None:
             gates.append(judge_gate(self.judges(settings.judge), settings.criteria))
         limit = settings.max_attempts or self.default_attempts
+        reads = read_state(step, state)
         rejection: str | None = None
         log: list[JsonValue] = []
         waited = 0.0
@@ -153,7 +154,7 @@ class AgentExecutor:
                 rejection = "the answer is not a JSON object"
                 log.append({"answer": raw_answer, "rejection": rejection})
                 continue
-            rejection = run_gates(gates, state, answer)
+            rejection = run_gates(gates, reads, answer)
             log.append({"answer": answer, "rejection": rejection})
             if rejection is None:
                 kept = _kept_answers(step, answer)
