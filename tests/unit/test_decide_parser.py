@@ -96,9 +96,9 @@ def test_a_branch_for_a_label_the_decision_answer_lacks_is_refused() -> None:
         validate_branches(procedure)
 
 
-def test_a_line_that_is_not_a_question_is_unknown() -> None:
+def test_a_word_that_is_not_a_question_is_a_syntax_error() -> None:
     text = PROCEDURE.replace("    tone: choice [angry, calm] tone_question", "    nonsense")
-    with pytest.raises(ProcedureError, match="unknown_key"):
+    with pytest.raises(ProcedureError, match="syntax_error: expected a question or '}'"):
         parse_procedure(text)
 
 
@@ -111,10 +111,12 @@ def test_a_score_question_is_unsupported() -> None:
         parse_procedure(text)
 
 
-def test_a_criterion_before_any_question_is_unknown() -> None:
+def test_a_criterion_before_any_question_is_a_syntax_error() -> None:
     text = PROCEDURE.replace(
         '    billing: true_or_false "Is it about a charge?"\n',
         '    true: "orphan"\n    billing: true_or_false "Is it about a charge?"\n',
     )
-    with pytest.raises(ProcedureError, match="unknown_key"):
+    with pytest.raises(
+        ProcedureError, match="syntax_error: expected a question or '}', got 'true'"
+    ):
         parse_procedure(text)

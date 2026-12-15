@@ -66,6 +66,9 @@ def test_a_read_of_a_missing_aggregation_is_unknown_field() -> None:
         validate_reads(procedure)
 
 
-def test_an_aggregation_line_that_does_not_parse_is_unknown_key() -> None:
-    with pytest.raises(ProcedureError, match=r"procedure\.aip:11: error unknown_key"):
+def test_an_aggregation_line_that_does_not_parse_is_a_syntax_error() -> None:
+    message = (
+        r"procedure\.aip:11: error syntax_error: expected an aggregation or '\}', got 'all_pass'"
+    )
+    with pytest.raises(ProcedureError, match=message):
         parse_procedure(AGGREGATE.replace("all_pass: ALL passed", "all_pass passed"))

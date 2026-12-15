@@ -1,0 +1,307 @@
+"""The clauses of a step block: one handler per keyword, chosen from a registry."""
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+
+from aipr.conditions import NUMBER, read_condition
+from aipr.cursor import Cursor
+from aipr.errors import ProcedureError
+from aipr.grammar import HEADER_WORDS, canonical
+from aipr.lexer import Token, syntax_error
+from aipr.model import CONTINUE_TARGET, Aggregation, Field, Question, Step
+
+UNTYPED_PRODUCERS = {"aggregate": "aggregate", "decide": "decision"}
+"""The step kinds whose Produce names a key without a type, and the type the key gets."""
+AGGREGATION_MODES = ("all", "any", "none")
+QUESTION_TYPES = ("true_or_false", "choice", "score")
+
+
+@dataclass
+class StepDraft:
+    """A step being read; turned into a frozen Step when its block closes."""
+
+    kind: str
+    name: str
+    instruction: str
+    line: int
+    reads: list[str] = field(default_factory=list)
+    produces: list[Field] = field(default_factory=list)
+    next_step: str = ""
+    script: str = ""
+    branches: list[tuple[str, str]] = field(default_factory=list)
+    reads_line: int = 0
+    uses: list[str] = field(default_factory=list)
+    prompt_file: str = ""
+    next_line: int = 0
+    continues: bool = False
+    continue_line: int = 0
+    branch_lines: list[int] = field(default_factory=list)
+    aggregations: list[Aggregation] = field(default_factory=list)
+    confidence_below: float | None = None
+    confidence_target: str = ""
+    confidence_line: int = 0
+    questions: list[Question] = field(default_factory=list)
+    references: list[tuple[str, str]] = field(default_factory=list)
+
+    def freeze(self) -> Step:
+        return Step(
+            name=self.name,
+            kind=self.kind,
+            instruction=self.instruction,
+            reads=tuple(self.reads),
+            produces=tuple(self.produces),
+            next_step=self.next_step,
+            script=self.script,
+            branches=tuple(self.branches),
+            reads_line=self.reads_line,
+            uses=tuple(self.uses),
+            prompt_file=self.prompt_file,
+            next_line=self.next_line,
+            branch_lines=tuple(self.branch_lines),
+            continues=self.continues,
+            aggregations=tuple(self.aggregations),
+            line=self.line,
+            confidence_below=self.confidence_below,
+            confidence_target=self.confidence_target,
+            confidence_line=self.confidence_line,
+            questions=tuple(self.questions),
+            references=tuple(self.references),
+        )
+
+
+type Handler = Callable[[Cursor, StepDraft, Token], None]
+"""Reads the rest of a clause; the keyword is the token that opened it, already consumed."""
+
+
+def belongs_in_header(keyword: Token) -> ProcedureError:
+    return syntax_error(
+        keyword.line,
+        f"'{HEADER_WORDS[canonical(keyword.text)]}' belongs in the header, before the first "
+        "step: the header is the lines under 'Procedure <name>', and it ends at the first "
+        "step, loop or named string",
+    )
+
+
+def read_labels(cursor: Cursor, line: int) -> tuple[str, ...]:
+    """`[a, b]`: the opening bracket is next."""
+    cursor.advance()
+    if cursor.accept("]"):
+        return ()
+    labels = [cursor.expect_word("a label after '['", line).text]
+    while not cursor.accept("]"):
+        if not cursor.accept(","):
+            raise cursor.expected(f"',' or ']' after the label {labels[-1]}", line)
+        labels.append(cursor.expect_word("a label after ','", line).text)
+    return tuple(labels)
+
+
+def read_field(cursor: Cursor, line: int, opener: str) -> Field:
+    """`name: type [labels] [description]`, the name being next."""
+    name = cursor.expect_word(f"a key after '{opener}'", line)
+    cursor.expect_sign(":", f"':' after '{name.text}'", line)
+    kind = cursor.expect_word(f"a type after '{name.text}:'", line)
+    labels = read_labels(cursor, line) if cursor.at_sign("[") else ()
+    return Field(name.text, kind.text.lower(), cursor.description(), labels, line)
+
+
+def _read(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
+    keys = cursor.comma_separated(
+        "a key", keyword.text, lambda what: cursor.list_word(what, keyword.line).text
+    )
+    draft.reads.extend(keys)
+    draft.reads_line = keyword.line
+
+
+def _produce(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
+    if draft.kind not in UNTYPED_PRODUCERS:
+        draft.produces.append(read_field(cursor, keyword.line, keyword.text))
+        return
+    key = cursor.expect_word(f"a key after '{keyword.text}'", keyword.line)
+    if cursor.at_sign(":"):
+        label = draft.kind.capitalize()
+        raise syntax_error(
+            keyword.line, f"the Produce of {label} {draft.name} takes a key without a type"
+        )
+    field_type = UNTYPED_PRODUCERS[draft.kind]
+    draft.produces.append(Field(key.text, field_type, line=keyword.line))
+
+
+def _next_step(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
+    draft.next_step = cursor.expect_word(f"a step after '{keyword.text}'", keyword.line).text
+    draft.next_line = keyword.line
+
+
+def _path_clause(cursor: Cursor, keyword: Token) -> str:
+    return cursor.expect_word(f"a path after '{keyword.text}'", keyword.line).text
+
+
+def _run_script(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
+    draft.script = _path_clause(cursor, keyword)
+
+
+def _prompt(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
+    draft.prompt_file = _path_clause(cursor, keyword)
+
+
+def _use(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
+    def read_item(what: str) -> tuple[str, str]:
+        return cursor.list_word(what, keyword.line).text, cursor.description()
+
+    for path, described in cursor.comma_separated("a path", keyword.text, read_item):
+        draft.uses.append(path)
+        if path.startswith("references/"):
+            draft.references.append((path, described))
+
+
+def _continue(_cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
+    draft.continues = True
+    draft.continue_line = keyword.line
+
+
+def branch_target(cursor: Cursor, line: int) -> str:
+    """The destination after `->`; `Continue` is the loop's, not a step's."""
+    target = cursor.expect_word("a step after '->'", line).text
+    return CONTINUE_TARGET if target.lower() == "continue" else target
+
+
+def _confidence_below(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
+    bar = cursor.peek()
+    well_formed = (
+        bar is not None
+        and cursor.at_word()
+        and NUMBER.fullmatch(bar.text) is not None
+        and cursor.at_sign("->", 1)
+        and cursor.at_word(2)
+    )
+    if bar is None or not well_formed:
+        raise syntax_error(
+            keyword.line,
+            "Confidence_Below needs a bar and a target: Confidence_Below <n> -> <step>",
+        )
+    cursor.advance()
+    cursor.advance()
+    draft.confidence_below = float(bar.text)
+    draft.confidence_target = branch_target(cursor, keyword.line)
+    draft.confidence_line = keyword.line
+
+
+def read_branch(cursor: Cursor, draft: StepDraft) -> None:
+    """`label -> target`: the label is next."""
+    label = cursor.advance()
+    cursor.advance()
+    draft.branches.append((label.text, branch_target(cursor, label.line)))
+    draft.branch_lines.append(label.line)
+
+
+def _aggregation(cursor: Cursor) -> Aggregation:
+    name = cursor.advance()
+    cursor.advance()
+    mode = cursor.expect_one_of(
+        AGGREGATION_MODES, f"all, any or none after '{name.text}:'", name.line
+    )
+    source = cursor.expect_word(f"a source after '{mode.text}'", name.line)
+    condition = read_condition(cursor, name.line)
+    return Aggregation(
+        name=name.text,
+        mode=mode.text.lower(),
+        source=source.text,
+        operator=condition.operator,
+        value=condition.value,
+        bar=float(condition.bar) if condition.bar else None,
+        line=name.line,
+    )
+
+
+def _block_open(cursor: Cursor, keyword: Token) -> None:
+    cursor.expect_sign("{", f"'{{' after '{keyword.text}'", keyword.line)
+
+
+def _entry_ahead(cursor: Cursor) -> bool:
+    """A word and a colon: the start of an aggregation, a question or a criterion."""
+    return cursor.at_word() and cursor.at_sign(":", 1)
+
+
+def _aggregations(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
+    _block_open(cursor, keyword)
+    while not cursor.accept("}"):
+        if not _entry_ahead(cursor):
+            token = cursor.peek()
+            raise cursor.expected("an aggregation or '}'", token.line if token else keyword.line)
+        draft.aggregations.append(_aggregation(cursor))
+
+
+def _question(cursor: Cursor) -> Question:
+    name = cursor.advance()
+    cursor.advance()
+    kind = cursor.expect_one_of(QUESTION_TYPES, f"a type after '{name.text}:'", name.line)
+    if kind.text.lower() == "score":
+        raise ProcedureError(
+            f"procedure.aip:{name.line}: error unsupported: score questions are not supported"
+        )
+    labels = read_labels(cursor, name.line) if cursor.at_sign("[") else ()
+    return Question(name.text, kind.text.lower(), labels, cursor.description(), line=name.line)
+
+
+def _criterion(cursor: Cursor, question: Question) -> Question:
+    label = cursor.advance()
+    cursor.advance()
+    text = cursor.advance().value
+    return Question(
+        question.name,
+        question.type,
+        question.labels,
+        question.instruction,
+        (*question.criteria, (label.text, text)),
+        question.line,
+        (*question.criteria_lines, label.line),
+    )
+
+
+def _questions(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
+    _block_open(cursor, keyword)
+    while not cursor.accept("}"):
+        if not _entry_ahead(cursor) or (cursor.at_string(2) and not draft.questions):
+            token = cursor.peek()
+            raise cursor.expected("a question or '}'", token.line if token else keyword.line)
+        if cursor.at_string(2):
+            draft.questions[-1] = _criterion(cursor, draft.questions[-1])
+        else:
+            draft.questions.append(_question(cursor))
+
+
+def _history(_cursor: Cursor, _draft: StepDraft, keyword: Token) -> None:
+    raise ProcedureError(
+        f"procedure.aip:{keyword.line}: error unsupported: History is not supported"
+    )
+
+
+def _header_word(_cursor: Cursor, _draft: StepDraft, keyword: Token) -> None:
+    raise belongs_in_header(keyword)
+
+
+BLOCK_CLAUSES: Mapping[str, Handler] = {
+    "read": _read,
+    "produce": _produce,
+    "next_step": _next_step,
+    "use": _use,
+    "prompt": _prompt,
+    "run_script": _run_script,
+    "continue": _continue,
+    "confidence_below": _confidence_below,
+    **dict.fromkeys(HEADER_WORDS, _header_word),
+}
+"""The clauses every step block takes, by canonical keyword."""
+
+KIND_CLAUSES: Mapping[str, Mapping[str, Handler]] = {
+    "aggregate": {"aggregations": _aggregations},
+    "decide": {"answer_questions": _questions, "history": _history},
+}
+"""The clauses only some kinds of step take."""
+
+CLAUSE_WORDS = frozenset(
+    {*BLOCK_CLAUSES, *(word for extra in KIND_CLAUSES.values() for word in extra)}
+)
+
+
+def clauses_of(kind: str) -> Mapping[str, Handler]:
+    return {**BLOCK_CLAUSES, **KIND_CLAUSES.get(kind, {})}
