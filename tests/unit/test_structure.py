@@ -4,6 +4,8 @@ from aipr.errors import ProcedureError
 from aipr.parser import parse_procedure
 from aipr.structure import validate_structure
 
+END = 'End "Done." {\n}\n'
+
 WITHOUT_START = """
 Procedure hello "Say hello."
 
@@ -33,3 +35,52 @@ def test_a_procedure_without_start_is_missing_start() -> None:
 
 def test_a_procedure_with_a_start_is_accepted() -> None:
     validate_structure(parse_procedure(WITHOUT_START + START))
+
+
+@pytest.mark.parametrize(
+    ("block", "kind_and_name"),
+    [
+        ('Task_Agent greet "Say hello." {\n}', "Task_Agent greet"),
+        ('Execute greet "Say hello." {\n  Run_Script scripts/a.py\n}', "Execute greet"),
+        (
+            'Decide greet "Judge." {\n  Answer_Questions { ok: true_or_false "Ok?" }\n}',
+            "Decide greet",
+        ),
+        ('Aggregate greet "Sum." {\n}', "Aggregate greet"),
+    ],
+)
+def test_a_step_that_does_not_say_where_it_goes_is_missing_next_step(
+    block: str, kind_and_name: str
+) -> None:
+    source = f'Procedure hello "Say hello."\nStart {{\n  Next_Step greet\n}}\n{block}\n{END}'
+
+    with pytest.raises(ProcedureError) as raised:
+        validate_structure(parse_procedure(source))
+
+    assert str(raised.value) == (
+        f"procedure.aip:5: error missing_next_step: {kind_and_name} does not say where it goes; "
+        "add Next_Step <step>, or Continue in a loop body"
+    )
+
+
+def test_a_start_that_does_not_say_where_it_goes_is_missing_next_step() -> None:
+    with pytest.raises(ProcedureError) as raised:
+        validate_structure(parse_procedure(f'Procedure hello "Say hello."\nStart {{\n}}\n{END}'))
+
+    assert str(raised.value) == (
+        "procedure.aip:2: error missing_next_step: "
+        "Start does not say where it goes; add Next_Step <step>"
+    )
+
+
+@pytest.mark.parametrize(
+    "block",
+    [
+        'Loop again 2 Times {\n  Task_Agent a "A." {\n    Continue\n  }\n  Next_Step end\n}',
+        'Route again "Which." {\n  Read ok\n  true -> end\n}',
+    ],
+)
+def test_a_continue_a_route_and_an_end_need_no_next_step(block: str) -> None:
+    source = f'Procedure hello "Say hello."\nStart {{\n  Next_Step again\n}}\n{block}\n{END}'
+
+    validate_structure(parse_procedure(source))

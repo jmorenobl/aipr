@@ -1,10 +1,39 @@
 """The shape a parsed procedure must have; pure, no I/O."""
 
+from collections.abc import Callable
+
 from aipr.errors import ProcedureError
-from aipr.model import Procedure
+from aipr.model import KIND_NAMES, Procedure, Step
+
+type StepCheck = Callable[[Step], None]
+
+
+def _require_way_on(step: Step) -> None:
+    if step.next_step or step.continues:
+        return
+    subject, advice = f"{KIND_NAMES[step.kind]} {step.name}", ", or Continue in a loop body"
+    if step.kind == "start":
+        subject, advice = KIND_NAMES[step.kind], ""
+    raise ProcedureError(
+        f"procedure.aip:{step.line}: error missing_next_step: "
+        f"{subject} does not say where it goes; add Next_Step <step>{advice}"
+    )
+
+
+_STEP_CHECKS: dict[str, tuple[StepCheck, ...]] = {
+    "start": (_require_way_on,),
+    "agent": (_require_way_on,),
+    "script": (_require_way_on,),
+    "decide": (_require_way_on,),
+    "aggregate": (_require_way_on,),
+}
+"""The checks of each step kind, run in order; a Route and an End have none."""
 
 
 def validate_structure(procedure: Procedure) -> None:
-    """Refuse a procedure with no Start step."""
+    """Refuse a procedure with no Start step or with a step of the wrong shape."""
     if all(step.kind != "start" for step in procedure.steps):
         raise ProcedureError("error missing_start: the procedure has no Start")
+    for step in procedure.steps:
+        for check in _STEP_CHECKS.get(step.kind, ()):
+            check(step)

@@ -16,6 +16,17 @@ LABELED_TYPES = ("choice", "score")
 CONTINUE_TARGET = "Continue"
 """The branch target that ends a loop pass; it is not the name of any step."""
 
+KIND_NAMES = {
+    "start": "Start",
+    "agent": "Task_Agent",
+    "script": "Execute",
+    "route": "Route",
+    "decide": "Decide",
+    "aggregate": "Aggregate",
+    "end": "End",
+}
+"""The canonical keyword of each step kind, whatever alias the file used."""
+
 
 @dataclass(frozen=True)
 class Field:
