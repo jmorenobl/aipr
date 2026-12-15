@@ -170,7 +170,7 @@ Feature: Run Aggregate steps over decisions and over other aggregations
     Then the exit code is 0
     And its "result" is:
       """
-      {"summary": {"angry_sure": true, "billing": false}}
+      {"summary": {"angry_sure": {"value": true}, "billing": {"value": false}}}
       """
 
   @ASR-002
@@ -206,7 +206,7 @@ Feature: Run Aggregate steps over decisions and over other aggregations
     Then the exit code is 0
     And its "result" is:
       """
-      {"summary": {"all_hold": false, "any_fails": true}}
+      {"summary": {"all_hold": {"value": false}, "any_fails": {"value": true}}}
       """
 
   @ASR-004
@@ -253,7 +253,7 @@ Feature: Run Aggregate steps over decisions and over other aggregations
     Then the exit code is 0
     And its "result" is:
       """
-      {"summary": {"all_follow": false, "any_poor": true}}
+      {"summary": {"all_follow": {"value": false}, "any_poor": {"value": true}}}
       """
 
   @ASR-006
@@ -294,7 +294,7 @@ Feature: Run Aggregate steps over decisions and over other aggregations
     Then the exit code is 0
     And its "result" is:
       """
-      {"again": {"every": false, "some_failed": true}}
+      {"again": {"every": {"value": false}, "some_failed": {"value": true}}}
       """
 
   @ASR-008

@@ -3,7 +3,7 @@ Feature: The history of a recorded run, entry by entry
   what the AIP reference runtime writes for a step outside loops: when the entry was
   written, how long the step took, what it read and what it produced, and the fields
   of its kind. Answers of type choice or true_or_false appear in the record as answer
-  objects, as the reference keeps them; aipr's own run file keeps them as it does now.
+  objects, as the reference keeps them and as aipr's own run file keeps them.
 
   Background:
     Given the fixture procedure "billing-support-agent" from the AIP repository
@@ -83,7 +83,7 @@ Feature: The history of a recorded run, entry by entry
       """
 
   @REC-019
-  Scenario: The recorded state keeps answers as answer objects, and aipr's own run file keeps plain values
+  Scenario: The recorded state and aipr's own run file both keep answers as answer objects
     Given I have run the procedure "billing-support-agent" with inputs and "--aip-home aip":
       """
       {"message": "I was charged twice"}
@@ -102,7 +102,7 @@ Feature: The history of a recorded run, entry by entry
     Then the exit code is 0
     And its "state" is:
       """
-      {"message": "I was charged twice", "billing": true, "tone": "calm", "reply": "Sorry about that, the duplicate charge is refunded."}
+      {"message": "I was charged twice", "billing": {"value": true}, "tone": {"value": "calm"}, "reply": "Sorry about that, the duplicate charge is refunded."}
       """
 
   @REC-020
@@ -245,7 +245,7 @@ Feature: The history of a recorded run, entry by entry
     And the value at "run.history.3.stdin" is:
       """
       {
-        "state": {"message": "Third overcharge. Fix it or I cancel.", "tone": "angry"},
+        "state": {"message": "Third overcharge. Fix it or I cancel.", "tone": {"value": "angry"}},
         "assets": {"config": "{\"queue\": \"tier2\", \"sla_hours\": 4}\n"},
         "expects": {"ticket_id": "integer", "queue": "string"}
       }

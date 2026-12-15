@@ -126,7 +126,7 @@ Feature: Run conditions in Loop Until
     And the test agent was called 1 times for step "soften"
     And its "result" is:
       """
-      {"draft": "A softer draft.", "tone": "neutral"}
+      {"draft": "A softer draft.", "tone": {"value": "neutral"}}
       """
 
   @UNR-002
@@ -380,7 +380,7 @@ Feature: Run conditions in Loop Until
     And the test agent was called 1 times for step "fix"
     And its "result" is:
       """
-      {"draft": "An unblocked draft.", "summary": {"any_blocked": false}}
+      {"draft": "An unblocked draft.", "summary": {"any_blocked": {"value": false}}}
       """
 
   @UNR-011

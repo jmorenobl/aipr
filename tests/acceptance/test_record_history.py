@@ -18,8 +18,7 @@ def test_rec_018() -> None: ...
 
 @scenario(
     FEATURE,
-    "The recorded state keeps answers as answer objects, "
-    "and aipr's own run file keeps plain values",
+    "The recorded state and aipr's own run file both keep answers as answer objects",
 )
 def test_rec_019() -> None: ...
 

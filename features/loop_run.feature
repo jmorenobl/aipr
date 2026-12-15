@@ -111,7 +111,7 @@ Feature: Run loops that repeat until an answer holds
     And the test agent was called 1 times for step "write"
     And the script "scripts/publish.py" received a JSON object whose "state" is:
       """
-      {"draft": "first draft", "passed": true, "iterations": 1}
+      {"draft": "first draft", "passed": {"value": true}, "iterations": 1}
       """
 
   @LRN-002
@@ -139,7 +139,7 @@ Feature: Run loops that repeat until an answer holds
     And the second prompt for step "check" contains "second draft"
     And the script "scripts/publish.py" received a JSON object whose "state" is:
       """
-      {"draft": "second draft", "passed": true, "iterations": 2}
+      {"draft": "second draft", "passed": {"value": true}, "iterations": 2}
       """
 
   @LRN-003
@@ -182,7 +182,7 @@ Feature: Run loops that repeat until an answer holds
     And the test agent was called 2 times for step "fix"
     And the script "scripts/publish.py" received a JSON object whose "state" is:
       """
-      {"draft": "better draft", "passed": false, "iterations": 2}
+      {"draft": "better draft", "passed": {"value": false}, "iterations": 2}
       """
 
   @LRN-005
@@ -321,7 +321,7 @@ Feature: Run loops that repeat until an answer holds
     Then the exit code is 0
     And its "state" is:
       """
-      {"topic": "loops", "draft": "second draft", "passed": true, "url": "https://example.com/p"}
+      {"topic": "loops", "draft": "second draft", "passed": {"value": true}, "url": "https://example.com/p"}
       """
     And its "trace" include one with "step" "revise" and "kind" "loop"
 
@@ -344,6 +344,6 @@ Feature: Run loops that repeat until an answer holds
     And the output is a JSON object whose "status" is "failed"
     And its "state" is:
       """
-      {"topic": "loops", "draft": "second draft", "passed": false}
+      {"topic": "loops", "draft": "second draft", "passed": {"value": false}}
       """
     And its "trace" include one with "step" "revise" and "reason" "cap"

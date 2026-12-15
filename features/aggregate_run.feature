@@ -1,7 +1,8 @@
 Feature: Run Aggregate steps
   An Aggregate tests each answer in a source on its own against its condition,
-  then applies All, Any or None, and writes one key with one true or false per
-  aggregation, with no confidence. A probability bar holds only strictly above
+  then applies All, Any or None, and writes one key with one answer per
+  aggregation, {"value": true} or {"value": false}, with no confidence (runtime.md,
+  Aggregate). A probability bar holds only strictly above
   it, and an answer that does not clear it, or has no probability, counts as
   whatever makes the aggregation fail.
 
@@ -154,7 +155,7 @@ Feature: Run Aggregate steps
     Then the exit code is 0
     And its "result" is:
       """
-      {"summary": {"calm": true, "calm_sure": true, "not_angry": true, "none_angry": true, "passed": false, "failed": true}}
+      {"summary": {"calm": {"value": true}, "calm_sure": {"value": true}, "not_angry": {"value": true}, "none_angry": {"value": true}, "passed": {"value": false}, "failed": {"value": true}}}
       """
 
   @AGR-002
@@ -167,7 +168,7 @@ Feature: Run Aggregate steps
     Then the exit code is 0
     And its "result" is:
       """
-      {"summary": {"calm": true, "calm_sure": false, "not_angry": false, "none_angry": true, "passed": false, "failed": false}}
+      {"summary": {"calm": {"value": true}, "calm_sure": {"value": false}, "not_angry": {"value": false}, "none_angry": {"value": true}, "passed": {"value": false}, "failed": {"value": false}}}
       """
 
   @AGR-003
@@ -180,7 +181,7 @@ Feature: Run Aggregate steps
     Then the exit code is 0
     And its "result" is:
       """
-      {"summary": {"calm": true, "calm_sure": false, "not_angry": false, "none_angry": false, "passed": false, "failed": false}}
+      {"summary": {"calm": {"value": true}, "calm_sure": {"value": false}, "not_angry": {"value": false}, "none_angry": {"value": false}, "passed": {"value": false}, "failed": {"value": false}}}
       """
 
   @AGR-004
@@ -193,7 +194,7 @@ Feature: Run Aggregate steps
     Then the exit code is 0
     And its "result" is:
       """
-      {"summary": {"calm": true, "calm_sure": false, "not_angry": true, "none_angry": true, "passed": true, "failed": false}}
+      {"summary": {"calm": {"value": true}, "calm_sure": {"value": false}, "not_angry": {"value": true}, "none_angry": {"value": true}, "passed": {"value": true}, "failed": {"value": false}}}
       """
 
   @AGR-005
@@ -217,7 +218,7 @@ Feature: Run Aggregate steps
     Then the exit code is 0
     And its "result" is:
       """
-      {"verdicts": [true, false, true], "summary": {"all_hold": false, "any_holds": true, "none_holds": false}, "status": "sent back"}
+      {"verdicts": [{"value": true}, {"value": false}, {"value": true}], "summary": {"all_hold": {"value": false}, "any_holds": {"value": true}, "none_holds": {"value": false}}, "status": "sent back"}
       """
 
   @AGR-006
@@ -233,11 +234,11 @@ Feature: Run Aggregate steps
     Then the exit code is 0
     And its "result" is:
       """
-      {"verdicts": [true, true], "summary": {"all_hold": true, "any_holds": true, "none_holds": false}, "status": "shipped"}
+      {"verdicts": [{"value": true}, {"value": true}], "summary": {"all_hold": {"value": true}, "any_holds": {"value": true}, "none_holds": {"value": false}}, "status": "shipped"}
       """
     And the script "scripts/ship.py" received a JSON object whose "state" is:
       """
-      {"summary": {"all_hold": true, "any_holds": true, "none_holds": false}}
+      {"summary": {"all_hold": {"value": true}, "any_holds": {"value": true}, "none_holds": {"value": false}}}
       """
 
   @AGR-007
@@ -253,11 +254,11 @@ Feature: Run Aggregate steps
     Then the exit code is 0
     And the script "scripts/send_back.py" received a JSON object whose "state" is:
       """
-      {"any_holds": false}
+      {"any_holds": {"value": false}}
       """
     And its "result" is:
       """
-      {"verdicts": [false, false], "summary": {"all_hold": false, "any_holds": false, "none_holds": true}, "status": "sent back"}
+      {"verdicts": [{"value": false}, {"value": false}], "summary": {"all_hold": {"value": false}, "any_holds": {"value": false}, "none_holds": {"value": true}}, "status": "sent back"}
       """
 
   @AGR-008
@@ -270,7 +271,7 @@ Feature: Run Aggregate steps
     And the test agent was never called
     And its "result" is:
       """
-      {"verdicts": [], "summary": {"all_hold": true, "any_holds": false, "none_holds": true}, "status": "shipped"}
+      {"verdicts": [], "summary": {"all_hold": {"value": true}, "any_holds": {"value": false}, "none_holds": {"value": true}}, "status": "shipped"}
       """
 
   @AGR-009
@@ -300,7 +301,7 @@ Feature: Run Aggregate steps
     And the test agent was called 1 times for step "fix"
     And its "result" is:
       """
-      {"work": "fixed draft", "summary": {"all_pass": true}}
+      {"work": "fixed draft", "summary": {"all_pass": {"value": true}}}
       """
 
   @AGR-010
@@ -421,5 +422,5 @@ Feature: Run Aggregate steps
     Then the exit code is 0
     And its "result" is:
       """
-      {"summary": {"calm": false, "calm_sure": false, "not_angry": false, "none_angry": false, "passed": true, "failed": false}}
+      {"summary": {"calm": {"value": false}, "calm_sure": {"value": false}, "not_angry": {"value": false}, "none_angry": {"value": false}, "passed": {"value": true}, "failed": {"value": false}}}
       """

@@ -117,7 +117,7 @@ Feature: Run a procedure with an orchestrator in control
       """
     Then the script "scripts/escalate.py" received a JSON object whose "state" is:
       """
-      {"message": "Charged twice!", "tone": "angry"}
+      {"message": "Charged twice!", "tone": {"value": "angry"}}
       """
 
   @RUN-005
@@ -380,7 +380,7 @@ Feature: Run a procedure with an orchestrator in control
     Then the exit code is 0
     And the script "scripts/escalate.py" received a JSON object whose "state" is:
       """
-      {"message": "Charged twice!", "tone": "angry"}
+      {"message": "Charged twice!", "tone": {"value": "angry"}}
       """
 
   @RUN-022
