@@ -233,6 +233,90 @@ def test_end_inside_loop_body_is_end_in_loop_on_its_line() -> None:
         parse_procedure(text)
 
 
+@pytest.mark.parametrize(
+    ("header", "noun"),
+    [("Loop again 2 Times {", "Loop"), ("For again Over items As item, At_Most 2 {", "For")],
+)
+def test_start_inside_a_body_is_start_in_loop_on_its_line(header: str, noun: str) -> None:
+    text = f'Procedure p "P."\n{header}\n  Start "In." {{\n  }}\n  Next_Step end\n}}\n'
+    message = rf"procedure\.aip:3: error start_in_loop: Start is inside {noun} again"
+    with pytest.raises(ProcedureError, match=message):
+        parse_procedure(text)
+
+
+@pytest.mark.parametrize(
+    "rest",
+    ['"The greeting."\n  Next_Step end\n}', "\n  Next_Step end\n}", "}", '[a, b] "Tone."\n}'],
+)
+def test_produce_key_without_a_type_is_missing_type_on_the_produce_line(rest: str) -> None:
+    text = f'Procedure p "P."\nTask_Agent hello "Hi." {{\n  Produce greeting {rest}\n'
+    message = (
+        "procedure.aip:3: error missing_type: greeting is produced in hello without a type; "
+        "write greeting: <type>"
+    )
+
+    with pytest.raises(ProcedureError) as raised:
+        parse_procedure(text)
+
+    assert str(raised.value) == message
+
+
+@pytest.mark.parametrize(
+    "kind",
+    [
+        "string",
+        "integer",
+        "float",
+        "number",
+        "boolean",
+        "list",
+        "array",
+        "object",
+        "true_or_false",
+        "choice",
+        "score",
+        "decision",
+        "aggregation",
+    ],
+)
+def test_produce_type_of_the_language_is_kept_as_written(kind: str) -> None:
+    step = f'Task_Agent hello "Hi." {{\n  Produce greeting: {kind}\n  Next_Step end\n}}\n'
+    text = f'Procedure p "P."\n{step}End "E." {{\n}}\n'
+
+    assert parse_procedure(text).steps[0].produces[0].type == kind
+
+
+@pytest.mark.parametrize(
+    ("written", "found"),
+    [
+        ("STRING", "'STRING'"),
+        ("String", "'String'"),
+        ("text", "'text'"),
+        ('"The greeting."', "a string"),
+        ("\n  Next_Step end", "'Next_Step'"),
+    ],
+)
+@pytest.mark.parametrize("opener", ['Start "In." {\n  ', 'Task_Agent a "A." {\n  Produce '])
+def test_word_that_is_no_type_is_a_syntax_error(opener: str, written: str, found: str) -> None:
+    text = f'Procedure p "P."\n{opener}greeting: {written}\n}}\n'
+    message = f"procedure.aip:3: error syntax_error: expected a type after 'greeting:', got {found}"
+
+    with pytest.raises(ProcedureError) as raised:
+        parse_procedure(text)
+
+    assert str(raised.value) == message
+
+
+def test_question_type_in_capitals_is_a_syntax_error() -> None:
+    text = 'Procedure p "P."\nDecide d "D." {\n  Answer_Questions {\n    tone: CHOICE [a, b]\n'
+    message = "procedure.aip:4: error syntax_error: expected a type after 'tone:', got 'CHOICE'"
+
+    with pytest.raises(ProcedureError) as raised:
+        parse_procedure(text)
+
+    assert str(raised.value) == message
+
+
 def test_word_outside_any_step_is_a_syntax_error() -> None:
     text = SOURCE.replace('End "The summary."', 'Bogus_Keyword hello\n\nEnd "The summary."')
     message = "procedure.aip:14: error syntax_error: expected a step, a loop or a named string"
@@ -258,6 +342,7 @@ EXTENDED = '''Procedure ext
 # a comment
 ask_prompt = """Ask about
 {text}"""
+alias = "The reference."
 
 Start "Input." {
   text: string "The text."
@@ -301,6 +386,15 @@ def test_steps_keep_declaration_order_and_kinds() -> None:
         ("summarise", "agent"),
         ("end", "end"),
     ]
+
+
+@pytest.mark.parametrize("position", [0, 1, 2])
+def test_start_comes_first_wherever_it_is_written(position: int) -> None:
+    blocks = ["End {\n}\n", "Task_Agent work {\n  Next_Step end\n}\n"]
+    blocks.insert(position, "Start {\n  Next_Step work\n}\n")
+    steps = parse_procedure('Procedure p "d"\n' + "".join(blocks)).steps
+    others = [name for name in ("end", "work", "start") if name != "start"]
+    assert [step.name for step in steps] == ["start", *others]
 
 
 def test_start_fields_are_the_inputs() -> None:
@@ -369,6 +463,42 @@ def test_next_step_to_nowhere_reports_its_line() -> None:
     text = 'Procedure p "x"\nStart "i" {\n  Next_Step nowhere\n}\nEnd "e" {\n}\n'
     with pytest.raises(ProcedureError, match=r"procedure\.aip:3: error unknown_step: nowhere"):
         parse_procedure(text)
+
+
+@pytest.mark.parametrize(
+    ("original", "replacement", "line"),
+    [
+        ("    Next_Step fix\n", "    Next_Step start\n", 10),
+        ("  Next_Step end\n}\n", "  Next_Step start\n}\n", 16),
+        ("    Continue\n", "    ok -> start\n    Continue\n", 14),
+        ("    Continue\n", "    Confidence_Below 0.5 -> start\n    Continue\n", 14),
+    ],
+    ids=["next_step", "loop_exit", "branch", "confidence_below"],
+)
+def test_no_flow_goes_to_start(original: str, replacement: str, line: int) -> None:
+    message = (
+        rf"procedure\.aip:{line}: error unknown_step: "
+        "start is the Start step, and no flow goes to it"
+    )
+
+    with pytest.raises(ProcedureError, match=message):
+        parse_procedure(LOOP_SOURCE.replace(original, replacement))
+
+
+@pytest.mark.parametrize(
+    ("original", "replacement", "line"),
+    [
+        ("  Next_Step end\n}\n", "  Next_Step nowhere\n}\n", 16),
+        ("    Continue\n", "    ok -> nowhere\n    Continue\n", 14),
+        ("    Continue\n", "    Confidence_Below 0.5 -> nowhere\n    Continue\n", 14),
+    ],
+    ids=["loop_exit", "branch", "confidence_below"],
+)
+def test_unknown_target_reports_its_line(original: str, replacement: str, line: int) -> None:
+    message = rf"procedure\.aip:{line}: error unknown_step: nowhere"
+
+    with pytest.raises(ProcedureError, match=message):
+        parse_procedure(LOOP_SOURCE.replace(original, replacement))
 
 
 def test_unsupported_keyword_is_refused() -> None:

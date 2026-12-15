@@ -16,6 +16,17 @@ LABELED_TYPES = ("choice", "score")
 CONTINUE_TARGET = "Continue"
 """The branch target that ends a loop pass; it is not the name of any step."""
 
+KIND_NAMES = {
+    "start": "Start",
+    "agent": "Task_Agent",
+    "script": "Execute",
+    "route": "Route",
+    "decide": "Decide",
+    "aggregate": "Aggregate",
+    "end": "End",
+}
+"""The canonical keyword of each step kind, whatever alias the file used."""
+
 
 @dataclass(frozen=True)
 class Field:
@@ -104,6 +115,17 @@ class Step:
     """Whether a Decide sends the run so far to the decision model."""
 
     @property
+    def jumps(self) -> tuple[tuple[str, int], ...]:
+        """Every (target, line) this step can go to, the Confidence_Below one included."""
+        jumps = [(self.next_step, self.next_line)]
+        jumps += [
+            (target, line)
+            for (_, target), line in zip(self.branches, self.branch_lines, strict=False)
+        ]
+        jumps.append((self.confidence_target, self.confidence_line))
+        return tuple((target, line) for target, line in jumps if target)
+
+    @property
     def targets(self) -> tuple[str, ...]:
         """Every step name this step can go to, the Confidence_Below one included."""
         names = (self.next_step, *(target for _, target in self.branches), self.confidence_target)
@@ -187,13 +209,19 @@ class Loop:
 
 @dataclass(frozen=True)
 class Procedure:
-    """A validated procedure: steps in declaration order, the first one is Start."""
+    """A procedure whose execution begins at `steps[0]`.
+
+    The parser puts the top-level Start first, wherever it is written; the other steps keep
+    the order of the file.
+    """
 
     name: str
     steps: tuple[Step, ...]
     loops: tuple[Loop, ...] = ()
     requires: tuple[tuple[str, str], ...] = ()
     """The header's Requires lines, each an (interpreter, version) pair."""
+    unused_strings: tuple[tuple[str, int], ...] = ()
+    """The named strings nothing uses, each a (name, line of definition) pair, in file order."""
 
     def step(self, name: str) -> Step:
         for candidate in self.steps:

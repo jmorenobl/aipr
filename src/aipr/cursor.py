@@ -32,6 +32,7 @@ class Cursor:
         self.tokens = tokens
         self.keywords = keywords
         self.variables = variables
+        self.used_names: set[str] = set()
         self.pos = 0
 
     @property
@@ -146,9 +147,9 @@ class Cursor:
             items.append(read_item(f"{noun} after ','"))
         return items
 
-    def has_description(self) -> bool:
+    def has_description(self, offset: int = 0) -> bool:
         """A string, or a word that is no keyword and is not a name, a label or a named string."""
-        token = self.peek()
+        token = self.peek(offset)
         if token is None:
             return False
         if token.kind is TokenKind.STRING:
@@ -156,17 +157,26 @@ class Cursor:
         return (
             token.kind is TokenKind.WORD
             and token.text.lower() not in self.keywords
-            and not self._qualified(0)
+            and not self._qualified(offset)
         )
 
-    def description(self) -> str:
-        """The optional description: a string, or the name of a named string."""
+    def description(self, line: int) -> str:
+        """The optional description: a string, or the name of a named string.
+
+        `line` is that of the clause that uses it, which may be above the name itself.
+        """
         if not self.has_description():
             return ""
         token = self.advance()
         if token.kind is TokenKind.STRING:
             return token.value
-        return self.variables.get(token.text, "")
+        if token.text not in self.variables:
+            raise ProcedureError(
+                f"procedure.aip:{line}: error unknown_name: {token.text} is used where a "
+                "string goes, but no named string has that name"
+            )
+        self.used_names.add(token.text)
+        return self.variables[token.text]
 
     def text_since(self, start: int) -> str:
         """The tokens from `start` to the next `{`, as written, joined by a space."""

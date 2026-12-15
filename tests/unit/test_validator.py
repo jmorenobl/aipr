@@ -186,6 +186,19 @@ def test_decide_without_read_gets_a_warning() -> None:
     )
 
 
+def test_unused_names_and_warnings_come_in_the_order_of_their_lines() -> None:
+    procedure = Procedure(
+        "p", (Step("d", "decide", line=8),), unused_strings=(("early", 1), ("late", 12))
+    )
+
+    found = procedure_warnings(procedure)
+
+    assert [text.split(":")[1] for text in found] == ["1", "8", "12"]
+    assert found[0] == (
+        "procedure.aip:1: info unused_name: early is a named string, but nothing uses it"
+    )
+
+
 def test_decide_without_questions_is_missing_clause() -> None:
     procedure = Procedure("p", (Step("d", "decide", line=8),))
     with pytest.raises(ProcedureError, match="8: error missing_clause: Decide d asks no question"):

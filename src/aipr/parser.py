@@ -3,7 +3,7 @@
 import re
 import shlex
 import tomllib
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import replace
 
 from aipr.clauses import (
@@ -31,6 +31,7 @@ from aipr.model import (
 
 KEYWORDS = frozenset({*CLAUSE_WORDS, *OPENERS, *ALIASES})
 """Every word that opens something somewhere, in lower case."""
+_UNNAMED = frozenset({"start", "end"})
 _NESTED = 2
 """How many loops are open when the innermost one is nested."""
 _NAMED_STRING_INSIDE = "a named string is written at top level, not inside a step or a loop"
@@ -45,7 +46,7 @@ def _unclosed(name: str, line: int) -> ProcedureError:
 
 
 def named_strings(tokens: tuple[Token, ...]) -> dict[str, str]:
-    """Every `name = "text"` of the file; if a name is defined twice the last one holds."""
+    """Every `name = "text"` of the file, known before reading so a use may precede it."""
     found: dict[str, str] = {}
     for name, sign, text in zip(tokens, tokens[1:], tokens[2:], strict=False):
         if name.kind is TokenKind.WORD and sign.text == "=" and text.kind is TokenKind.STRING:
@@ -88,6 +89,7 @@ class _Reader:
         self.loops: list[Loop] = []
         self.open_loops: list[LoopDraft] = []
         self.requires: list[tuple[str, str]] = []
+        self.string_lines: dict[str, int] = {}
 
     def read(self) -> Procedure:
         cursor = self.cursor
@@ -98,12 +100,18 @@ class _Reader:
             raise ProcedureError("error syntax_error: no Procedure header")
         cursor.advance()
         name = cursor.expect_word("a name after 'Procedure'", keyword.line)
-        cursor.description()
+        cursor.description(keyword.line)
         self._header()
         while cursor.peek() is not None:
             self._item(_TOP_LEVEL, "a step, a loop or a named string")
         _check_graph(self.steps, self.loops)
-        return Procedure(name.text, tuple(self.steps), tuple(self.loops), tuple(self.requires))
+        unused = tuple(
+            (string, line)
+            for string, line in self.string_lines.items()
+            if string not in cursor.used_names
+        )
+        steps = _start_first(self.steps)
+        return Procedure(name.text, steps, tuple(self.loops), tuple(self.requires), unused)
 
     def _header(self) -> None:
         """The clauses under `Procedure`; the header ends at the first step, loop or string."""
@@ -120,6 +128,13 @@ class _Reader:
         if not cursor.at_string():
             raise cursor.expected(f"a string after '{name.text} ='", name.line)
         cursor.advance()
+        if name.text in self.string_lines:
+            raise ProcedureError(
+                f"procedure.aip:{name.line}: error duplicate_name: "
+                f"{name.text} is already a named string, defined on line "
+                f"{self.string_lines[name.text]}"
+            )
+        self.string_lines[name.text] = name.line
 
     def _item(self, registry: Mapping[str, Callable[["_Reader", Token], None]], what: str) -> None:
         """One member of the top level or of a loop body, chosen by its keyword."""
@@ -136,6 +151,12 @@ class _Reader:
     def open_step(self, keyword: Token) -> None:
         kind = STEP_KINDS[canonical(keyword.text)]
         draft = self._step_header(keyword, kind)
+        if self.open_loops and kind == "start":
+            loop = self.open_loops[-1]
+            raise ProcedureError(
+                f"procedure.aip:{keyword.line}: error start_in_loop: "
+                f"Start is inside {loop.noun} {loop.name}"
+            )
         if self.open_loops and kind == "end":
             raise ProcedureError(
                 f"procedure.aip:{keyword.line}: error end_in_loop: "
@@ -152,8 +173,10 @@ class _Reader:
         cursor = self.cursor
         if cursor.at_word(1):
             cursor.accept_word(("on", "with"))
-        name = cursor.advance().text if cursor.at_word() else keyword.text.lower()
-        instruction = cursor.description()
+        # Start and End have no name: a word there is their description, by named string.
+        named = cursor.at_word() and (kind not in _UNNAMED or cursor.at_string(1))
+        name = cursor.advance().text if named else keyword.text.lower()
+        instruction = cursor.description(keyword.line)
         cursor.expect_sign("{", f"'{{' after '{cursor.previous_text}'", keyword.line)
         return StepDraft(kind, name, instruction, keyword.line)
 
@@ -234,10 +257,15 @@ class _Reader:
             )
         self.requires.append((interpreter, version))
 
-    def skip_descriptions(self, _keyword: Token) -> None:
-        """Use_When, Do_Not_Use_When and Avoid take the strings after them; none is checked."""
+    def skip_descriptions(self, keyword: Token) -> None:
+        """Use_When, Do_Not_Use_When and Avoid take the strings after them; none is kept."""
         while self.cursor.has_description():
-            self.cursor.description()
+            self.cursor.description(keyword.line)
+
+
+def _start_first(steps: list[Step]) -> tuple[Step, ...]:
+    """The Start ahead of the other steps, which keep the order of the file."""
+    return tuple(sorted(steps, key=lambda step: step.kind != "start"))
 
 
 def _refuse_header_word(_reader: _Reader, keyword: Token) -> None:
@@ -280,24 +308,31 @@ def _check_graph(steps: list[Step], loops: list[Loop]) -> None:
     known = {step.name for step in steps} | {loop.name for loop in loops} | {"end"}
     if not any(step.kind == "end" for step in steps):
         raise ProcedureError("error missing_end: the procedure has no End")
+    starts = {step.name for step in steps if step.kind == "start"}
+    for target, line in _named_targets(steps, loops):
+        _check_target(target, line, known, starts)
+
+
+def _named_targets(steps: list[Step], loops: list[Loop]) -> Iterator[tuple[str, int]]:
+    """Every destination that must name a step or a loop, with its line: steps', then loops'."""
     for step in steps:
-        _check_step_targets(step, known)
+        for target, line in step.jumps:
+            # A branch may say Continue; a Next_Step that does names no step.
+            if target != CONTINUE_TARGET or target == step.next_step:
+                yield target, line
     for loop in loops:
-        if loop.exit not in known and loop.exit != CONTINUE_TARGET:
-            raise ProcedureError(f"error unknown_step: {loop.exit}")
+        if loop.exit != CONTINUE_TARGET:
+            yield loop.exit, loop.exit_line
 
 
-def _check_step_targets(step: Step, known: set[str]) -> None:
-    if step.next_step and step.next_step not in known:
-        raise ProcedureError(
-            f"procedure.aip:{step.next_line}: error unknown_step: {step.next_step}"
-        )
-    targets = [target for _label, target in step.branches]
-    if step.confidence_target:
-        targets.append(step.confidence_target)
-    for target in targets:
-        if target not in known and target != CONTINUE_TARGET:
-            raise ProcedureError(f"error unknown_step: {target}")
+def _check_target(target: str, line: int, known: set[str], starts: set[str]) -> None:
+    if target in starts:
+        reason = f"{target} is the Start step, and no flow goes to it"
+    elif target not in known:
+        reason = target
+    else:
+        return
+    raise ProcedureError(f"procedure.aip:{line}: error unknown_step: {reason}")
 
 
 def parse_procedure(text: str) -> Procedure:

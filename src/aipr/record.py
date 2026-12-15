@@ -6,18 +6,9 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import PurePosixPath
 
-from aipr.model import ANSWER_TYPES, JsonObject, JsonValue, Procedure
+from aipr.model import ANSWER_TYPES, KIND_NAMES, JsonObject, JsonValue, Procedure
 
 RESOURCE_FOLDERS = ("assets", "references", "scripts")
-_KIND_NAMES = {
-    "start": "Start",
-    "agent": "Task_Agent",
-    "script": "Execute",
-    "route": "Route",
-    "decide": "Decide",
-    "aggregate": "Aggregate",
-    "end": "End",
-}
 _IDENTITY: JsonObject = {"agent": "aipr", "session": None, "user": None}
 
 
@@ -146,7 +137,7 @@ def _wrap_result(
 
 def history_keys(entry: JsonObject, procedure: Procedure) -> JsonObject | None:
     """The six keys a finished step has in the record; None for an entry that is not a step."""
-    kind = _KIND_NAMES.get(str(entry.get("kind")))
+    kind = KIND_NAMES.get(str(entry.get("kind")))
     if kind is None or entry.get("status") != "ok":
         return None
     producers = _producers(procedure)

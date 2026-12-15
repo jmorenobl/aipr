@@ -221,16 +221,6 @@ def validate_loop_entry(procedure: Procedure) -> None:
                     )
 
 
-def _jumps(step: Step) -> list[tuple[str, int]]:
-    jumps = [(step.next_step, step.next_line)] if step.next_step else []
-    jumps += [
-        (target, line) for (_, target), line in zip(step.branches, step.branch_lines, strict=False)
-    ]
-    if step.confidence_target:
-        jumps.append((step.confidence_target, step.confidence_line))
-    return jumps
-
-
 def validate_no_cycle_without_loop(procedure: Procedure) -> None:
     """Refuse a flow that, within one body, goes back to a node that already led to it."""
     scopes = [""] + [loop.name for loop in procedure.loops]
@@ -242,7 +232,7 @@ def validate_no_cycle_without_loop(procedure: Procedure) -> None:
                 edges[loop.name] = [(loop.exit, loop.exit_line)]
         for step in procedure.steps:
             if (step.loop or "") == scope:
-                edges[step.name] = _jumps(step)
+                edges[step.name] = list(step.jumps)
         done: set[str] = set()
         for first in edges:
             _walk(edges, first, [], done)
@@ -1246,13 +1236,24 @@ def validate_safe_checks(config: Config) -> None:
 
 
 def procedure_warnings(procedure: Procedure) -> tuple[str, ...]:
-    """Warnings for a valid procedure, as "procedure.aip:<line>: warning <code>: <text>"."""
-    return tuple(
-        f"procedure.aip:{step.line}: warning decide_reads_nothing: Decide {step.name} has no Read, "
-        "so the model judges nothing but its questions"
+    """Warnings and infos for a valid procedure, by line.
+
+    Each is "procedure.aip:<line>: <severity> <code>: <text>".
+    """
+    warnings = [
+        (
+            step.line,
+            f"warning decide_reads_nothing: Decide {step.name} has no Read, "
+            "so the model judges nothing but its questions",
+        )
         for step in procedure.steps
         if step.kind == "decide" and not step.reads
-    )
+    ]
+    infos = [
+        (line, f"info unused_name: {name} is a named string, but nothing uses it")
+        for name, line in procedure.unused_strings
+    ]
+    return tuple(f"procedure.aip:{line}: {text}" for line, text in sorted(warnings + infos))
 
 
 def validate_config(procedure: Procedure, config: Config) -> None:

@@ -1,6 +1,6 @@
 """The clauses of a step block: one handler per keyword, chosen from a registry."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field
 
 from aipr.conditions import NUMBER, read_condition
@@ -14,6 +14,21 @@ UNTYPED_PRODUCERS = {"aggregate": "aggregate", "decide": "decision"}
 """The step kinds whose Produce names a key without a type, and the type the key gets."""
 AGGREGATION_MODES = ("all", "any", "none")
 QUESTION_TYPES = ("true_or_false", "choice", "score")
+LANGUAGE_TYPES = frozenset(
+    {
+        *QUESTION_TYPES,
+        "decision",
+        "aggregation",
+        "string",
+        "integer",
+        "float",
+        "number",
+        "boolean",
+        "list",
+        "array",
+        "object",
+    }
+)
 
 
 @dataclass
@@ -97,13 +112,21 @@ def read_labels(cursor: Cursor, line: int) -> tuple[str, ...]:
     return tuple(labels)
 
 
+def _read_type(cursor: Cursor, types: Collection[str], name: str, line: int) -> str:
+    """The type after `name:`. Types are not keywords: their case counts."""
+    token = cursor.peek()
+    if token is None or not cursor.at_word() or token.text not in types:
+        raise cursor.expected(f"a type after '{name}:'", line)
+    return cursor.advance().text
+
+
 def read_field(cursor: Cursor, line: int, opener: str) -> Field:
     """`name: type [labels] [description]`, the name being next."""
     name = cursor.expect_word(f"a key after '{opener}'", line)
     cursor.expect_sign(":", f"':' after '{name.text}'", line)
-    kind = cursor.expect_word(f"a type after '{name.text}:'", line)
+    kind = _read_type(cursor, LANGUAGE_TYPES, name.text, line)
     labels = read_labels(cursor, line) if cursor.at_sign("[") else ()
-    return Field(name.text, kind.text.lower(), cursor.description(), labels, line)
+    return Field(name.text, kind, cursor.description(line), labels, line)
 
 
 def _read(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
@@ -114,8 +137,19 @@ def _read(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
     draft.reads_line = keyword.line
 
 
+def _require_type(cursor: Cursor, step: str, line: int) -> None:
+    """A key with no colon after it has no type, whatever comes next."""
+    key = cursor.peek()
+    if key is not None and cursor.at_word() and not cursor.at_sign(":", 1):
+        raise ProcedureError(
+            f"procedure.aip:{line}: error missing_type: {key.text} is produced in {step} "
+            f"without a type; write {key.text}: <type>"
+        )
+
+
 def _produce(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
     if draft.kind not in UNTYPED_PRODUCERS:
+        _require_type(cursor, draft.name, keyword.line)
         draft.produces.append(read_field(cursor, keyword.line, keyword.text))
         return
     key = cursor.expect_word(f"a key after '{keyword.text}'", keyword.line)
@@ -147,7 +181,7 @@ def _prompt(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
 
 def _use(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
     def read_item(what: str) -> tuple[str, str]:
-        return cursor.list_word(what, keyword.line).text, cursor.description()
+        return cursor.list_word(what, keyword.line).text, cursor.description(keyword.line)
 
     for path, described in cursor.comma_separated("a path", keyword.text, read_item):
         draft.uses.append(path)
@@ -235,15 +269,16 @@ def _aggregations(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
 def _question(cursor: Cursor) -> Question:
     name = cursor.advance()
     cursor.advance()
-    kind = cursor.expect_one_of(QUESTION_TYPES, f"a type after '{name.text}:'", name.line)
+    kind = _read_type(cursor, QUESTION_TYPES, name.text, name.line)
     labels = read_labels(cursor, name.line) if cursor.at_sign("[") else ()
-    return Question(name.text, kind.text.lower(), labels, cursor.description(), line=name.line)
+    instruction = cursor.description(name.line)
+    return Question(name.text, kind, labels, instruction, line=name.line)
 
 
 def _criterion(cursor: Cursor, question: Question) -> Question:
     label = cursor.advance()
     cursor.advance()
-    text = cursor.advance().value
+    text = cursor.description(label.line)
     return Question(
         question.name,
         question.type,
@@ -255,13 +290,31 @@ def _criterion(cursor: Cursor, question: Question) -> Question:
     )
 
 
+def _criterion_text_ahead(cursor: Cursor) -> bool:
+    """Whether what follows `<word> :` is the text of a criterion, not the type of a question.
+
+    A named string for that text is a word that writes no type and is followed by neither
+    labels nor an instruction.
+    """
+    if cursor.at_string(2):
+        return True
+    word = cursor.peek(2)
+    return (
+        word is not None
+        and cursor.has_description(2)
+        and word.text.lower() not in LANGUAGE_TYPES
+        and not cursor.at_sign("[", 3)
+        and not cursor.at_string(3)
+    )
+
+
 def _questions(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
     _block_open(cursor, keyword)
     while not cursor.accept("}"):
         if not _entry_ahead(cursor) or (cursor.at_string(2) and not draft.questions):
             token = cursor.peek()
             raise cursor.expected("a question or '}'", token.line if token else keyword.line)
-        if cursor.at_string(2):
+        if draft.questions and _criterion_text_ahead(cursor):
             draft.questions[-1] = _criterion(cursor, draft.questions[-1])
         else:
             draft.questions.append(_question(cursor))
