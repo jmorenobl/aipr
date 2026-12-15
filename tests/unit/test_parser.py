@@ -233,6 +233,17 @@ def test_end_inside_loop_body_is_end_in_loop_on_its_line() -> None:
         parse_procedure(text)
 
 
+@pytest.mark.parametrize(
+    ("header", "noun"),
+    [("Loop again 2 Times {", "Loop"), ("For again Over items As item, At_Most 2 {", "For")],
+)
+def test_start_inside_a_body_is_start_in_loop_on_its_line(header: str, noun: str) -> None:
+    text = f'Procedure p "P."\n{header}\n  Start "In." {{\n  }}\n  Next_Step end\n}}\n'
+    message = rf"procedure\.aip:3: error start_in_loop: Start is inside {noun} again"
+    with pytest.raises(ProcedureError, match=message):
+        parse_procedure(text)
+
+
 def test_word_outside_any_step_is_a_syntax_error() -> None:
     text = SOURCE.replace('End "The summary."', 'Bogus_Keyword hello\n\nEnd "The summary."')
     message = "procedure.aip:14: error syntax_error: expected a step, a loop or a named string"

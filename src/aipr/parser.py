@@ -151,6 +151,12 @@ class _Reader:
     def open_step(self, keyword: Token) -> None:
         kind = STEP_KINDS[canonical(keyword.text)]
         draft = self._step_header(keyword, kind)
+        if self.open_loops and kind == "start":
+            loop = self.open_loops[-1]
+            raise ProcedureError(
+                f"procedure.aip:{keyword.line}: error start_in_loop: "
+                f"Start is inside {loop.noun} {loop.name}"
+            )
         if self.open_loops and kind == "end":
             raise ProcedureError(
                 f"procedure.aip:{keyword.line}: error end_in_loop: "
@@ -258,8 +264,8 @@ class _Reader:
 
 
 def _start_first(steps: list[Step]) -> tuple[Step, ...]:
-    """The top-level Start ahead of the other steps, which keep the order of the file."""
-    return tuple(sorted(steps, key=lambda step: step.kind != "start" or bool(step.loop)))
+    """The Start ahead of the other steps, which keep the order of the file."""
+    return tuple(sorted(steps, key=lambda step: step.kind != "start"))
 
 
 def _refuse_header_word(_reader: _Reader, keyword: Token) -> None:

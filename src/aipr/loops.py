@@ -36,6 +36,11 @@ class LoopDraft:
     into: str = ""
     condition: Condition = field(default_factory=Condition)
 
+    @property
+    def noun(self) -> str:
+        """The word that opened the block, as diagnostics write it."""
+        return "For" if self.form == "for" else "Loop"
+
     def freeze(self, steps: tuple[str, ...]) -> Loop:
         return Loop(
             name=self.name,
