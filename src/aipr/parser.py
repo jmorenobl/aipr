@@ -3,7 +3,7 @@
 import re
 import shlex
 import tomllib
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import replace
 
 from aipr.clauses import (
@@ -309,14 +309,20 @@ def _check_graph(steps: list[Step], loops: list[Loop]) -> None:
     if not any(step.kind == "end" for step in steps):
         raise ProcedureError("error missing_end: the procedure has no End")
     starts = {step.name for step in steps if step.kind == "start"}
+    for target, line in _named_targets(steps, loops):
+        _check_target(target, line, known, starts)
+
+
+def _named_targets(steps: list[Step], loops: list[Loop]) -> Iterator[tuple[str, int]]:
+    """Every destination that must name a step or a loop, with its line: steps', then loops'."""
     for step in steps:
         for target, line in step.jumps:
             # A branch may say Continue; a Next_Step that does names no step.
             if target != CONTINUE_TARGET or target == step.next_step:
-                _check_target(target, line, known, starts)
+                yield target, line
     for loop in loops:
         if loop.exit != CONTINUE_TARGET:
-            _check_target(loop.exit, loop.exit_line, known, starts)
+            yield loop.exit, loop.exit_line
 
 
 def _check_target(target: str, line: int, known: set[str], starts: set[str]) -> None:
