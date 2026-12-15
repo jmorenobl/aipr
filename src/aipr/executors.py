@@ -169,17 +169,15 @@ class AgentExecutor:
         )
 
 
-def _plain_answer(value: JsonValue) -> JsonValue:
-    """An answer object that only carries its value is stored as the plain value."""
-    if isinstance(value, dict) and set(value) == {"value"}:
-        return value["value"]
-    return value
+def _answer_object(value: JsonValue) -> JsonValue:
+    """A plain value as an answer object; an object is kept as it is."""
+    return value if isinstance(value, dict) else {"value": value}
 
 
 def _kept_answers(step: Step, printed: JsonObject) -> JsonObject:
-    """The produced keys of a script's output, answer objects reduced to plain values."""
+    """The produced keys of an output, each choice or true_or_false as an answer object."""
     return {
-        item.name: _plain_answer(printed[item.name])
+        item.name: _answer_object(printed[item.name])
         if item.type in ("choice", "true_or_false")
         else printed[item.name]
         for item in step.produces

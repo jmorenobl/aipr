@@ -1,12 +1,12 @@
-from aipr.executors import _plain_answer, answer_value
+from aipr.executors import _answer_object, answer_value
 
 
-def test_answer_object_with_only_value_is_stored_plain() -> None:
-    assert _plain_answer({"value": False}) is False
+def test_plain_value_is_stored_as_an_answer_object() -> None:
+    assert _answer_object(False) == {"value": False}
 
 
-def test_answer_object_with_extra_fields_is_kept_whole() -> None:
-    assert _plain_answer({"value": "high", "confidence": 0.5}) == {
+def test_answer_object_is_kept_whole() -> None:
+    assert _answer_object({"value": "high", "confidence": 0.5}) == {
         "value": "high",
         "confidence": 0.5,
     }
