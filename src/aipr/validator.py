@@ -352,6 +352,19 @@ def _unproduced_read_error(
             f"{base} has no aggregation {member}"
         )
     if member and base in decision_keys:
+        question, _, _ = member.partition(".")
+        asked = {
+            ask.name: ask.type
+            for other in procedure.steps
+            if other.kind == "decide"
+            for ask in other.questions
+        }
+        if question in asked and "." in member:
+            return ProcedureError(
+                f"procedure.aip:{step.reads_line}: error unknown_field: "
+                f"{base}.{question} is a {asked[question]} answer; "
+                "its fields are value and confidence"
+            )
         return ProcedureError(
             f"procedure.aip:{step.reads_line}: error unknown_field: {base} has no question {member}"
         )

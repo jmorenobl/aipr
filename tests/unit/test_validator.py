@@ -488,6 +488,22 @@ def test_reading_an_aggregation_the_key_lacks_is_unknown_field() -> None:
         validate_reads(_route_reading("summary.shipped"))
 
 
+def test_reading_a_field_a_decision_answer_lacks_is_unknown_field() -> None:
+    decide = Step(
+        "classify",
+        "decide",
+        questions=(Question("tone", "choice", ("angry", "calm"), "How?"),),
+        produces=(Field("classification", "decision"),),
+    )
+    reader = Step("reply", "agent", reads=("classification.tone.probabilities",), reads_line=18)
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:18: error unknown_field: classification\.tone is a choice answer; "
+        r"its fields are value and confidence",
+    ):
+        validate_reads(Procedure("p", (decide, reader)))
+
+
 def test_reading_a_question_the_decision_lacks_is_unknown_field() -> None:
     decide = Step("classify", "decide", produces=(Field("classification", "decision"),))
     reader = Step("reply", "agent", reads=("classification.mood",), reads_line=18)
