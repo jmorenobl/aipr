@@ -274,6 +274,8 @@ def validate_reads(procedure: Procedure) -> None:
             | into_keys
         )
         for key in step.reads:
+            if _answer_field_base(key) in known:
+                continue
             if key not in known:
                 raise _unproduced_read_error(step, key, aggregate_keys, decision_keys)
         for key, line in _interpolated_keys(step):
@@ -282,6 +284,12 @@ def validate_reads(procedure: Procedure) -> None:
                     f"procedure.aip:{line}: error unknown_key: {key} "
                     f"is read in {step.name} before any step produces it"
                 )
+
+
+def _answer_field_base(key: str) -> str:
+    """The key an answer's `<key>.value` or `<key>.confidence` read belongs to, else the read."""
+    base, _, field = key.rpartition(".")
+    return base if field in ("value", "confidence") and base else key
 
 
 def _interpolated_keys(step: Step) -> list[tuple[str, int]]:
@@ -486,7 +494,8 @@ def validate_reads_available(procedure: Procedure) -> None:
         for key, line in reads:
             if step.kind == "end" and key not in for_only:
                 continue
-            if key not in available[step.name] | _loop_keys(procedure, step):
+            reachable = available[step.name] | _loop_keys(procedure, step)
+            if key not in reachable and _answer_field_base(key) not in reachable:
                 raise ProcedureError(
                     f"procedure.aip:{line}: error unavailable_key: {key} "
                     f"is read in {step.name} but not every path to it produces it"
