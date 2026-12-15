@@ -253,18 +253,35 @@ class ScriptExecutor:
     scripts: ScriptPort
     requires: tuple[tuple[str, str], ...] = ()
 
+    def _check_requires(self, step: Step) -> None:
+        lacking = unmet(self.requires, self.scripts.interpreter_version()) if self.requires else []
+        if lacking:
+            raise StepFailedError(
+                step.name,
+                "requires_unmet: this machine lacks what the procedure requires: "
+                + "; ".join(lacking),
+                code="requires_unmet",
+            )
+
+    def _validated(self, step: Step, state: JsonObject, printed: JsonObject) -> JsonObject:
+        missing = [item.name for item in step.produces if item.name not in printed]
+        if missing:
+            raise StepFailedError(
+                step.name,
+                f"{step.script} did not produce: {', '.join(missing)}",
+                code="invalid_output",
+            )
+        kept = _kept_answers(step, printed)
+        values = {name: answer_value(value) for name, value in kept.items()}
+        rejection = type_gate(step.produces)(state, values) or unexpected_field(step.produces, kept)
+        if rejection:
+            raise StepFailedError(step.name, rejection, code="invalid_output")
+        return kept
+
     def __call__(
         self, step: Step, state: JsonObject, _loop_pass: LoopPass | None = None
     ) -> StepOutcome:
-        if self.requires:
-            lacking = unmet(self.requires, self.scripts.interpreter_version())
-            if lacking:
-                raise StepFailedError(
-                    step.name,
-                    "requires_unmet: this machine lacks what the procedure requires: "
-                    + "; ".join(lacking),
-                    code="requires_unmet",
-                )
+        self._check_requires(step)
         payload: JsonObject = {
             "state": read_state(step, state),
             "assets": dict(step.assets),
@@ -283,18 +300,7 @@ class ScriptExecutor:
                     "stderr": result.stderr,
                 },
             )
-        missing = [item.name for item in step.produces if item.name not in printed]
-        if missing:
-            raise StepFailedError(
-                step.name,
-                f"{step.script} did not produce: {', '.join(missing)}",
-                code="invalid_output",
-            )
-        kept = _kept_answers(step, printed)
-        values = {name: answer_value(value) for name, value in kept.items()}
-        rejection = type_gate(step.produces)(state, values) or unexpected_field(step.produces, kept)
-        if rejection:
-            raise StepFailedError(step.name, rejection, code="invalid_output")
+        kept = self._validated(step, state, printed)
         return StepOutcome(kept, step.next_step, extra={"script": step.script, "stdin": payload})
 
 
