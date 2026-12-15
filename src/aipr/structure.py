@@ -40,13 +40,24 @@ def _require_one_read(step: Step) -> None:
     )
 
 
+def _require_distinct_branches(step: Step) -> None:
+    seen: set[str] = set()
+    for (label, _), line in zip(step.branches, step.branch_lines, strict=True):
+        if label in seen:
+            raise ProcedureError(
+                f"procedure.aip:{line}: error duplicate_branch: "
+                f"{label} already has a branch in {step.name}"
+            )
+        seen.add(label)
+
+
 _STEP_CHECKS: dict[str, tuple[StepCheck, ...]] = {
     "start": (_require_way_on,),
     "agent": (_require_way_on,),
     "script": (_require_script, _require_way_on),
     "decide": (_require_way_on,),
     "aggregate": (_require_way_on,),
-    "route": (_require_one_read,),
+    "route": (_require_one_read, _require_distinct_branches),
 }
 """The checks of each step kind, run in order; an End has none."""
 

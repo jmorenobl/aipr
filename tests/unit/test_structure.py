@@ -105,6 +105,34 @@ def test_a_route_that_does_not_read_one_key_is_route_reads_one(reads: str, count
 
 
 @pytest.mark.parametrize(
+    ("branches", "line"),
+    [
+        ("  true -> end\n  true -> end\n", 8),
+        ("  true -> end\n  false -> end\n  true -> end\n", 9),
+    ],
+    ids=["next_to_the_first", "after_another_label"],
+)
+def test_a_second_branch_for_a_label_is_duplicate_branch(branches: str, line: int) -> None:
+    block = f'Route by_tone "Branch." {{\n  Read ok\n{branches}}}'
+    source = f'Procedure hello "Say hello."\nStart {{\n  Next_Step by_tone\n}}\n{block}\n{END}'
+
+    with pytest.raises(ProcedureError) as raised:
+        validate_structure(parse_procedure(source))
+
+    assert str(raised.value) == (
+        f"procedure.aip:{line}: error duplicate_branch: true already has a branch in by_tone"
+    )
+
+
+def test_a_route_that_reads_two_keys_is_reported_before_its_duplicate_branch() -> None:
+    block = 'Route by_tone "Branch." {\n  Read a, b\n  true -> end\n  true -> end\n}'
+    source = f'Procedure hello "Say hello."\nStart {{\n  Next_Step by_tone\n}}\n{block}\n{END}'
+
+    with pytest.raises(ProcedureError, match="route_reads_one"):
+        validate_structure(parse_procedure(source))
+
+
+@pytest.mark.parametrize(
     "block",
     [
         'Loop again 2 Times {\n  Task_Agent a "A." {\n    Continue\n  }\n  Next_Step end\n}',
