@@ -12,6 +12,15 @@ def body_keys(procedure: Procedure, step: Step) -> set[str]:
     return keys | {"index"} if around else keys
 
 
+def unknown_field(procedure: Procedure, step: Step, path: str) -> str:
+    """Why `path`, read in `step`, names no field of a loop key; empty when it may."""
+    name, _, field = path.partition(".")
+    loop = procedure.find_loop(name)
+    if loop is None or step.name not in loop.steps or field in ("", "index"):
+        return ""
+    return f"{path}: {name} is the key of {loop.word} {name}, which has only index inside its body"
+
+
 _SOME_EXIT = "exited some loop"
 
 

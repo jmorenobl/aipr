@@ -319,9 +319,7 @@ class _Run:
 
     def _pass(self, loop: Loop, number: int, total: int) -> bool | RunResult:
         """One pass from the first body element; True when the Until key held inside the body."""
-        self.passes.append(
-            LoopPass(loop.name, number, total, "For" if loop.form == "for" else "Loop")
-        )
+        self.passes.append(LoopPass(loop.name, number, total, loop.word))
         try:
             return self._walk_body(loop)
         finally:

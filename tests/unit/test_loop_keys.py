@@ -7,7 +7,7 @@ import pytest
 
 from aipr.errors import ProcedureError
 from aipr.loop_keys import body_keys, exit_marks, keys_behind, loop_view
-from aipr.model import JsonObject, Loop, LoopPass, Procedure, Step
+from aipr.model import JsonObject, Loop, LoopPass, Procedure, Question, Step
 from aipr.validator import validate_reads, validate_reads_available, validate_route_plain_reads
 
 INNER_STEP = Step("improve", "agent", loop="inner")
@@ -52,6 +52,47 @@ def reading(key: str, at: str) -> Procedure:
     loop = Loop("polish", "", 2, False, ("improve",), "last", 3, 4, "times")
     body = replace(steps[1], next_step="", continues=True)
     return Procedure("p", (steps[0], body, *steps[2:]), (loop,))
+
+
+@pytest.mark.parametrize(
+    ("form", "word", "path"),
+    [
+        ("times", "Loop", "polish.iterations"),
+        ("times", "Loop", "polish.count"),
+        ("for", "For", "polish.iterations"),
+    ],
+    ids=["count", "no such field", "for"],
+)
+def test_other_field_read_in_the_body_is_unknown_field(form: str, word: str, path: str) -> None:
+    procedure = reading(path, "improve")
+    looped = replace(procedure, loops=(replace(procedure.loops[0], form=form),))
+    message = (
+        f"procedure.aip:7: error unknown_field: {path}: polish is the key of {word} polish, "
+        "which has only index inside its body"
+    )
+    with pytest.raises(ProcedureError, match=message):
+        validate_reads(looped)
+
+
+def test_outer_loop_count_read_in_an_inner_body_is_unknown_field() -> None:
+    step = replace(INNER_STEP, reads=("outer.iterations",))
+    with pytest.raises(ProcedureError, match=r"error unknown_field: outer\.iterations: "):
+        validate_reads(replace(NESTED, steps=(step, OUTER_STEP, AFTER)))
+
+
+@pytest.mark.parametrize("key", ["index", "polish", "polish.index"])
+def test_pass_key_is_readable_in_the_body(key: str) -> None:
+    validate_reads(reading(key, "improve"))
+    validate_reads_available(reading(key, "improve"))
+
+
+def test_count_named_by_a_question_in_the_body_is_unknown_field() -> None:
+    procedure = reading("draft", "nowhere")
+    ask = Question("done", "true_or_false", instruction="Is {polish.iterations} enough?", line=9)
+    judge = replace(procedure.steps[1], kind="decide", questions=(ask,))
+    steps = (procedure.steps[0], judge, *procedure.steps[2:])
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:9: error unknown_field: "):
+        validate_reads(replace(procedure, steps=steps))
 
 
 @pytest.mark.parametrize("at", ["last", "end"])

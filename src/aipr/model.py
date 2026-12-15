@@ -160,6 +160,11 @@ class Loop:
     """The bar of an Until as written, empty without one."""
 
     @property
+    def word(self) -> str:
+        """`For` or `Loop`: the keyword that messages and labels name this loop by."""
+        return "For" if self.form == "for" else "Loop"
+
+    @property
     def until_condition(self) -> str:
         """The canonical form of the Until condition."""
         text = self.until

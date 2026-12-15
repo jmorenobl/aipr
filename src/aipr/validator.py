@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from pathlib import PurePosixPath, PureWindowsPath
 
 from aipr.errors import ProcedureError
-from aipr.loop_keys import body_keys, exit_marks, exited_keys, keys_behind
+from aipr.loop_keys import body_keys, exit_marks, exited_keys, keys_behind, unknown_field
 from aipr.model import (
     ANSWER_TYPES,
     CONTINUE_TARGET,
@@ -289,6 +289,7 @@ def validate_reads(procedure: Procedure) -> None:
             | into_keys
         )
         _refuse_ambiguous_reads(step)
+        _refuse_unknown_loop_fields(procedure, step)
         for key in step.reads:
             _refuse_field_of_plain_key(procedure, step, key)
             if _answer_field_base(key) in known:
@@ -301,6 +302,15 @@ def validate_reads(procedure: Procedure) -> None:
                     f"procedure.aip:{line}: error unknown_key: {key} "
                     f"is read in {step.name} before any step produces it"
                 )
+
+
+def _refuse_unknown_loop_fields(procedure: Procedure, step: Step) -> None:
+    """Refuse a read, from Read or from a question, of a field a loop key does not have."""
+    reads = [(key, step.reads_line) for key in step.reads] + _interpolated_keys(step)
+    for key, line in reads:
+        problem = unknown_field(procedure, step, key)
+        if problem:
+            raise ProcedureError(f"procedure.aip:{line}: error unknown_field: {problem}")
 
 
 def _refuse_field_of_plain_key(procedure: Procedure, step: Step, key: str) -> None:
