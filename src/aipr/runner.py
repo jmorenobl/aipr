@@ -7,6 +7,7 @@ from aipr.aggregate import resolve_answer
 from aipr.errors import StepFailedError
 from aipr.executors import Executor, StepOutcome, no_clock, read_state
 from aipr.history import run_history
+from aipr.loop_keys import loop_view
 from aipr.model import (
     CONTINUE_TARGET,
     Aggregation,
@@ -87,13 +88,9 @@ def _loop_failure(loop: Loop, code: str, reason: str) -> JsonObject:
     return {"code": code, "step": None, "message": reason, "loop": loop.name}
 
 
-def _iterations_key(loop: Loop) -> str:
-    return f"{loop.name}.iterations"
-
-
 @dataclass
 class _Run:
-    """The mutable course of one run: state, trace and the loop keys kept apart from the state."""
+    """The mutable course of one run: state, trace and what loop keys are built from."""
 
     procedure: Procedure
     executors: Mapping[str, Executor]
@@ -101,7 +98,8 @@ class _Run:
     run_id: str
     state: JsonObject
     trace: list[JsonValue] = field(default_factory=list)
-    loop_keys: JsonObject = field(default_factory=dict)
+    exited: dict[str, int] = field(default_factory=dict)
+    """The passes each loop behind ran, in the order the loops exited."""
     resolutions: dict[str, JsonObject | None] = field(default_factory=dict)
     """The latest Until check of each loop, kept for its trace entry."""
     passes: list[LoopPass] = field(default_factory=list)
@@ -131,16 +129,10 @@ class _Run:
         return RunResult(self.run_id, False, {})
 
     def _visible(self, step: Step) -> tuple[Step, JsonObject]:
-        """The step and state as the step sees them: `<loop>.iterations` arrives as `iterations`."""
-        names = {_iterations_key(loop) for loop in self.procedure.loops}
-        state = {**self.state, **self.scope}
+        """The step and state as the step sees them, loop keys included."""
+        state = {**loop_view(self.passes, self.exited), **self.state, **self.scope}
         reads: list[str] = []
         for key in step.reads:
-            if key in names:
-                if key in self.loop_keys:
-                    reads.append("iterations")
-                    state["iterations"] = self.loop_keys[key]
-                continue
             field_name = self._aggregation_field(key, state)
             if field_name is None:
                 reads.append(key)
@@ -241,6 +233,7 @@ class _Run:
 
     def _loop(self, loop: Loop) -> str | RunResult:
         """Run the passes of a loop; returns where the flow goes next or the failed run."""
+        self.exited.pop(loop.name, None)
         if loop.form == "times":
             return self._each(loop, [{} for _ in range(loop.at_most)], "times")
         if loop.form == "over":
@@ -308,16 +301,19 @@ class _Run:
         if isinstance(items, RunResult):
             return items
         entry = dict(self.state)
+        behind = dict(self.exited)
         collected: list[JsonValue] = []
         outer = self.scope
         for number, item in enumerate(items, 1):
             self.state = dict(entry)
+            self.exited = dict(behind)
             self.scope = {**outer, loop.item: item}
             ended = self._pass(loop, number, len(items))
             if isinstance(ended, RunResult):
                 return ended
             collected.append(self.state.get(loop.collect))
         self.scope = outer
+        self.exited = behind
         self.state = {**entry, loop.into: collected} if loop.into else entry
         return self._leave(loop, len(items), "items")
 
@@ -398,7 +394,7 @@ class _Run:
         )
 
     def _leave(self, loop: Loop, passes: int, reason: str) -> str:
-        self.loop_keys[_iterations_key(loop)] = passes
+        self.exited[loop.name] = passes
         self._close(loop, passes, "ok", reason)
         return loop.exit
 

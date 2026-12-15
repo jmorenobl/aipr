@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from pathlib import PurePosixPath, PureWindowsPath
 
 from aipr.errors import ProcedureError
+from aipr.loop_keys import body_keys
 from aipr.model import (
     ANSWER_TYPES,
     CONTINUE_TARGET,
@@ -36,13 +37,14 @@ def _successors(procedure: Procedure, step: Step) -> set[str]:
 
 
 def _loop_keys(procedure: Procedure, step: Step) -> set[str]:
-    """The loop keys aipr reads: `<loop>.iterations` outside the loop body, the Over item inside."""
+    """What loops let `step` read: their own keys, and the Over item inside the body."""
     keys = {
         f"{loop.name}.iterations"
         for loop in procedure.loops
         if step.name not in loop.steps and not _hidden_by_for(procedure, loop, step)
     }
-    return keys | {loop.item for loop in procedure.loops if loop.item and step.name in loop.steps}
+    keys |= {loop.item for loop in procedure.loops if loop.item and step.name in loop.steps}
+    return keys | body_keys(procedure, step)
 
 
 def _hidden_by_for(procedure: Procedure, loop: Loop, step: Step) -> bool:
@@ -1135,7 +1137,7 @@ def validate_route_plain_reads(procedure: Procedure) -> None:
         if step.kind != "route":
             continue
         for key in step.reads:
-            if key in plain:
+            if key in plain or key in body_keys(procedure, step):
                 raise ProcedureError(
                     f"procedure.aip:{step.reads_line}: error condition_on_plain_value: "
                     f"{key} is not an answer and a Route cannot branch on it"
