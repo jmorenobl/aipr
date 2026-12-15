@@ -95,6 +95,8 @@ class Step:
     """A Decide's questions, in order."""
     references: tuple[tuple[str, str], ...] = ()
     """Each `Use` item under references/ with its description, in the order written."""
+    history: bool = False
+    """Whether a Decide sends the run so far to the decision model."""
 
     @property
     def targets(self) -> tuple[str, ...]:

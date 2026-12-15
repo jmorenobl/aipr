@@ -42,6 +42,31 @@ End "Done." {
 """
 
 
+def test_decide_history_is_false_when_not_written() -> None:
+    assert parse_procedure(PROCEDURE).step("classify").history is False
+
+
+def test_decide_history_true_is_read() -> None:
+    text = PROCEDURE.replace("  Produce classification", "  History true\n  Produce classification")
+    assert parse_procedure(text).step("classify").history is True
+
+
+def test_decide_history_false_is_read() -> None:
+    text = PROCEDURE.replace(
+        "  Produce classification", "  History false\n  Produce classification"
+    )
+    assert parse_procedure(text).step("classify").history is False
+
+
+@pytest.mark.parametrize(("written", "named"), [("maybe", "'maybe'"), ("TRUE", "'TRUE'")])
+def test_decide_history_rejects_other_values(written: str, named: str) -> None:
+    text = PROCEDURE.replace("  Produce classification", f"  History {written}\n  Produce x")
+    with pytest.raises(
+        ProcedureError, match=f"expected true or false after 'History', got {named}"
+    ):
+        parse_procedure(text)
+
+
 def test_decide_is_a_step_of_kind_decide() -> None:
     step = parse_procedure(PROCEDURE).step("classify")
     assert step.kind == "decide"

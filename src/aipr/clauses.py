@@ -4,7 +4,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
 from aipr.conditions import NUMBER, read_condition
-from aipr.cursor import Cursor
+from aipr.cursor import Cursor, describe
 from aipr.errors import ProcedureError
 from aipr.grammar import HEADER_WORDS, canonical
 from aipr.lexer import Token, syntax_error
@@ -42,6 +42,7 @@ class StepDraft:
     confidence_line: int = 0
     questions: list[Question] = field(default_factory=list)
     references: list[tuple[str, str]] = field(default_factory=list)
+    history: bool = False
 
     def freeze(self) -> Step:
         return Step(
@@ -66,6 +67,7 @@ class StepDraft:
             confidence_line=self.confidence_line,
             questions=tuple(self.questions),
             references=tuple(self.references),
+            history=self.history,
         )
 
 
@@ -269,10 +271,15 @@ def _questions(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
             draft.questions.append(_question(cursor))
 
 
-def _history(_cursor: Cursor, _draft: StepDraft, keyword: Token) -> None:
-    raise ProcedureError(
-        f"procedure.aip:{keyword.line}: error unsupported: History is not supported"
-    )
+def _history(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
+    value = cursor.peek()
+    if value is None or not cursor.at_word() or value.text not in ("true", "false"):
+        raise syntax_error(
+            keyword.line,
+            f"expected true or false after '{keyword.text}', got {describe(value)}",
+        )
+    cursor.advance()
+    draft.history = value.text == "true"
 
 
 def _header_word(_cursor: Cursor, _draft: StepDraft, keyword: Token) -> None:

@@ -109,17 +109,6 @@ def test_use_without_description_gives_an_empty_one() -> None:
     assert _step_with_use("Use references/b.md").references == (("references/b.md", ""),)
 
 
-def test_decide_history_is_unsupported_on_its_line() -> None:
-    text = SOURCE.replace(
-        'Task_Agent summarise "Summarise {text}" {\n  Read text\n  Produce tone: choice'
-        ' [angry, calm] "The tone."',
-        'Decide summarise "Summarise." {\n  Read text\n  Answer_Questions {\n'
-        '    billing: true_or_false "Charge?"\n  }\n  History true\n  Produce tone',
-    )
-    with pytest.raises(ProcedureError, match=r"procedure\.aip:13: error unsupported: History"):
-        parse_procedure(text)
-
-
 def test_decide_produce_with_a_type_is_a_syntax_error_on_its_line() -> None:
     text = SOURCE.replace(
         'Task_Agent summarise "Summarise {text}" {\n  Read text\n  Produce tone: choice'
