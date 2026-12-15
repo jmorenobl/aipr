@@ -4,7 +4,8 @@ import pytest
 
 from aipr.errors import ProcedureError
 from aipr.parser import parse_procedure
-from aipr.validator import validate_branches, validate_reads, validate_reads_available
+from aipr.routes import validate_route_branches, validate_route_reads
+from aipr.validator import validate_reads, validate_reads_available
 
 PROCEDURE = """Procedure support "Classify."
 
@@ -104,13 +105,14 @@ def test_a_valid_decide_passes_the_read_and_branch_checks() -> None:
     procedure = parse_procedure(PROCEDURE)
     validate_reads(procedure)
     validate_reads_available(procedure)
-    validate_branches(procedure)
+    validate_route_branches(procedure)
+    validate_route_reads(procedure)
 
 
 def test_a_route_without_a_branch_for_a_label_is_refused() -> None:
     procedure = parse_procedure(PROCEDURE.replace("  calm  -> end\n", ""))
     with pytest.raises(ProcedureError, match="missing_branch"):
-        validate_branches(procedure)
+        validate_route_branches(procedure)
 
 
 def test_a_branch_for_a_label_the_decision_answer_lacks_is_refused() -> None:
@@ -118,7 +120,7 @@ def test_a_branch_for_a_label_the_decision_answer_lacks_is_refused() -> None:
         PROCEDURE.replace("  calm  -> end\n", "  calm  -> end\n  odd -> end\n")
     )
     with pytest.raises(ProcedureError, match="unknown_label: odd"):
-        validate_branches(procedure)
+        validate_route_branches(procedure)
 
 
 def test_a_word_that_is_not_a_question_is_a_syntax_error() -> None:

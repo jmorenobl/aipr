@@ -6,6 +6,7 @@ from pathlib import Path
 from aipr.errors import ProcedureError
 from aipr.model import Config, Procedure, Step
 from aipr.parser import parse_config, parse_procedure
+from aipr.routes import validate_route_branches, validate_route_reads
 from aipr.structure import validate_structure
 from aipr.validator import (
     validate_aggregation_bars,
@@ -13,7 +14,6 @@ from aipr.validator import (
     validate_aggregation_plain_sources,
     validate_aggregation_sources_read,
     validate_aggregations_present,
-    validate_branches,
     validate_choice_comparisons,
     validate_collect,
     validate_comparison_labels,
@@ -30,7 +30,6 @@ from aipr.validator import (
     validate_reads_available,
     validate_requires_declared,
     validate_reserved_keys,
-    validate_route_plain_reads,
     validate_safe_checks,
     validate_safe_paths,
     validate_unique_aggregations,
@@ -77,17 +76,17 @@ def load_folder(folder: Path) -> tuple[Procedure, Config]:
     validate_loop_flow(procedure)
     validate_loop_entry(procedure)
     validate_no_cycle_without_loop(procedure)
+    validate_question_labels(procedure)
+    validate_route_branches(procedure)
     validate_reachable(procedure)
     validate_reserved_keys(procedure)
     validate_loop_until(procedure)
     validate_collect(procedure)
     validate_aggregations_present(procedure)
-    validate_question_labels(procedure)
     validate_duplicate_producers(procedure)
     validate_reads(procedure)
     validate_reads_available(procedure)
-    validate_branches(procedure)
-    validate_route_plain_reads(procedure)
+    validate_route_reads(procedure)
     validate_unique_aggregations(procedure)
     validate_aggregation_sources_read(procedure)
     validate_aggregation_plain_sources(procedure)

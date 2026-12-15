@@ -12,7 +12,6 @@ from aipr.validator import (
     validate_aggregation_plain_sources,
     validate_aggregation_sources_read,
     validate_aggregations_present,
-    validate_branches,
     validate_choice_comparisons,
     validate_comparison_labels,
     validate_config,
@@ -26,7 +25,6 @@ from aipr.validator import (
     validate_reads,
     validate_reads_available,
     validate_reserved_keys,
-    validate_route_plain_reads,
     validate_safe_checks,
     validate_safe_paths,
     validate_unique_aggregations,
@@ -483,38 +481,14 @@ def test_aggregation_over_an_existing_question_is_accepted() -> None:
     validate_aggregation_decision_questions(Procedure("p", (decide, aggregate)))
 
 
-def _route_reading(key: str) -> Procedure:
-    aggregate = Step("sum", "aggregate", produces=(Field("summary", "string"),))
-    route = Step("go", "route", reads=(key,), reads_line=18)
-    return Procedure("p", (aggregate, route))
-
-
-def test_route_reading_a_whole_aggregation_key_is_condition_on_plain_value() -> None:
-    with pytest.raises(
-        ProcedureError, match=r"procedure\.aip:18: error condition_on_plain_value: summary"
-    ):
-        validate_route_plain_reads(_route_reading("summary"))
-
-
-def test_route_reading_a_whole_decision_is_condition_on_plain_value() -> None:
-    decide = Step("pick", "decide", produces=(Field("verdict", "decision"),))
-    route = Step("go", "route", reads=("verdict",), reads_line=18)
-    with pytest.raises(
-        ProcedureError, match=r"procedure\.aip:18: error condition_on_plain_value: verdict"
-    ):
-        validate_route_plain_reads(Procedure("p", (decide, route)))
-
-
-def test_route_reading_another_key_is_accepted() -> None:
-    validate_route_plain_reads(_route_reading("other"))
-
-
 def test_reading_an_aggregation_the_key_lacks_is_unknown_field() -> None:
+    aggregate = Step("sum", "aggregate", produces=(Field("summary", "string"),))
+    route = Step("go", "route", reads=("summary.shipped",), reads_line=18)
     with pytest.raises(
         ProcedureError,
         match=r"procedure\.aip:18: error unknown_field: summary has no aggregation shipped",
     ):
-        validate_reads(_route_reading("summary.shipped"))
+        validate_reads(Procedure("p", (aggregate, route)))
 
 
 def test_reading_a_field_a_decision_answer_lacks_is_unknown_field() -> None:
@@ -924,60 +898,6 @@ def test_a_step_nothing_reaches_is_refused() -> None:
     with_orphan = Procedure("p", (*flow.steps, Step("orphan", "agent", next_step="end")))
     with pytest.raises(ProcedureError, match="error unreachable_step: orphan"):
         validate_reachable(with_orphan)
-
-
-def _routing(branches: tuple[tuple[str, str], ...]) -> Procedure:
-    return Procedure(
-        "p",
-        (
-            Step(
-                "triage",
-                "agent",
-                produces=(Field("tone", "choice", labels=("angry", "calm")),),
-                next_step="by_tone",
-            ),
-            Step("by_tone", "route", reads=("tone",), reads_line=4, branches=branches),
-        ),
-    )
-
-
-def test_route_covering_every_label_is_accepted() -> None:
-    validate_branches(_routing((("angry", "end"), ("calm", "end"))))
-
-
-def test_route_missing_a_label_is_refused_naming_it() -> None:
-    with pytest.raises(ProcedureError, match=r"error missing_branch: by_tone .*calm"):
-        validate_branches(_routing((("angry", "end"),)))
-
-
-def _routing_on_aggregation(branches: tuple[tuple[str, str], ...]) -> Procedure:
-    return Procedure(
-        "p",
-        steps=(
-            Step(
-                "summarize",
-                "aggregate",
-                produces=(Field("summary", "aggregate"),),
-                aggregations=(Aggregation("approved", "all", "ok"),),
-            ),
-            Step(
-                "by_summary",
-                "route",
-                reads=("summary.approved",),
-                reads_line=4,
-                branches=branches,
-            ),
-        ),
-    )
-
-
-def test_route_on_aggregation_missing_false_is_refused() -> None:
-    with pytest.raises(ProcedureError, match=r"missing_branch: by_summary .*false"):
-        validate_branches(_routing_on_aggregation((("true", "end"),)))
-
-
-def test_route_on_aggregation_with_both_branches_is_accepted() -> None:
-    validate_branches(_routing_on_aggregation((("true", "end"), ("false", "end"))))
 
 
 def _loop_then_read(key: str) -> Procedure:
