@@ -219,35 +219,6 @@ Feature: Validate an AIP procedure
     And the output contains "error missing_file"
     And the output contains "scripts/shout.py"
 
-  @VAL-009
-  Scenario: A question type aipr does not support yet is reported as unsupported
-    Given a procedure folder "decider" with procedure.aip:
-      """
-      Procedure decider "Uses a decision model."
-
-      Start "Input." {
-        message: string "A message."
-        Next_Step classify
-      }
-
-      Decide classify "Classify the message." {
-        Read message
-        Answer_Questions {
-          urgency: score [low, medium, high] "How urgent is it?"
-        }
-        Produce classification
-        Next_Step end
-      }
-
-      End "Result." {
-        Read classification
-      }
-      """
-    When I run "aipr validate decider"
-    Then the exit code is 1
-    And the output contains "error unsupported"
-    And the output contains "score"
-
   @VAL-010
   Scenario: Diagnostics can be printed as JSON
     Given a procedure folder "broken" with procedure.aip:

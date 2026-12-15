@@ -2,8 +2,8 @@ Feature: Validate Decide steps
   A Decide asks a decision model one question per line of its Answer_Questions block
   and writes one key whose fields are the answers. A step reads the whole decision
   (Read classification) or one answer (Read classification.tone), and a Route branches
-  on one answer. aipr checks Decide steps with the reference compiler's diagnostic codes;
-  score questions and History are not supported yet.
+  on one answer. aipr checks Decide steps with the reference compiler's diagnostic codes.
+  score questions are in score.feature and History in history.feature.
 
   @DEC-001
   Scenario: A Decide whose answer a Route reads, with criteria and a named instruction, is valid
@@ -81,36 +81,6 @@ Feature: Validate Decide steps
     When I run "aipr validate support"
     Then the exit code is 0
     And the output contains "ok support: 4 steps"
-
-  @DEC-003
-  Scenario: A Decide with History is reported as unsupported
-    Given a procedure folder "support" with procedure.aip:
-      """
-      Procedure support "Classify a message with the run so far."
-
-      Start "Input." {
-        message: string "The customer's message."
-        Next_Step classify
-      }
-
-      Decide classify "Classify the message." {
-        Read message
-        Answer_Questions {
-          billing: true_or_false "Is it about a charge or a refund?"
-        }
-        History true
-        Produce classification
-        Next_Step end
-      }
-
-      End "The classification." {
-        Read classification
-      }
-      """
-    When I run "aipr validate support"
-    Then the exit code is 1
-    And the output contains "error unsupported"
-    And the output contains "History"
 
   @DEC-004
   Scenario: A Decide that reads nothing is valid with a warning
