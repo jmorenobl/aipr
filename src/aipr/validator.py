@@ -626,16 +626,17 @@ def validate_reserved_keys(procedure: Procedure) -> None:
         raise ProcedureError(problem)
 
 
-def _check_over_list(loop: Loop, types_by_key: dict[str, set[str]]) -> None:
-    if loop.items not in types_by_key:
+def _check_over_list(procedure: Procedure, loop: Loop, types_by_key: dict[str, set[str]]) -> None:
+    subject = f"{loop.items} is the list of {loop.word} {loop.name}"
+    # A loop key is a number or an object of the runtime's, whether or not it is readable here.
+    loop_key = is_loop_path(procedure, loop.items)
+    if not loop_key and loop.items not in types_by_key:
         raise ProcedureError(
-            f"procedure.aip:{loop.line}: error unknown_key: {loop.items} "
-            f"is the list of Loop {loop.name} but nothing produces it"
+            f"procedure.aip:{loop.line}: error unknown_key: {subject} but nothing produces it"
         )
-    if "list" not in types_by_key[loop.items]:
+    if loop_key or "list" not in types_by_key[loop.items]:
         raise ProcedureError(
-            f"procedure.aip:{loop.line}: error type_mismatch: {loop.items} "
-            f"is the list of Loop {loop.name} but it is not a list"
+            f"procedure.aip:{loop.line}: error type_mismatch: {subject} but it is not a list"
         )
 
 
@@ -703,7 +704,7 @@ def validate_loop_until(procedure: Procedure) -> None:
         for field in step.produces:
             types_by_key.setdefault(field.name, set()).add(field.type)
     for over in (loop for loop in procedure.loops if loop.form in ("over", "for")):
-        _check_over_list(over, types_by_key)
+        _check_over_list(procedure, over, types_by_key)
     for loop in (loop for loop in procedure.loops if loop.form == "until"):
         if is_loop_path(procedure, loop.until):
             _refuse_until_on_loop_key(procedure, loop)
@@ -739,37 +740,6 @@ def _decision_labels(procedure: Procedure) -> dict[str, tuple[str, ...]]:
         for field in step.produces
         for ask in step.questions
     }
-
-
-def validate_branches(procedure: Procedure) -> None:
-    """Refuse a Route that leaves a label of the choice it reads without a branch."""
-    labels = _choice_labels(procedure)
-    labels.update(dict.fromkeys(_aggregation_sources(procedure), ("true", "false")))
-    decision_labels = _decision_labels(procedure)
-    labels.update(decision_labels)
-    for step in (step for step in procedure.steps if step.kind == "route"):
-        covered = {label for label, _ in step.branches}
-        for key in step.reads:
-            missing = [label for label in labels.get(key, ()) if label not in covered]
-            if missing:
-                raise ProcedureError(
-                    f"procedure.aip:{step.reads_line}: error missing_branch: {step.name} "
-                    f"has no branch for {', '.join(missing)} of {key}"
-                )
-        _check_decision_branch_labels(step, decision_labels)
-
-
-def _check_decision_branch_labels(step: Step, decision_labels: dict[str, tuple[str, ...]]) -> None:
-    """Refuse a branch for a value the Decide answer it reads cannot take."""
-    for key in step.reads:
-        if key not in decision_labels:
-            continue
-        for (label, _), line in zip(step.branches, step.branch_lines, strict=False):
-            if label not in decision_labels[key]:
-                raise ProcedureError(
-                    f"procedure.aip:{line}: error unknown_label: {label} "
-                    f"is not a label of {key} ({', '.join(decision_labels[key])})"
-                )
 
 
 def _answer_keys_of(procedure: Procedure, kind: str) -> set[str]:
@@ -1163,29 +1133,10 @@ def validate_aggregation_plain_sources(procedure: Procedure) -> None:
     plain = _plain_keys(procedure)
     for step in procedure.steps:
         for aggregation in step.aggregations:
-            if aggregation.source in plain:
+            if aggregation.source in plain or is_loop_path(procedure, aggregation.source):
                 raise ProcedureError(
                     f"procedure.aip:{aggregation.line}: error condition_on_plain_value: "
                     f"{aggregation.source} is not an answer and cannot be aggregated"
-                )
-
-
-def validate_route_plain_reads(procedure: Procedure) -> None:
-    """Refuse a Route that reads a whole aggregation key instead of one aggregation."""
-    plain = {
-        field.name
-        for step in procedure.steps
-        if step.kind in ("aggregate", "decide")
-        for field in step.produces
-    }
-    for step in procedure.steps:
-        if step.kind != "route":
-            continue
-        for key in step.reads:
-            if key in plain | body_keys(procedure, step) | exited_keys(procedure.loops):
-                raise ProcedureError(
-                    f"procedure.aip:{step.reads_line}: error condition_on_plain_value: "
-                    f"{key} is not an answer and a Route cannot branch on it"
                 )
 
 

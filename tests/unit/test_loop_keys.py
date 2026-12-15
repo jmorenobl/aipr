@@ -8,12 +8,7 @@ import pytest
 from aipr.errors import ProcedureError
 from aipr.loop_keys import body_keys, exit_marks, keys_behind, loop_view, name_problem
 from aipr.model import Field, JsonObject, Loop, LoopPass, Procedure, Question, Step
-from aipr.validator import (
-    validate_loop_until,
-    validate_reads,
-    validate_reads_available,
-    validate_route_plain_reads,
-)
+from aipr.validator import validate_loop_until, validate_reads, validate_reads_available
 
 INNER_STEP = Step("improve", "agent", loop="inner")
 OUTER_STEP = Step("note", "agent", loop="outer")
@@ -164,14 +159,6 @@ def test_loop_key_without_a_value_is_unavailable_key(key: str, at: str, why: str
         validate_reads_available(procedure)
 
 
-@pytest.mark.parametrize("key", ["iterations", "polish"])
-def test_route_on_an_exit_key_is_condition_on_plain_value(key: str) -> None:
-    route = Step("choose", "route", reads=(key,), reads_line=4)
-    loop = Loop("polish", "", 2, False, ("improve",), "choose", 3, 4, "times")
-    with pytest.raises(ProcedureError, match=f"error condition_on_plain_value: {key} "):
-        validate_route_plain_reads(Procedure("p", (route,), (loop,)))
-
-
 BEHIND = Loop("a", "", 2, False, ("x",), "y", 1, 1, "times")
 
 
@@ -243,14 +230,6 @@ def test_until_on_a_readable_loop_key_is_condition_on_plain_value(path: str) -> 
 def test_until_on_an_unreadable_loop_key_is_judged_as_a_read(path: str, message: str) -> None:
     with pytest.raises(ProcedureError, match=f"procedure.aip:2: error {message}"):
         validate_loop_until(watching(path))
-
-
-@pytest.mark.parametrize("key", ["index", "outer", "outer.index"])
-def test_route_on_a_loop_key_is_condition_on_plain_value(key: str) -> None:
-    route = Step("choose", "route", reads=(key,), reads_line=4, loop="outer")
-    loop = Loop("outer", "", 2, False, ("choose",), "end", 9, 1, "times")
-    with pytest.raises(ProcedureError, match=f"error condition_on_plain_value: {key} "):
-        validate_route_plain_reads(Procedure("p", (route,), (loop,)))
 
 
 def named(loop: str = "polish", key: str = "draft", item: str = "", into: str = "") -> Procedure:
