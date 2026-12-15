@@ -128,8 +128,19 @@ def _read(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
     draft.reads_line = keyword.line
 
 
+def _require_type(cursor: Cursor, step: str, line: int) -> None:
+    """A key with no colon after it has no type, whatever comes next."""
+    key = cursor.peek()
+    if key is not None and cursor.at_word() and not cursor.at_sign(":", 1):
+        raise ProcedureError(
+            f"procedure.aip:{line}: error missing_type: {key.text} is produced in {step} "
+            f"without a type; write {key.text}: <type>"
+        )
+
+
 def _produce(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
     if draft.kind not in UNTYPED_PRODUCERS:
+        _require_type(cursor, draft.name, keyword.line)
         draft.produces.append(read_field(cursor, keyword.line, keyword.text))
         return
     key = cursor.expect_word(f"a key after '{keyword.text}'", keyword.line)

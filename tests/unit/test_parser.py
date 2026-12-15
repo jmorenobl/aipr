@@ -244,6 +244,23 @@ def test_start_inside_a_body_is_start_in_loop_on_its_line(header: str, noun: str
         parse_procedure(text)
 
 
+@pytest.mark.parametrize(
+    "rest",
+    ['"The greeting."\n  Next_Step end\n}', "\n  Next_Step end\n}", "}", '[a, b] "Tone."\n}'],
+)
+def test_produce_key_without_a_type_is_missing_type_on_the_produce_line(rest: str) -> None:
+    text = f'Procedure p "P."\nTask_Agent hello "Hi." {{\n  Produce greeting {rest}\n'
+    message = (
+        "procedure.aip:3: error missing_type: greeting is produced in hello without a type; "
+        "write greeting: <type>"
+    )
+
+    with pytest.raises(ProcedureError) as raised:
+        parse_procedure(text)
+
+    assert str(raised.value) == message
+
+
 def test_word_outside_any_step_is_a_syntax_error() -> None:
     text = SOURCE.replace('End "The summary."', 'Bogus_Keyword hello\n\nEnd "The summary."')
     message = "procedure.aip:14: error syntax_error: expected a step, a loop or a named string"
