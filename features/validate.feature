@@ -348,6 +348,7 @@ Feature: Validate an AIP procedure
     Given a procedure folder "broken" with procedure.aip:
       """
       Procedure broken "A script that climbs out."
+        Requires python 3.10
 
       Start "Input." {
         message: string "A message."
@@ -380,6 +381,7 @@ Feature: Validate an AIP procedure
     Given a procedure folder "broken" with procedure.aip:
       """
       Procedure broken "A script with an absolute path."
+        Requires python 3.10
 
       Start "Input." {
         message: string "A message."

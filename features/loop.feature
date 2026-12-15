@@ -9,6 +9,7 @@ Feature: Loops that run until a condition holds
     Given a procedure folder "polish" with procedure.aip:
       """
       Procedure polish "Revise a draft until a check passes."
+        Requires python 3.10
 
       Start "Input." {
         draft: string "A draft."

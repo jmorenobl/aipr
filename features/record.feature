@@ -279,3 +279,16 @@ Feature: Write runs in the reference runtime's record format
     Then the exit code is 3
     And the output contains "cannot create runs folder taken/runs"
     And the test agent was never called
+
+  @REC-029
+  Scenario: A run that reached a script records that Requires was checked
+    Given the test agent answers step "triage" with:
+      """
+      {"billing": true, "tone": "angry"}
+      """
+    And I have run the procedure "billing-support-agent" with inputs and "--aip-home aip":
+      """
+      {"message": "Third overcharge. Fix it or I cancel."}
+      """
+    When I read the AIP record of that run in "aip"
+    Then the value at "run.requires_checked" is true

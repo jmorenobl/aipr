@@ -46,11 +46,11 @@ with verification gates before the run moves on. See [README.md](README.md) for 
   the scenarios and `lictor.json`, and use the diagnostic codes the AIP 0.9 spec names
   (`missing_end`, `unknown_step`, `unreachable_step`, `unknown_key`, `missing_branch`,
   `missing_file`, `syntax_error`…) for the cases it names. aipr's own codes are `unsupported`
-  (for a step kind or a loop form aipr does not support yet), `unclosed_step`, `unsafe_path` and
-  `invalid_config` (a value in `aipr.toml` with the wrong type or shape). A new aipr code is
-  allowed only for something that is aipr's own (gates, `aipr.toml`, the CLI), with a scenario
-  that fixes it and an entry in `docs/interpretations.md`; never as a new name for a case the
-  spec already names.
+  (for a step kind, a loop form or an interpreter aipr does not support yet), `unclosed_step`,
+  `unsafe_path` and `invalid_config` (a value in `aipr.toml` with the wrong type or shape). A
+  new aipr code is allowed only for something that is aipr's own (gates, `aipr.toml`, the CLI),
+  with a scenario that fixes it and an entry in `docs/interpretations.md`; never as a new name
+  for a case the spec already names.
 
 ## Compatibility with the AIP language
 

@@ -18,6 +18,7 @@ Feature: Answers as answer objects
     Given a procedure folder "review" with procedure.aip:
       """
       Procedure review "Ship a draft that passes the check, hold one that does not."
+        Requires python 3.10
 
       Start "Input." {
         draft: string "A draft."

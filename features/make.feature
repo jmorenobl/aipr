@@ -115,3 +115,11 @@ Feature: Make a procedure from a description
     Then the exit code is 3
     And the output contains "--agent-cmd"
     And the folder "greet" does not exist
+
+  @MAK-011
+  Scenario: The language reference tells the agent that a procedure with a script declares Requires
+    Given a test agent that answers step "make" with the files of fixture "shout-valid"
+    When I run make with the description "Upper-case a name" into "shout"
+    Then the exit code is 0
+    And the prompt the test agent received for step "make" contains "A procedure with an Execute step declares Requires python <version> in the header"
+    And that prompt does not contain "Task_Agent, Run_Script"
