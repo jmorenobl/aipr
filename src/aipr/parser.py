@@ -737,7 +737,13 @@ def _header_requires(lines: list[tuple[int, str]]) -> tuple[tuple[str, str], ...
             break
         required = _REQUIRES_LINE.match(line)
         if required:
-            found.append(_parse_requires(number, required["rest"] or ""))
+            interpreter, version = _parse_requires(number, required["rest"] or "")
+            if interpreter != "python":
+                raise ProcedureError(
+                    f"procedure.aip:{number}: error unsupported: Requires {interpreter} "
+                    f"{version}: aipr runs python scripts only; write Requires python <version>"
+                )
+            found.append((interpreter, version))
     return tuple(found)
 
 

@@ -48,6 +48,19 @@ def test_well_formed_requires_is_lowercased_in_the_model() -> None:
     assert parse_procedure(text).requires == (("python", "3.10"),)
 
 
+def test_requires_of_another_interpreter_is_unsupported_on_its_line() -> None:
+    text = SOURCE.replace(
+        'summary "Summarise a text."', 'summary "Summarise a text."\nRequires node 20'
+    )
+    message = (
+        "procedure.aip:2: error unsupported: Requires node 20: "
+        "aipr runs python scripts only; write Requires python <version>"
+    )
+    with pytest.raises(ProcedureError) as raised:
+        parse_procedure(text)
+    assert str(raised.value) == message
+
+
 def _step_with_use(use_line: str, header: str = "") -> Step:
     text = SOURCE.replace(
         "  Read text\n  Produce tone", f"  Read text\n  {use_line}\n  Produce tone"
