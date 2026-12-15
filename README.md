@@ -170,8 +170,11 @@ $ AIP_HOME=~/aip-runs npx aip-console billing-support-agent
 The record names the folder and the working folder by their absolute paths and carries the
 same bundle id the reference compiler gives the folder. aipr's own run file and `aipr trace`
 do not change. What the record cannot do yet: reach an AIP server (the catalog and the audit
-queries), be resumed with `aip resume`, or show each step's inputs, prompt and timing; aipr
-writes those in the next batches.
+queries) or be resumed with `aip resume`. Each step's entry outside loops carries what the
+reference writes: when it was written, its own time, what it read and produced, and the fields
+of its kind (an agent task's prompt, references and wait, a script's stdin, a route's branch, a
+decision's model, an aggregation's resolutions). Every failure code and the loops' own entries
+come in the next batches.
 
 ### The decision model
 
@@ -247,7 +250,7 @@ Nobody wrote aipr's code by hand. A person wrote the contract, and
 [Lictor](https://github.com/jmorenobl/lictor) had agents implement it scenario by scenario,
 accepting a change only when deterministic checks passed.
 
-- **The specification is [`features/`](features/):** 393 Gherkin scenarios with IDs (`@RUN-005`,
+- **The specification is [`features/`](features/):** 405 Gherkin scenarios with IDs (`@RUN-005`,
   `@GAT-010`…), covering validation, the graph, runs, loops, aggregates, decisions, gates, traces,
   records in the reference format, `make` and `bench`.
 - **Every change passes the same gates:** ruff, mypy `--strict`, unit and acceptance tests,
@@ -255,7 +258,7 @@ accepting a change only when deterministic checks passed.
   never launches processes and has no mutable globals).
 - **The tests are checked too**, with mutation testing: 89 % of the mutants are killed, and line
   and branch coverage is 93 %.
-- **The suite is fast:** 829 tests run in about 30 seconds. The test agents are small scripts and the
+- **The suite is fast:** 853 tests run in about 30 seconds. The test agents are small scripts and the
   decision model is a fake HTTP server on 127.0.0.1, so no model is called.
 
 | Layer | Where | What it does |
@@ -272,8 +275,8 @@ accepting a change only when deterministic checks passed.
 3. ~~`Decide`, `Confidence_Below`, conditions in `Until` and a `Decide` as an `Aggregate`
    source, and nested loops.~~ Done.
 4. Writing runs in the reference runtime's record format, so they show up in the AIP console.
-   In progress: the record's frame, its bundle id, status, error and step kinds are done
-   (`--aip-home`); each step's inputs, results, prompts and timings, failures and loops come next.
+   In progress: the record's frame, its bundle id, status, error and each step's entry outside
+   loops are done (`--aip-home`); failures, one per code, and loops come next.
 
 ## Development
 
