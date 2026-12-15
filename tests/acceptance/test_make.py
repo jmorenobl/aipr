@@ -45,3 +45,10 @@ def test_mak_009() -> None: ...
 
 @scenario(FEATURE, "An agent command with an unclosed quote is a usage error")
 def test_mak_010() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "The language reference tells the agent that a procedure with a script declares Requires",
+)
+def test_mak_011() -> None: ...
