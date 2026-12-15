@@ -290,7 +290,7 @@ Feature: Validate an AIP procedure
       """
     When I run "aipr validate broken"
     Then the exit code is 1
-    And the output contains "unknown_key"
+    And the output contains "syntax_error"
     And the output contains "Bogus_Keyword"
 
   @VAL-013
