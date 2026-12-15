@@ -31,8 +31,9 @@ default.
 
 | What | Spec | aipr today | Plan |
 |---|---|---|---|
-| An agent's or script's `choice` or `true_or_false` answer | §2.4: stored as `{"value": v}`; a script receives `state["tone"]["value"]`; `Read tone.value` gives the plain value | Stored and sent to scripts as the plain value; REC-025 pins it | Roadmap 5, first batch |
-| `Requires` | §2.2: `missing_requires`, checked before the first `Execute` | Not checked | Roadmap 5 |
+| `Requires` | §2: `missing_requires`, an `Execute` with no `Requires` in the header; runtime.md: checked before the first `Execute` | Not checked | Roadmap 5, second batch |
+| A `Start` input of type `choice` or `true_or_false` | §2.2 treats it as an answer (`confidence_on_input`); the reference accepts `Read approved.value` on one | Stored as it arrives; a field read on it is not supported | To decide, with a scenario |
+| A field an answer does not carry at run time (`Read tone.confidence` on an agent's answer) | Silent; the reference compiles it and fails the run at the step (`invalid_input`) | Compiles; the step does not receive the field | To decide, with a scenario |
 | Line breaks | Carry no meaning | The parser reads line by line | Roadmap 5 |
 | `score` questions and `History` in `Decide` | Defined | `unsupported` | Roadmap 5 |
 | `<loop>.index` | Defined | Not supported | Roadmap 5 |
@@ -45,4 +46,8 @@ default.
 | Who drives a run | The orchestrator walks the graph and launches the agent at each `Task_Agent`; the agent never sees the procedure. The runtime contract is unchanged: same state, same result. | `features/run.feature` |
 | A rejected answer | aipr's gates (type check, checks, judge) may retry a `Task_Agent` with the reason; the spec's type check is the first gate. Retries are aipr's own. | `features/gates.feature` |
 | aipr-only configuration | Lives in `aipr.toml`, never in `procedure.aip`, so the procedure stays portable. | `features/gates.feature` |
+| Answers of a `Task_Agent` or an `Execute` | Stored as answer objects (§2.4): a bare value as `{"value": v}`, a script's object as written; each aggregation as `{"value": bool}`. The same shape in the state, the run file, `aipr run`'s result, `trace --json`, a script's stdin and the prompt's `State:` line. | `features/answers.feature` (ANS-001, ANS-007, ANS-008), AGR-001..009, AGR-015, ASR-001/003/005/007, LRN-001/002/004/011/012, RUN-004, RUN-021, UNR-001, UNR-010, REC-019, REC-025 |
+| What a step receives | What it read, as it is, under the last word of the path (§2.4): `Read tone.value` gives `{"value": ...}`, also `<decision>.<question>.value` and `<aggregate>.<aggregation>.value`; `End` returns what it read the same way. Two different reads that end in the same word are `ambiguous_read`; a field an answer or a key does not have is `unknown_field`. | ANS-009..011, ANS-017..024 |
+| `{tone}` in a `Task_Agent` template, without a field | The spec is silent. aipr writes the object as JSON (`{"value": "angry"}`), as the reference does; any value that is not a string is written as JSON (`true`, `0.8`), a string as it is, and a path the state does not hold is left as written. | ANS-012, ANS-018 |
+| What the gates see | aipr's own. A check and the judge see the state the step reads, as a script would, and the agent's answer once normalised to answer objects. A check no longer sees keys the step does not read. | ANS-014, ANS-015, ANS-016, ANS-025 |
 | The record of a run | aipr's own run file and `aipr trace`. The reference-format export (`--aip-home`) is frozen at `fc820df`. | `features/record*.feature` |
