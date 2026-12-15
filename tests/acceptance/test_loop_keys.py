@@ -128,3 +128,19 @@ def test_lky_023() -> None: ...
     "is unavailable_key",
 )
 def test_lky_024() -> None: ...
+
+
+@scenario(FEATURE, "An aggregation over a loop's count is condition_on_plain_value")
+def test_lky_025() -> None: ...
+
+
+@scenario(FEATURE, "An aggregation over the bare index is condition_on_plain_value")
+def test_lky_026() -> None: ...
+
+
+@scenario(FEATURE, "A loop's key as the list of a fold is type_mismatch")
+def test_lky_027() -> None: ...
+
+
+@scenario(FEATURE, "A loop's count as the list of a For is type_mismatch")
+def test_lky_028() -> None: ...
