@@ -394,3 +394,49 @@ Feature: The history of a recorded run, entry by entry
       """
       {"summary": {"calm": {"value": true}, "calm_sure": {"value": false}, "passed": {"value": false}}}
       """
+
+  @REC-030
+  Scenario: A decision's entry says the history was sent when the Decide has History true, with no new field
+    Given a procedure folder "first" with procedure.aip:
+      """
+      Procedure first "Check a message with the run so far."
+
+      Start "Input." {
+        message: string "The customer's message."
+        Next_Step rate
+      }
+
+      Decide rate "Check the message." {
+        Read message
+        Answer_Questions {
+          billing: true_or_false "Is it about a charge?"
+        }
+        History true
+        Produce rating
+        Next_Step end
+      }
+
+      End "The rating." {
+        Read rating
+      }
+      """
+    And the procedure "first" has aipr.toml:
+      """
+      decision_model = {url = "TEST_MODEL_URL", model = "d3"}
+      """
+    And a test decision model that answers:
+      """
+      {"model": "d3", "answers": {"billing": {"type": "noul", "noul": 0.9}}}
+      """
+    And I have run the procedure "first" with inputs and "--aip-home aip":
+      """
+      {"message": "I was charged twice!"}
+      """
+    When I read the AIP record of that run in "aip"
+    Then the value at "run.history.1.kind" is "Decide"
+    And the value at "run.history.1.history_sent" is true
+    And the value at "run.history.1" has no key "history"
+    And the value at "run.history.1.result" is:
+      """
+      {"billing": {"value": true, "confidence": 0.8, "noul": 0.9}}
+      """
