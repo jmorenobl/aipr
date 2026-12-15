@@ -8,6 +8,11 @@ type JsonValue = str | int | float | bool | list[JsonValue] | dict[str, JsonValu
 type JsonObject = dict[str, JsonValue]
 
 
+ANSWER_TYPES = ("true_or_false", "choice", "score")
+"""The types whose values are answer objects."""
+LABELED_TYPES = ("choice", "score")
+"""The answer types whose values are one of a list of labels."""
+
 CONTINUE_TARGET = "Continue"
 """The branch target that ends a loop pass; it is not the name of any step."""
 

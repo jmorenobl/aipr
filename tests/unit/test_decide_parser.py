@@ -127,13 +127,14 @@ def test_a_word_that_is_not_a_question_is_a_syntax_error() -> None:
         parse_procedure(text)
 
 
-def test_a_score_question_is_unsupported() -> None:
+def test_a_score_question_parses_with_its_levels() -> None:
     text = PROCEDURE.replace(
         "    tone: choice [angry, calm] tone_question",
         '    tone: score [low, high] "How much?"',
     )
-    with pytest.raises(ProcedureError, match="unsupported: score questions are not supported"):
-        parse_procedure(text)
+    decide = next(step for step in parse_procedure(text).steps if step.kind == "decide")
+    question = next(ask for ask in decide.questions if ask.name == "tone")
+    assert (question.type, question.labels) == ("score", ("low", "high"))
 
 
 def test_a_criterion_before_any_question_is_a_syntax_error() -> None:

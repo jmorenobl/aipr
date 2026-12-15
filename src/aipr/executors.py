@@ -18,7 +18,7 @@ from aipr.gates import (
     value_only_gate,
 )
 from aipr.jsonio import parse_agent_answer
-from aipr.model import Config, JsonObject, JsonValue, LoopPass, Step, StepContext
+from aipr.model import ANSWER_TYPES, Config, JsonObject, JsonValue, LoopPass, Step, StepContext
 from aipr.paths import resolve_path
 from aipr.ports import AgentPort, ScriptPort
 from aipr.requirements import unmet
@@ -192,7 +192,7 @@ def _kept_answers(step: Step, printed: JsonObject) -> JsonObject:
     """The produced keys of an output, each choice or true_or_false as an answer object."""
     return {
         item.name: _answer_object(printed[item.name])
-        if item.type in ("choice", "true_or_false")
+        if item.type in ANSWER_TYPES
         else printed[item.name]
         for item in step.produces
     }

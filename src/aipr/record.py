@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import PurePosixPath
 
-from aipr.model import JsonObject, JsonValue, Procedure
+from aipr.model import ANSWER_TYPES, JsonObject, JsonValue, Procedure
 
 RESOURCE_FOLDERS = ("assets", "references", "scripts")
 _KIND_NAMES = {
@@ -72,9 +72,6 @@ def _pass_marks(entry: JsonObject) -> tuple[JsonValue, list[JsonValue]]:
     return number - 1, marks
 
 
-_ANSWER_TYPES = ("choice", "true_or_false")
-
-
 def _answer_object(value: JsonValue) -> JsonValue:
     """A plain value as an answer object; an object that already has a value stays as it is."""
     if isinstance(value, dict) and "value" in value:
@@ -98,7 +95,7 @@ def _wrap_key(producers: Mapping[str, tuple[str, str]], key: str, value: JsonVal
     kind, declared = producers.get(key, ("", ""))
     if kind == "aggregate" and isinstance(value, dict):
         return {name: _answer_object(held) for name, held in value.items()}
-    if kind in ("agent", "script") and declared in _ANSWER_TYPES:
+    if kind in ("agent", "script") and declared in ANSWER_TYPES:
         return _answer_object(value)
     return value
 

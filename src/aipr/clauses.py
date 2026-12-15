@@ -236,10 +236,6 @@ def _question(cursor: Cursor) -> Question:
     name = cursor.advance()
     cursor.advance()
     kind = cursor.expect_one_of(QUESTION_TYPES, f"a type after '{name.text}:'", name.line)
-    if kind.text.lower() == "score":
-        raise ProcedureError(
-            f"procedure.aip:{name.line}: error unsupported: score questions are not supported"
-        )
     labels = read_labels(cursor, name.line) if cursor.at_sign("[") else ()
     return Question(name.text, kind.text.lower(), labels, cursor.description(), line=name.line)
 
