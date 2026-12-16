@@ -276,7 +276,7 @@ class ScriptExecutor:
             "assets": dict(step.assets),
             "expects": {item.name: item.type for item in step.produces},
         }
-        result = self.scripts.run(step.script, payload)
+        result = self.scripts.run(step.script, payload, step.command[2:])
         printed = parse_agent_answer(result.output) if result.ok else None
         if printed is None:
             raise StepFailedError(
@@ -290,7 +290,10 @@ class ScriptExecutor:
                 },
             )
         kept = self._validated(step, state, printed)
-        return StepOutcome(kept, step.next_step, extra={"script": step.script, "stdin": payload})
+        extra: JsonObject = {"script": step.script, "stdin": payload}
+        if step.command:
+            extra["command"] = list(step.command)
+        return StepOutcome(kept, step.next_step, extra=extra)
 
 
 def execute_aggregate(

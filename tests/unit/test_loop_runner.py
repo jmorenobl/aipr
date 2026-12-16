@@ -1,6 +1,7 @@
 """Unit tests of how the runner walks a Loop node, with in-memory fakes of the ports."""
 
 import json
+from collections.abc import Sequence
 from dataclasses import replace
 
 import pytest
@@ -54,7 +55,9 @@ class PrintingScripts:
     def __init__(self) -> None:
         self.payloads: list[JsonObject] = []
 
-    def run(self, _script: str, payload: JsonObject) -> ScriptResult:
+    def run(
+        self, _script: str, payload: JsonObject, _arguments: Sequence[str] = ()
+    ) -> ScriptResult:
         self.payloads.append(payload)
         return ScriptResult(True, '{"url": "u"}')
 

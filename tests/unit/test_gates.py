@@ -1,5 +1,7 @@
 """Unit tests of the gates, with an in-memory fake of the script port."""
 
+from collections.abc import Sequence
+
 from aipr.gates import (
     checks_gate,
     judge_gate,
@@ -17,7 +19,7 @@ class FakeScripts:
         self.result = result
         self.calls: list[tuple[str, JsonObject]] = []
 
-    def run(self, script: str, payload: JsonObject) -> ScriptResult:
+    def run(self, script: str, payload: JsonObject, _arguments: Sequence[str] = ()) -> ScriptResult:
         self.calls.append((script, payload))
         return self.result
 

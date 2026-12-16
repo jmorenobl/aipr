@@ -1,5 +1,6 @@
 """Interfaces the core needs from the outside world; adapters implement them."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -25,7 +26,9 @@ class AgentPort(Protocol):
 class ScriptPort(Protocol):
     """Runs a script of the procedure folder with a JSON payload on stdin."""
 
-    def run(self, script: str, payload: JsonObject) -> ScriptResult: ...
+    def run(
+        self, script: str, payload: JsonObject, arguments: Sequence[str] = ()
+    ) -> ScriptResult: ...
 
     def interpreter_version(self) -> tuple[int, ...]:
         """The version of the python that runs the scripts."""

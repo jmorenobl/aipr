@@ -4,6 +4,7 @@ from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field, fields
 from typing import Any
 
+from aipr.commands import split_command
 from aipr.conditions import NUMBER, read_condition
 from aipr.cursor import Cursor, describe
 from aipr.errors import ProcedureError
@@ -62,6 +63,8 @@ class StepDraft:
     script_line: int = 0
     prompt_line: int = 0
     uses_lines: list[int] = field(default_factory=list)
+    command: tuple[str, ...] = ()
+    command_line: int = 0
 
     def freeze(self) -> Step:
         """The step as parsed: each field Step also has, lists made tuples."""
@@ -167,6 +170,13 @@ def _path_clause(cursor: Cursor, keyword: Token, name: str) -> str:
 def _run_script(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
     draft.script = _path_clause(cursor, keyword, "Run_Script")
     draft.script_line = keyword.line
+
+
+def _command(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
+    if not cursor.has_description():
+        raise cursor.expected("a string after 'Command'", keyword.line)
+    draft.command = split_command(cursor.description(keyword.line), draft.name, keyword.line)
+    draft.command_line = keyword.line
 
 
 def _prompt(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
@@ -352,6 +362,7 @@ BLOCK_CLAUSES: Mapping[str, Handler] = {
 
 KIND_CLAUSES: Mapping[str, Mapping[str, Handler]] = {
     "start": {"input": _input},
+    "script": {"command": _command},
     "aggregate": {"aggregations": _aggregations},
     "decide": {"answer_questions": _questions, "history": _history},
 }

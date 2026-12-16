@@ -117,6 +117,9 @@ class Step:
     prompt_line: int = 0
     uses_lines: tuple[int, ...] = ()
     """The line of the Use clause of each item, in the order of `uses`."""
+    command: tuple[str, ...] = ()
+    """The words of an Execute's Command, as written; empty without one."""
+    command_line: int = 0
 
     @property
     def jumps(self) -> tuple[tuple[str, int], ...]:

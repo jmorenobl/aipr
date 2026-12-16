@@ -1,5 +1,7 @@
 """The step's own seconds leave out the wait for the agent, with fake clocks."""
 
+from collections.abc import Sequence
+
 from aipr.executors import AgentExecutor, build_registry
 from aipr.model import Config, Field, JsonObject, Procedure, Step
 from aipr.ports import ScriptResult
@@ -24,7 +26,9 @@ class SlowAgent:
 
 
 class NoScripts:
-    def run(self, _script: str, _payload: JsonObject) -> ScriptResult:
+    def run(
+        self, _script: str, _payload: JsonObject, _arguments: Sequence[str] = ()
+    ) -> ScriptResult:
         return ScriptResult(True, "{}")
 
 

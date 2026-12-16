@@ -4,12 +4,14 @@ import json
 import shlex
 import subprocess
 import sys
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 from aipr.errors import StepFailedError
 from aipr.model import JsonObject
 from aipr.ports import ScriptResult
+from aipr.resources import is_inside
 
 AGENT_TIMEOUT_SECONDS = 600
 SCRIPT_TIMEOUT_SECONDS = 60
@@ -47,16 +49,25 @@ class SubprocessScripts:
     def interpreter_version(self) -> tuple[int, ...]:
         return tuple(sys.version_info[:3])
 
-    def run(self, script: str, payload: JsonObject) -> ScriptResult:
+    def _resolved(self, argument: str) -> str:
+        """A file of the procedure folder by its path from here; any other word as it is."""
+        path = self.folder / argument
+        try:
+            found = is_inside(argument) and path.is_file()
+        except OSError:  # a word too long to be a file name is no file
+            found = False
+        return str(path) if found else argument
+
+    def run(self, script: str, payload: JsonObject, arguments: Sequence[str] = ()) -> ScriptResult:
         try:
             done = subprocess.run(
-                [sys.executable, str(self.folder / script)],
+                [sys.executable, str(self.folder / script), *map(self._resolved, arguments)],
                 input=json.dumps(payload),
                 capture_output=True,
                 text=True,
                 timeout=SCRIPT_TIMEOUT_SECONDS,
                 check=False,
             )
-        except (OSError, subprocess.TimeoutExpired) as error:
+        except (OSError, ValueError, subprocess.TimeoutExpired) as error:
             return ScriptResult(False, f"{script} did not run: {error}", -1)
         return ScriptResult(done.returncode == 0, done.stdout, done.returncode, done.stderr)

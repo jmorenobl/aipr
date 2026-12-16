@@ -17,6 +17,18 @@ def _require_script(step: Step) -> None:
     )
 
 
+def _require_python_launch(step: Step) -> None:
+    """The one launch aipr supports: python, the step's own script, then its arguments."""
+    launch = step.command[:2]
+    if not step.command or launch == ("python", step.script):
+        return
+    raise ProcedureError(
+        f"procedure.aip:{step.command_line}: error unsupported: the Command of {step.name} "
+        f"starts with '{' '.join(launch)}': aipr launches a script only as "
+        f"'python {step.script}', followed by its arguments"
+    )
+
+
 def _require_way_on(step: Step) -> None:
     if step.next_step or step.continues:
         return
@@ -54,7 +66,7 @@ def _require_distinct_branches(step: Step) -> None:
 _STEP_CHECKS: dict[str, tuple[StepCheck, ...]] = {
     "start": (_require_way_on,),
     "agent": (_require_way_on,),
-    "script": (_require_script, _require_way_on),
+    "script": (_require_script, _require_python_launch, _require_way_on),
     "decide": (_require_way_on,),
     "aggregate": (_require_way_on,),
     "route": (_require_one_read, _require_distinct_branches),
