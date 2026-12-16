@@ -234,12 +234,16 @@ def _confidence_below(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
     draft.confidence_line = keyword.line
 
 
-def read_branch(cursor: Cursor, draft: StepDraft) -> None:
-    """`label -> target`: the label is next."""
-    label = cursor.advance()
-    cursor.advance()
-    draft.branches.append((label.text, branch_target(cursor, label.line)))
-    draft.branch_lines.append(label.line)
+def read_branch(cursor: Cursor, draft: StepDraft, label: Token, line: int) -> None:
+    """`label -> target`, the label consumed; `line` is that of the branch's first word."""
+    cursor.expect_sign("->", f"'->' after '{label.text}'", line)
+    draft.branches.append((label.text, branch_target(cursor, line)))
+    draft.branch_lines.append(line)
+
+
+def _when(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
+    label = cursor.expect_word("a value after 'When'", keyword.line)
+    read_branch(cursor, draft, label, keyword.line)
 
 
 def _aggregation(cursor: Cursor) -> Aggregation:
@@ -357,6 +361,7 @@ BLOCK_CLAUSES: Mapping[str, Handler] = {
     "prompt": _prompt,
     "run_script": _run_script,
     "continue": _continue,
+    "when": _when,
     "confidence_below": _confidence_below,
     **dict.fromkeys(HEADER_WORDS, _header_word),
 }
