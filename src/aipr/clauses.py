@@ -156,10 +156,22 @@ def _require_type(cursor: Cursor, step: str, line: int) -> None:
         )
 
 
+def _produced_fields(cursor: Cursor, draft: StepDraft, line: int, opener: str) -> None:
+    """`<field> {, <field>}`: the keys of a Produce, or of a line that continues it."""
+
+    def read_item(what: str) -> Field:
+        # Only after a comma: there a keyword is the next clause, not a key without its type.
+        if cursor.at_sign(",", -1):
+            cursor.require_list_word(what, line)
+        _require_type(cursor, draft.name, line)
+        return read_field(cursor, line, opener)
+
+    draft.produces.extend(cursor.comma_separated("a key", opener, read_item))
+
+
 def _produce(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
     if draft.kind not in UNTYPED_PRODUCERS:
-        _require_type(cursor, draft.name, keyword.line)
-        draft.produces.append(read_field(cursor, keyword.line, keyword.text))
+        _produced_fields(cursor, draft, keyword.line, keyword.text)
         return
     key = cursor.expect_word(f"a key after '{keyword.text}'", keyword.line)
     if cursor.at_sign(":"):
@@ -355,12 +367,12 @@ def _history(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
 
 
 def _continued_field(cursor: Cursor, draft: StepDraft, name: Token) -> None:
-    """A `key: type` line under a Produce, which adds one more key to it."""
+    """A `key: type` line under a Produce, which adds its keys to it."""
     if not draft.produces:
         raise syntax_error(
             name.line, f"'<key>: <type>' continues a Produce, and {draft.name} has written none"
         )
-    _input(cursor, draft, name)
+    _produced_fields(cursor, draft, name.line, name.text)
 
 
 def _branch(cursor: Cursor, draft: StepDraft, label: Token) -> None:

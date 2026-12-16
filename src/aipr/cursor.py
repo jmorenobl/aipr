@@ -133,12 +133,16 @@ class Cursor:
         lowered = token.text.lower()
         return token.text != lowered and lowered in self.keywords
 
-    def list_word(self, what: str, line: int) -> Token:
+    def require_list_word(self, what: str, line: int) -> None:
         """An element of a list of keys or paths: a keyword written with capitals is not one."""
         token = self.peek()
-        if token is not None and self._is_capitalized_keyword(token):
+        if token is None or not self.at_word() or self._is_capitalized_keyword(token):
             raise self.expected(what, line)
-        return self.expect_word(what, line)
+
+    def list_word(self, what: str, line: int) -> Token:
+        """Consume the next element of a list of keys or paths."""
+        self.require_list_word(what, line)
+        return self.advance()
 
     def comma_separated[T](self, noun: str, opener: str, read_item: Callable[[str], T]) -> list[T]:
         """`<item> {, <item>}`: the list goes on as long as a comma follows an item."""
