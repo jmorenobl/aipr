@@ -1,7 +1,7 @@
 """Step executors, chosen from a registry keyed by step kind."""
 
 import json
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Container, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -49,17 +49,20 @@ class Executor(Protocol):
     ) -> StepOutcome: ...
 
 
+def _refuse_inputs_outside(fault: str, names: Iterable[str], allowed: Container[str]) -> None:
+    """Refuse the inputs among `names` that are not in `allowed`, in the order of `names`."""
+    outside = [name for name in names if name not in allowed]
+    if outside:
+        raise UsageError(f"{fault} input: {', '.join(outside)}")
+
+
 def execute_start(
     step: Step, state: JsonObject, _context: StepContext | None = None
 ) -> StepOutcome:
     """Refuse a missing, undeclared or mistyped input; keep answer inputs as answer objects."""
     declared = [item.name for item in step.produces]
-    missing = [name for name in declared if name not in state]
-    if missing:
-        raise UsageError(f"missing input: {', '.join(missing)}")
-    unknown = [name for name in state if name not in declared]
-    if unknown:
-        raise UsageError(f"unknown input: {', '.join(unknown)}")
+    _refuse_inputs_outside("missing", declared, state)
+    _refuse_inputs_outside("unknown", state, declared)
     rejection = type_gate(step.produces)({}, state)
     if rejection:
         raise UsageError(f"invalid input: {rejection}")
