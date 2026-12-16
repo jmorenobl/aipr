@@ -3,8 +3,8 @@ from dataclasses import replace
 
 import pytest
 
-from aipr.errors import StepFailedError
-from aipr.executors import ScriptExecutor, execute_route
+from aipr.errors import StepFailedError, UsageError
+from aipr.executors import ScriptExecutor, execute_route, execute_start
 from aipr.model import Field, JsonObject, Step
 from aipr.ports import ScriptResult
 
@@ -32,6 +32,24 @@ SCRIPT = Step(
     next_step="end",
     script="scripts/escalate.py",
 )
+
+
+START = Step(
+    "start",
+    "start",
+    produces=(Field("title", "string"), Field("amount", "integer")),
+    next_step="end",
+)
+
+
+def test_start_refuses_an_input_of_another_type() -> None:
+    with pytest.raises(UsageError, match="invalid input: title: 5 is not of type string"):
+        execute_start(START, {"title": 5, "amount": 2})
+
+
+def test_start_names_the_first_mistyped_input_in_declaration_order() -> None:
+    with pytest.raises(UsageError, match="invalid input: title"):
+        execute_start(START, {"amount": "two", "title": 5})
 
 
 def test_route_follows_the_branch_of_the_plain_value() -> None:

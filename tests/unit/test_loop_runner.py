@@ -177,7 +177,14 @@ def test_over_loop_with_more_items_than_at_most_fails_without_a_pass(store: Fake
 
 
 def test_over_loop_over_something_that_is_not_a_list_fails(store: FakeStore) -> None:
-    result = _run_over(_over_procedure(3), "nope", ScriptedAgent(), store)
+    procedure = _over_procedure(3)
+    start, *rest = procedure.steps
+    outer = replace(procedure.loops[0], name="each")
+    inner = replace(procedure.loops[0], items="note", item="part", parent="each")
+    nested = replace(
+        procedure, steps=(replace(start, next_step="each"), *rest), loops=(outer, inner)
+    )
+    result = _run_over(nested, ["nope"], ScriptedAgent(), store)
     assert (result.done, result.failed_step, result.code) == (False, "again", "invalid_input")
 
 
