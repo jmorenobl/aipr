@@ -41,7 +41,8 @@
   ],
   "blind_spots": {
     "accepted": [
-      "tests/architecture/test_architecture_rules.py"
+      "tests/architecture/test_architecture_rules.py",
+      "tests/architecture/test_nested_model.py"
     ]
   },
   "scoped_hints": [
