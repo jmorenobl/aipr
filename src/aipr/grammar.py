@@ -20,6 +20,7 @@ ALIASES = {
     "questions": "answer_questions",
     "for_each": "for",
     "next_pass": "continue",
+    "max": "at_most",
 }
 """Each alias and the canonical word it stands for."""
 

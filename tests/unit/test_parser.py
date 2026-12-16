@@ -167,6 +167,16 @@ def test_over_loop_is_a_loop_node_with_its_list_and_item() -> None:
     assert (loop.form, loop.items, loop.item, loop.at_most) == ("over", "notes", "note", 3)
 
 
+@pytest.mark.parametrize("word", ["max", "Max", "MAX"])
+@pytest.mark.parametrize(
+    "header",
+    ["Loop again Over notes As note, {word} 3 {", "For again Over notes As note, {word} 3 {"],
+)
+def test_max_in_any_case_is_the_cap_of_a_loop(header: str, word: str) -> None:
+    source = TIMES_SOURCE.replace("{header}", header.replace("{word}", word))
+    assert parse_procedure(source).loops[0].at_most == 3
+
+
 def test_over_without_at_most_is_missing_cap_on_its_header_line() -> None:
     header = "Loop again Over notes As note {"
     with pytest.raises(ProcedureError, match=r"procedure\.aip:7: error missing_cap"):
