@@ -147,22 +147,6 @@ def test_loop_header_may_wrap() -> None:
     assert (loop.until, loop.at_most, loop.exit, loop.exit_line) == ("ok", 2, "end", 12)
 
 
-def test_for_header_with_unknown_option_is_unsupported() -> None:
-    text = (
-        'Procedure p "P."\nStart "In." { Next_Step each }\n'
-        "For each Over xs As x, At_Most 2, Shuffle yes {\n"
-        '  Task_Agent a "A." { Continue }\n  Next_Step end\n}\nEnd "Done." { }\n'
-    )
-    with pytest.raises(ProcedureError, match="unsupported: For option Shuffle yes is not"):
-        parse_procedure(text)
-
-
-def test_loop_form_that_is_not_supported_quotes_its_header() -> None:
-    text = 'Procedure p "P."\nStart "In." { Next_Step again }\nLoop again "x" {\n}\n'
-    with pytest.raises(ProcedureError, match='unsupported: Loop again "x" is not supported'):
-        parse_procedure(text)
-
-
 def test_named_string_inside_a_loop_body_is_a_syntax_error() -> None:
     text = (
         'Procedure p "P."\nStart "In." { Next_Step again }\n'

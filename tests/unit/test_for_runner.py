@@ -113,8 +113,8 @@ def test_for_with_else_fail_is_a_syntax_error() -> None:
         parse_procedure(text)
 
 
-def test_for_with_an_unknown_option_is_unsupported() -> None:
-    with pytest.raises(ProcedureError, match="error unsupported"):
+def test_for_with_an_unknown_option_is_a_syntax_error() -> None:
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:8: error syntax_error"):
         parse_procedure(SOURCE.replace("At_Most 3", "At_Most 3, Fast"))
 
 

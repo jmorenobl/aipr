@@ -527,8 +527,8 @@ def test_unknown_target_reports_its_line(original: str, replacement: str, line: 
         parse_procedure(LOOP_SOURCE.replace(original, replacement))
 
 
-def test_unsupported_keyword_is_refused() -> None:
-    with pytest.raises(ProcedureError, match="unsupported"):
+def test_string_after_a_loop_name_is_a_syntax_error() -> None:
+    with pytest.raises(ProcedureError, match="after 'Loop again', got a string"):
         parse_procedure('Procedure p "x"\nLoop again "x" {\n}\n')
 
 
@@ -584,9 +584,55 @@ def test_continue_outside_a_loop_is_reported_on_its_own_line() -> None:
         parse_procedure(text)
 
 
-def test_other_loop_form_is_unsupported() -> None:
-    with pytest.raises(ProcedureError, match="unsupported"):
-        parse_procedure(LOOP_SOURCE.replace("Until ok, At_Most 3, Else_Fail", "Times 3"))
+@pytest.mark.parametrize(
+    ("header", "message"),
+    [
+        (
+            "Loop again While ok",
+            "syntax_error: expected 'Until', 'Over' or '<n> Times' after 'Loop again', got 'While'",
+        ),
+        (
+            "loop again",
+            "syntax_error: expected 'Until', 'Over' or '<n> Times' after 'Loop again', got '{'",
+        ),
+        (
+            "For_Each again Until ok",
+            "syntax_error: expected 'Over' after 'For again', got 'Until'",
+        ),
+        (
+            "For again Over xs As x, At_Most 2, Shuffle",
+            "syntax_error: expected 'At_Most' or 'Collect' after ',', got 'Shuffle'",
+        ),
+        (
+            "Loop again Until ok, At_Most 3,",
+            "syntax_error: expected 'At_Most', 'Else_Fail' or 'Else_Exit' after ',', got '{'",
+        ),
+        (
+            "Loop again 3 Times, Until ok",
+            "syntax_error: expected 'At_Most' after ',', got 'Until'",
+        ),
+        (
+            "Loop again Over xs As x, Collect a Into b",
+            "syntax_error: expected 'At_Most' after ',', got 'Collect'",
+        ),
+        (
+            "For again Over xs As x At_Most 3",
+            "syntax_error: expected ',' or '{' after 'x', got 'At_Most'",
+        ),
+        (
+            "For again Over xs As x, At_Most 0",
+            "missing_cap: For again has At_Most 0, and a cap is at least 1",
+        ),
+        (
+            "Loop again Until ok, At_Most 0",
+            "missing_cap: Loop again has At_Most 0, and a cap is at least 1",
+        ),
+    ],
+)
+def test_bad_loop_header_says_what_was_expected(header: str, message: str) -> None:
+    with pytest.raises(ProcedureError) as caught:
+        parse_procedure(TIMES_SOURCE.replace("{header}", f"{header} {{"))
+    assert str(caught.value) == f"procedure.aip:7: error {message}"
 
 
 def test_nested_loop_left_open_is_refused_at_the_end() -> None:

@@ -8,7 +8,7 @@ from aipr.conditions import Condition, read_condition
 from aipr.cursor import Cursor
 from aipr.errors import ProcedureError
 from aipr.grammar import canonical
-from aipr.lexer import Token, TokenKind, syntax_error
+from aipr.lexer import Token, syntax_error
 from aipr.model import Loop
 
 DIGITS = re.compile(r"\d+")
@@ -134,17 +134,14 @@ FORMS = {
 """The forms of a loop header, by the loop word and the word after its name."""
 
 
-def _unsupported(message: str) -> ProcedureError:
-    return ProcedureError(f"error unsupported: {message} is not supported")
+OPENINGS = {"loop": "'Until', 'Over' or '<n> Times'", "for": "'Over'"}
+"""What may follow the name, by the loop word."""
 
 
-def _option_text(cursor: Cursor) -> str:
-    found: list[str] = []
-    for token in cursor.tokens[cursor.pos :]:
-        if token.kind is TokenKind.SIGN and token.text in (",", "{"):
-            break
-        found.append(token.text)
-    return " ".join(found)
+def _either(options: tuple[str, ...]) -> str:
+    """The options of a form as a diagnostic lists them: `'A', 'B' or 'C'`."""
+    *others, last = (f"'{option.title()}'" for option in options)
+    return f"{', '.join(others)} or {last}" if others else last
 
 
 def _form_key(cursor: Cursor, word: str) -> tuple[str, str]:
@@ -153,7 +150,7 @@ def _form_key(cursor: Cursor, word: str) -> tuple[str, str]:
     return word, COUNT if second.isdigit() else second
 
 
-def _read_options(cursor: Cursor, draft: LoopDraft, form: _Form, header: str) -> None:
+def _read_options(cursor: Cursor, draft: LoopDraft, form: _Form) -> None:
     while cursor.accept(","):
         token = cursor.peek()
         word = canonical(token.text) if token is not None and cursor.at_word() else ""
@@ -162,34 +159,35 @@ def _read_options(cursor: Cursor, draft: LoopDraft, form: _Form, header: str) ->
                 draft.header_line, "Else_Fail and Else_Exit only belong to Loop Until"
             )
         if word not in form.options:
-            raise _unsupported(
-                f"For option {_option_text(cursor)}" if form.noun == "For" else header
-            )
+            raise cursor.expected(f"{_either(form.options)} after ','", draft.header_line)
         OPTIONS[word](cursor, draft)
 
 
 def _require_cap(draft: LoopDraft, form: _Form) -> None:
     if draft.at_most:
         return
-    message = (
-        "a Loop needs at least one pass"
-        if form.name == "times"
-        else f"a {form.noun} needs At_Most to bound it"
-    )
+    if form.name == "times":
+        message = "a Loop needs at least one pass"
+    elif draft.at_most is None:
+        message = f"a {form.noun} needs At_Most to bound it"
+    else:
+        message = f"{form.noun} {draft.name} has At_Most 0, and a cap is at least 1"
     raise ProcedureError(f"procedure.aip:{draft.header_line}: error missing_cap: {message}")
 
 
 def read_loop_header(cursor: Cursor, keyword: Token) -> LoopDraft:
     """Read `Loop name … {` or `For name … {`, the keyword already consumed."""
-    start = cursor.pos - 1
     name = cursor.expect_word(f"a name after '{keyword.text}'", keyword.line)
-    form = FORMS.get(_form_key(cursor, canonical(keyword.text)))
-    header = cursor.text_since(start)
+    word = canonical(keyword.text)
+    form = FORMS.get(_form_key(cursor, word))
     if form is None:
-        raise _unsupported(header)
+        what = f"{OPENINGS[word]} after '{word.title()} {name.text}'"
+        raise cursor.expected(what, keyword.line)
     draft = LoopDraft(name.text, keyword.line, form=form.name)
     form.read(cursor, draft)
-    _read_options(cursor, draft, form, header)
+    _read_options(cursor, draft, form)
+    # The header must be whole before its cap is judged: a missing comma is no missing cap.
+    before_brace = cursor.previous_text
+    cursor.expect_sign("{", f"',' or '{{' after '{before_brace}'", keyword.line)
     _require_cap(draft, form)
-    cursor.expect_sign("{", f"'{{' after '{cursor.previous_text}'", keyword.line)
     return draft
