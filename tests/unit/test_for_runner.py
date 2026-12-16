@@ -1,5 +1,7 @@
 """Unit tests of the For loop: parsing, validation and running it with in-memory fakes."""
 
+from collections.abc import Sequence
+
 import pytest
 
 from aipr.errors import ProcedureError
@@ -57,7 +59,9 @@ class ScriptedAgent:
 
 
 class NoScripts:
-    def run(self, _script: str, _payload: JsonObject) -> ScriptResult:
+    def run(
+        self, _script: str, _payload: JsonObject, _arguments: Sequence[str] = ()
+    ) -> ScriptResult:
         return ScriptResult(True, "{}")
 
 

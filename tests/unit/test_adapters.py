@@ -67,6 +67,19 @@ def test_script_adapter_passes_the_payload_on_stdin(tmp_path: Path) -> None:
     assert json.loads(SubprocessScripts(tmp_path).run("c.py", {"a": 1}).output) == {"a": 1}
 
 
+def test_script_adapter_resolves_only_the_arguments_that_are_files_of_the_folder(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "assets" / "motto.txt").write_text("m", encoding="utf-8")
+    (tmp_path / "c.py").write_text(
+        "import json, sys\nprint(json.dumps(sys.argv[1:]))\n", encoding="utf-8"
+    )
+    words = ["assets/motto.txt", "assets", "assets/none.txt", "c.py", "$HOME", "{name}"]
+    result = SubprocessScripts(tmp_path).run("c.py", {}, words)
+    assert json.loads(result.output) == [str(tmp_path / "assets/motto.txt"), *words[1:]]
+
+
 def test_store_writes_one_file_per_run(tmp_path: Path) -> None:
     FileRunStore(tmp_path / "runs").save("r1", {"done": True})
     assert json.loads((tmp_path / "runs" / "r1.json").read_text(encoding="utf-8")) == {"done": True}

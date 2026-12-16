@@ -1,7 +1,9 @@
+from dataclasses import replace
+
 import pytest
 
 from aipr.errors import ProcedureError
-from aipr.model import Field, JsonObject, Procedure, Step
+from aipr.model import Field, JsonObject, Procedure, Question, Step
 from aipr.templates import fill_paths, interpolated_paths
 from aipr.validator import validate_reads, validate_reads_available
 
@@ -53,6 +55,31 @@ def test_interpolating_a_key_nothing_produces_is_unknown_key(prompt_file: str, l
     )
     with pytest.raises(ProcedureError, match=expected):
         validate_reads(_agent("Greet {nme}.", prompt_file))
+
+
+@pytest.mark.parametrize(
+    "read",
+    [
+        {"reads": ("farewell",)},
+        {"instruction": "Remember {farewell}."},
+        {"questions": (Question("q", "true_or_false", instruction="{farewell}?", line=8),)},
+    ],
+    ids=["Read", "prompt", "question"],
+)
+def test_reading_a_key_only_a_later_step_produces_is_unavailable_key(
+    read: dict[str, object],
+) -> None:
+    procedure = _agent("Greet.")
+    start, hello = procedure.steps
+    reader = replace(hello, **{"next_step": "bye", "reads_line": 8, **read})
+    if "questions" in read:
+        reader = replace(reader, kind="decide")
+    bye = Step("bye", "agent", produces=(Field("farewell", "string"),))
+    looked = replace(procedure, steps=(start, reader, bye))
+
+    validate_reads(looked)
+    with pytest.raises(ProcedureError, match=r":8: error unavailable_key: farewell is read in"):
+        validate_reads_available(looked)
 
 
 def test_interpolating_a_field_of_a_plain_key_is_unknown_field() -> None:

@@ -68,14 +68,6 @@ def _hidden_by_for(procedure: Procedure, loop: Loop, step: Step) -> bool:
     return False
 
 
-def _keys_before(procedure: Procedure, target: Step) -> set[str]:
-    """Keys produced by the steps that can run before `target`."""
-    seen = _steps_before(procedure, target)
-    return set[str]().union(
-        *(_produced_names(step) for step in procedure.steps if step.name in seen)
-    )
-
-
 def _validate_item_producers(procedure: Procedure) -> None:
     """The Over item belongs to its loop: no step may produce a key with its name."""
     for loop in (loop for loop in procedure.loops if loop.item):
@@ -181,42 +173,54 @@ def _validate_loop_exits(procedure: Procedure, bodies: dict[str, set[str]]) -> N
         parent = procedure.parent_loop(loop)
         if parent and loop.exit != CONTINUE_TARGET and loop.exit not in bodies[parent.name]:
             raise ProcedureError(
-                f"procedure.aip:{loop.exit_line}: error flow_leaves_body: Loop {loop.name} "
-                f"exits to {loop.exit}, which is outside Loop {parent.name}"
+                f"procedure.aip:{loop.exit_line}: error flow_leaves_body: {loop.word} {loop.name} "
+                f"exits to {loop.exit}, which is outside {parent.word} {parent.name}"
             )
 
 
 def validate_loop_flow(procedure: Procedure) -> None:
-    """Refuse a body step whose Next_Step or branch goes to a step outside its loop."""
+    """Refuse a jump of a body step, or a nested loop's exit, that leaves the enclosing body."""
     bodies = _loop_bodies(procedure)
     _validate_loop_exits(procedure, bodies)
     for step in procedure.steps:
-        if not step.loop:
+        loop = procedure.find_loop(step.loop)
+        if loop is None:
             continue
-        for target in step.targets:
-            if target != CONTINUE_TARGET and target not in bodies[step.loop]:
+        for target, line in step.jumps:
+            if target != CONTINUE_TARGET and target not in bodies[loop.name]:
                 raise ProcedureError(
-                    f"procedure.aip:{step.next_line}: error flow_leaves_body: {step.name} "
-                    f"goes to {target}, which is outside Loop {step.loop}"
+                    f"procedure.aip:{line}: error flow_leaves_body: {step.name} "
+                    f"goes to {target}, which is outside {loop.word} {loop.name}"
                 )
 
 
 def validate_loop_entry(procedure: Procedure) -> None:
-    """Refuse a step outside a loop that jumps into its body past the first step."""
+    """Refuse a jump or a loop exit into a body from outside: a body is entered by its loop's name.
+
+    The first such line of the file is reported.
+    """
+    loop_of = {step.name: step.loop for step in procedure.steps}
+    problems: list[tuple[int, str]] = []
+    for subject, around, target, line in _transfers(procedure):
+        loop = procedure.find_loop(loop_of.get(target, ""))
+        if loop and loop.name not in around:
+            problems.append(
+                (line, f"{subject} to {target}, which is inside {loop.word} {loop.name}")
+            )
+    if problems:
+        line, problem = min(problems)
+        raise ProcedureError(f"procedure.aip:{line}: error jump_into_body: {problem}")
+
+
+def _transfers(procedure: Procedure) -> Iterator[tuple[str, set[str], str, int]]:
+    """Every jump and loop exit: (subject, loops around the source, target, line)."""
     for step in procedure.steps:
-        jumps = [(step.next_step, step.next_line)]
-        jumps += [
-            (target, line)
-            for (_, target), line in zip(step.branches, step.branch_lines, strict=False)
-        ]
-        for target, line in jumps:
-            for loop in procedure.loops:
-                entered = loop.steps if procedure.parent_loop(loop) else loop.steps[1:]
-                if step.name not in loop.steps and target in entered:
-                    raise ProcedureError(
-                        f"procedure.aip:{line}: error jump_into_body: {step.name} "
-                        f"goes to {target}, which is inside Loop {loop.name}"
-                    )
+        around = _loop_names_around(procedure, step)
+        for target, line in step.jumps:
+            yield f"{step.name} goes", around, target, line
+    for loop in procedure.loops:
+        around = {outer.name for outer in _enclosing_loops(procedure, loop.name)} - {loop.name}
+        yield f"{loop.word} {loop.name} exits", around, loop.exit, loop.exit_line
 
 
 def validate_no_cycle_without_loop(procedure: Procedure) -> None:
@@ -257,9 +261,18 @@ def _walk(
 
 
 def validate_reachable(procedure: Procedure) -> None:
-    """Refuse a step that no path from the first step reaches."""
+    """Refuse the first step of the file that no path from the first step reaches."""
     if not procedure.steps:
         return
+    seen = _reached_steps(procedure)
+    for step in procedure.steps:
+        if step.name not in seen:
+            line, subject = _unreached_subject(procedure, step, seen)
+            problem = f"{subject} is not reached by any step"
+            raise ProcedureError(f"procedure.aip:{line}: error unreachable_step: {problem}")
+
+
+def _reached_steps(procedure: Procedure) -> set[str]:
     by_name = {step.name: step for step in procedure.steps}
     seen = {procedure.steps[0].name}
     pending = [procedure.steps[0]]
@@ -268,21 +281,31 @@ def validate_reachable(procedure: Procedure) -> None:
             if name in by_name and name not in seen:
                 seen.add(name)
                 pending.append(by_name[name])
-    for step in procedure.steps:
-        if step.name not in seen:
-            raise ProcedureError(
-                f"procedure.aip: error unreachable_step: {step.name} is not reached by any step"
-            )
+    return seen
+
+
+def _unreached_subject(procedure: Procedure, step: Step, seen: set[str]) -> tuple[int, str]:
+    """What to report for an unreached `step`: the outermost loop nothing enters, else the step."""
+    unentered = [
+        loop for loop in _enclosing_loops(procedure, step.loop) if loop.steps[0] not in seen
+    ]
+    if unentered:
+        return unentered[-1].line, f"{unentered[-1].word} {unentered[-1].name}"
+    return step.line, step.name
 
 
 def validate_reads(procedure: Procedure) -> None:
-    """Refuse a step that reads a key no earlier step produces."""
-    into_keys = _into_keys(procedure)
+    """Refuse a step that reads a key no step produces.
+
+    A key produced later or on another branch is left to `validate_reads_available`.
+    """
+    produced = set[str]().union(*(_produced_names(step) for step in procedure.steps))
+    produced |= _into_keys(procedure)
     aggregate_keys = _keys_produced_by_kind(procedure, "aggregate")
     decision_keys = _keys_produced_by_kind(procedure, "decide")
     available = _guaranteed_keys(procedure) if procedure.steps else {}
     for step in procedure.steps:
-        known = _keys_before(procedure, step) | _loop_keys(procedure, step) | into_keys
+        known = produced | _loop_keys(procedure, step)
         _refuse_ambiguous_reads(step)
         _refuse_unknown_loop_fields(procedure, step, _behind(procedure, step, available[step.name]))
         for key, line in _reads_with_lines(step):

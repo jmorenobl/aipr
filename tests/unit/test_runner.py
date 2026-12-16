@@ -1,6 +1,6 @@
 """Unit tests of the executors and the runner, with in-memory fakes of the ports."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 import pytest
 
@@ -39,7 +39,7 @@ class FakeScripts:
         self.result = ScriptResult(ok, output)
         self.calls: list[tuple[str, JsonObject]] = []
 
-    def run(self, script: str, payload: JsonObject) -> ScriptResult:
+    def run(self, script: str, payload: JsonObject, _arguments: Sequence[str] = ()) -> ScriptResult:
         self.calls.append((script, payload))
         return self.result
 

@@ -233,6 +233,7 @@ def _registry(
         agent_for,
         _program_name(args.agent_cmd),
         _monotonic,
+        lambda path: (args.folder / path).as_posix(),
     )
     return {
         **build_registry(agent.agent, agent.scripts, config, args.max_attempts),

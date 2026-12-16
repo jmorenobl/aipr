@@ -1,3 +1,6 @@
+from collections.abc import Sequence
+from dataclasses import replace
+
 import pytest
 
 from aipr.errors import StepFailedError
@@ -10,9 +13,11 @@ class FakeScripts:
     def __init__(self, result: ScriptResult) -> None:
         self.result = result
         self.payloads: list[JsonObject] = []
+        self.arguments: list[Sequence[str]] = []
 
-    def run(self, _script: str, payload: JsonObject) -> ScriptResult:
+    def run(self, _script: str, payload: JsonObject, arguments: Sequence[str] = ()) -> ScriptResult:
         self.payloads.append(payload)
+        self.arguments.append(arguments)
         return self.result
 
 
@@ -56,6 +61,14 @@ def test_script_outcome_records_the_script_and_its_stdin() -> None:
     scripts = FakeScripts(ScriptResult(True, '{"ticket_id": 7}'))
     outcome = ScriptExecutor(scripts)(SCRIPT, {"message": "hi"})
     assert outcome.extra == {"script": SCRIPT.script, "stdin": scripts.payloads[0]}
+
+
+def test_script_gets_the_arguments_of_the_command_and_the_outcome_records_it() -> None:
+    command = ("python", "scripts/escalate.py", "--times", "2")
+    scripts = FakeScripts(ScriptResult(True, '{"ticket_id": 7}'))
+    outcome = ScriptExecutor(scripts)(replace(SCRIPT, command=command), {"message": "hi"})
+    assert scripts.arguments == [("--times", "2")]
+    assert outcome.extra["command"] == list(command)
 
 
 def test_script_fails_when_it_exits_with_an_error() -> None:
