@@ -241,8 +241,8 @@ questions, criteria, `{key}` in a question), and a `Route` may check an answer's
 `Confidence_Below`. A `Loop … Until` takes a condition on one answer (`== v`, `!= v`,
 `With Probability_Above p`), and an `Aggregate` also reads a whole decision, one of its answers,
 a question through a list of decisions or the whole key of another `Aggregate`. Answers are
-answer objects, as the spec defines them: an agent's or a script's `choice` or `true_or_false`
-answer is stored as `{"value": ...}` (with the confidence a script measured), each aggregation as
+answer objects, as the spec defines them: an agent's, a script's or an input's `choice`, `score` or
+`true_or_false` answer is stored as `{"value": ...}` (with the confidence a script measured), each aggregation as
 `{"value": true}` or `{"value": false}`, and a step receives what it reads under the last word of
 the path (`Read tone.value` gives `{"value": "angry"}`); a `Task_Agent` template names a field
 (`{tone.value}`), and checks and the judge see the state the step reads. A procedure with an
@@ -256,7 +256,7 @@ are mapped to their labels), and `History true` sends the decision model the run
 read: `<loop>.index` inside its body, `<loop>.iterations` after it, and the bare `index` and
 `iterations`. Named strings that are defined twice, used without a definition or never used
 are reported, and so is a procedure whose shape is wrong (no `Start`, a step that says nowhere to
-go, a Route that reads two keys, a type that is not one of the language's). A `Read` may say the type it expects (`Read name: string "…"`) and a `Produce` may name several keys separated by commas; a name has one type in a file (the labels of a `choice` in any order, the levels of a `score` in theirs); the item of a loop over a collected list is what was collected, so a Route or an `Until` may be on it; an `Until` whose answer may already be there when the loop is reached may end with no pass run, so a key only its body writes cannot be read after it; a key only a pass of a `For` wrote is free again after the `For`, for a later step or a later item.
+go, a Route that reads two keys, a type that is not one of the language's). A `Read` may say the type it expects (`Read name: string "…"`) and a `Produce` may name several keys separated by commas; a name has one type in a file (the labels of a `choice` in any order, the levels of a `score` in theirs); the item of a loop over a collected list is what was collected, so a Route or an `Until` may be on it; an `Until` whose answer may already be there when the loop is reached may end with no pass run, so a key only its body writes cannot be read after it; a key only a pass of a `For` wrote is free again after the `For`, for a later step or a later item. A run checks its inputs against the types `Start` declares before it starts, and what each step reads before the step runs; a failed run says why with a code (`loop_cap`, `invalid_input`, `invalid_output`, `script_failed`…), in `aipr run`'s output and in `aipr trace --json`.
 
 The compatibility fixtures in [`tests/fixtures/aip/`](tests/fixtures/aip/) are the
 `billing-support`, `billing-support-agent`, `dynamic-policy`, `fixed-policy`, `make_procedure` and
@@ -270,15 +270,15 @@ Nobody wrote aipr's code by hand. A person wrote the contract, and
 [Lictor](https://github.com/jmorenobl/lictor) had agents implement it scenario by scenario,
 accepting a change only when deterministic checks passed.
 
-- **The specification is [`features/`](features/):** 928 Gherkin scenarios with IDs (`@RUN-005`,
+- **The specification is [`features/`](features/):** 975 Gherkin scenarios with IDs (`@RUN-005`,
   `@GAT-010`…), covering validation, the graph, runs, loops, aggregates, decisions, gates, traces,
   records in the reference format, `make` and `bench`.
 - **Every change passes the same gates:** ruff, mypy `--strict`, unit and acceptance tests,
   complexity and duplication limits, and protected architecture tests (the core never prints,
   never launches processes and has no mutable globals).
-- **The tests are checked too**, with mutation testing: 90 % of the mutants are killed, and line
-  and branch coverage is 95 %.
-- **The suite is fast:** 2181 tests run in about a minute. The test agents are small scripts and the
+- **The tests are checked too**, with mutation testing: 91 % of the mutants are killed, and line
+  and branch coverage is 96 %.
+- **The suite is fast:** 2294 tests run in about a minute. The test agents are small scripts and the
   decision model is a fake HTTP server on 127.0.0.1, so no model is called.
 
 | Layer | Where | What it does |
@@ -296,12 +296,10 @@ accepting a change only when deterministic checks passed.
    source, and nested loops.~~ Done.
 4. ~~Writing runs in the reference runtime's record format (`--aip-home`), so they show up in
    the AIP console.~~ Frozen after the record's frame and each step's entry outside loops.
-5. The language as the AIP 0.9 spec defines it, in this order: ~~answers as answer objects in
-   the state and in what scripts receive (`Read x.value` for the plain value)~~ (done);
-   ~~`Requires`~~ (done); ~~a parser
-   where line breaks carry no meaning~~ (done); ~~`score` and `History` in `Decide`~~ (done); ~~`<loop>.index`, `index`, `iterations` and `Times, At_Most`~~
-   (done); ~~the diagnostics the spec names that aipr lacks (named strings and the shape of a
-   procedure, Route values, resources, templates and aliases, `Command`, the references handed to the agent, the flow diagnostics, what a loop header reads, the card of a step and the item's name, `Read name: type`, several keys in a `Produce` and `type_mismatch` between declarations and the head exit of an `Until`~~ (done); what a run does when it fails, as `runtime.md` defines it, still to come.
+5. ~~The language as the AIP 0.9 spec defines it: answers as answer objects, `Requires`, a parser
+   where line breaks carry no meaning, `score` and `History` in `Decide`, the loop keys and
+   `Times, At_Most`, the diagnostics the spec names, and what a run does when it fails, as
+   `runtime.md` defines it.~~ Done.
 6. The card order of a step, the typed `Read` and the commas of a `Produce` in the `LANGUAGE_REFERENCE` that `aipr make` hands its agent.
 
 ## Development
