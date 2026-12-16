@@ -9,6 +9,7 @@ ALIASES = {
     "go_to": "next_step",
     "run": "run_script",
     "script": "run_script",
+    "template": "prompt",
     "uses": "use",
     "asset": "use",
     "reference": "use",

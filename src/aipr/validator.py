@@ -1152,17 +1152,6 @@ def _is_unsafe(path: str) -> bool:
     )
 
 
-def validate_safe_paths(procedure: Procedure) -> None:
-    """Refuse a script, prompt or Use path that is absolute or climbs out with '..'."""
-    for step in procedure.steps:
-        for path in (step.script, step.prompt_file, *step.uses):
-            if path and _is_unsafe(path):
-                raise ProcedureError(
-                    f"procedure.aip: error unsafe_path: {path} in {step.name} "
-                    "must be relative to the procedure folder"
-                )
-
-
 def validate_requires_declared(procedure: Procedure) -> None:
     """Refuse a procedure that runs a script but declares no Requires in its header."""
     first = next((step for step in procedure.steps if step.kind == "script"), None)

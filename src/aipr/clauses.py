@@ -58,6 +58,9 @@ class StepDraft:
     questions: list[Question] = field(default_factory=list)
     references: list[tuple[str, str]] = field(default_factory=list)
     history: bool = False
+    script_line: int = 0
+    prompt_line: int = 0
+    uses_lines: list[int] = field(default_factory=list)
 
     def freeze(self) -> Step:
         return Step(
@@ -83,6 +86,9 @@ class StepDraft:
             questions=tuple(self.questions),
             references=tuple(self.references),
             history=self.history,
+            script_line=self.script_line,
+            prompt_line=self.prompt_line,
+            uses_lines=tuple(self.uses_lines),
         )
 
 
@@ -177,10 +183,12 @@ def _path_clause(cursor: Cursor, keyword: Token, name: str) -> str:
 
 def _run_script(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
     draft.script = _path_clause(cursor, keyword, "Run_Script")
+    draft.script_line = keyword.line
 
 
 def _prompt(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
-    draft.prompt_file = _path_clause(cursor, keyword, keyword.text)
+    draft.prompt_file = _path_clause(cursor, keyword, "Prompt")
+    draft.prompt_line = keyword.line
 
 
 def _use(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
@@ -189,6 +197,7 @@ def _use(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
 
     for path, described in cursor.comma_separated("a path", "Use", read_item):
         draft.uses.append(path)
+        draft.uses_lines.append(keyword.line)
         if path.startswith("references/"):
             draft.references.append((path, described))
 

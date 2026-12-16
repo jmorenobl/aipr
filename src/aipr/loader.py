@@ -6,6 +6,7 @@ from pathlib import Path
 from aipr.errors import ProcedureError
 from aipr.model import Config, Procedure, Step
 from aipr.parser import parse_config, parse_procedure
+from aipr.resources import ABSENT, OUTSIDE, is_inside, resources_of
 from aipr.routes import validate_route_branches, validate_route_reads
 from aipr.structure import validate_structure
 from aipr.validator import (
@@ -31,7 +32,6 @@ from aipr.validator import (
     validate_requires_declared,
     validate_reserved_keys,
     validate_safe_checks,
-    validate_safe_paths,
     validate_unique_aggregations,
     validate_unique_names,
 )
@@ -51,10 +51,24 @@ def _attach_files(folder: Path, step: Step) -> Step:
         for path in step.uses
         if path.startswith("assets/")
     )
-    if step.script and not (folder / step.script).is_file():
-        raise ProcedureError(f"error missing_file: {step.script} is not in the procedure folder")
     instruction = _read_text(folder / step.prompt_file) if step.prompt_file else step.instruction
     return replace(step, assets=assets, instruction=instruction)
+
+
+def _is_file(path: Path) -> bool:
+    try:
+        return path.is_file()
+    except OSError:  # a name too long to look up is not a file either
+        return False
+
+
+def _require_resources(folder: Path, procedure: Procedure) -> None:
+    """Refuse the first path that is outside the resource directories or names no file."""
+    for resource in resources_of(procedure):
+        if not is_inside(resource.path):
+            raise ProcedureError(resource.diagnostic(OUTSIDE))
+        if not _is_file(folder / resource.path):
+            raise ProcedureError(resource.diagnostic(ABSENT))
 
 
 def _require_checks(folder: Path, config: Config) -> None:
@@ -69,7 +83,7 @@ def load_folder(folder: Path) -> tuple[Procedure, Config]:
     """Parse and validate procedure.aip and the optional aipr.toml of a folder."""
     parsed = parse_procedure(_read_text(folder / "procedure.aip"))
     validate_structure(parsed)
-    validate_safe_paths(parsed)
+    _require_resources(folder, parsed)
     procedure = replace(parsed, steps=tuple(_attach_files(folder, step) for step in parsed.steps))
     validate_requires_declared(procedure)
     validate_unique_names(procedure)

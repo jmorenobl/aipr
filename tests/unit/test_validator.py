@@ -26,7 +26,6 @@ from aipr.validator import (
     validate_reads_available,
     validate_reserved_keys,
     validate_safe_checks,
-    validate_safe_paths,
     validate_unique_aggregations,
     validate_unique_names,
 )
@@ -216,19 +215,9 @@ def test_reserved_key_as_start_input_is_rejected() -> None:
         validate_reserved_keys(Procedure("p", (step,)))
 
 
-@pytest.mark.parametrize("path", ["../outside.py", "/etc/x.py", "a/../../x.py", "C:\\x.py"])
-def test_unsafe_script_path_is_rejected(path: str) -> None:
-    procedure = Procedure("p", (Step("a", "script", script=path),))
-    with pytest.raises(ProcedureError, match="unsafe_path"):
-        validate_safe_paths(procedure)
-
-
-def test_relative_script_path_is_accepted() -> None:
-    validate_safe_paths(Procedure("p", (Step("a", "script", script="scripts/x.py"),)))
-
-
-def test_unsafe_check_path_is_rejected() -> None:
-    config = Config((("a", StepConfig(checks=("../c.py",))),))
+@pytest.mark.parametrize("path", ["../c.py", "/etc/c.py", "a/../../c.py", "C:\\c.py"])
+def test_unsafe_check_path_is_rejected(path: str) -> None:
+    config = Config((("a", StepConfig(checks=(path,))),))
     with pytest.raises(ProcedureError, match="unsafe_path"):
         validate_safe_checks(config)
 
