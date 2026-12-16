@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from aipr.adapters import processes
 from aipr.adapters.processes import SubprocessAgent, SubprocessScripts
 from aipr.adapters.store import FileRunStore
 from aipr.cli import main
@@ -54,6 +55,21 @@ def test_agent_adapter_returns_stdout(tmp_path: Path) -> None:
 def test_agent_adapter_reports_a_command_that_does_not_run() -> None:
     with pytest.raises(StepFailedError):
         SubprocessAgent("/nonexistent/command").ask("hi")
+
+
+def test_script_adapter_says_the_seconds_a_stopped_script_had(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("aipr.adapters.processes.SCRIPT_TIMEOUT_SECONDS", 0.2)
+    # With its pipes closed, the time is spent waiting for the exit, not reading.
+    source = "import os, time\nos.close(1)\nos.close(2)\ntime.sleep(30)\n"
+    (tmp_path / "c.py").write_text(source, encoding="utf-8")
+
+    assert SubprocessScripts(tmp_path).run("c.py", {}).timed_out == 0.2
+
+
+def test_a_script_may_run_for_sixty_seconds() -> None:
+    assert processes.SCRIPT_TIMEOUT_SECONDS == 60
 
 
 def test_script_adapter_reports_exit_code_and_output(tmp_path: Path) -> None:

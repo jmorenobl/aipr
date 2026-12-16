@@ -143,6 +143,24 @@ def test_a_script_failure_says_how_the_script_ended(result: ScriptResult, reason
     assert (failure.value.code, failure.value.reason) == ("script_failed", reason)
 
 
+@pytest.mark.parametrize(
+    ("seconds", "written"), [(60, "60"), (0.2, "0.2")], ids=["whole", "fraction"]
+)
+def test_a_script_past_its_time_fails_with_timeout(seconds: float, written: str) -> None:
+    scripts = FakeScripts(ScriptResult(False, "", -1, timed_out=seconds))
+
+    with pytest.raises(StepFailedError) as failure:
+        ScriptExecutor(scripts)(SCRIPT, {})
+
+    error = failure.value
+    assert (error.code, error.reason, error.details, error.attempts) == (
+        "timeout",
+        f"scripts/escalate.py did not finish in {written} seconds",
+        {"script": "scripts/escalate.py", "seconds": seconds},
+        1,
+    )
+
+
 def test_script_fails_when_a_value_has_the_wrong_type() -> None:
     with pytest.raises(StepFailedError, match="ticket_id: 'x' is not of type integer"):
         ScriptExecutor(FakeScripts(ScriptResult(True, '{"ticket_id": "x"}')))(SCRIPT, {})

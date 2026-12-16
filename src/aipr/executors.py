@@ -282,6 +282,16 @@ def _ran_and_failed(
     return StepFailedError(step.name, reason, code=code, details=details, attempts=1)
 
 
+def _timed_out(step: Step, seconds: float) -> StepFailedError:
+    """The failure of a script stopped for running past its time, whatever it had printed."""
+    return _ran_and_failed(
+        step,
+        f"{step.script} did not finish in {seconds:g} seconds",
+        "timeout",
+        {"script": step.script, "seconds": seconds},
+    )
+
+
 def _script_failed_reason(script: str, result: ScriptResult) -> str:
     """Why a script printed no usable object; -1 is the adapter's code for no exit at all."""
     if result.exit_code in (0, -1):
@@ -330,6 +340,8 @@ class ScriptExecutor:
             "expects": {item.name: item.type for item in step.produces},
         }
         result = self.scripts.run(step.script, payload, step.command[2:])
+        if result.timed_out is not None:
+            raise _timed_out(step, result.timed_out)
         printed = parse_agent_answer(result.output) if result.ok else None
         if printed is None:
             raise _ran_and_failed(
