@@ -37,6 +37,13 @@
       "min_score": 80,
       "stage": "check",
       "timeout_s": 1800
+    },
+    {
+      "id": "suite",
+      "run": "uv run pytest tests -q --junitxml {out}",
+      "report": "junit",
+      "mode": "block",
+      "stage": "check"
     }
   ],
   "blind_spots": {
