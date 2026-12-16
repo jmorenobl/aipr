@@ -729,7 +729,8 @@ def test_body_step_producing_the_over_item_is_rejected_at_the_produce_line() -> 
 
 def test_start_input_named_like_the_over_item_is_rejected_at_the_loop_line() -> None:
     base = _over("notes")
-    start = Step("s", "start", produces=(Field("notes", "list"), Field("n", "string", line=3)))
+    fields = (Field("notes", "list"), Field("n", "string", line=3))
+    start = Step("s", "start", produces=fields, next_step="l")
     with pytest.raises(ProcedureError, match=r"procedure.aip:8: error duplicate_producer: n"):
         validate_duplicate_producers(Procedure("p", (start, base.steps[1]), base.loops))
 

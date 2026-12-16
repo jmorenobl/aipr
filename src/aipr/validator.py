@@ -1,6 +1,6 @@
 """Cross-checks between procedure.aip and aipr.toml; pure, no I/O."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import PurePosixPath, PureWindowsPath
 from typing import NoReturn
 
@@ -75,18 +75,78 @@ def _hidden_by_for(procedure: Procedure, loop: Loop, step: Step) -> bool:
     return False
 
 
+def _outlives(procedure: Procedure, writer: str, loop: Loop) -> bool:
+    """Whether a write made in the body of `writer` is still there at `loop`.
+
+    A For around the write that does not also hold `loop` has dropped it by then.
+    """
+    return all(
+        procedure.holds(around, loop)
+        for around in _enclosing_loops(procedure, writer)
+        if around.form == "for"
+    )
+
+
+def _steps_before_loop(procedure: Procedure, loop: Loop) -> set[str]:
+    return _steps_before(procedure, procedure.step(loop.steps[0]), _run_successors)
+
+
+def _body_writes_of_item(procedure: Procedure, loop: Loop) -> Iterator[tuple[int, str]]:
+    """A step of the body that produces the item, or a For nested in it that collects into it."""
+    for name in loop.steps:
+        for field in procedure.step(name).produces:
+            if field.name == loop.item:
+                yield field.line, f"{loop.item} is produced in {name}"
+    for inner in procedure.loops:
+        if inner.into == loop.item and procedure.holds(loop, inner):
+            yield inner.line, f"{loop.item} is the Into list of For {inner.name}"
+
+
+def _earlier_writes_of_item(procedure: Procedure, loop: Loop) -> Iterator[tuple[int, str]]:
+    """A step outside the body whose write of the item may be there when the loop starts."""
+    before = _steps_before_loop(procedure, loop) - set(loop.steps)
+    for step in procedure.steps:
+        if step.name not in before or not _outlives(procedure, step.loop, loop):
+            continue
+        if any(field.name == loop.item for field in step.produces):
+            yield loop.line, f"{loop.item} is produced in {step.name}"
+
+
+def _earlier_lists_named_as_item(procedure: Procedure, loop: Loop) -> Iterator[tuple[int, str]]:
+    """Another For, apart from this loop, that may have left its Into list under the item."""
+    before = _steps_before_loop(procedure, loop)
+    for other in procedure.loops:
+        nested = other == loop or procedure.holds(loop, other) or procedure.holds(other, loop)
+        if nested or other.into != loop.item or other.steps[0] not in before:
+            continue
+        if _outlives(procedure, other.parent, loop):
+            yield loop.line, f"{loop.item} is the Into list of For {other.name}"
+
+
+def _outer_items_named_as_item(procedure: Procedure, loop: Loop) -> Iterator[tuple[int, str]]:
+    for outer in _enclosing_loops(procedure, loop.parent):
+        if outer.item == loop.item:
+            yield loop.line, f"{loop.item} is the item of {outer.word} {outer.name}"
+
+
+_ITEM_CLASHES = (
+    _body_writes_of_item,
+    _earlier_writes_of_item,
+    _earlier_lists_named_as_item,
+    _outer_items_named_as_item,
+)
+
+
 def _validate_item_producers(procedure: Procedure) -> None:
-    """The Over item belongs to its loop: no step may produce a key with its name."""
+    """The item of a loop needs a free name: not held at the loop, nor written by its body."""
     for loop in (loop for loop in procedure.loops if loop.item):
-        for step in procedure.steps:
-            for field in step.produces:
-                if field.name != loop.item:
-                    continue
-                line = field.line if step.name in loop.steps else loop.line
-                raise ProcedureError(
-                    f"procedure.aip:{line}: error duplicate_producer: {field.name} "
-                    f"is produced in {step.name} and is the item of Loop {loop.name}"
-                )
+        clashes = (clash for find in _ITEM_CLASHES for clash in find(procedure, loop))
+        line, cause = next(clashes, (0, ""))
+        if cause:
+            raise ProcedureError(
+                f"procedure.aip:{line}: error duplicate_producer: "
+                f"{cause} and is the item of {loop.word} {loop.name}"
+            )
 
 
 def validate_duplicate_producers(procedure: Procedure) -> None:
@@ -106,7 +166,7 @@ def validate_duplicate_producers(procedure: Procedure) -> None:
 
 def _earlier_steps_on_path(procedure: Procedure, step: Step) -> list[Step]:
     """Steps that run before `step`: within its own pass if it is in a loop, else on any path."""
-    before = _steps_before(procedure, step, pass_only=bool(step.loop))
+    before = _steps_before(procedure, step, _pass_successors if step.loop else _successors)
     mine = _loop_names_around(procedure, step)
     return [
         other
@@ -135,12 +195,31 @@ def _pass_successors(procedure: Procedure, step: Step) -> set[str]:
     return {_enter(procedure, name) for name in targets}
 
 
-def _steps_before(procedure: Procedure, target: Step, pass_only: bool = False) -> set[str]:
-    """Steps that can run before `target`; `pass_only` ignores the edges back to a loop head."""
+def _run_successors(procedure: Procedure, step: Step) -> set[str]:
+    """Where `step` leads, counting what a later pass sees: a Loop goes back, a For does not."""
+    targets = [name for name in step.targets if name != CONTINUE_TARGET]
+    if step.continues or CONTINUE_TARGET in step.targets:
+        targets += _after_pass(procedure, procedure.find_loop(step.loop))
+    return {_enter(procedure, name) for name in targets}
+
+
+def _after_pass(procedure: Procedure, loop: Loop | None) -> list[str]:
+    """Where the end of a pass of `loop` may lead, without the next pass of a For."""
+    if loop is None:
+        return []
+    again = [] if loop.form == "for" else [loop.steps[0]]
+    if loop.exit != CONTINUE_TARGET:
+        return [*again, loop.exit]
+    return again + _after_pass(procedure, procedure.parent_loop(loop))
+
+
+def _steps_before(
+    procedure: Procedure, target: Step, successors: Callable[[Procedure, Step], set[str]]
+) -> set[str]:
+    """Steps that can run before `target`, following the edges `successors` gives."""
     predecessors: dict[str, set[str]] = {step.name: set() for step in procedure.steps}
     for step in procedure.steps:
-        reached = _pass_successors(procedure, step) if pass_only else _successors(procedure, step)
-        for name in reached & predecessors.keys():
+        for name in successors(procedure, step) & predecessors.keys():
             predecessors[name].add(step.name)
     seen: set[str] = set()
     pending = [target.name]
