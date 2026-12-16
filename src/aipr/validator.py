@@ -27,6 +27,7 @@ from aipr.model import (
     ANSWER_TYPES,
     CONTINUE_TARGET,
     LABELED_TYPES,
+    Aggregation,
     Config,
     Field,
     Loop,
@@ -149,17 +150,25 @@ def _validate_item_producers(procedure: Procedure) -> None:
             )
 
 
-def _refuse_repeated_keys(procedure: Procedure) -> None:
-    """Refuse a step that produces one name twice, at the second."""
+def _repeated_in_a_step[Named: (Field, Aggregation)](
+    procedure: Procedure, named_in: Callable[[Step], tuple[Named, ...]]
+) -> Iterator[tuple[Step, Named]]:
+    """Every entry of a step that takes the name of an earlier entry of that step."""
     for step in procedure.steps:
         seen: set[str] = set()
-        for field in step.produces:
-            if field.name in seen:
-                raise ProcedureError(
-                    f"procedure.aip:{field.name_line}: error duplicate_producer: "
-                    f"{field.name} is produced twice in {step.name}"
-                )
-            seen.add(field.name)
+        for entry in named_in(step):
+            if entry.name in seen:
+                yield step, entry
+            seen.add(entry.name)
+
+
+def _refuse_repeated_keys(procedure: Procedure) -> None:
+    """Refuse a step that produces one name twice, at the second."""
+    for step, field in _repeated_in_a_step(procedure, lambda step: step.produces):
+        raise ProcedureError(
+            f"procedure.aip:{field.name_line}: error duplicate_producer: "
+            f"{field.name} is produced twice in {step.name}"
+        )
 
 
 def validate_duplicate_producers(procedure: Procedure) -> None:
@@ -1118,15 +1127,11 @@ def validate_comparison_labels(procedure: Procedure) -> None:
 
 def validate_unique_aggregations(procedure: Procedure) -> None:
     """Refuse an Aggregate step that names two aggregations alike."""
-    for step in procedure.steps:
-        seen: set[str] = set()
-        for aggregation in step.aggregations:
-            if aggregation.name in seen:
-                raise ProcedureError(
-                    f"procedure.aip:{aggregation.line}: error duplicate_aggregation: "
-                    f"the aggregation {aggregation.name} is already named in {step.name}"
-                )
-            seen.add(aggregation.name)
+    for step, aggregation in _repeated_in_a_step(procedure, lambda step: step.aggregations):
+        raise ProcedureError(
+            f"procedure.aip:{aggregation.line}: error duplicate_aggregation: "
+            f"the aggregation {aggregation.name} is already named in {step.name}"
+        )
 
 
 def validate_aggregations_present(procedure: Procedure) -> None:
