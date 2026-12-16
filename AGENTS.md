@@ -49,8 +49,9 @@ with verification gates before the run moves on. See [README.md](README.md) for 
   the scenarios and `lictor.json`, and use the diagnostic codes the AIP 0.9 spec names
   (`missing_end`, `unknown_step`, `unreachable_step`, `unknown_key`, `missing_branch`,
   `missing_file`, `syntax_error`…) for the cases it names. aipr's own codes are `unsupported`
-  (valid AIP that aipr does not run yet: today an interpreter other than python in `Requires`
-  and a `Command` that is not `python <its Run_Script> <arguments>`; text that is not AIP is a
+  (valid AIP that aipr does not run yet: today an interpreter other than python in `Requires`,
+  a `Command` that is not `python <its Run_Script> <arguments>` and a prompt file or an asset
+  that is not UTF-8 text; text that is not AIP is a
   `syntax_error`, never `unsupported`), `unclosed_step`,
   `unsafe_path` and `invalid_config` (a value in `aipr.toml` with the wrong type or shape). A
   new aipr code is allowed only for something that is aipr's own (gates, `aipr.toml`, the CLI),
