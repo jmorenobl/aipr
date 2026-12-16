@@ -180,6 +180,9 @@ Feature: Layout of procedure.aip
     And prompt 1 the test agent received for step "classify" contains:
       """
       State: {"channel": "mail", "message": "Hi"}
+      References, files to read only if the task calls for them:
+      - triage/references/terms.md: Refunds, in short.
+      - triage/references/help.md: Plan changes.
       Answer with one JSON object with these keys:
       - tone: choice one of ['angry', 'calm'] The tone.
       """
