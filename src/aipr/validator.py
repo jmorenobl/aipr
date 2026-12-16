@@ -68,14 +68,6 @@ def _hidden_by_for(procedure: Procedure, loop: Loop, step: Step) -> bool:
     return False
 
 
-def _keys_before(procedure: Procedure, target: Step) -> set[str]:
-    """Keys produced by the steps that can run before `target`."""
-    seen = _steps_before(procedure, target)
-    return set[str]().union(
-        *(_produced_names(step) for step in procedure.steps if step.name in seen)
-    )
-
-
 def _validate_item_producers(procedure: Procedure) -> None:
     """The Over item belongs to its loop: no step may produce a key with its name."""
     for loop in (loop for loop in procedure.loops if loop.item):
@@ -276,13 +268,17 @@ def validate_reachable(procedure: Procedure) -> None:
 
 
 def validate_reads(procedure: Procedure) -> None:
-    """Refuse a step that reads a key no earlier step produces."""
-    into_keys = _into_keys(procedure)
+    """Refuse a step that reads a key no step produces.
+
+    A key produced later or on another branch is left to `validate_reads_available`.
+    """
+    produced = set[str]().union(*(_produced_names(step) for step in procedure.steps))
+    produced |= _into_keys(procedure)
     aggregate_keys = _keys_produced_by_kind(procedure, "aggregate")
     decision_keys = _keys_produced_by_kind(procedure, "decide")
     available = _guaranteed_keys(procedure) if procedure.steps else {}
     for step in procedure.steps:
-        known = _keys_before(procedure, step) | _loop_keys(procedure, step) | into_keys
+        known = produced | _loop_keys(procedure, step)
         _refuse_ambiguous_reads(step)
         _refuse_unknown_loop_fields(procedure, step, _behind(procedure, step, available[step.name]))
         for key, line in _reads_with_lines(step):
