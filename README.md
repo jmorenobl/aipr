@@ -248,7 +248,7 @@ the path (`Read tone.value` gives `{"value": "angry"}`); a `Task_Agent` template
 (`{tone.value}`), and checks and the judge see the state the step reads. A procedure with an
 `Execute` declares `Requires python <version>` (`missing_requires` otherwise), and before the
 first script a run reaches, aipr checks that the Python that runs scripts meets it
-(`requires_unmet`); aipr runs Python scripts only, so another interpreter is `unsupported`. The
+(`requires_unmet`); aipr runs Python scripts only, so another interpreter, or a `Command` that is not `python <its Run_Script>` and its arguments, is `unsupported`. The
 parser reads tokens, not lines, so line breaks carry no meaning: a clause or a list may wrap and
 steps may share a line; strings decode `\"`, `\\`, `\n` and `\t`, may span lines, and may be
 triple-quoted or named. `score` answers speak labels like `choice` (the decision model's levels
@@ -270,7 +270,7 @@ Nobody wrote aipr's code by hand. A person wrote the contract, and
 [Lictor](https://github.com/jmorenobl/lictor) had agents implement it scenario by scenario,
 accepting a change only when deterministic checks passed.
 
-- **The specification is [`features/`](features/):** 698 Gherkin scenarios with IDs (`@RUN-005`,
+- **The specification is [`features/`](features/):** 745 Gherkin scenarios with IDs (`@RUN-005`,
   `@GAT-010`…), covering validation, the graph, runs, loops, aggregates, decisions, gates, traces,
   records in the reference format, `make` and `bench`.
 - **Every change passes the same gates:** ruff, mypy `--strict`, unit and acceptance tests,
@@ -278,7 +278,7 @@ accepting a change only when deterministic checks passed.
   never launches processes and has no mutable globals).
 - **The tests are checked too**, with mutation testing: 89 % of the mutants are killed, and line
   and branch coverage is 94 %.
-- **The suite is fast:** 1535 tests run in about a minute. The test agents are small scripts and the
+- **The suite is fast:** 1621 tests run in about a minute. The test agents are small scripts and the
   decision model is a fake HTTP server on 127.0.0.1, so no model is called.
 
 | Layer | Where | What it does |
@@ -301,7 +301,7 @@ accepting a change only when deterministic checks passed.
    ~~`Requires`~~ (done); ~~a parser
    where line breaks carry no meaning~~ (done); ~~`score` and `History` in `Decide`~~ (done); ~~`<loop>.index`, `index`, `iterations` and `Times, At_Most`~~
    (done); the diagnostics the spec names that aipr lacks (named strings and the shape of a
-   procedure, Route values, and resources, templates and aliases, done; `Command` and the references handed to the agent still to come).
+   procedure, Route values, resources, templates and aliases, `Command`, the references handed to the agent and the flow diagnostics, done; what a loop header reads, `type_mismatch` between declarations and the order of a step's clauses still to come).
 
 ## Development
 

@@ -31,7 +31,7 @@ default.
 
 | What | Spec | aipr today | Plan |
 |---|---|---|---|
-| Interpreters other than python, and `Command` | The glossary launches a script with the interpreter from `Requires`, or with `Command` | Python scripts only: another interpreter is `unsupported`; `Command` is not read | Roadmap 5, batch 6d |
+| Interpreters other than python, and a `Command` of another shape | A script is launched with the interpreter from `Requires`, and `Command` overrides how (§6) | Python only: another interpreter in `Requires`, and a `Command` that is not `python <its Run_Script> <arguments>`, are `unsupported` | None until a procedure needs it |
 | A `Start` input of type `choice`, `score` or `true_or_false` | §2.2 treats it as an answer (`confidence_on_input`); the reference accepts `Read approved.value` on one | Stored as it arrives; a field read on it is not supported | To decide, with a scenario |
 | A field an answer does not carry at run time (`Read tone.confidence` on an agent's answer) | Silent; the reference compiles it and fails the run at the step (`invalid_input`) | Compiles; the step does not receive the field | To decide, with a scenario |
 | `Read name: string "…"` and several keys in one `Produce` (`Produce a: string "…", b: string "…"`) | Valid (§2.1) | A `syntax_error` | A batch of its own |
@@ -44,13 +44,17 @@ default.
 | A source written exactly as the read (`Read classification.polite` with `All classification.polite`, `Read polish.iterations` with `All polish.iterations`) | Valid (the reference compiles it) | `source_not_read` | To fix, with a scenario |
 | A key declared with different labels or types on two arms of a Route | `type_mismatch` (§2.2) | The last declaration wins | With the `type_mismatch` batch |
 | Whether a loop key used as an `Over` list or an `Aggregate` source is readable at that point | Availability applies (the reference gives `unavailable_key` for `For apply Over apply`) | Not judged: the loop key is refused for what it is | To fix, with a scenario |
-| The references of a `Task_Agent` | Handed to the agent, each with its description (§6 `Use` row) | Kept in the trace only | Roadmap 5, batch 6d |
 | A file that is not UTF-8 text (an asset, a prompt file) | The bundle carries bytes | A traceback | To fix, with a scenario (needs a step that writes bytes) |
 | A path in quotes in `Run_Script`, `Prompt` or `Use` | The spec writes a bare path; the reference also accepts a string | A `syntax_error` | None until the spec says |
 | Two assets of one step with the same name without extension | Assets are handed by stem | The last written wins, silently | To decide, with a scenario |
-| A key produced only after the step that reads or interpolates it | `unavailable_key` (the reference) | `unknown_key` | To fix, with a scenario |
 | A `{key}` in a criterion's text | The reference checks it as an interpolation | A brace | To decide, with a scenario |
 | `Run` or `Run_Script` with no path | The clause takes a path | The next word is taken as the path (`missing_file: Produce is the Run_Script of hello but it is outside …`) | To fix, with a scenario |
+| What a loop header reads | An `Until` key or an `Over` list must be available where the loop needs it (`unavailable_key` in the reference); `Over` an `Into` list or the item of an enclosing loop is valid; a header that is none of the spec's forms is a `syntax_error` | The first validates; the second is `unknown_key`; the third is `unsupported` with no line | Roadmap 5, batch 6e |
+| A clause written twice in a step (`Command`, `Run_Script`, `Prompt`) | Silent; the reference keeps the first `Command` | The last wins | With the clauses batch |
+| `Command ""` | The reference takes it as no `Command` | A `syntax_error` | None: an empty override says nothing |
+| A step of one loop's body that goes to a step of a sibling loop's body | `jump_into_body` (the reference), same line | `flow_leaves_body`: leaving is checked before entering | Unpinned |
+| `{tone.mood}` on a key produced later | `unavailable_key` (the reference) | `unknown_field` | Unpinned; with the order between diagnostics |
+| `jump_into_body` for a target two bodies deep | The reference names the outermost loop | The innermost loop that holds the target, the body the flow fails to enter by name | None |
 
 ## Decisions
 
@@ -98,4 +102,10 @@ default.
 | The prompt file | A template too, checked on the line of its `Prompt` (the reference does not open it); a description given by a named string is checked on the step's line; with a `Prompt` the description is not a template. | TPL-002, TPL-003, TPL-012 |
 | Assets in a prompt | An asset's text is inserted as written, in one pass with the keys (the reference reads the result again), and a value of the state is not read again either; `{assets[x]}` with no such asset on the step is left as written, with no diagnostic; a script's and a prompt's assets are the `Use` files under `assets/`, by name without extension. | TPR-002..005 |
 | The twelve aliases | Ten are the same keyword everywhere it goes; `Input` reads in any step and declares an input in `Start`; `When` opens a branch; `Asset` and `Reference` do not bind the directory; a key, step or label may be called like an alias, a branch target too (the reference refuses `input: string` and the label `when ->`); diagnostics name the canonical keyword. | `features/aliases.feature`, `features/aliases_run.feature`, TPR-001 |
+| `Command` | A clause of `Execute`, one string or a named string, split into words as a shell would and never run by one; `Run_Script` stays required. aipr launches one shape: `python`, the step's own script, then the arguments; anything else is `unsupported`, and a string that does not split or is empty is a `syntax_error` (the reference lets the command start any program and crashes on a string it cannot split). `unsupported` on purpose: a `Command` of another shape is valid AIP that aipr does not launch yet, the same ground as another interpreter in `Requires`. `Command` is not a template. The trace keeps its words. | `features/command.feature`, CMR-001, CMR-002, CMR-005..008 |
+| A file of the folder named to a script or to the agent | The folder as aipr was given it, then the path as written. For a script, a `Command` word that names a file under `assets/`, `references/` or `scripts/`; any other word goes as written, and an argument is never a `missing_file`. | CMR-003, CMR-004 |
+| The references of a `Task_Agent` | Named in the prompt after the state, each by its path with its description, in the order written and on every attempt; not loaded, so a reference may be any file; the description is not a template; an `Execute` is handed none. The reference passes the path as written, which opens nothing from the launch directory. | `features/references_run.feature`, PAR-004 |
+| Flow across a loop's braces | A body is entered by its loop's name: a `Next_Step`, a branch, a `Confidence_Below` or a loop's exit line that points at any step of a body from outside is `jump_into_body`, the first step included. `flow_leaves_body` and `jump_into_body` are on the line of the flow at fault and name the loop by its word (`Loop` or `For`); for an exit line, `<Loop|For> <b> exits to …`. | FLW-005..011 |
+| `unreachable_step` | On the line of the first step nothing reaches; a loop nothing enters is reported once, as the outermost such loop, at its header, and its steps are not. | FLW-001..004, FLW-012 |
+| `unknown_key` against `unavailable_key` | `unknown_key`: nothing in the file produces the key. A key some step produces, read where no path has produced it (later or on another branch), is `unavailable_key`, in a `Read`, a prompt or a question. | `features/availability.feature` |
 | The record of a run | aipr's own run file and `aipr trace`. The reference-format export (`--aip-home`) is frozen at `fc820df`. | `features/record*.feature` |
