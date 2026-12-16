@@ -149,8 +149,22 @@ def _validate_item_producers(procedure: Procedure) -> None:
             )
 
 
+def _refuse_repeated_keys(procedure: Procedure) -> None:
+    """Refuse a step that produces one name twice, at the second."""
+    for step in procedure.steps:
+        seen: set[str] = set()
+        for field in step.produces:
+            if field.name in seen:
+                raise ProcedureError(
+                    f"procedure.aip:{field.name_line}: error duplicate_producer: "
+                    f"{field.name} is produced twice in {step.name}"
+                )
+            seen.add(field.name)
+
+
 def validate_duplicate_producers(procedure: Procedure) -> None:
-    """Refuse a step that produces a key an earlier step on its path already produced."""
+    """Refuse a key produced twice in one step, or again on the path of an earlier producer."""
+    _refuse_repeated_keys(procedure)
     _validate_item_producers(procedure)
     _validate_into_producers(procedure)
     for step in procedure.steps:

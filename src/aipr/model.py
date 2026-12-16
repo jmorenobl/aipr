@@ -1,6 +1,6 @@
 """The immutable model of a procedure and of its aipr-only configuration."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from aipr.errors import ProcedureError
 
@@ -37,6 +37,9 @@ class Field:
     description: str = ""
     labels: tuple[str, ...] = ()
     line: int = 0
+    """The line of the clause that declares it."""
+    name_line: int = field(default=0, compare=False)
+    """The line of the name itself, which a list wrapped after a comma leaves below `line`."""
 
 
 @dataclass(frozen=True)

@@ -120,7 +120,7 @@ def read_field(cursor: Cursor, line: int, opener: str) -> Field:
     cursor.expect_sign(":", f"':' after '{name.text}'", line)
     kind = _read_type(cursor, LANGUAGE_TYPES, name.text, line)
     labels = read_labels(cursor, line) if cursor.at_sign("[") else ()
-    return Field(name.text, kind, cursor.description(line), labels, line)
+    return Field(name.text, kind, cursor.description(line), labels, line, name.line)
 
 
 def _typed_read(cursor: Cursor, path: str, line: int) -> Field:
