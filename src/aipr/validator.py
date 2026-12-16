@@ -16,7 +16,12 @@ from aipr.loop_keys import (
     unavailable,
     unknown_field,
 )
-from aipr.loop_reads import over_problem, until_problem
+from aipr.loop_reads import (
+    over_problem,
+    plain_until_problem,
+    until_problem,
+    until_value_problem,
+)
 from aipr.model import (
     ANSWER_TYPES,
     CONTINUE_TARGET,
@@ -667,10 +672,7 @@ def _refuse_until_on_loop_key(procedure: Procedure, loop: Loop) -> NoReturn:
 
 
 def _plain_until_error(loop: Loop) -> ProcedureError:
-    return ProcedureError(
-        f"procedure.aip:{loop.line}: error condition_on_plain_value: {loop.until} "
-        f"is the Until of Loop {loop.name} but it is a plain value"
-    )
+    return ProcedureError(f"procedure.aip:{loop.line}: error {plain_until_problem(loop)}")
 
 
 def _check_until_key(procedure: Procedure, loop: Loop, types_by_key: dict[str, set[str]]) -> None:
@@ -711,6 +713,7 @@ def _check_until_aggregation(loop: Loop, procedure: Procedure) -> None:
 def _check_until(procedure: Procedure, loop: Loop, types_by_key: dict[str, set[str]]) -> None:
     if is_loop_path(procedure, loop.until):
         _refuse_until_on_loop_key(procedure, loop)
+    _refuse_header(loop, until_value_problem(procedure, loop))
     _check_until_key(procedure, loop, types_by_key)
     _refuse_header(loop, until_problem(procedure, loop, _head_keys(procedure, loop)))
 

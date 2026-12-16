@@ -1,6 +1,6 @@
 import pytest
 
-from aipr.loop_reads import over_problem, until_problem
+from aipr.loop_reads import over_problem, until_problem, until_value_problem
 from aipr.model import Field, Loop, Procedure, Step
 
 POLISH = Loop("polish", "ready", 3, False, ("improve", "judge"), "end", 30, 8)
@@ -89,6 +89,25 @@ def test_over_needs_a_list_at_the_head(loop: Loop, head_keys: set[str], expected
     inner = Loop(loop.name, "", 3, False, ("note",), "", 40, 30, loop.form, loop.items, "n")
     procedure = _listing(OUTER if loop.items != "group" else around, NOT_MINE, inner)
     assert over_problem(procedure, inner, head_keys) == expected
+
+
+@pytest.mark.parametrize(
+    ("until", "plain"),
+    [
+        pytest.param("all", True, id="an Into list"),
+        pytest.param("group", True, id="the item of the loop around"),
+        pytest.param("group.ready", True, id="a question through an item"),
+        pytest.param("far", False, id="the item of a loop not around"),
+        pytest.param("ready", False, id="any other key"),
+    ],
+)
+def test_until_on_a_list_or_an_outer_item_is_a_plain_value(until: str, plain: bool) -> None:
+    review = Loop("review", until, 2, False, ("note",), "end", 40, 30)
+    procedure = _listing(OUTER, NOT_MINE, review)
+    expected = (
+        f"condition_on_plain_value: {until} is the Until of Loop review but it is a plain value"
+    )
+    assert until_value_problem(procedure, review) == (expected if plain else "")
 
 
 @pytest.mark.parametrize(

@@ -50,6 +50,24 @@ def over_problem(procedure: Procedure, loop: Loop, head_keys: set[str]) -> str:
     return f"unavailable_key: {subject} but not every path to the loop produces it"
 
 
+def plain_until_problem(loop: Loop) -> str:
+    return (
+        f"condition_on_plain_value: {loop.until} "
+        f"is the Until of Loop {loop.name} but it is a plain value"
+    )
+
+
+def until_value_problem(procedure: Procedure, loop: Loop) -> str:
+    """Why an Until names something that is never an answer, whatever produced it.
+
+    A For's Into list and an outer loop's item have no declared type to look at.
+    """
+    lists = {each.into for each in procedure.loops}
+    if loop.until_key in lists | _outer_items(procedure, loop):
+        return plain_until_problem(loop)
+    return ""
+
+
 def _pass_keys(procedure: Procedure, loop: Loop) -> set[str]:
     """The keys the body of `loop` writes that are still there when the pass is over.
 
