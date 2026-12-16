@@ -771,6 +771,33 @@ def test_step_going_outside_its_loop_is_rejected() -> None:
         validate_loop_flow(_looped("publish"))
 
 
+@pytest.mark.parametrize(
+    ("body_step", "line"),
+    [
+        (Step("check", "route", branches=(("true", "publish"),), branch_lines=(14,)), 14),
+        (Step("check", "route", confidence_target="publish", confidence_line=15), 15),
+    ],
+)
+@pytest.mark.parametrize(("form", "word"), [("times", "Loop"), ("for", "For")])
+def test_jump_leaving_a_body_is_reported_at_its_line_naming_the_loop(
+    body_step: Step, line: int, form: str, word: str
+) -> None:
+    loop = Loop("l", "", 2, False, ("check",), "end", 20, 8, form=form)
+    procedure = Procedure("p", (replace(body_step, loop="l"),), (loop,))
+    expected = f"procedure.aip:{line}: error flow_leaves_body: check goes to publish, "
+    with pytest.raises(ProcedureError, match=f"{expected}which is outside {word} l"):
+        validate_loop_flow(procedure)
+
+
+def test_nested_exit_leaving_a_for_names_both_loops_by_their_word() -> None:
+    outer = Loop("each", "", 2, False, ("a",), "end", 30, 5, form="for")
+    inner = Loop("polish", "", 2, False, ("a",), "publish", 25, 8, form="times")
+    procedure = Procedure("p", (Step("a", "agent", loop="polish"),), (outer, inner))
+    expected = "25: error flow_leaves_body: Loop polish exits to publish, which is outside For each"
+    with pytest.raises(ProcedureError, match=expected):
+        validate_loop_flow(procedure)
+
+
 def test_branch_back_to_an_earlier_step_without_loop_is_rejected() -> None:
     steps = (
         Step("check", "agent", next_step="route", next_line=5),

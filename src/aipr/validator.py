@@ -173,23 +173,24 @@ def _validate_loop_exits(procedure: Procedure, bodies: dict[str, set[str]]) -> N
         parent = procedure.parent_loop(loop)
         if parent and loop.exit != CONTINUE_TARGET and loop.exit not in bodies[parent.name]:
             raise ProcedureError(
-                f"procedure.aip:{loop.exit_line}: error flow_leaves_body: Loop {loop.name} "
-                f"exits to {loop.exit}, which is outside Loop {parent.name}"
+                f"procedure.aip:{loop.exit_line}: error flow_leaves_body: {loop.word} {loop.name} "
+                f"exits to {loop.exit}, which is outside {parent.word} {parent.name}"
             )
 
 
 def validate_loop_flow(procedure: Procedure) -> None:
-    """Refuse a body step whose Next_Step or branch goes to a step outside its loop."""
+    """Refuse a jump of a body step, or a nested loop's exit, that leaves the enclosing body."""
     bodies = _loop_bodies(procedure)
     _validate_loop_exits(procedure, bodies)
     for step in procedure.steps:
-        if not step.loop:
+        loop = procedure.find_loop(step.loop)
+        if loop is None:
             continue
-        for target in step.targets:
-            if target != CONTINUE_TARGET and target not in bodies[step.loop]:
+        for target, line in step.jumps:
+            if target != CONTINUE_TARGET and target not in bodies[loop.name]:
                 raise ProcedureError(
-                    f"procedure.aip:{step.next_line}: error flow_leaves_body: {step.name} "
-                    f"goes to {target}, which is outside Loop {step.loop}"
+                    f"procedure.aip:{line}: error flow_leaves_body: {step.name} "
+                    f"goes to {target}, which is outside {loop.word} {loop.name}"
                 )
 
 
