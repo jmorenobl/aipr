@@ -1,7 +1,8 @@
 """The clauses of a step block: one handler per keyword, chosen from a registry."""
 
 from collections.abc import Callable, Collection, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
+from typing import Any
 
 from aipr.conditions import NUMBER, read_condition
 from aipr.cursor import Cursor, describe
@@ -63,33 +64,15 @@ class StepDraft:
     uses_lines: list[int] = field(default_factory=list)
 
     def freeze(self) -> Step:
-        return Step(
-            name=self.name,
-            kind=self.kind,
-            instruction=self.instruction,
-            reads=tuple(self.reads),
-            produces=tuple(self.produces),
-            next_step=self.next_step,
-            script=self.script,
-            branches=tuple(self.branches),
-            reads_line=self.reads_line,
-            uses=tuple(self.uses),
-            prompt_file=self.prompt_file,
-            next_line=self.next_line,
-            branch_lines=tuple(self.branch_lines),
-            continues=self.continues,
-            aggregations=tuple(self.aggregations),
-            line=self.line,
-            confidence_below=self.confidence_below,
-            confidence_target=self.confidence_target,
-            confidence_line=self.confidence_line,
-            questions=tuple(self.questions),
-            references=tuple(self.references),
-            history=self.history,
-            script_line=self.script_line,
-            prompt_line=self.prompt_line,
-            uses_lines=tuple(self.uses_lines),
-        )
+        """The step as parsed: each field Step also has, lists made tuples."""
+        kept = {name.name for name in fields(Step)}
+        values = {name.name: getattr(self, name.name) for name in fields(self) if name.name in kept}
+        return Step(**{key: _frozen(value) for key, value in values.items()})
+
+
+def _frozen(value: Any) -> Any:
+    """A list as a tuple; anything else as it is."""
+    return tuple(value) if isinstance(value, list) else value
 
 
 type Handler = Callable[[Cursor, StepDraft, Token], None]
