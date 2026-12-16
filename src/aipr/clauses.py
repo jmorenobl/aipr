@@ -460,7 +460,7 @@ CLAUSE_WORDS = frozenset(word for table in KIND_CLAUSES.values() for word in tab
 _SHOWN = {key: clause.shown for table in KIND_CLAUSES.values() for key, clause in table.items()}
 """The name of a clause in a kind that does not take it."""
 _KIND_WORDS = {kind: word.title() for word, kind in STEP_KINDS.items()}
-_STEP_ORDER = "the order of a step is Read, the lines of its kind, Produce, then where it goes"
+STEP_ORDER = "the order of a step is Read, the lines of its kind, Produce, then where it goes"
 _ORDERS = {"route": "the order of a Route is Read, then its check and its branches"}
 
 
@@ -479,4 +479,4 @@ def clause_of(kind: str, key: str, line: int) -> Clause:
 
 def card_of(kind: str, name: str) -> Card:
     """The card of a step that has written nothing yet."""
-    return Card(_ORDERS.get(kind, _STEP_ORDER), Once(name))
+    return Card(_ORDERS.get(kind, STEP_ORDER), Once(name))

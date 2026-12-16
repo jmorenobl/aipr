@@ -6,19 +6,11 @@ from pathlib import PurePosixPath
 
 from aipr.errors import MakeFailedError
 from aipr.jsonio import parse_agent_answer
+from aipr.language_reference import LANGUAGE_REFERENCE
 from aipr.ports import AgentPort
 
 ALLOWED_FILES = frozenset({"procedure.aip", "aipr.toml"})
 ALLOWED_FOLDERS = frozenset({"assets", "references", "scripts"})
-LANGUAGE_REFERENCE = (
-    "An AIP procedure is a procedure.aip file: a Procedure header followed by steps "
-    "(Start, Task_Agent, Execute, Route, End), each step naming its Next_Step; "
-    "an Execute step names its script on a Run_Script line. "
-    "A procedure with an Execute step declares Requires python <version> in the header, "
-    "under the Procedure line. "
-    "Scripts go under scripts/, assets under assets/, references under references/."
-)
-
 FolderValidator = Callable[[Mapping[str, str]], str | None]
 
 
@@ -64,6 +56,7 @@ def build_prompt(description: str, context: Sequence[str], feedback: str | None)
         "Step: make",
         f"Description: {description}",
         LANGUAGE_REFERENCE,
+        "",
         'Answer with one JSON object: {"files": {"<relative path>": "<content>"}}.',
         *context,
     ]
