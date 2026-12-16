@@ -889,6 +889,47 @@ def test_a_step_nothing_reaches_is_refused() -> None:
         validate_reachable(with_orphan)
 
 
+def _unreached(after_start: str, after_improve: str) -> Procedure:
+    """A For inside a Loop, then two steps nothing points at."""
+    steps = (
+        Step("start", "start", line=3, next_step=after_start),
+        Step("improve", "agent", line=9, loop="outer", next_step=after_improve),
+        Step("apply", "agent", line=12, loop="each", continues=True),
+        Step("orphan", "agent", line=20, next_step="end"),
+        Step("stray", "agent", line=24, next_step="end"),
+        Step("end", "end", line=28),
+    )
+    outer = Loop("outer", "", 2, False, ("improve", "apply"), "end", 18, 8, form="times")
+    each = Loop("each", "", 2, False, ("apply",), "end", 15, 11, form="for")
+    return Procedure("p", steps, (outer, each))
+
+
+@pytest.mark.parametrize(
+    ("after_start", "after_improve", "expected"),
+    [
+        ("end", "each", "procedure.aip:8: error unreachable_step: Loop outer is not reached"),
+        ("outer", "end", "procedure.aip:11: error unreachable_step: For each is not reached"),
+        ("outer", "each", "procedure.aip:20: error unreachable_step: orphan is not reached"),
+    ],
+)
+def test_first_unreached_node_of_the_file_is_reported_at_its_line(
+    after_start: str, after_improve: str, expected: str
+) -> None:
+    with pytest.raises(ProcedureError, match=expected):
+        validate_reachable(_unreached(after_start, after_improve))
+
+
+def test_unreached_step_of_an_entered_loop_is_reported_as_the_step() -> None:
+    steps = (
+        Step("start", "start", next_step="polish"),
+        Step("improve", "agent", loop="polish", continues=True),
+        Step("proofread", "agent", line=15, loop="polish", continues=True),
+    )
+    loop = Loop("polish", "", 2, False, ("improve", "proofread"), "end", 18, 8, form="times")
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:15: error .*: proofread is not"):
+        validate_reachable(Procedure("p", steps, (loop,)))
+
+
 def _loop_then_read(key: str) -> Procedure:
     check = Step(
         "check",

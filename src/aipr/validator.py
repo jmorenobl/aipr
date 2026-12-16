@@ -249,9 +249,18 @@ def _walk(
 
 
 def validate_reachable(procedure: Procedure) -> None:
-    """Refuse a step that no path from the first step reaches."""
+    """Refuse the first step of the file that no path from the first step reaches."""
     if not procedure.steps:
         return
+    seen = _reached_steps(procedure)
+    for step in procedure.steps:
+        if step.name not in seen:
+            line, subject = _unreached_subject(procedure, step, seen)
+            problem = f"{subject} is not reached by any step"
+            raise ProcedureError(f"procedure.aip:{line}: error unreachable_step: {problem}")
+
+
+def _reached_steps(procedure: Procedure) -> set[str]:
     by_name = {step.name: step for step in procedure.steps}
     seen = {procedure.steps[0].name}
     pending = [procedure.steps[0]]
@@ -260,11 +269,17 @@ def validate_reachable(procedure: Procedure) -> None:
             if name in by_name and name not in seen:
                 seen.add(name)
                 pending.append(by_name[name])
-    for step in procedure.steps:
-        if step.name not in seen:
-            raise ProcedureError(
-                f"procedure.aip: error unreachable_step: {step.name} is not reached by any step"
-            )
+    return seen
+
+
+def _unreached_subject(procedure: Procedure, step: Step, seen: set[str]) -> tuple[int, str]:
+    """What to report for an unreached `step`: the outermost loop nothing enters, else the step."""
+    unentered = [
+        loop for loop in _enclosing_loops(procedure, step.loop) if loop.steps[0] not in seen
+    ]
+    if unentered:
+        return unentered[-1].line, f"{unentered[-1].word} {unentered[-1].name}"
+    return step.line, step.name
 
 
 def validate_reads(procedure: Procedure) -> None:
