@@ -16,7 +16,7 @@ from aipr.loop_keys import (
     unavailable,
     unknown_field,
 )
-from aipr.loop_reads import until_problem
+from aipr.loop_reads import over_problem, until_problem
 from aipr.model import (
     ANSWER_TYPES,
     CONTINUE_TARGET,
@@ -639,18 +639,16 @@ def validate_reserved_keys(procedure: Procedure) -> None:
         raise ProcedureError(problem)
 
 
-def _check_over_list(procedure: Procedure, loop: Loop, types_by_key: dict[str, set[str]]) -> None:
-    subject = f"{loop.items} is the list of {loop.word} {loop.name}"
-    # A loop key is a number or an object of the runtime's, whether or not it is readable here.
-    loop_key = is_loop_path(procedure, loop.items)
-    if not loop_key and loop.items not in types_by_key:
-        raise ProcedureError(
-            f"procedure.aip:{loop.line}: error unknown_key: {subject} but nothing produces it"
-        )
-    if loop_key or "list" not in types_by_key[loop.items]:
-        raise ProcedureError(
-            f"procedure.aip:{loop.line}: error type_mismatch: {subject} but it is not a list"
-        )
+def _head_keys(procedure: Procedure, loop: Loop) -> set[str]:
+    """What every path to `loop` carries; nothing when its body is not among the steps."""
+    if not procedure.steps:
+        return set()
+    return _guaranteed_keys(procedure).get(loop.steps[0], set())
+
+
+def _refuse_header(loop: Loop, problem: str) -> None:
+    if problem:
+        raise ProcedureError(f"procedure.aip:{loop.line}: error {problem}")
 
 
 def _refuse_until_on_loop_key(procedure: Procedure, loop: Loop) -> NoReturn:
@@ -714,10 +712,7 @@ def _check_until(procedure: Procedure, loop: Loop, types_by_key: dict[str, set[s
     if is_loop_path(procedure, loop.until):
         _refuse_until_on_loop_key(procedure, loop)
     _check_until_key(procedure, loop, types_by_key)
-    head_keys = _guaranteed_keys(procedure)[loop.steps[0]]
-    problem = until_problem(procedure, loop, head_keys)
-    if problem:
-        raise ProcedureError(f"procedure.aip:{loop.line}: error {problem}")
+    _refuse_header(loop, until_problem(procedure, loop, _head_keys(procedure, loop)))
 
 
 def validate_loop_until(procedure: Procedure) -> None:
@@ -728,7 +723,7 @@ def validate_loop_until(procedure: Procedure) -> None:
             types_by_key.setdefault(field.name, set()).add(field.type)
     for loop in sorted(procedure.loops, key=lambda each: each.line):
         if loop.form in ("over", "for"):
-            _check_over_list(procedure, loop, types_by_key)
+            _refuse_header(loop, over_problem(procedure, loop, _head_keys(procedure, loop)))
         elif loop.form == "until":
             _check_until(procedure, loop, types_by_key)
 

@@ -271,7 +271,8 @@ class _Run:
 
     def _items(self, loop: Loop) -> list[JsonValue] | RunResult:
         """The list a loop goes over, read once; a failed run if it is not a list or too long."""
-        items = self.state.get(loop.items)
+        # The item of an outer loop is in the scope of its pass, not in the state.
+        items = {**self.state, **self.scope}.get(loop.items)
         if not isinstance(items, list):
             return self._fail_loop(loop, "invalid_input", f"{loop.items} is not a list")
         if len(items) > loop.at_most:

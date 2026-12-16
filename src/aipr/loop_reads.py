@@ -3,7 +3,51 @@
 Each problem is "<code>: <message>", or empty when there is none.
 """
 
+from aipr.loop_keys import is_loop_path
 from aipr.model import Loop, Procedure
+
+_LIST_TYPES = frozenset({"list", "array"})
+
+
+def _outer_items(procedure: Procedure, loop: Loop) -> set[str]:
+    """The items of the loops around `loop`: the pass that reaches it holds them."""
+    items: set[str] = set()
+    outer = procedure.parent_loop(loop)
+    while outer is not None:
+        items.add(outer.item)
+        outer = procedure.parent_loop(outer)
+    return items - {""}
+
+
+def _list_type_problem(procedure: Procedure, key: str) -> str:
+    """The code and complaint about a key that is no list to go over, else empty."""
+    # A loop key is a number or an object of the runtime's, whether or not it is readable here.
+    if is_loop_path(procedure, key):
+        return "type_mismatch: it is not a list"
+    if any(each.into == key for each in procedure.loops):
+        return ""
+    types = {field.type for step in procedure.steps for field in step.produces if field.name == key}
+    if not types:
+        return "unknown_key: nothing produces it"
+    return "" if types & _LIST_TYPES else "type_mismatch: it is not a list"
+
+
+def over_problem(procedure: Procedure, loop: Loop, head_keys: set[str]) -> str:
+    """Why an Over or a For may find no list to go over.
+
+    `head_keys` holds the keys every path to the loop carries. The type of an item of an outer
+    loop is not followed, so it is left to the run.
+    """
+    if loop.items in _outer_items(procedure, loop):
+        return ""
+    subject = f"{loop.items} is the list of {loop.word} {loop.name}"
+    problem = _list_type_problem(procedure, loop.items)
+    if problem:
+        code, _, complaint = problem.partition(": ")
+        return f"{code}: {subject} but {complaint}"
+    if loop.items in head_keys:
+        return ""
+    return f"unavailable_key: {subject} but not every path to the loop produces it"
 
 
 def _pass_keys(procedure: Procedure, loop: Loop) -> set[str]:

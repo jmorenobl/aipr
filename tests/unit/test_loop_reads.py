@@ -1,6 +1,6 @@
 import pytest
 
-from aipr.loop_reads import until_problem
+from aipr.loop_reads import over_problem, until_problem
 from aipr.model import Field, Loop, Procedure, Step
 
 POLISH = Loop("polish", "ready", 3, False, ("improve", "judge"), "end", 30, 8)
@@ -20,6 +20,75 @@ def _procedure(producer: str, *inner: Loop) -> Procedure:
 
 def _inner(form: str) -> Loop:
     return Loop("each", "", 2, False, ("judge",), "improve", 20, 12, form=form)
+
+
+def _over(items: str, form: str = "for") -> Loop:
+    return Loop("each", "", 3, False, ("note",), "end", 40, 30, form, items, "n")
+
+
+def _listing(*around: Loop) -> Procedure:
+    fields = (Field("tickets", "list"), Field("rows", "array"), Field("text", "string"))
+    start = Step("s", "start", produces=fields)
+    return Procedure("p", (start,), around)
+
+
+OUTER = Loop("outer", "", 3, False, ("note",), "end", 50, 20, "for", "tickets", "group", into="all")
+NOT_MINE = Loop("other", "", 3, False, ("x",), "end", 9, 5, "for", "tickets", "far")
+HEAD = {"tickets", "rows", "all"}
+
+
+@pytest.mark.parametrize(
+    ("loop", "head_keys", "expected"),
+    [
+        pytest.param(_over("tickets"), HEAD, "", id="a list at the head"),
+        pytest.param(_over("rows"), HEAD, "", id="array is the alias of list"),
+        pytest.param(_over("all"), HEAD, "", id="an Into list at the head"),
+        pytest.param(_over("group"), set(), "", id="the item of the loop around"),
+        pytest.param(
+            _over("far"),
+            HEAD,
+            "unknown_key: far is the list of For each but nothing produces it",
+            id="the item of a loop not around",
+        ),
+        pytest.param(
+            _over("n", "over"),
+            HEAD,
+            "unknown_key: n is the list of Loop each but nothing produces it",
+            id="its own item",
+        ),
+        pytest.param(
+            _over("index"),
+            HEAD,
+            "type_mismatch: index is the list of For each but it is not a list",
+            id="a loop key",
+        ),
+        pytest.param(
+            _over("text"),
+            set(),
+            "type_mismatch: text is the list of For each but it is not a list",
+            id="not a list",
+        ),
+        pytest.param(
+            _over("tickets"),
+            set(),
+            "unavailable_key: tickets is the list of For each "
+            "but not every path to the loop produces it",
+            id="a list missing at the head",
+        ),
+        pytest.param(
+            _over("all"),
+            set(),
+            "unavailable_key: all is the list of For each "
+            "but not every path to the loop produces it",
+            id="an Into list missing at the head",
+        ),
+    ],
+)
+def test_over_needs_a_list_at_the_head(loop: Loop, head_keys: set[str], expected: str) -> None:
+    around = Loop("outer", "", 3, False, ("note",), "end", 50, 20, "for", "tickets", "group")
+    inner = Loop(loop.name, "", 3, False, ("note",), "", 40, 30, loop.form, loop.items, "n")
+    procedure = _listing(OUTER if loop.items != "group" else around, NOT_MINE, inner)
+    assert over_problem(procedure, inner, head_keys) == expected
 
 
 @pytest.mark.parametrize(
