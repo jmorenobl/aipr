@@ -661,6 +661,51 @@ def test_loop_without_exit_is_refused_on_its_header_line() -> None:
         parse_procedure(text)
 
 
+EXITLESS = (
+    'Procedure p "P."\n\nStart "In." {\n  xs: list "Xs."\n  Next_Step again\n}\n\n'
+    "{open}\n"
+    '  Task_Agent fix "Fix." {\n    Continue\n  }\n'
+    "{close}\n"
+    'End "Done." {\n}\n'
+)
+EXIT_LINE = "the last line of its block is Next_Step <step>"
+OR_CONTINUE = ", or Continue to end the pass of the loop around it"
+
+
+@pytest.mark.parametrize(
+    ("opening", "closing", "message"),
+    [
+        (
+            "Loop again 2 Times {",
+            "}",
+            f"8: error missing_loop_exit: Loop again has no exit line: {EXIT_LINE}",
+        ),
+        (
+            "For again Over xs As x, At_Most 2 {",
+            "}",
+            f"8: error missing_loop_exit: For again has no exit line: {EXIT_LINE}",
+        ),
+        (
+            "Loop outer 2 Times {\nLoop again 2 Times {",
+            "}\n  Next_Step end\n}",
+            f"9: error missing_loop_exit: Loop again has no exit line: {EXIT_LINE}{OR_CONTINUE}",
+        ),
+        (
+            "Loop outer 2 Times {\nFor again Over xs As x, At_Most 2 {",
+            "}\n  Next_Step end\n}",
+            f"9: error missing_loop_exit: For again has no exit line: {EXIT_LINE}{OR_CONTINUE}",
+        ),
+    ],
+)
+def test_missing_loop_exit_names_the_loop_and_what_its_exit_may_be(
+    opening: str, closing: str, message: str
+) -> None:
+    text = EXITLESS.replace("{open}", opening).replace("{close}", closing)
+    with pytest.raises(ProcedureError) as caught:
+        parse_procedure(text)
+    assert str(caught.value) == f"procedure.aip:{message}"
+
+
 def test_word_between_loop_steps_is_a_syntax_error() -> None:
     text = LOOP_SOURCE.replace("  Task_Agent", "  bogus\n  Task_Agent")
     message = "syntax_error: expected a step, a loop or the loop's exit, got 'bogus'"

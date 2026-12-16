@@ -49,6 +49,17 @@ def _unclosed(name: str, line: int) -> ProcedureError:
     return ProcedureError(f"procedure.aip:{line}: error unclosed_step: {name}")
 
 
+def _missing_exit(loop: LoopDraft) -> ProcedureError:
+    """A loop inside another may also end by Continue, so only there is it offered."""
+    exits = "the last line of its block is Next_Step <step>"
+    if loop.parent:
+        exits += ", or Continue to end the pass of the loop around it"
+    return ProcedureError(
+        f"procedure.aip:{loop.header_line}: error missing_loop_exit: "
+        f"{loop.noun} {loop.name} has no exit line: {exits}"
+    )
+
+
 def named_strings(tokens: tuple[Token, ...]) -> dict[str, str]:
     """Every `name = "text"` of the file, known before reading so a use may precede it."""
     found: dict[str, str] = {}
@@ -242,10 +253,7 @@ class _Reader:
                 f"procedure.aip:{loop.header_line}: error empty_loop: Loop {loop.name} has no steps"
             )
         if not loop.exit:
-            raise ProcedureError(
-                f"procedure.aip:{loop.header_line}: error missing_loop_exit: "
-                f"Loop {loop.name} needs a closing Next_Step"
-            )
+            raise _missing_exit(loop)
         self.steps[loop.first :] = [
             step if step.loop else replace(step, loop=loop.name) for step in body
         ]
