@@ -63,17 +63,28 @@ def test_resources_come_by_line_with_the_line_of_their_clause() -> None:
     ]
 
 
-def test_on_one_line_the_script_and_the_prompt_come_before_the_uses() -> None:
-    source = SOURCE.replace(
-        "  Use references/r.md, assets/a.md\n  Run_Script scripts/x.py\n",
-        "  Use assets/a.md Prompt assets/q.md Run_Script scripts/x.py\n",
-    )
-    found = resources_of(parse_procedure(source))
-    assert [resource.path for resource in found][:3] == [
-        "scripts/x.py",
-        "assets/q.md",
-        "assets/a.md",
-    ]
+@pytest.mark.parametrize(
+    ("written", "one_line", "first"),
+    [
+        (
+            "  Use references/r.md, assets/a.md\n  Run_Script scripts/x.py\n",
+            "  Use assets/a.md Run_Script scripts/x.py\n",
+            ["scripts/x.py", "assets/a.md"],
+        ),
+        (
+            "  Use assets/b.md,\n    assets/c.md\n  TEMPLATE assets/p.md\n",
+            "  Use assets/b.md Prompt assets/q.md\n",
+            ["assets/q.md", "assets/b.md"],
+        ),
+    ],
+    ids=["script", "prompt"],
+)
+def test_on_one_line_the_script_and_the_prompt_come_before_the_uses(
+    written: str, one_line: str, first: list[str]
+) -> None:
+    found = resources_of(parse_procedure(SOURCE.replace(written, one_line)))
+    line = next(resource.line for resource in found if resource.path == first[0])
+    assert [resource.path for resource in found if resource.line == line] == first
 
 
 @pytest.mark.parametrize(

@@ -4,6 +4,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from aipr.card import Once, series
 from aipr.conditions import Condition, read_condition
 from aipr.cursor import Cursor
 from aipr.errors import ProcedureError
@@ -142,8 +143,7 @@ OPENINGS = {"loop": "'Until', 'Over' or '<n> Times'", "for": "'Over'"}
 
 def _either(options: tuple[str, ...]) -> str:
     """The options of a form as a diagnostic lists them: `'A', 'B' or 'C'`."""
-    *others, last = (f"'{option.title()}'" for option in options)
-    return f"{', '.join(others)} or {last}" if others else last
+    return series([f"'{option.title()}'" for option in options], "or")
 
 
 def _form_key(cursor: Cursor, word: str) -> tuple[str, str]:
@@ -153,6 +153,7 @@ def _form_key(cursor: Cursor, word: str) -> tuple[str, str]:
 
 
 def _read_options(cursor: Cursor, draft: LoopDraft, form: _Form) -> None:
+    once = Once(f"the header of {draft.noun} {draft.name}")
     while cursor.accept(","):
         token = cursor.peek()
         word = canonical(token.text) if token is not None and cursor.at_word() else ""
@@ -162,6 +163,7 @@ def _read_options(cursor: Cursor, draft: LoopDraft, form: _Form) -> None:
             )
         if word not in form.options:
             raise cursor.expected(f"{_either(form.options)} after ','", draft.header_line)
+        once.take(word.title(), "else" if word in ELSE_OPTIONS else word, draft.header_line)
         OPTIONS[word](cursor, draft)
 
 

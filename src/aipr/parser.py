@@ -6,13 +6,16 @@ import tomllib
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import replace
 
+from aipr.card import Card
 from aipr.clauses import (
+    BRANCH,
     CLAUSE_WORDS,
+    FIELD,
+    UNOPENED,
     StepDraft,
     belongs_in_header,
-    clauses_of,
-    read_branch,
-    read_field,
+    card_of,
+    clause_of,
 )
 from aipr.cursor import Cursor
 from aipr.errors import ProcedureError
@@ -39,6 +42,7 @@ _NAME_WORD = re.compile(r"[A-Za-z][\w.]*")
 _VERSION_WORD = re.compile(r"\d+(?:\.\d+)*")
 _BLOCK_ENDERS = {**STEP_KINDS, **LOOP_WORDS}
 """The words that cannot start a clause: they open a step or a loop, so the step is unclosed."""
+_CLAUSE_KEYS = {word: word for word in CLAUSE_WORDS}
 
 
 def _unclosed(name: str, line: int) -> ProcedureError:
@@ -162,9 +166,9 @@ class _Reader:
                 f"procedure.aip:{keyword.line}: error end_in_loop: "
                 f"End {draft.name} is inside Loop {self.open_loops[-1].name}"
             )
-        clauses = clauses_of(kind)
+        card = card_of(kind, draft.name)
         while not self.cursor.accept("}"):
-            self._clause(draft, clauses)
+            self._clause(draft, card)
         if not self.open_loops:
             _refuse_continue(draft)
         self.steps.append(draft.freeze())
@@ -180,31 +184,36 @@ class _Reader:
         cursor.expect_sign("{", f"'{{' after '{cursor.previous_text}'", keyword.line)
         return StepDraft(kind, name, instruction, keyword.line)
 
-    def _clause(self, draft: StepDraft, clauses: Mapping[str, Callable[..., None]]) -> None:
+    def _clause(self, draft: StepDraft, card: Card) -> None:
+        """One clause of a step: judged by its first word, then read."""
         cursor = self.cursor
         token = cursor.peek()
         if token is None:
             raise _unclosed(draft.name, cursor.last_line)
         if cursor.at_named_string():
             raise syntax_error(token.line, _NAMED_STRING_INSIDE)
-        handler = cursor.lookup(clauses)
-        if handler is not None:
-            handler(cursor, draft, cursor.advance())
-        else:
-            self._unlisted_clause(draft, token)
+        if cursor.lookup(HEADER_WORDS) is not None:
+            raise belongs_in_header(token)
+        key = self._clause_key(draft, token)
+        clause = clause_of(draft.kind, key, token.line)
+        card.take(clause.part, clause.shown, clause.once, token.line)
+        if key not in UNOPENED:
+            cursor.advance()
+        clause.read(cursor, draft, token)
 
-    def _unlisted_clause(self, draft: StepDraft, token: Token) -> None:
-        """A word that is no keyword: the start of a step, a field, a branch, or a mistake."""
+    def _clause_key(self, draft: StepDraft, token: Token) -> str:
+        """Which clause starts here: a keyword, a field, a branch, or none."""
         cursor = self.cursor
+        keyword = cursor.lookup(_CLAUSE_KEYS)
+        if keyword is not None:
+            return keyword
         if cursor.lookup(_BLOCK_ENDERS) is not None:
             raise _unclosed(draft.name, token.line)
         if cursor.at_word() and cursor.at_sign(":", 1):
-            draft.produces.append(read_field(cursor, token.line, token.text))
-        elif cursor.at_word() and cursor.at_sign("->", 1):
-            label = cursor.advance()
-            read_branch(cursor, draft, label, label.line)
-        else:
-            raise cursor.expected("a clause or '}'", token.line)
+            return FIELD
+        if cursor.at_word() and cursor.at_sign("->", 1):
+            return BRANCH
+        raise cursor.expected("a clause or '}'", token.line)
 
     def open_loop(self, keyword: Token) -> None:
         loop = read_loop_header(self.cursor, keyword)
@@ -212,10 +221,19 @@ class _Reader:
         loop.parent = self.open_loops[-1].name if self.open_loops else ""
         self.open_loops.append(loop)
         while not self.cursor.accept("}"):
-            if self.cursor.peek() is None:
-                raise _unclosed(loop.name, self.cursor.last_line)
-            self._item(_LOOP_BODY, "a step, a loop or the loop's exit")
+            self._body_item(loop)
         self._close_loop(loop)
+
+    def _body_item(self, loop: LoopDraft) -> None:
+        """One member of a loop body; the exit line is the last one."""
+        cursor = self.cursor
+        if cursor.peek() is None:
+            raise _unclosed(loop.name, cursor.last_line)
+        # A named string is left to be refused for what it is.
+        if loop.exit and not cursor.at_named_string():
+            what = f"'}}' after the exit line of {loop.noun} {loop.name}"
+            raise cursor.expected(what, cursor.here)
+        self._item(_LOOP_BODY, "a step, a loop or the loop's exit")
 
     def _close_loop(self, loop: LoopDraft) -> None:
         body = self.steps[loop.first :]

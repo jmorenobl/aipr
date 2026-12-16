@@ -1,14 +1,15 @@
-"""The clauses of a step block: one handler per keyword, chosen from a registry."""
+"""The clauses of a step block: one table, by kind of step and by clause."""
 
 from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field, fields
 from typing import Any
 
+from aipr.card import Card, Once, series
 from aipr.commands import split_command
 from aipr.conditions import NUMBER, read_condition
 from aipr.cursor import Cursor, describe
 from aipr.errors import ProcedureError
-from aipr.grammar import HEADER_WORDS, canonical
+from aipr.grammar import HEADER_WORDS, STEP_KINDS, canonical
 from aipr.lexer import Token, syntax_error
 from aipr.model import CONTINUE_TARGET, Aggregation, Field, Question, Step
 
@@ -341,37 +342,117 @@ def _history(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
     draft.history = value.text == "true"
 
 
-def _header_word(_cursor: Cursor, _draft: StepDraft, keyword: Token) -> None:
-    raise belongs_in_header(keyword)
+def _continued_field(cursor: Cursor, draft: StepDraft, name: Token) -> None:
+    """A `key: type` line under a Produce, which adds one more key to it."""
+    if not draft.produces:
+        raise syntax_error(
+            name.line, f"'<key>: <type>' continues a Produce, and {draft.name} has written none"
+        )
+    _input(cursor, draft, name)
 
 
-BLOCK_CLAUSES: Mapping[str, Handler] = {
-    "read": _read,
-    "input": _read,
-    "produce": _produce,
-    "next_step": _next_step,
-    "use": _use,
-    "prompt": _prompt,
-    "run_script": _run_script,
-    "continue": _continue,
-    "when": _when,
-    "confidence_below": _confidence_below,
-    **dict.fromkeys(HEADER_WORDS, _header_word),
+def _branch(cursor: Cursor, draft: StepDraft, label: Token) -> None:
+    cursor.advance()
+    read_branch(cursor, draft, label, label.line)
+
+
+FIELD = "field"
+"""The clause no keyword opens: a word followed by ':'."""
+BRANCH = "branch"
+"""The clause no keyword opens: a word followed by '->'."""
+UNOPENED = frozenset({FIELD, BRANCH})
+"""Their readers find the first word of the clause still ahead."""
+
+_READ_PART, _KIND_PART, _PRODUCE_PART, _EXIT_PART = 1, 2, 3, 4
+_A_FIELD = "<key>: <type>"
+_A_BRANCH = "<value> -> <target>"
+
+
+@dataclass(frozen=True)
+class Clause:
+    """One clause as one kind of step takes it."""
+
+    read: Handler
+    part: int
+    shown: str
+    once: str = ""
+    """The group of which a step writes one clause only; empty when the clause repeats."""
+    listed: bool = True
+    """Whether the clause is named among those its kind takes."""
+
+
+_READS = dict.fromkeys(("read", "input"), Clause(_read, _READ_PART, "Read"))
+_USES = {"use": Clause(_use, _KIND_PART, "Use")}
+_TYPED_PRODUCE = {
+    "produce": Clause(_produce, _PRODUCE_PART, "Produce"),
+    FIELD: Clause(_continued_field, _PRODUCE_PART, _A_FIELD, listed=False),
 }
-"""The clauses every step block takes, by canonical keyword."""
+_KEY_PRODUCE = {"produce": Clause(_produce, _PRODUCE_PART, "Produce", "produce")}
+_NEXT = {"next_step": Clause(_next_step, _EXIT_PART, "Next_Step", "exit")}
+_EXITS = {**_NEXT, "continue": Clause(_continue, _EXIT_PART, "Continue", "exit")}
 
-KIND_CLAUSES: Mapping[str, Mapping[str, Handler]] = {
-    "start": {"input": _input},
-    "script": {"command": _command},
-    "aggregate": {"aggregations": _aggregations},
-    "decide": {"answer_questions": _questions, "history": _history},
+KIND_CLAUSES: Mapping[str, Mapping[str, Clause]] = {
+    "start": {**dict.fromkeys((FIELD, "input"), Clause(_input, _KIND_PART, _A_FIELD)), **_NEXT},
+    "decide": {
+        **_READS,
+        "answer_questions": Clause(_questions, _KIND_PART, "Answer_Questions", "questions"),
+        "history": Clause(_history, _KIND_PART, "History", "history"),
+        **_KEY_PRODUCE,
+        **_EXITS,
+    },
+    "route": {
+        **_READS,
+        "confidence_below": Clause(_confidence_below, _KIND_PART, "Confidence_Below", "confidence"),
+        BRANCH: Clause(_branch, _KIND_PART, _A_BRANCH),
+        "when": Clause(_when, _KIND_PART, "When", listed=False),
+    },
+    "aggregate": {
+        **_READS,
+        "aggregations": Clause(_aggregations, _KIND_PART, "Aggregations", "aggregations"),
+        **_KEY_PRODUCE,
+        **_EXITS,
+    },
+    "script": {
+        **_READS,
+        "run_script": Clause(_run_script, _KIND_PART, "Run_Script", "script"),
+        "command": Clause(_command, _KIND_PART, "Command", "command"),
+        **_USES,
+        **_TYPED_PRODUCE,
+        **_EXITS,
+    },
+    "agent": {
+        **_READS,
+        "prompt": Clause(_prompt, _KIND_PART, "Prompt", "prompt"),
+        **_USES,
+        **_TYPED_PRODUCE,
+        **_EXITS,
+    },
+    "end": _READS,
 }
-"""The clauses only some kinds of step take, or take differently."""
+"""What each kind of step takes, in the order a diagnostic lists it."""
 
-CLAUSE_WORDS = frozenset(
-    {*BLOCK_CLAUSES, *(word for extra in KIND_CLAUSES.values() for word in extra)}
-)
+CLAUSE_WORDS = frozenset(word for table in KIND_CLAUSES.values() for word in table) - UNOPENED
+
+_SHOWN = {key: clause.shown for table in KIND_CLAUSES.values() for key, clause in table.items()}
+"""The name of a clause in a kind that does not take it."""
+_KIND_WORDS = {kind: word.title() for word, kind in STEP_KINDS.items()}
+_STEP_ORDER = "the order of a step is Read, the lines of its kind, Produce, then where it goes"
+_ORDERS = {"route": "the order of a Route is Read, then its check and its branches"}
 
 
-def clauses_of(kind: str) -> Mapping[str, Handler]:
-    return {**BLOCK_CLAUSES, **KIND_CLAUSES.get(kind, {})}
+def clause_of(kind: str, key: str, line: int) -> Clause:
+    """The clause `key` writes in a step of this kind."""
+    taken = KIND_CLAUSES[kind]
+    if key in taken:
+        return taken[key]
+    names = list(dict.fromkeys(clause.shown for clause in taken.values() if clause.listed))
+    raise syntax_error(
+        line,
+        f"'{_SHOWN[key]}' is not a clause of {_KIND_WORDS[kind]}, which takes "
+        f"{series(names, 'and')}",
+    )
+
+
+def card_of(kind: str, name: str) -> Card:
+    """The card of a step that has written nothing yet."""
+    return Card(_ORDERS.get(kind, _STEP_ORDER), Once(name))

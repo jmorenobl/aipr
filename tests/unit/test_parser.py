@@ -65,8 +65,8 @@ def test_header_line_after_the_first_step_is_a_syntax_error(line: str, word: str
 
 
 def test_branch_label_named_like_a_header_word_is_not_a_header_line() -> None:
-    text = SOURCE.replace("  Read text\n", "  Read text\n  avoid -> end\n", 1)
-    assert parse_procedure(text).steps[1].name == "summarise"
+    text = 'Procedure p "P."\nRoute r {\n  avoid -> end\n}\nEnd {\n}\n'
+    assert parse_procedure(text).steps[0].branches == (("avoid", "end"),)
 
 
 def test_well_formed_requires_is_lowercased_in_the_model() -> None:
@@ -491,13 +491,21 @@ def test_next_step_to_nowhere_reports_its_line() -> None:
         parse_procedure(text)
 
 
+_AFTER_FIX = "    Continue\n  }\n"
+
+
+def _route_after_fix(line: str) -> str:
+    """LOOP_SOURCE's last body step followed by a Route whose first line is line 17."""
+    return f"{_AFTER_FIX}  Route r {{\n    {line}\n  }}\n"
+
+
 @pytest.mark.parametrize(
     ("original", "replacement", "line"),
     [
         ("    Next_Step fix\n", "    Next_Step start\n", 10),
         ("  Next_Step end\n}\n", "  Next_Step start\n}\n", 16),
-        ("    Continue\n", "    ok -> start\n    Continue\n", 14),
-        ("    Continue\n", "    Confidence_Below 0.5 -> start\n    Continue\n", 14),
+        (_AFTER_FIX, _route_after_fix("ok -> start"), 17),
+        (_AFTER_FIX, _route_after_fix("Confidence_Below 0.5 -> start"), 17),
     ],
     ids=["next_step", "loop_exit", "branch", "confidence_below"],
 )
@@ -515,8 +523,8 @@ def test_no_flow_goes_to_start(original: str, replacement: str, line: int) -> No
     ("original", "replacement", "line"),
     [
         ("  Next_Step end\n}\n", "  Next_Step nowhere\n}\n", 16),
-        ("    Continue\n", "    ok -> nowhere\n    Continue\n", 14),
-        ("    Continue\n", "    Confidence_Below 0.5 -> nowhere\n    Continue\n", 14),
+        (_AFTER_FIX, _route_after_fix("ok -> nowhere"), 17),
+        (_AFTER_FIX, _route_after_fix("Confidence_Below 0.5 -> nowhere"), 17),
     ],
     ids=["loop_exit", "branch", "confidence_below"],
 )
@@ -661,7 +669,7 @@ def test_word_between_loop_steps_is_a_syntax_error() -> None:
 
 
 def test_continue_outside_a_loop_is_refused() -> None:
-    text = SOURCE.replace("  Read text\n", "  Read text\n  Continue\n")
+    text = SOURCE.replace("  Next_Step end\n", "  Continue\n")
     with pytest.raises(ProcedureError, match="error continue_outside_loop"):
         parse_procedure(text)
 
