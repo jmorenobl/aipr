@@ -132,6 +132,8 @@ def _trace(args: argparse.Namespace) -> int:
             "state": record.get("state"),
             "trace": list[JsonValue](entries),
         }
+        if "failure" in record:
+            report["failure"] = record["failure"]
         print(json.dumps(report))
     else:
         for entry in entries:
@@ -368,7 +370,7 @@ def _report(result: RunResult) -> str:
     if result.done:
         report["result"] = result.result
     else:
-        report |= {"failed_step": result.failed_step, "reason": result.reason}
+        report |= {"failed_step": result.failed_step, "reason": result.reason, "code": result.code}
     return json.dumps(report)
 
 

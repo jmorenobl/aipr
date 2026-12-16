@@ -32,6 +32,7 @@ class RunResult:
     result: JsonObject
     failed_step: str = ""
     reason: str = ""
+    code: str = ""
 
 
 @dataclass(frozen=True)
@@ -171,7 +172,12 @@ class _Run:
         self.store.save(
             self.run_id, _record(self.run_id, "failed", self.state, self.trace, None, detail)
         )
-        return RunResult(self.run_id, False, {}, step.name, failure.reason)
+        return self._failed(step.name, detail)
+
+    def _failed(self, name: str, failure: JsonObject) -> RunResult:
+        """The result of a run stopped at `name`, told by the failure its run file keeps."""
+        reason, code = str(failure["message"]), str(failure["code"])
+        return RunResult(self.run_id, False, {}, name, reason, code)
 
     def _step(self, step: Step) -> StepOutcome | RunResult:
         visible, state = self._visible(step)
@@ -280,8 +286,7 @@ class _Run:
             return self._fail_loop(loop, "invalid_input", f"{loop.items} is not a list")
         if len(items) > loop.at_most:
             reason = f"loop_cap: {loop.name} has {len(items)} items, At_Most {loop.at_most}"
-            self._close(loop, 0, "failed", "cap", _loop_failure(loop, "loop_cap", reason))
-            return RunResult(self.run_id, False, {}, loop.name, reason)
+            return self._fail_at_cap(loop, 0, len(items), reason)
         return items
 
     def _fail_loop(self, loop: Loop, code: str, reason: str) -> RunResult:
@@ -290,7 +295,7 @@ class _Run:
         self.store.save(
             self.run_id, _record(self.run_id, "failed", self.state, self.trace, None, failure)
         )
-        return RunResult(self.run_id, False, {}, loop.name, reason)
+        return self._failed(loop.name, failure)
 
     def _over(self, loop: Loop) -> str | RunResult:
         """A fold: the list is read once, then one pass per item, the item kept out of the state."""
@@ -405,8 +410,13 @@ class _Run:
             f"loop_cap: {loop.name} ran {passes} passes, At_Most {loop.at_most}, "
             f"and {loop.until_condition} never held"
         )
-        self._close(loop, passes, "failed", "cap", _loop_failure(loop, "loop_cap", reason))
-        return RunResult(self.run_id, False, {}, loop.name, reason)
+        return self._fail_at_cap(loop, passes, passes, reason)
+
+    def _fail_at_cap(self, loop: Loop, passes: int, count: int, reason: str) -> RunResult:
+        """Close a loop as failed after `passes`; `count` is what reached or broke its cap."""
+        failure = _loop_failure(loop, "loop_cap", reason) | {"cap": loop.at_most, "count": count}
+        self._close(loop, passes, "failed", "cap", failure)
+        return self._failed(loop.name, failure)
 
 
 def run_procedure(
