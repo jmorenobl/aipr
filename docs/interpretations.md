@@ -32,7 +32,7 @@ default.
 | What | Spec | aipr today | Plan |
 |---|---|---|---|
 | Interpreters other than python, and a `Command` of another shape | A script is launched with the interpreter from `Requires`, and `Command` overrides how (§6) | Python only: another interpreter in `Requires`, and a `Command` that is not `python <its Run_Script> <arguments>`, are `unsupported` | None until a procedure needs it |
-| `unused_name` for a named string used as the description of a field | The spec counts any use where a string would go; the reference reports `unused_name` (info) | Batch 6 adds `unused_name`; such a use will count | Roadmap 5, batch 6 |
+| `unused_name` for a named string used as the description of a field | The spec counts any use where a string would go; the reference reports `unused_name` (info) | Counts as a use: no `unused_name` (NAM-010) | None: aipr follows the spec |
 | Types written in another case (`TRUE_OR_FALSE`, `SCORE`) | Types are lowercase identifiers, never keywords (§6) | Accepted | To fix, with a scenario |
 | `Collect <loop key>` and `Collect <the For's own item>` | Ambiguous: a loop's key follows the rules of any key, but no step produces it; the reference accepts the `For`'s own key and its item, an inner loop's key and bare `iterations`, and refuses bare `index` and an outer loop's | `unknown_key` | None until the spec says |
 | A source written exactly as the read (`Read classification.polite` with `All classification.polite`, `Read polish.iterations` with `All polish.iterations`) | Valid (the reference compiles it) | `source_not_read` | To fix, with a scenario |
