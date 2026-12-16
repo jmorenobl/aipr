@@ -7,6 +7,13 @@ from pathlib import PurePosixPath, PureWindowsPath
 from typing import NoReturn
 
 from aipr import loop_keys
+from aipr.availability import (
+    enclosing_loops,
+    enter,
+    guaranteed_keys,
+    into_keys,
+    produced_names,
+)
 from aipr.declarations import (
     declaration_problems,
     standing_for,
@@ -16,7 +23,6 @@ from aipr.declarations import (
 from aipr.errors import ProcedureError
 from aipr.loop_keys import (
     body_keys,
-    exit_marks,
     exited_keys,
     is_loop_path,
     keys_behind,
@@ -49,18 +55,12 @@ from aipr.paths import last_word
 from aipr.templates import interpolated_paths
 
 
-def _enter(procedure: Procedure, name: str) -> str:
-    """The step the flow reaches when it goes to `name`: a Loop is entered at its first step."""
-    loop = procedure.find_loop(name)
-    return loop.steps[0] if loop else name
-
-
 def _successors(procedure: Procedure, step: Step) -> set[str]:
     targets = list(step.targets)
     loop = procedure.find_loop(step.loop)
     if (step.continues or CONTINUE_TARGET in targets) and loop:
         targets += [loop.steps[0], *procedure.exit_targets(loop)]
-    return {_enter(procedure, name) for name in targets if name}
+    return {enter(procedure, name) for name in targets if name}
 
 
 def _items_at(procedure: Procedure, step: Step) -> set[str]:
@@ -95,9 +95,9 @@ def _outlives(procedure: Procedure, writer: str, holder: str) -> bool:
 
     A For around the write that is not also around `holder` has dropped it by then.
     """
-    around_holder = _enclosing_loops(procedure, holder)
+    around_holder = enclosing_loops(procedure, holder)
     return all(
-        loop in around_holder for loop in _enclosing_loops(procedure, writer) if loop.form == "for"
+        loop in around_holder for loop in enclosing_loops(procedure, writer) if loop.form == "for"
     )
 
 
@@ -107,7 +107,7 @@ def _may_be_there_at(procedure: Procedure, writer: str, holder: str, loop: Loop)
     It lasts as long as a pass of the innermost For around `holder`, so `loop` must be inside
     that For and be reached before the pass ends.
     """
-    owner = next((each for each in _enclosing_loops(procedure, holder) if each.form == "for"), None)
+    owner = next((each for each in enclosing_loops(procedure, holder) if each.form == "for"), None)
     if owner and not procedure.holds(owner, loop):
         return False
     successors = partial(_run_successors, within=owner.name if owner else "")
@@ -145,7 +145,7 @@ def _earlier_lists_named_as_item(procedure: Procedure, loop: Loop) -> Iterator[t
 
 
 def _outer_items_named_as_item(procedure: Procedure, loop: Loop) -> Iterator[tuple[int, str]]:
-    for outer in _enclosing_loops(procedure, loop.parent):
+    for outer in enclosing_loops(procedure, loop.parent):
         if outer.item == loop.item:
             yield loop.line, f"{loop.item} is the item of {outer.word} {outer.name}"
 
@@ -226,7 +226,7 @@ def _earlier_steps_on_path(procedure: Procedure, step: Step) -> list[Step]:
 
 def _loop_names_around(procedure: Procedure, step: Step) -> set[str]:
     """Names of every loop whose body holds `step`, nested ones included."""
-    return {loop.name for loop in _enclosing_loops(procedure, step.loop)}
+    return {loop.name for loop in enclosing_loops(procedure, step.loop)}
 
 
 def _pass_successors(procedure: Procedure, step: Step) -> set[str]:
@@ -239,7 +239,7 @@ def _pass_successors(procedure: Procedure, step: Step) -> set[str]:
         and loop.exit != CONTINUE_TARGET
     ):
         targets.append(loop.exit)
-    return {_enter(procedure, name) for name in targets}
+    return {enter(procedure, name) for name in targets}
 
 
 def _run_successors(procedure: Procedure, step: Step, within: str) -> set[str]:
@@ -250,7 +250,7 @@ def _run_successors(procedure: Procedure, step: Step, within: str) -> set[str]:
     targets = [name for name in step.targets if name != CONTINUE_TARGET]
     if step.continues or CONTINUE_TARGET in step.targets:
         targets += _after_pass(procedure, procedure.find_loop(step.loop), within)
-    return {_enter(procedure, name) for name in targets}
+    return {enter(procedure, name) for name in targets}
 
 
 def _after_pass(procedure: Procedure, loop: Loop | None, within: str) -> list[str]:
@@ -355,7 +355,7 @@ def _transfers(procedure: Procedure) -> Iterator[tuple[str, set[str], str, int]]
         for target, line in step.jumps:
             yield f"{step.name} goes", around, target, line
     for loop in procedure.loops:
-        around = {outer.name for outer in _enclosing_loops(procedure, loop.name)} - {loop.name}
+        around = {outer.name for outer in enclosing_loops(procedure, loop.name)} - {loop.name}
         yield f"{loop.word} {loop.name} exits", around, loop.exit, loop.exit_line
 
 
@@ -423,7 +423,7 @@ def _reached_steps(procedure: Procedure) -> set[str]:
 def _unreached_subject(procedure: Procedure, step: Step, seen: set[str]) -> tuple[int, str]:
     """What to report for an unreached `step`: the outermost loop nothing enters, else the step."""
     unentered = [
-        loop for loop in _enclosing_loops(procedure, step.loop) if loop.steps[0] not in seen
+        loop for loop in enclosing_loops(procedure, step.loop) if loop.steps[0] not in seen
     ]
     if unentered:
         return unentered[-1].line, f"{unentered[-1].word} {unentered[-1].name}"
@@ -435,11 +435,11 @@ def validate_reads(procedure: Procedure) -> None:
 
     A key produced later or on another branch is left to `validate_reads_available`.
     """
-    produced = set[str]().union(*(_produced_names(step) for step in procedure.steps))
-    produced |= _into_keys(procedure)
+    produced = set[str]().union(*(produced_names(step) for step in procedure.steps))
+    produced |= into_keys(procedure)
     aggregate_keys = _keys_produced_by_kind(procedure, "aggregate")
     decision_keys = _keys_produced_by_kind(procedure, "decide")
-    available = _guaranteed_keys(procedure) if procedure.steps else {}
+    available = guaranteed_keys(procedure)
     for step in procedure.steps:
         known = produced | _loop_keys(procedure, step)
         _refuse_ambiguous_reads(step)
@@ -537,11 +537,6 @@ def _reads_with_lines(step: Step) -> list[tuple[str, int]]:
     return [(key, step.reads_line) for key in step.reads] + interpolated
 
 
-def _into_keys(procedure: Procedure) -> set[str]:
-    """The names of the Into lists of the loops."""
-    return {loop.into for loop in procedure.loops if loop.into}
-
-
 def _keys_produced_by_kind(procedure: Procedure, kind: str) -> set[str]:
     """The names of the keys produced by the steps of one kind."""
     return {field.name for step in procedure.steps if step.kind == kind for field in step.produces}
@@ -601,114 +596,14 @@ def _produced_types(procedure: Procedure) -> dict[str, str]:
     }
 
 
-def _flow_edges(procedure: Procedure) -> list[tuple[str, str]]:
-    """Every transition, including the points where a Loop Until may end the loop."""
-    edges = [
-        (step.name, target) for step in procedure.steps for target in _successors(procedure, step)
-    ]
-    by_name = {step.name: step for step in procedure.steps}
-    for loop in procedure.loops:
-        edges.extend(
-            (name, _enter(procedure, target))
-            for name in loop.steps
-            for target in procedure.exit_targets(loop)
-            if loop.form == "until"
-            and any(field.name == loop.until_key for field in by_name[name].produces)
-        )
-    return edges
-
-
-def _predecessors(procedure: Procedure) -> dict[str, list[str]]:
-    """For each step, the steps that flow into it."""
-    incoming: dict[str, list[str]] = {step.name: [] for step in procedure.steps}
-    for source, target in _flow_edges(procedure):
-        incoming.get(target, []).append(source)
-    return incoming
-
-
-def _edge_keys(
-    procedure: Procedure,
-    available: dict[str, set[str]],
-    made: dict[str, set[str]],
-    source: str,
-    target: str,
-) -> set[str] | None:
-    """The keys and exit marks an edge carries, None for no edge.
-
-    A For pass leaves only the Into list behind.
-    """
-    enclosing = _enclosing_loops(procedure, procedure.step(source).loop)
-    for loop in (loop for loop in reversed(enclosing) if loop.form == "for"):
-        if target in loop.steps[1:]:
-            continue
-        if target == loop.steps[0]:
-            return None
-        left = exit_marks(_enclosing_loops(procedure, loop.name), target)
-        return available[loop.steps[0]] | left | ({loop.into} if loop.into else set())
-    return available[source] | made[source] | exit_marks(enclosing, target)
-
-
-def _enclosing_loops(procedure: Procedure, name: str) -> list[Loop]:
-    """The loops around the loop `name`, itself included, innermost first."""
-    chain: list[Loop] = []
-    loop = procedure.find_loop(name)
-    while loop is not None:
-        chain.append(loop)
-        loop = procedure.parent_loop(loop)
-    return chain
-
-
-def _guaranteed_keys(procedure: Procedure) -> dict[str, set[str]]:
-    """Keys written, and loops exited, on every path to each step (fixpoint over the flow)."""
-    incoming = _predecessors(procedure)
-    made = {step.name: _produced_names(step) for step in procedure.steps}
-    every = set().union(*made.values())
-    every |= _into_keys(procedure)
-    every |= exit_marks(procedure.loops, "")
-    available = {name: set(every) for name in incoming}
-    available[procedure.steps[0].name] = set()
-    changed = True
-    while changed:
-        changed = False
-        for name, sources in list(incoming.items())[1:]:
-            value = _meet(procedure, available, made, name, sources)
-            if value is not None and value != available[name]:
-                available[name] = value
-                changed = True
-    return available
-
-
-def _meet(
-    procedure: Procedure,
-    available: dict[str, set[str]],
-    made: dict[str, set[str]],
-    name: str,
-    sources: list[str],
-) -> set[str] | None:
-    """The keys every edge into `name` carries; None when no edge carries any."""
-    carried = [
-        keys
-        for source in sources
-        if (keys := _edge_keys(procedure, available, made, source, name)) is not None
-    ]
-    return set.intersection(*carried) if carried else None
-
-
 def _for_only_keys(procedure: Procedure) -> set[str]:
     """Keys that only the body of a For produces: no path out of the loop carries them."""
     inside = {name for loop in procedure.loops if loop.form == "for" for name in loop.steps}
     produced_inside: set[str] = set()
     produced_outside: set[str] = set()
     for step in procedure.steps:
-        (produced_inside if step.name in inside else produced_outside).update(_produced_names(step))
+        (produced_inside if step.name in inside else produced_outside).update(produced_names(step))
     return produced_inside - produced_outside
-
-
-def _produced_names(step: Step) -> set[str]:
-    """The keys a step writes, plus `<key>.<aggregation>` for each aggregation it computes."""
-    names = {field.name for field in step.produces}
-    names |= {f"{field.name}.{agg.name}" for field in step.produces for agg in step.aggregations}
-    return names | {f"{field.name}.{ask.name}" for field in step.produces for ask in step.questions}
 
 
 def _ends_pass(step: Step) -> bool:
@@ -723,7 +618,7 @@ def _pass_ends(procedure: Procedure, loop: Loop, available: dict[str, set[str]])
     """
     body = (procedure.step(name) for name in loop.steps)
     ends = [
-        available[step.name] | _produced_names(step)
+        available[step.name] | produced_names(step)
         for step in body
         if step.loop == loop.name and _ends_pass(step)
     ]
@@ -736,7 +631,8 @@ def _pass_ends(procedure: Procedure, loop: Loop, available: dict[str, set[str]])
 def _exit_keys(procedure: Procedure, loop: Loop, available: dict[str, set[str]]) -> list[set[str]]:
     """The keys held at each point where `loop` can be left.
 
-    A For keeps nothing its passes wrote; a Loop keeps what the step that finished it had.
+    A For keeps nothing its passes wrote; a Loop keeps what the step that finished it had, and
+    an Until may also end at its head.
     """
     if loop.form == "for":
         return [available[loop.steps[0]] | ({loop.into} if loop.into else set())]
@@ -744,18 +640,19 @@ def _exit_keys(procedure: Procedure, loop: Loop, available: dict[str, set[str]])
     if loop.form != "until":
         return ends
     body = (procedure.step(name) for name in loop.steps)
-    return ends + [
-        available[step.name] | _produced_names(step)
+    answered = [
+        available[step.name] | produced_names(step)
         for step in body
         if any(field.name == loop.until_key for field in step.produces)
     ]
+    return [*ends, *answered, available[loop.name]]
 
 
 def validate_collect(procedure: Procedure) -> None:
     """Refuse a Collect whose key some pass of the body ends without."""
     if not procedure.steps:
         return
-    available = _guaranteed_keys(procedure)
+    available = guaranteed_keys(procedure)
     for loop in (loop for loop in procedure.loops if loop.form == "for" and loop.collect):
         _refuse_header(
             loop, collect_problem(procedure, loop, _pass_ends(procedure, loop, available))
@@ -792,7 +689,7 @@ def validate_reads_available(procedure: Procedure) -> None:
     """Refuse a read of a key that some path to the step leaves unwritten."""
     if not procedure.steps:
         return
-    available = _guaranteed_keys(procedure)
+    available = guaranteed_keys(procedure)
     for_only = _for_only_keys(procedure)
     for step in procedure.steps:
         for key, line in _reads_with_lines(step):
@@ -822,7 +719,7 @@ def required_end_keys(procedure: Procedure) -> tuple[str, ...]:
     end = next((step for step in procedure.steps if step.kind == "end"), None)
     if end is None:
         return ()
-    available = _guaranteed_keys(procedure)[end.name]
+    available = guaranteed_keys(procedure)[end.name]
     return tuple(key for key in end.reads if key in available)
 
 
@@ -838,9 +735,7 @@ def validate_reserved_keys(procedure: Procedure) -> None:
 
 def _head_keys(procedure: Procedure, loop: Loop) -> set[str]:
     """What every path to `loop` carries; nothing when its body is not among the steps."""
-    if not procedure.steps:
-        return set()
-    return _guaranteed_keys(procedure).get(loop.steps[0], set())
+    return guaranteed_keys(procedure).get(loop.steps[0], set())
 
 
 def _refuse_header(loop: Loop, problem: str) -> None:
@@ -853,7 +748,7 @@ def _refuse_until_on_loop_key(procedure: Procedure, loop: Loop) -> NoReturn:
     body = [procedure.step(name) for name in loop.steps]
     # A step of a nested loop would see the keys of a loop that is not running at this Until.
     point = next((step for step in body if step.loop == loop.name), body[0])
-    behind = _behind(procedure, point, _guaranteed_keys(procedure)[point.name])
+    behind = _behind(procedure, point, guaranteed_keys(procedure)[point.name])
     problem = unknown_field(procedure, point, loop.until, behind)
     if problem:
         raise ProcedureError(f"procedure.aip:{loop.line}: error unknown_field: {problem}")
@@ -896,7 +791,7 @@ def _check_until_key(
 
 def _check_until_aggregation(loop: Loop, watched: Loop, procedure: Procedure) -> None:
     """Refuse an Until on an aggregation the Aggregate producing the key does not have."""
-    producers = [step for step in procedure.steps if watched.until_key in _produced_names(step)]
+    producers = [step for step in procedure.steps if watched.until_key in produced_names(step)]
     names = {aggregation.name for step in producers for aggregation in step.aggregations}
     questions = {ask.name for step in producers for ask in step.questions}
     fields, noun = (names, "aggregation") if names else (questions, "question")
