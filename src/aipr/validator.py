@@ -1,6 +1,7 @@
 """Cross-checks between procedure.aip and aipr.toml; pure, no I/O."""
 
 from collections.abc import Callable, Iterator
+from dataclasses import replace
 from pathlib import PurePosixPath, PureWindowsPath
 from typing import NoReturn
 
@@ -19,10 +20,12 @@ from aipr.loop_keys import (
 )
 from aipr.loop_reads import (
     collect_problem,
+    outer_items,
     over_problem,
     plain_until_problem,
     until_problem,
     until_value_problem,
+    watched_by_until,
 )
 from aipr.model import (
     ANSWER_TYPES,
@@ -831,20 +834,25 @@ def _plain_until_error(loop: Loop) -> ProcedureError:
     return ProcedureError(f"procedure.aip:{loop.line}: error {plain_until_problem(loop)}")
 
 
-def _check_until_key(procedure: Procedure, loop: Loop, types_by_key: dict[str, set[str]]) -> None:
-    """Refuse an Until whose key is not produced or does not fit the way it is tested."""
-    if loop.until_key not in types_by_key:
+def _check_until_key(
+    procedure: Procedure, loop: Loop, watched: Loop, types_by_key: dict[str, set[str]]
+) -> None:
+    """Refuse an Until whose key is not produced or does not fit the way it is tested.
+
+    `watched` is `loop` on the name its Until stands for; messages name it as `loop` writes it.
+    """
+    if watched.until_key not in types_by_key:
         raise ProcedureError(
             f"procedure.aip:{loop.line}: error unknown_key: {loop.until} "
             f"is the Until of Loop {loop.name} but no step produces it"
         )
-    if loop.until_aggregation:
-        _check_until_aggregation(loop, procedure)
-        _check_until_decision_choice(loop, procedure)
+    if watched.until_aggregation:
+        _check_until_aggregation(loop, watched, procedure)
+        _check_until_decision_choice(loop, watched, procedure)
         return
-    if not types_by_key[loop.until] & set(ANSWER_TYPES):
+    if not types_by_key[watched.until] & set(ANSWER_TYPES):
         raise _plain_until_error(loop)
-    labeled = types_by_key[loop.until] & set(LABELED_TYPES)
+    labeled = types_by_key[watched.until] & set(LABELED_TYPES)
     if labeled and not loop.until_operator:
         raise ProcedureError(
             f"procedure.aip:{loop.line}: error comparison_required: {loop.until} "
@@ -853,16 +861,16 @@ def _check_until_key(procedure: Procedure, loop: Loop, types_by_key: dict[str, s
         )
 
 
-def _check_until_aggregation(loop: Loop, procedure: Procedure) -> None:
+def _check_until_aggregation(loop: Loop, watched: Loop, procedure: Procedure) -> None:
     """Refuse an Until on an aggregation the Aggregate producing the key does not have."""
-    producers = [step for step in procedure.steps if loop.until_key in _produced_names(step)]
+    producers = [step for step in procedure.steps if watched.until_key in _produced_names(step)]
     names = {aggregation.name for step in producers for aggregation in step.aggregations}
     questions = {ask.name for step in producers for ask in step.questions}
     fields, noun = (names, "aggregation") if names else (questions, "question")
-    if fields and loop.until_aggregation not in fields:
+    if fields and watched.until_aggregation not in fields:
         raise ProcedureError(
             f"procedure.aip:{loop.line}: error unknown_field: "
-            f"{loop.until_key} has no {noun} {loop.until_aggregation}"
+            f"{loop.until_key} has no {noun} {watched.until_aggregation}"
         )
 
 
@@ -870,8 +878,13 @@ def _check_until(procedure: Procedure, loop: Loop, types_by_key: dict[str, set[s
     if is_loop_path(procedure, loop.until):
         _refuse_until_on_loop_key(procedure, loop)
     _refuse_header(loop, until_value_problem(procedure, loop))
-    _check_until_key(procedure, loop, types_by_key)
-    _refuse_header(loop, until_problem(procedure, loop, _head_keys(procedure, loop)))
+    watched = replace(loop, until=watched_by_until(procedure, loop))
+    if loop.until_key not in outer_items(procedure, loop):
+        _check_until_key(procedure, loop, watched, types_by_key)
+        _refuse_header(loop, until_problem(procedure, loop, _head_keys(procedure, loop)))
+    elif watched.until_key in types_by_key:
+        # An item is there in every pass; a collected key nothing produces is the Collect's.
+        _check_until_key(procedure, loop, watched, types_by_key)
 
 
 def validate_loop_until(procedure: Procedure) -> None:
@@ -887,13 +900,13 @@ def validate_loop_until(procedure: Procedure) -> None:
             _check_until(procedure, loop, types_by_key)
 
 
-def _check_until_decision_choice(loop: Loop, procedure: Procedure) -> None:
+def _check_until_decision_choice(loop: Loop, watched: Loop, procedure: Procedure) -> None:
     """Refuse an Until on a choice question of a Decide that does not compare it."""
-    if loop.until_operator or loop.until not in _labeled_decision_answers(procedure):
+    if loop.until_operator or watched.until not in _labeled_decision_answers(procedure):
         return
     raise ProcedureError(
         f"procedure.aip:{loop.line}: error comparison_required: "
-        f"{loop.until} is a {_decision_answer_type(procedure, loop.until)}, so the Until of "
+        f"{loop.until} is a {_decision_answer_type(procedure, watched.until)}, so the Until of "
         f"Loop {loop.name} must compare it with == or !="
     )
 
@@ -963,17 +976,20 @@ def _answers_without_confidence(procedure: Procedure) -> tuple[tuple[set[str], s
     )
 
 
-def _barred_sources(procedure: Procedure) -> list[tuple[int, str]]:
-    """The (line, source) of every aggregation and Until that carries a probability bar."""
+def _barred_sources(procedure: Procedure) -> list[tuple[int, str, str]]:
+    """Every aggregation and Until that carries a probability bar.
+
+    Each is (line, the name it asks about, the name as written).
+    """
     barred = [
-        (aggregation.line, aggregation.source)
+        (aggregation.line, aggregation.source, aggregation.source)
         for step in procedure.steps
         if step.kind == "aggregate"
         for aggregation in step.aggregations
         if aggregation.bar is not None
     ]
     barred += [
-        (loop.line, loop.until)
+        (loop.line, watched_by_until(procedure, loop), loop.until)
         for loop in procedure.loops
         if loop.form == "until" and loop.until_bar
     ]
@@ -984,13 +1000,14 @@ def validate_aggregation_bars(procedure: Procedure) -> None:
     """Refuse a probability bar on an answer that an agent produced: it carries no probability."""
     unbarrable = _answers_without_confidence(procedure)
     whole = _whole_aggregate_culprits(procedure)
-    for line, source in _barred_sources(procedure):
+    for line, source, written in _barred_sources(procedure):
         culprit = whole.get(source, source)
+        name = written if culprit == source else culprit
         for keys, code, description in unbarrable:
             if culprit in keys:
                 raise ProcedureError(
                     f"procedure.aip:{line}: error {code}: "
-                    f"{culprit} is {description} and has no probability to bar"
+                    f"{name} is {description} and has no probability to bar"
                 )
 
 
@@ -1114,15 +1131,16 @@ def _answer_label_maps(procedure: Procedure) -> tuple[dict[str, tuple[str, ...]]
 
 def _label_mismatch(
     source: str,
+    written: str,
     value: str,
     labels: dict[str, tuple[str, ...]],
     boolean_keys: set[str],
 ) -> str:
     """Why comparing `source` with `value` is wrong, or an empty string when it is fine."""
     if source in labels and value not in labels[source]:
-        return f"{value} is not a label of {source} ({', '.join(labels[source])})"
+        return f"{value} is not a label of {written} ({', '.join(labels[source])})"
     if source in boolean_keys and value not in ("true", "false"):
-        return f"{source} is true_or_false and compares with true or false, not {value}"
+        return f"{written} is true_or_false and compares with true or false, not {value}"
     return ""
 
 
@@ -1136,24 +1154,27 @@ def _answers_by_decision(procedure: Procedure) -> dict[str, list[str]]:
     }
 
 
-def _label_comparisons(procedure: Procedure) -> Iterator[tuple[int, str, str]]:
-    """Every (line, answer, compared value) of an aggregation or Until that compares."""
+def _label_comparisons(procedure: Procedure) -> Iterator[tuple[int, str, str, str]]:
+    """Every aggregation or Until that compares.
+
+    Each is (line, the answer it asks about, the answer as written, compared value).
+    """
     decisions = _answers_by_decision(procedure)
     for step in procedure.steps:
         for aggregation in step.aggregations:
             if aggregation.operator:
                 for source in decisions.get(aggregation.source, [aggregation.source]):
-                    yield aggregation.line, source, aggregation.value
+                    yield aggregation.line, source, source, aggregation.value
     for loop in procedure.loops:
         if loop.form == "until" and loop.until_operator:
-            yield loop.line, loop.until, loop.until_value
+            yield loop.line, watched_by_until(procedure, loop), loop.until, loop.until_value
 
 
 def validate_comparison_labels(procedure: Procedure) -> None:
     """Refuse a comparison with a label the choice lacks, or a true_or_false with a non-boolean."""
     labels, boolean_keys = _answer_label_maps(procedure)
-    for line, source, value in _label_comparisons(procedure):
-        problem = _label_mismatch(source, value, labels, boolean_keys)
+    for line, source, written, value in _label_comparisons(procedure):
+        problem = _label_mismatch(source, written, value, labels, boolean_keys)
         if problem:
             raise ProcedureError(f"procedure.aip:{line}: error unknown_label: {problem}")
 

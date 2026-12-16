@@ -205,8 +205,12 @@ class _Run:
         )
         return outcome
 
+    def _in_sight(self, key: str) -> JsonValue:
+        """The value of `key` where the flow is: the item of an outer loop is in the scope."""
+        return {**self.state, **self.scope}.get(key)
+
     def _holds(self, loop: Loop) -> bool:
-        watched = self.state.get(loop.until_key)
+        watched = self._in_sight(loop.until_key)
         if loop.until_aggregation:
             if not isinstance(watched, dict):
                 self.resolutions[loop.name] = None
@@ -271,8 +275,7 @@ class _Run:
 
     def _items(self, loop: Loop) -> list[JsonValue] | RunResult:
         """The list a loop goes over, read once; a failed run if it is not a list or too long."""
-        # The item of an outer loop is in the scope of its pass, not in the state.
-        items = {**self.state, **self.scope}.get(loop.items)
+        items = self._in_sight(loop.items)
         if not isinstance(items, list):
             return self._fail_loop(loop, "invalid_input", f"{loop.items} is not a list")
         if len(items) > loop.at_most:

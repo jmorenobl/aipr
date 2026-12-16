@@ -6,11 +6,13 @@ Each problem is "<code>: <message>", or empty when there is none.
 from aipr.declarations import standing_for
 from aipr.loop_keys import is_loop_path
 from aipr.model import Loop, Procedure
+from aipr.routes import answer_values
 
 _LIST_TYPES = frozenset({"list", "array"})
+_ANSWER_FIELDS = ("value", "confidence")
 
 
-def _outer_items(procedure: Procedure, loop: Loop) -> set[str]:
+def outer_items(procedure: Procedure, loop: Loop) -> set[str]:
     """The items of the loops around `loop`: the pass that reaches it holds them."""
     items: set[str] = set()
     outer = procedure.parent_loop(loop)
@@ -53,7 +55,7 @@ def over_problem(procedure: Procedure, loop: Loop, head_keys: set[str]) -> str:
     `head_keys` holds the keys every path to the loop carries. The item of an outer loop is
     there in every pass, and has the type of the key it holds.
     """
-    outer = loop.items in _outer_items(procedure, loop)
+    outer = loop.items in outer_items(procedure, loop)
     find = _item_type_problem if outer else _list_key_problem
     problem = find(procedure, loop)
     subject = f"{loop.items} is the list of {loop.word} {loop.name}"
@@ -72,13 +74,29 @@ def plain_until_problem(loop: Loop) -> str:
     )
 
 
+def watched_by_until(procedure: Procedure, loop: Loop) -> str:
+    """The name an Until asks about: an item it starts with is the key that item holds.
+
+    Empty for an item that holds no known key.
+    """
+    return standing_for(procedure, procedure.parent_loop(loop), loop.until) or ""
+
+
+def _is_answer_field(procedure: Procedure, name: str) -> bool:
+    base, _, field = name.rpartition(".")
+    return field in _ANSWER_FIELDS and base in answer_values(procedure)
+
+
 def until_value_problem(procedure: Procedure, loop: Loop) -> str:
     """Why an Until names something that is never an answer, whatever produced it.
 
-    A For's Into list and an outer loop's item have no declared type to look at.
+    A For's Into list has no declared type to look at, nor does an item that holds no known key.
     """
+    watched = watched_by_until(procedure, loop)
     lists = {each.into for each in procedure.loops}
-    if loop.until_key in lists | _outer_items(procedure, loop):
+    plain = not watched or watched.partition(".")[0] in lists
+    on_item = loop.until_key in outer_items(procedure, loop)
+    if plain or (on_item and _is_answer_field(procedure, watched)):
         return plain_until_problem(loop)
     return ""
 
