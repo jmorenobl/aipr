@@ -66,6 +66,7 @@ class StepDraft:
     uses_lines: list[int] = field(default_factory=list)
     command: tuple[str, ...] = ()
     command_line: int = 0
+    typed_reads: list[Field] = field(default_factory=list)
 
     def freeze(self) -> Step:
         """The step as parsed: each field Step also has, lists made tuples."""
@@ -122,11 +123,22 @@ def read_field(cursor: Cursor, line: int, opener: str) -> Field:
     return Field(name.text, kind, cursor.description(line), labels, line)
 
 
+def _typed_read(cursor: Cursor, path: str, line: int) -> Field:
+    """`: type [description]` after the path of a Read, the colon consumed."""
+    kind = _read_type(cursor, LANGUAGE_TYPES, path, line)
+    if cursor.at_sign("["):
+        raise syntax_error(line, f"a Read never lists labels: they go where {path} is produced")
+    return Field(path, kind, cursor.description(line), line=line)
+
+
 def _read(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
-    keys = cursor.comma_separated(
-        "a key", keyword.text, lambda what: cursor.list_word(what, keyword.line).text
-    )
-    draft.reads.extend(keys)
+    def read_item(what: str) -> str:
+        path = cursor.list_word(what, keyword.line).text
+        if cursor.accept(":"):
+            draft.typed_reads.append(_typed_read(cursor, path, keyword.line))
+        return path
+
+    draft.reads.extend(cursor.comma_separated("a key", keyword.text, read_item))
     draft.reads_line = keyword.line
 
 

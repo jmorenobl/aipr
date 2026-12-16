@@ -120,6 +120,8 @@ class Step:
     command: tuple[str, ...] = ()
     """The words of an Execute's Command, as written; empty without one."""
     command_line: int = 0
+    typed_reads: tuple[Field, ...] = ()
+    """The reads that write a type, each under its path and the line of its Read."""
 
     @property
     def jumps(self) -> tuple[tuple[str, int], ...]:
