@@ -21,6 +21,7 @@ from aipr.model import (
 )
 from aipr.paths import last_word, resolve_path
 from aipr.ports import RunStore
+from aipr.reads import refuse_reads
 
 
 @dataclass(frozen=True)
@@ -211,6 +212,7 @@ class _Run:
         history = run_history(self.trace, self.procedure, self.passes) if step.history else None
         began = self.monotonic()
         try:
+            refuse_reads(step, visible, state)
             outcome = self.executors[step.kind](visible, state, StepContext(loop_pass, history))
         except StepFailedError as failure:
             return self._record_failure(step, failure, marks)
