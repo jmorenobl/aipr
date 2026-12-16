@@ -76,6 +76,31 @@ def test_script_fails_when_it_exits_with_an_error() -> None:
         ScriptExecutor(FakeScripts(ScriptResult(False, "")))(SCRIPT, {})
 
 
+@pytest.mark.parametrize(
+    ("result", "reason"),
+    [
+        (
+            ScriptResult(False, '{"ticket_id": 7}', 3, "warming up\n  no reading \n\n"),
+            "scripts/escalate.py exited with code 3: no reading",
+        ),
+        (ScriptResult(False, "", 1, " \n"), "scripts/escalate.py exited with code 1"),
+        (
+            ScriptResult(False, "did not run", -1),
+            "scripts/escalate.py did not print a JSON object",
+        ),
+        (
+            ScriptResult(True, "seven", 0, "slow today\n"),
+            "scripts/escalate.py did not print a JSON object",
+        ),
+    ],
+    ids=["last_stderr_line", "silent_exit", "never_exited", "no_object"],
+)
+def test_a_script_failure_says_how_the_script_ended(result: ScriptResult, reason: str) -> None:
+    with pytest.raises(StepFailedError) as failure:
+        ScriptExecutor(FakeScripts(result))(SCRIPT, {})
+    assert (failure.value.code, failure.value.reason) == ("script_failed", reason)
+
+
 def test_script_fails_when_a_value_has_the_wrong_type() -> None:
     with pytest.raises(StepFailedError, match="ticket_id: 'x' is not of type integer"):
         ScriptExecutor(FakeScripts(ScriptResult(True, '{"ticket_id": "x"}')))(SCRIPT, {})

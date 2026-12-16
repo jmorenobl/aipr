@@ -18,7 +18,7 @@ from aipr.gates import (
 )
 from aipr.jsonio import parse_agent_answer
 from aipr.model import ANSWER_TYPES, Config, JsonObject, JsonValue, LoopPass, Step, StepContext
-from aipr.ports import AgentPort, ScriptPort
+from aipr.ports import AgentPort, ScriptPort, ScriptResult
 from aipr.requirements import unmet
 from aipr.templates import fill_paths
 
@@ -271,6 +271,15 @@ def _ran_and_failed(
     return StepFailedError(step.name, reason, code=code, details=details, attempts=1)
 
 
+def _script_failed_reason(script: str, result: ScriptResult) -> str:
+    """Why a script printed no usable object; -1 is the adapter's code for no exit at all."""
+    if result.exit_code in (0, -1):
+        return f"{script} did not print a JSON object"
+    last_line = result.stderr.strip().splitlines()[-1:]
+    exited = f"{script} exited with code {result.exit_code}"
+    return ": ".join([exited, *(line.strip() for line in last_line)])
+
+
 @dataclass(frozen=True)
 class ScriptExecutor:
     """Runs the step script with the keys it reads and keeps what it prints."""
@@ -314,7 +323,7 @@ class ScriptExecutor:
         if printed is None:
             raise _ran_and_failed(
                 step,
-                f"{step.script} did not print a JSON object",
+                _script_failed_reason(step.script, result),
                 "script_failed",
                 {"script": step.script, "exit_code": result.exit_code, "stderr": result.stderr},
             )
