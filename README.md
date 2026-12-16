@@ -233,7 +233,7 @@ Supported today: `Start`, `Task_Agent`, `Execute`, `Route` and `End`, named stri
 clauses, keyword aliases and case-insensitive keywords, and loops: `Loop … Until … At_Most`
 (with `Else_Fail`/`Else_Exit`), `Loop … Times` and `Loop … Over` folds, `For … Over` with
 independent passes and `Collect … Into` (also `For_Each`), `Continue` from a step or a `Route`
-branch, `<loop>.iterations`, and loops nested in loops to any depth; an `Over` may go over a list a `For` collected or over the item of a loop around it, and a `For` may collect the list of a `For` nested in it; `aipr graph` draws each
+branch, `<loop>.iterations`, and loops nested in loops to any depth; an `Over` may go over a list a `For` collected or over the item of a loop around it, and a `For` may collect the list of a `For` nested in it; the item of that loop may be named like the key that was collected (`Collect reply Into replies`, then `For … Over replies As reply`); `aipr graph` draws each
 loop (a Mermaid subgraph in `--format mermaid`, nested like the loops). `Aggregate` combines answers from agents, scripts, inputs, other
 aggregations or a list a `For` collected, with `All`, `Any` and `None`, `==`/`!=` and strict
 `With Probability_Above` bars, and a `Route` reads one aggregation (`summary.all_hold`). `Decide` asks a decision model over HTTP (`true_or_false` and `choice`
@@ -270,7 +270,7 @@ Nobody wrote aipr's code by hand. A person wrote the contract, and
 [Lictor](https://github.com/jmorenobl/lictor) had agents implement it scenario by scenario,
 accepting a change only when deterministic checks passed.
 
-- **The specification is [`features/`](features/):** 795 Gherkin scenarios with IDs (`@RUN-005`,
+- **The specification is [`features/`](features/):** 846 Gherkin scenarios with IDs (`@RUN-005`,
   `@GAT-010`…), covering validation, the graph, runs, loops, aggregates, decisions, gates, traces,
   records in the reference format, `make` and `bench`.
 - **Every change passes the same gates:** ruff, mypy `--strict`, unit and acceptance tests,
@@ -278,7 +278,7 @@ accepting a change only when deterministic checks passed.
   never launches processes and has no mutable globals).
 - **The tests are checked too**, with mutation testing: 89 % of the mutants are killed, and line
   and branch coverage is 94 %.
-- **The suite is fast:** 1707 tests run in about a minute. The test agents are small scripts and the
+- **The suite is fast:** 1957 tests run in about a minute. The test agents are small scripts and the
   decision model is a fake HTTP server on 127.0.0.1, so no model is called.
 
 | Layer | Where | What it does |
@@ -301,7 +301,8 @@ accepting a change only when deterministic checks passed.
    ~~`Requires`~~ (done); ~~a parser
    where line breaks carry no meaning~~ (done); ~~`score` and `History` in `Decide`~~ (done); ~~`<loop>.index`, `index`, `iterations` and `Times, At_Most`~~
    (done); the diagnostics the spec names that aipr lacks (named strings and the shape of a
-   procedure, Route values, resources, templates and aliases, `Command`, the references handed to the agent, the flow diagnostics and what a loop header reads, done; the order of a step's clauses, then `Read name: type` and `type_mismatch` between declarations, then the head exit of an `Until` and the item's name, still to come).
+   procedure, Route values, resources, templates and aliases, `Command`, the references handed to the agent, the flow diagnostics, what a loop header reads, the card of a step and the item's name, done; `Read name: type` and `type_mismatch` between declarations, then the head exit of an `Until`, still to come).
+6. The card order of a step in the `LANGUAGE_REFERENCE` that `aipr make` hands its agent.
 
 ## Development
 
