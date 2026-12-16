@@ -4,13 +4,12 @@ import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from aipr.gates import type_gate, value_only_gate
+from aipr.gates import mistyped, value_only_gate
 from aipr.jsonio import parse_agent_answer
 from aipr.model import Field, JsonObject, JsonValue, Procedure
 from aipr.validator import required_end_keys
 
 _OBJECT_KINDS = ("decide", "aggregate")
-_CONTAINERS: dict[str, type] = {"object": dict, "list": list}
 
 
 @dataclass(frozen=True)
@@ -70,15 +69,7 @@ def build_skill_prompt(
 
 
 def _rejection(field: Field, value: JsonValue) -> str | None:
-    container = _CONTAINERS.get(field.type)
-    if container is not None:
-        return None if isinstance(value, container) else _not_of_type(field, value)
-    answer: JsonObject = {field.name: value}
-    return type_gate([field])({}, answer) or value_only_gate([field])({}, answer)
-
-
-def _not_of_type(field: Field, value: JsonValue) -> str:
-    return f"{field.name}: {value!r} is not of type {field.type}"
+    return mistyped(field, value) or value_only_gate([field])({}, {field.name: value})
 
 
 def read_skill_answer(procedure: Procedure, raw: str) -> SkillAnswer:
