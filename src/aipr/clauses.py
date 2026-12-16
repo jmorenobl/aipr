@@ -137,6 +137,10 @@ def _read(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
     draft.reads_line = keyword.line
 
 
+def _input(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
+    draft.produces.append(read_field(cursor, keyword.line, keyword.text))
+
+
 def _require_type(cursor: Cursor, step: str, line: int) -> None:
     """A key with no colon after it has no type, whatever comes next."""
     key = cursor.peek()
@@ -337,6 +341,7 @@ def _header_word(_cursor: Cursor, _draft: StepDraft, keyword: Token) -> None:
 
 BLOCK_CLAUSES: Mapping[str, Handler] = {
     "read": _read,
+    "input": _read,
     "produce": _produce,
     "next_step": _next_step,
     "use": _use,
@@ -349,10 +354,11 @@ BLOCK_CLAUSES: Mapping[str, Handler] = {
 """The clauses every step block takes, by canonical keyword."""
 
 KIND_CLAUSES: Mapping[str, Mapping[str, Handler]] = {
+    "start": {"input": _input},
     "aggregate": {"aggregations": _aggregations},
     "decide": {"answer_questions": _questions, "history": _history},
 }
-"""The clauses only some kinds of step take."""
+"""The clauses only some kinds of step take, or take differently."""
 
 CLAUSE_WORDS = frozenset(
     {*BLOCK_CLAUSES, *(word for extra in KIND_CLAUSES.values() for word in extra)}
