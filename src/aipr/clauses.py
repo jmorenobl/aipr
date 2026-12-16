@@ -189,7 +189,7 @@ def _next_step(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
 
 
 def _path_clause(cursor: Cursor, keyword: Token, name: str) -> str:
-    return cursor.expect_word(f"a path after '{name}'", keyword.line).text
+    return cursor.expect_path(f"a path after '{name}'", keyword.line).text
 
 
 def _run_script(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
