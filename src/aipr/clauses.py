@@ -210,7 +210,7 @@ def _continue(_cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
 def branch_target(cursor: Cursor, line: int) -> str:
     """The destination after `->`; `Continue` is the loop's, not a step's."""
     target = cursor.expect_word("a step after '->'", line).text
-    return CONTINUE_TARGET if target.lower() == "continue" else target
+    return CONTINUE_TARGET if canonical(target) == "continue" else target
 
 
 def _confidence_below(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:

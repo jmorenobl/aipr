@@ -19,6 +19,7 @@ ALIASES = {
     "agent_task": "task_agent",
     "questions": "answer_questions",
     "for_each": "for",
+    "next_pass": "continue",
 }
 """Each alias and the canonical word it stands for."""
 

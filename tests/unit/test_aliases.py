@@ -1,6 +1,7 @@
 import pytest
 
 from aipr.errors import ProcedureError
+from aipr.model import CONTINUE_TARGET
 from aipr.parser import parse_procedure
 
 
@@ -48,6 +49,26 @@ def test_an_alias_of_use_without_a_path_names_use(word: str) -> None:
 
     with pytest.raises(ProcedureError, match="expected a path after 'Use', got '}'"):
         parse_procedure(text)
+
+
+@pytest.mark.parametrize("word", ["Next_Pass", "next_pass", "NEXT_PASS"])
+def test_next_pass_ends_a_pass_as_a_clause_and_as_a_branch_target_in_any_case(word: str) -> None:
+    text = (
+        'Procedure polish "Polish."\n'
+        'Start "Input." {\n  Next_Step refine\n}\n'
+        "Loop refine 2 Times {\n"
+        f'  Route by_good "Improve?" {{\n    true -> {word}\n    false -> improve\n  }}\n'
+        f'  Task_Agent improve "Improve." {{\n    {word}\n  }}\n'
+        "  Next_Step end\n}\n"
+        'End "Done." {\n}\n'
+    )
+
+    steps = {step.name: step for step in parse_procedure(text).steps}
+
+    assert (steps["by_good"].branches[0], steps["improve"].continues) == (
+        ("true", CONTINUE_TARGET),
+        True,
+    )
 
 
 @pytest.mark.parametrize("word", ["Go_To", "go_to", "GO_TO"])
