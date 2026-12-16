@@ -23,6 +23,9 @@ with verification gates before the run moves on. See [README.md](README.md) for 
 
 - `features/` — the contract.
 - `tests/fixtures/` — fixtures, including a verbatim copy of an AIP example under Apache-2.0.
+- `tests/architecture/` — the architecture rules as tests. Protected in `lictor.json`
+  (`paths.protected`, each file in `blind_spots.accepted`): a run never changes them. A rule
+  changes in a commit of its own, outside a run.
 - `pyproject.toml`, `uv.lock` — dependencies are decided by a person, not by an agent.
 - `LICENSE`, `NOTICE`, the credits in `README.md`.
 
@@ -46,7 +49,9 @@ with verification gates before the run moves on. See [README.md](README.md) for 
   the scenarios and `lictor.json`, and use the diagnostic codes the AIP 0.9 spec names
   (`missing_end`, `unknown_step`, `unreachable_step`, `unknown_key`, `missing_branch`,
   `missing_file`, `syntax_error`…) for the cases it names. aipr's own codes are `unsupported`
-  (for a step kind, a loop form or an interpreter aipr does not support yet), `unclosed_step`,
+  (valid AIP that aipr does not run yet: today an interpreter other than python in `Requires`
+  and a `Command` that is not `python <its Run_Script> <arguments>`; text that is not AIP is a
+  `syntax_error`, never `unsupported`), `unclosed_step`,
   `unsafe_path` and `invalid_config` (a value in `aipr.toml` with the wrong type or shape). A
   new aipr code is allowed only for something that is aipr's own (gates, `aipr.toml`, the CLI),
   with a scenario that fixes it and an entry in `docs/interpretations.md`; never as a new name
