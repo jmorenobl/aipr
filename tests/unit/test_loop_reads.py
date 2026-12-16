@@ -1,6 +1,6 @@
 import pytest
 
-from aipr.loop_reads import over_problem, until_problem, until_value_problem
+from aipr.loop_reads import collect_problem, over_problem, until_problem, until_value_problem
 from aipr.model import Field, Loop, Procedure, Step
 
 POLISH = Loop("polish", "ready", 3, False, ("improve", "judge"), "end", 30, 8)
@@ -124,3 +124,32 @@ def test_until_needs_its_key_at_the_head_or_from_a_pass(
     procedure: Procedure, head_keys: set[str], expected: str
 ) -> None:
     assert until_problem(procedure, POLISH, head_keys) == expected
+
+
+@pytest.mark.parametrize(
+    ("key", "pass_ends", "expected"),
+    [
+        pytest.param("ready", [{"ready"}], "", id="produced at every end"),
+        pytest.param("replies", [{"replies"}], "", id="the Into list of a nested For"),
+        pytest.param(
+            "other",
+            [{"other"}],
+            "unknown_key: other is collected by For every but no step of its body produces it",
+            id="no step of the body produces it",
+        ),
+        pytest.param(
+            "ready",
+            [{"ready"}, set()],
+            "unavailable_key: ready is collected by For every but not every pass produces it",
+            id="missing at one end",
+        ),
+    ],
+)
+def test_collect_needs_its_key_at_every_pass_end(
+    key: str, pass_ends: list[set[str]], expected: str
+) -> None:
+    every = Loop("every", "", 3, False, ("note",), "end", 50, 20, "for", "q", "it", key, "all")
+    nested = Loop("each", "", 3, False, ("note",), "", 40, 30, "for", "it", "t", into="replies")
+    step = Step("note", "agent", produces=(Field("ready", "string"),))
+    procedure = Procedure("p", (step,), (every, nested))
+    assert collect_problem(procedure, every, pass_ends) == expected

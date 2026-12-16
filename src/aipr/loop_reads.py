@@ -68,17 +68,37 @@ def until_value_problem(procedure: Procedure, loop: Loop) -> str:
     return ""
 
 
+def _inner_fors(procedure: Procedure, loop: Loop) -> list[Loop]:
+    """The For loops anywhere inside the body of `loop`."""
+    return [
+        inner
+        for inner in procedure.loops
+        if inner.form == "for" and inner.line > loop.line and inner.exit_line < loop.exit_line
+    ]
+
+
+def collect_problem(procedure: Procedure, loop: Loop, pass_ends: list[set[str]]) -> str:
+    """Why a For may find nothing to collect from a pass.
+
+    `pass_ends` holds the keys carried at each point where a pass ends.
+    """
+    produced = {
+        field.name for step in procedure.steps if step.name in loop.steps for field in step.produces
+    }
+    subject = f"{loop.collect} is collected by For {loop.name}"
+    if loop.collect not in produced | {inner.into for inner in _inner_fors(procedure, loop)}:
+        return f"unknown_key: {subject} but no step of its body produces it"
+    if all(loop.collect in keys for keys in pass_ends):
+        return ""
+    return f"unavailable_key: {subject} but not every pass produces it"
+
+
 def _pass_keys(procedure: Procedure, loop: Loop) -> set[str]:
     """The keys the body of `loop` writes that are still there when the pass is over.
 
     What a pass of a nested For writes is lost when that For exits.
     """
-    lost = {
-        name
-        for inner in procedure.loops
-        if inner.form == "for" and inner.line > loop.line and inner.exit_line < loop.exit_line
-        for name in inner.steps
-    }
+    lost = {name for inner in _inner_fors(procedure, loop) for name in inner.steps}
     return {
         field.name
         for step in procedure.steps
