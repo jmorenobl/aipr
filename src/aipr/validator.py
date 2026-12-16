@@ -5,6 +5,7 @@ from pathlib import PurePosixPath, PureWindowsPath
 from typing import NoReturn
 
 from aipr import loop_keys
+from aipr.declarations import standing_for
 from aipr.errors import ProcedureError
 from aipr.loop_keys import (
     body_keys,
@@ -967,9 +968,11 @@ def validate_confidence_checks(procedure: Procedure) -> None:
     """Refuse a Confidence_Below on an answer that carries no confidence."""
     unchecked = _answers_without_confidence(procedure)
     for step in (s for s in procedure.steps if s.confidence_below is not None):
+        loop = procedure.find_loop(step.loop)
         for key in step.reads:
+            stood = standing_for(procedure, loop, key)
             for keys, code, description in unchecked:
-                if key in keys:
+                if stood in keys:
                     raise ProcedureError(
                         f"procedure.aip:{step.confidence_line}: error {code}: "
                         f"{key} is {description} and has no confidence to check"
