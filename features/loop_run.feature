@@ -195,7 +195,7 @@ Feature: Run loops that repeat until an answer holds
     And the test agent was never called
     And the script "scripts/publish.py" received a JSON object whose "state" is:
       """
-      {"draft": "rough draft", "passed": true, "iterations": 0}
+      {"draft": "rough draft", "passed": {"value": true}, "iterations": 0}
       """
 
   @LRN-006
