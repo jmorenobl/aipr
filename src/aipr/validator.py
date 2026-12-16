@@ -6,7 +6,7 @@ from pathlib import PurePosixPath, PureWindowsPath
 from typing import NoReturn
 
 from aipr import loop_keys
-from aipr.declarations import standing_for
+from aipr.declarations import standing_for, typed_read_problems, with_article
 from aipr.errors import ProcedureError
 from aipr.loop_keys import (
     body_keys,
@@ -438,6 +438,12 @@ def validate_reads(procedure: Procedure) -> None:
                 raise ProcedureError(f"procedure.aip:{line}: error {problem}")
 
 
+def validate_typed_reads(procedure: Procedure) -> None:
+    """Refuse a Read that writes a type its key does not have."""
+    for line, problem in typed_read_problems(procedure):
+        raise ProcedureError(f"procedure.aip:{line}: error {problem}")
+
+
 def _behind(procedure: Procedure, step: Step, guaranteed: set[str]) -> set[str]:
     """The loop keys of the exits `step` may count on, given what every path to it carries."""
     behind = keys_behind(procedure, guaranteed)
@@ -460,10 +466,9 @@ def _refuse_field_of_plain_key(procedure: Procedure, key: str, stood: str, line:
     kind = _produced_types(procedure).get(base)
     if kind is None or kind in ANSWER_TYPES:
         return
-    article = "an" if kind in ("integer", "object") else "a"
     raise ProcedureError(
         f"procedure.aip:{line}: error unknown_field: "
-        f"{key.partition('.')[0]} is {article} {kind} and has no field {field}"
+        f"{key.partition('.')[0]} is {with_article(kind)} and has no field {field}"
     )
 
 
