@@ -57,6 +57,25 @@ def test_start_refuses_undeclared_inputs_in_given_order_before_any_type() -> Non
         execute_start(START, {"title": 5, "ticket": "T-0", "amount": 2, "note": "rush"})
 
 
+def test_start_refuses_an_answer_input_with_a_field_besides_its_value() -> None:
+    start = Step("start", "start", produces=(Field("tone", "choice", ("calm",)),), next_step="end")
+
+    with pytest.raises(UsageError, match=r"^invalid input: tone: unexpected field 'confidence'$"):
+        execute_start(start, {"tone": {"value": "calm", "confidence": 0.9}})
+
+
+def test_start_looks_at_every_type_before_any_extra_field() -> None:
+    start = Step(
+        "start",
+        "start",
+        produces=(Field("ok", "true_or_false"), Field("title", "string")),
+        next_step="end",
+    )
+
+    with pytest.raises(UsageError, match="invalid input: title"):
+        execute_start(start, {"ok": {"value": True, "noul": 0}, "title": 5})
+
+
 def test_route_follows_the_branch_of_the_plain_value() -> None:
     assert execute_route(ROUTE, {"tone": "calm"}).next_step == "reply"
 

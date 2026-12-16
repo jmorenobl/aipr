@@ -63,7 +63,8 @@ def execute_start(
     declared = [item.name for item in step.produces]
     _refuse_inputs_outside("missing", declared, state)
     _refuse_inputs_outside("unknown", state, declared)
-    rejection = type_gate(step.produces)({}, state)
+    gates = [type_gate(step.produces), value_only_gate(step.produces)]
+    rejection = run_gates(gates, {}, state)
     if rejection:
         raise UsageError(f"invalid input: {rejection}")
     answers = {
