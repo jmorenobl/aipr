@@ -167,6 +167,16 @@ def test_over_loop_is_a_loop_node_with_its_list_and_item() -> None:
     assert (loop.form, loop.items, loop.item, loop.at_most) == ("over", "notes", "note", 3)
 
 
+@pytest.mark.parametrize("word", ["max", "Max", "MAX"])
+@pytest.mark.parametrize(
+    "header",
+    ["Loop again Over notes As note, {word} 3 {", "For again Over notes As note, {word} 3 {"],
+)
+def test_max_in_any_case_is_the_cap_of_a_loop(header: str, word: str) -> None:
+    source = TIMES_SOURCE.replace("{header}", header.replace("{word}", word))
+    assert parse_procedure(source).loops[0].at_most == 3
+
+
 def test_over_without_at_most_is_missing_cap_on_its_header_line() -> None:
     header = "Loop again Over notes As note {"
     with pytest.raises(ProcedureError, match=r"procedure\.aip:7: error missing_cap"):
@@ -425,6 +435,22 @@ def test_short_aliases_are_accepted() -> None:
     )
     step = parse_procedure(text).step("hello")
     assert (step.kind, step.reads, step.next_step) == ("agent", ("name",), "end")
+
+
+@pytest.mark.parametrize("keyword", ["Run", "RUN", "run", "Script", "SCRIPT", "script"])
+def test_run_and_script_name_the_script_of_an_execute(keyword: str) -> None:
+    text = (
+        'Procedure p "x"\nStart "i" {\n  Next_Step s\n}\n'
+        f'Execute s "d" {{\n  {keyword} scripts/s.py\n  Next_Step end\n}}\nEnd "e" {{\n}}\n'
+    )
+    assert parse_procedure(text).step("s").script == "scripts/s.py"
+
+
+@pytest.mark.parametrize("keyword", ["Run", "script", "run_script"])
+def test_a_script_clause_without_a_path_names_run_script(keyword: str) -> None:
+    text = f'Procedure p "x"\nExecute s "d" {{\n  {keyword} }}\nEnd "e" {{\n}}\n'
+    with pytest.raises(ProcedureError, match="expected a path after 'Run_Script', got '}'"):
+        parse_procedure(text)
 
 
 @pytest.mark.parametrize("keyword", ["Return", "OUTPUT", "produces"])

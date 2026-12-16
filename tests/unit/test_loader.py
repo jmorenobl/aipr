@@ -65,11 +65,37 @@ def test_missing_script_is_a_missing_file_error(tmp_path: Path) -> None:
         "  Prompt assets/ask.md\n  Use assets/config.json\n", "  Run_Script scripts/ask.py\n"
     )
     (tmp_path / "procedure.aip").write_text(source, encoding="utf-8")
-    with pytest.raises(ProcedureError, match=r"missing_file: scripts/ask\.py"):
+    with pytest.raises(ProcedureError, match=r"missing_file: scripts/ask\.py is the Run_Script"):
         load_folder(tmp_path)
 
 
-def test_missing_asset_is_a_missing_file_error(folder: Path) -> None:
-    (folder / "assets" / "config.json").unlink()
+@pytest.mark.parametrize(
+    ("name", "message"),
+    [
+        (
+            "config.json",
+            r":11: error missing_file: assets/config\.json is used in ask but the file",
+        ),
+        ("ask.md", r":10: error missing_file: assets/ask\.md is the Prompt of ask but the file"),
+    ],
+)
+def test_missing_asset_is_a_missing_file_error(folder: Path, name: str, message: str) -> None:
+    (folder / "assets" / name).unlink()
+    with pytest.raises(ProcedureError, match=message):
+        load_folder(folder)
+
+
+def test_an_existing_file_outside_the_resource_directories_is_a_missing_file_error(
+    folder: Path,
+) -> None:
+    source = SOURCE.replace("assets/ask.md", "procedure.aip")
+    (folder / "procedure.aip").write_text(source, encoding="utf-8")
+    with pytest.raises(ProcedureError, match=r"missing_file: procedure\.aip .* it is outside"):
+        load_folder(folder)
+
+
+def test_a_path_too_long_to_look_up_is_a_missing_file_error(folder: Path) -> None:
+    source = SOURCE.replace("assets/ask.md", "assets/" + "a" * 5000)
+    (folder / "procedure.aip").write_text(source, encoding="utf-8")
     with pytest.raises(ProcedureError, match="missing_file"):
         load_folder(folder)

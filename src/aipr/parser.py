@@ -201,7 +201,8 @@ class _Reader:
         if cursor.at_word() and cursor.at_sign(":", 1):
             draft.produces.append(read_field(cursor, token.line, token.text))
         elif cursor.at_word() and cursor.at_sign("->", 1):
-            read_branch(cursor, draft)
+            label = cursor.advance()
+            read_branch(cursor, draft, label, label.line)
         else:
             raise cursor.expected("a clause or '}'", token.line)
 

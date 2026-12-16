@@ -6,11 +6,21 @@ ALIASES = {
     "return": "produce",
     "output": "produce",
     "next": "next_step",
+    "go_to": "next_step",
+    "run": "run_script",
+    "script": "run_script",
+    "template": "prompt",
+    "uses": "use",
+    "asset": "use",
+    "reference": "use",
     "trigger_when": "use_when",
     "anti_pattern": "avoid",
     "task": "task_agent",
+    "agent_task": "task_agent",
     "questions": "answer_questions",
     "for_each": "for",
+    "next_pass": "continue",
+    "max": "at_most",
 }
 """Each alias and the canonical word it stands for."""
 

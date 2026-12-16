@@ -156,7 +156,7 @@ def _form_key(cursor: Cursor, word: str) -> tuple[str, str]:
 def _read_options(cursor: Cursor, draft: LoopDraft, form: _Form, header: str) -> None:
     while cursor.accept(","):
         token = cursor.peek()
-        word = token.text.lower() if token is not None and cursor.at_word() else ""
+        word = canonical(token.text) if token is not None and cursor.at_word() else ""
         if word in ELSE_OPTIONS and form.name != "until":
             raise syntax_error(
                 draft.header_line, "Else_Fail and Else_Exit only belong to Loop Until"

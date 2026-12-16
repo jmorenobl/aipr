@@ -6,10 +6,11 @@ from dataclasses import dataclass
 from http import HTTPStatus
 
 from aipr.errors import StepFailedError
-from aipr.executors import StepOutcome, fill_paths, no_clock, read_state
+from aipr.executors import StepOutcome, no_clock, read_state
 from aipr.jsonio import parse_object
 from aipr.model import DecisionModelConfig, JsonObject, JsonValue, Question, Step, StepContext
 from aipr.ports import DecisionPort
+from aipr.templates import fill_paths
 
 NOUL_TRUE_FROM = 0.5
 """A noul probability from here up answers true."""
@@ -23,11 +24,11 @@ def _render(value: JsonValue) -> str:
     return value if isinstance(value, str) else json.dumps(value)
 
 
-def _question_body(question: Question, state: JsonObject) -> JsonObject:
+def _question_body(question: Question, step: Step, state: JsonObject) -> JsonObject:
     criteria = dict(question.criteria)
     body: JsonObject = {
         "type": _WIRE_TYPES[question.type],
-        "instructions": fill_paths(question.instruction, state),
+        "instructions": fill_paths(question.instruction, state, dict(step.assets)),
     }
     if question.type == "score":
         body["criteria"] = [criteria.get(label, label) for label in question.labels]
@@ -45,7 +46,9 @@ def build_request(
     history: tuple[JsonObject, ...] | None = None,
 ) -> JsonObject:
     """The body posted to the decision model; the run so far goes inside `state`."""
-    questions: JsonObject = {item.name: _question_body(item, state) for item in step.questions}
+    questions: JsonObject = {
+        item.name: _question_body(item, step, state) for item in step.questions
+    }
     reads = read_state(step, state)
     if history is None:
         return {"model": model, "state": reads, "questions": questions}

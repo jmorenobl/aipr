@@ -1,7 +1,6 @@
 """Step executors, chosen from a registry keyed by step kind."""
 
 import json
-import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Protocol
@@ -19,9 +18,9 @@ from aipr.gates import (
 )
 from aipr.jsonio import parse_agent_answer
 from aipr.model import ANSWER_TYPES, Config, JsonObject, JsonValue, LoopPass, Step, StepContext
-from aipr.paths import resolve_path
 from aipr.ports import AgentPort, ScriptPort
 from aipr.requirements import unmet
+from aipr.templates import fill_paths
 
 
 @dataclass(frozen=True)
@@ -70,26 +69,6 @@ def read_state(step: Step, state: JsonObject) -> JsonObject:
     return {key: state[key] for key in step.reads if key in state}
 
 
-def _interpolate(text: str, state: JsonObject, assets: Mapping[str, str]) -> str:
-    with_assets = re.sub(
-        r"\{assets\[([^\]]+)\]\}", lambda found: assets.get(found[1], found[0]), text
-    )
-    return fill_paths(with_assets, state)
-
-
-def fill_paths(text: str, state: JsonObject) -> str:
-    """The text with each `{path}` the state holds replaced by its value."""
-    return re.sub(r"\{(\w+(?:\.\w+)*)\}", lambda found: _fill(found, state), text)
-
-
-def _fill(found: re.Match[str], state: JsonObject) -> str:
-    """The value a `{path}` names, as text; the braces stay when the state lacks it."""
-    held, value = resolve_path(state, found[1])
-    if not held:
-        return found[0]
-    return value if isinstance(value, str) else json.dumps(value)
-
-
 def _loop_lines(loop_pass: LoopPass | None) -> list[str]:
     if loop_pass is None:
         return []
@@ -103,7 +82,7 @@ def _loop_lines(loop_pass: LoopPass | None) -> list[str]:
 
 def render_instruction(step: Step, state: JsonObject) -> str:
     """The step's own text with `{key}` and `{assets[name]}` filled in, no aipr lines."""
-    return _interpolate(step.instruction, state, dict(step.assets))
+    return fill_paths(step.instruction, state, dict(step.assets))
 
 
 def build_prompt(

@@ -1,7 +1,8 @@
 """The clauses of a step block: one handler per keyword, chosen from a registry."""
 
 from collections.abc import Callable, Collection, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
+from typing import Any
 
 from aipr.conditions import NUMBER, read_condition
 from aipr.cursor import Cursor, describe
@@ -58,32 +59,20 @@ class StepDraft:
     questions: list[Question] = field(default_factory=list)
     references: list[tuple[str, str]] = field(default_factory=list)
     history: bool = False
+    script_line: int = 0
+    prompt_line: int = 0
+    uses_lines: list[int] = field(default_factory=list)
 
     def freeze(self) -> Step:
-        return Step(
-            name=self.name,
-            kind=self.kind,
-            instruction=self.instruction,
-            reads=tuple(self.reads),
-            produces=tuple(self.produces),
-            next_step=self.next_step,
-            script=self.script,
-            branches=tuple(self.branches),
-            reads_line=self.reads_line,
-            uses=tuple(self.uses),
-            prompt_file=self.prompt_file,
-            next_line=self.next_line,
-            branch_lines=tuple(self.branch_lines),
-            continues=self.continues,
-            aggregations=tuple(self.aggregations),
-            line=self.line,
-            confidence_below=self.confidence_below,
-            confidence_target=self.confidence_target,
-            confidence_line=self.confidence_line,
-            questions=tuple(self.questions),
-            references=tuple(self.references),
-            history=self.history,
-        )
+        """The step as parsed: each field Step also has, lists made tuples."""
+        kept = {name.name for name in fields(Step)}
+        values = {name.name: getattr(self, name.name) for name in fields(self) if name.name in kept}
+        return Step(**{key: _frozen(value) for key, value in values.items()})
+
+
+def _frozen(value: Any) -> Any:
+    """A list as a tuple; anything else as it is."""
+    return tuple(value) if isinstance(value, list) else value
 
 
 type Handler = Callable[[Cursor, StepDraft, Token], None]
@@ -137,6 +126,10 @@ def _read(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
     draft.reads_line = keyword.line
 
 
+def _input(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
+    draft.produces.append(read_field(cursor, keyword.line, keyword.text))
+
+
 def _require_type(cursor: Cursor, step: str, line: int) -> None:
     """A key with no colon after it has no type, whatever comes next."""
     key = cursor.peek()
@@ -167,24 +160,27 @@ def _next_step(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
     draft.next_line = keyword.line
 
 
-def _path_clause(cursor: Cursor, keyword: Token) -> str:
-    return cursor.expect_word(f"a path after '{keyword.text}'", keyword.line).text
+def _path_clause(cursor: Cursor, keyword: Token, name: str) -> str:
+    return cursor.expect_word(f"a path after '{name}'", keyword.line).text
 
 
 def _run_script(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
-    draft.script = _path_clause(cursor, keyword)
+    draft.script = _path_clause(cursor, keyword, "Run_Script")
+    draft.script_line = keyword.line
 
 
 def _prompt(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
-    draft.prompt_file = _path_clause(cursor, keyword)
+    draft.prompt_file = _path_clause(cursor, keyword, "Prompt")
+    draft.prompt_line = keyword.line
 
 
 def _use(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
     def read_item(what: str) -> tuple[str, str]:
         return cursor.list_word(what, keyword.line).text, cursor.description(keyword.line)
 
-    for path, described in cursor.comma_separated("a path", keyword.text, read_item):
+    for path, described in cursor.comma_separated("a path", "Use", read_item):
         draft.uses.append(path)
+        draft.uses_lines.append(keyword.line)
         if path.startswith("references/"):
             draft.references.append((path, described))
 
@@ -197,7 +193,7 @@ def _continue(_cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
 def branch_target(cursor: Cursor, line: int) -> str:
     """The destination after `->`; `Continue` is the loop's, not a step's."""
     target = cursor.expect_word("a step after '->'", line).text
-    return CONTINUE_TARGET if target.lower() == "continue" else target
+    return CONTINUE_TARGET if canonical(target) == "continue" else target
 
 
 def _confidence_below(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
@@ -221,12 +217,16 @@ def _confidence_below(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
     draft.confidence_line = keyword.line
 
 
-def read_branch(cursor: Cursor, draft: StepDraft) -> None:
-    """`label -> target`: the label is next."""
-    label = cursor.advance()
-    cursor.advance()
-    draft.branches.append((label.text, branch_target(cursor, label.line)))
-    draft.branch_lines.append(label.line)
+def read_branch(cursor: Cursor, draft: StepDraft, label: Token, line: int) -> None:
+    """`label -> target`, the label consumed; `line` is that of the branch's first word."""
+    cursor.expect_sign("->", f"'->' after '{label.text}'", line)
+    draft.branches.append((label.text, branch_target(cursor, line)))
+    draft.branch_lines.append(line)
+
+
+def _when(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
+    label = cursor.expect_word("a value after 'When'", keyword.line)
+    read_branch(cursor, draft, label, keyword.line)
 
 
 def _aggregation(cursor: Cursor) -> Aggregation:
@@ -337,22 +337,25 @@ def _header_word(_cursor: Cursor, _draft: StepDraft, keyword: Token) -> None:
 
 BLOCK_CLAUSES: Mapping[str, Handler] = {
     "read": _read,
+    "input": _read,
     "produce": _produce,
     "next_step": _next_step,
     "use": _use,
     "prompt": _prompt,
     "run_script": _run_script,
     "continue": _continue,
+    "when": _when,
     "confidence_below": _confidence_below,
     **dict.fromkeys(HEADER_WORDS, _header_word),
 }
 """The clauses every step block takes, by canonical keyword."""
 
 KIND_CLAUSES: Mapping[str, Mapping[str, Handler]] = {
+    "start": {"input": _input},
     "aggregate": {"aggregations": _aggregations},
     "decide": {"answer_questions": _questions, "history": _history},
 }
-"""The clauses only some kinds of step take."""
+"""The clauses only some kinds of step take, or take differently."""
 
 CLAUSE_WORDS = frozenset(
     {*BLOCK_CLAUSES, *(word for extra in KIND_CLAUSES.values() for word in extra)}

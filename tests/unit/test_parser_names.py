@@ -43,7 +43,7 @@ def test_names_that_differ_only_in_case_are_two_names() -> None:
 
 USES = """Procedure p about
   Use_When
-    when
+    occasion
 Start "in" {
   topic: string
     topic_text
@@ -72,7 +72,7 @@ End "out" {
 """
 USE_LINES = {
     "about": 1,
-    "when": 2,
+    "occasion": 2,
     "topic_text": 5,
     "ask_text": 9,
     "style": 12,

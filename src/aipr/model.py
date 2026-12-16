@@ -113,6 +113,10 @@ class Step:
     """Each `Use` item under references/ with its description, in the order written."""
     history: bool = False
     """Whether a Decide sends the run so far to the decision model."""
+    script_line: int = 0
+    prompt_line: int = 0
+    uses_lines: tuple[int, ...] = ()
+    """The line of the Use clause of each item, in the order of `uses`."""
 
     @property
     def jumps(self) -> tuple[tuple[str, int], ...]:
