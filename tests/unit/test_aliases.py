@@ -1,5 +1,6 @@
 import pytest
 
+from aipr.errors import ProcedureError
 from aipr.parser import parse_procedure
 
 
@@ -15,6 +16,38 @@ def test_agent_task_opens_an_agent_step_in_any_case(word: str) -> None:
     procedure = parse_procedure(text)
 
     assert [(step.name, step.kind) for step in procedure.steps][1] == ("hello", "agent")
+
+
+def _agent_with(clause: str) -> str:
+    return (
+        'Procedure greet "Greet someone."\n'
+        'Start "Input." {\n  Next_Step hello\n}\n'
+        f'Task_Agent hello "Greet." {{\n  {clause}\n  Next_Step end\n}}\n'
+        'End "Done." {\n}\n'
+    )
+
+
+@pytest.mark.parametrize(
+    "word",
+    ["Uses", "uses", "USES", "Asset", "asset", "ASSET", "Reference", "reference", "REFERENCE"],
+)
+def test_an_alias_of_use_names_files_of_either_directory_in_any_case(word: str) -> None:
+    text = _agent_with(f'{word} assets/a.md, references/b.md "When to read it."')
+
+    step = parse_procedure(text).steps[1]
+
+    assert (step.uses, step.references) == (
+        ("assets/a.md", "references/b.md"),
+        (("references/b.md", "When to read it."),),
+    )
+
+
+@pytest.mark.parametrize("word", ["Uses", "Asset", "Reference"])
+def test_an_alias_of_use_without_a_path_names_use(word: str) -> None:
+    text = _agent_with(word).replace("\n  Next_Step end", "")
+
+    with pytest.raises(ProcedureError, match="expected a path after 'Use', got '}'"):
+        parse_procedure(text)
 
 
 @pytest.mark.parametrize("word", ["Go_To", "go_to", "GO_TO"])

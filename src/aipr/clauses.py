@@ -187,7 +187,7 @@ def _use(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
     def read_item(what: str) -> tuple[str, str]:
         return cursor.list_word(what, keyword.line).text, cursor.description(keyword.line)
 
-    for path, described in cursor.comma_separated("a path", keyword.text, read_item):
+    for path, described in cursor.comma_separated("a path", "Use", read_item):
         draft.uses.append(path)
         if path.startswith("references/"):
             draft.references.append((path, described))
