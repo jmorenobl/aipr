@@ -74,6 +74,6 @@ def test_mkr_012() -> None: ...
 
 @scenario(
     FEATURE,
-    "The examples close the reference: two procedures and one script, and nothing after it",
+    "The first two examples stand together, and the loop section follows them",
 )
 def test_mkr_013() -> None: ...

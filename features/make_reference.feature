@@ -362,7 +362,7 @@ Feature: The language reference aipr make hands its agent says what aipr validat
       """
 
   @MKR-013
-  Scenario: The examples close the reference: two procedures and one script, and nothing after it
+  Scenario: The first two examples stand together, and the loop section follows them
     When I run make with the description "Greet a person by name" into "greet"
     Then the exit code is 0
     And prompt 1 the test agent received for step "make" contains:
@@ -393,7 +393,7 @@ Feature: The language reference aipr make hands its agent says what aipr validat
       """
       print(json.dumps({"ticket": len(request), "queue": "today" if urgent else "later"}))
 
-      Answer with one JSON object:
+      Loops. A step that must run again is written inside a loop
       """
 
   # Every attempt gets the reference.
