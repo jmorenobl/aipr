@@ -71,7 +71,58 @@ request = payload["state"]["request"]
 urgent = payload["state"]["urgent"]["value"]
 print(json.dumps({"ticket": len(request), "queue": "today" if urgent else "later"}))"""
 
-EXAMPLES = (SUMMARISE_EXAMPLE, SORT_EXAMPLE)
+TWEET_EXAMPLE = """\
+Procedure launch_tweet "Announce a product in a tweet that passes a check."
+  Requires python 3.10
+
+Start "The product to announce." {
+  product: string "The name of the product."
+  Next_Step write
+}
+
+Task_Agent write "Write a tweet that announces {product}." {
+  Read product
+  Produce tweet: string "The text of the tweet."
+  Next_Step revise
+}
+
+Loop revise Until passed, At_Most 3, Else_Exit {
+  Execute check "Check that the tweet names the product and is short enough." {
+    Read product, tweet
+    Run_Script scripts/check.py
+    Produce passed: true_or_false "Whether the tweet passes the check.",
+            problems: string "What is wrong with the tweet."
+    Next_Step fix
+  }
+
+  Task_Agent fix "Revise this tweet about {product}: {tweet} Fix these problems: {problems}" {
+    Read product, tweet, problems
+    Produce tweet: string "The revised tweet."
+    Continue
+  }
+
+  Next_Step end
+}
+
+End "The tweet, and whether its last check passed." {
+  Read tweet, passed
+}"""
+
+TWEET_SCRIPT = """\
+import json
+import sys
+
+payload = json.load(sys.stdin)
+product = payload["state"]["product"]
+tweet = payload["state"]["tweet"]
+problems = []
+if product not in tweet:
+    problems.append("It does not name " + product + ".")
+if len(tweet) > 280:
+    problems.append("It is longer than 280 characters.")
+print(json.dumps({"passed": not problems, "problems": " ".join(problems)}))"""
+
+EXAMPLES = (SUMMARISE_EXAMPLE, SORT_EXAMPLE, TWEET_EXAMPLE)
 
 LANGUAGE_REFERENCE = "\n\n".join(
     (
@@ -143,5 +194,29 @@ LANGUAGE_REFERENCE = "\n\n".join(
         SORT_EXAMPLE,
         "Its script, scripts/file.py:",
         SORT_SCRIPT,
+        "Loops. A step that must run again is written inside a loop, the only way back to a step "
+        "that already ran: Loop <name> Until <key>, At_Most <n> { <steps> Next_Step <step> }. "
+        "A step outside the loop goes to it with Next_Step <name>, and each pass begins with the "
+        "step written first in the block. A step of the block leads to another of its steps with "
+        "Next_Step <step>; Continue ends the pass: a Task_Agent and an Execute write it in place "
+        "of Next_Step, a Route as the target of a branch. No step of the block goes to a step "
+        "outside it, not even to end, and no step outside goes to a step inside; End is never "
+        "written in a block. The block closes with its exit line, Next_Step <step>: where the "
+        "run goes once the loop is over. A loop's name is no step's and no key's.",
+        "Until names a true_or_false key that a step of the block produces; on a choice it is "
+        "written Until <key> == <label>. The loop is over the moment that step's answer meets "
+        "the Until, and the steps left in that pass do not run. At_Most <n> is required: when n "
+        "passes have run without it the run fails, or, with Else_Exit after it "
+        "(At_Most <n>, Else_Exit), the loop leaves by its exit line. A step of the block may "
+        "produce a key that a step before the loop produced: each pass writes it again. After "
+        "the loop a step may count on the keys written before it and on those each pass writes "
+        "up to the step that produces the Until key, no others.",
+        "Write a check and its fix as one loop: the check first, then the fix, which ends in "
+        "Continue. Work whose first check passes is never fixed, and the pass that reaches the "
+        "cap ends with a fix nothing checks, so At_Most n+1 checks n fixes.",
+        "A third procedure that validates checks a tweet and fixes it in a loop:",
+        TWEET_EXAMPLE,
+        "The script of its check, scripts/check.py:",
+        TWEET_SCRIPT,
     )
 )
