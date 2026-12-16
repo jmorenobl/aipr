@@ -54,10 +54,14 @@ def _successors(procedure: Procedure, step: Step) -> set[str]:
     return {_enter(procedure, name) for name in targets if name}
 
 
+def _items_at(procedure: Procedure, step: Step) -> set[str]:
+    """The items of the loops whose body holds `step`."""
+    return {loop.item for loop in procedure.loops if loop.item and step.name in loop.steps}
+
+
 def _loop_keys(procedure: Procedure, step: Step) -> set[str]:
     """What the body of a loop lets `step` read: the loop keys and the Over item."""
-    items = {loop.item for loop in procedure.loops if loop.item and step.name in loop.steps}
-    return items | body_keys(procedure, step)
+    return _items_at(procedure, step) | body_keys(procedure, step)
 
 
 def _end_keys(procedure: Procedure, end: Step) -> set[str]:
@@ -418,10 +422,16 @@ def validate_reads(procedure: Procedure) -> None:
         known = produced | _loop_keys(procedure, step)
         _refuse_ambiguous_reads(step)
         _refuse_unknown_loop_fields(procedure, step, _behind(procedure, step, available[step.name]))
+        loop = procedure.find_loop(step.loop)
         for key, line in _reads_with_lines(step):
-            _refuse_field_of_plain_key(procedure, key, line)
-            if not {key, _answer_field_base(key)} & known and not is_loop_path(procedure, key):
-                problem = _unproduced_read(procedure, step, key, aggregate_keys, decision_keys)
+            # An item is asked about as the key it holds; one that holds no known key, as written.
+            stood = standing_for(procedure, loop, key) or key
+            _refuse_field_of_plain_key(procedure, key, stood, line)
+            names = {key, _answer_field_base(key), stood, _answer_field_base(stood)}
+            if not names & known and not is_loop_path(procedure, key):
+                problem = _unproduced_read(
+                    procedure, step, key, stood, aggregate_keys, decision_keys
+                )
                 raise ProcedureError(f"procedure.aip:{line}: error {problem}")
 
 
@@ -439,9 +449,9 @@ def _refuse_unknown_loop_fields(procedure: Procedure, step: Step, behind: set[st
             raise ProcedureError(f"procedure.aip:{line}: error unknown_field: {problem}")
 
 
-def _refuse_field_of_plain_key(procedure: Procedure, key: str, line: int) -> None:
-    """Refuse `<key>.<field>` when the key is a plain value, not an answer."""
-    base, _, field = key.partition(".")
+def _refuse_field_of_plain_key(procedure: Procedure, key: str, stood: str, line: int) -> None:
+    """Refuse `<key>.<field>` when the key `stood` for it is a plain value, not an answer."""
+    base, _, field = stood.partition(".")
     if not field:
         return
     kind = _produced_types(procedure).get(base)
@@ -450,7 +460,7 @@ def _refuse_field_of_plain_key(procedure: Procedure, key: str, line: int) -> Non
     article = "an" if kind in ("integer", "object") else "a"
     raise ProcedureError(
         f"procedure.aip:{line}: error unknown_field: "
-        f"{base} is {article} {kind} and has no field {field}"
+        f"{key.partition('.')[0]} is {article} {kind} and has no field {field}"
     )
 
 
@@ -502,18 +512,28 @@ def _keys_produced_by_kind(procedure: Procedure, kind: str) -> set[str]:
 
 
 def _unproduced_read(
-    procedure: Procedure, step: Step, key: str, aggregate_keys: set[str], decision_keys: set[str]
+    procedure: Procedure,
+    step: Step,
+    key: str,
+    stood: str,
+    aggregate_keys: set[str],
+    decision_keys: set[str],
 ) -> str:
-    """What is wrong with a read no step produces: a field of an Aggregate, a Decide..."""
-    base, _, member = key.partition(".")
+    """What is wrong with a read no step produces: a field of an Aggregate, a Decide...
+
+    `stood` says what the read `key` is; the message names it as written.
+    """
+    base, _, member = stood.partition(".")
+    written = key.partition(".")[0]
     if member and base in aggregate_keys:
-        return f"unknown_field: {base} has no aggregation {member}"
+        return f"unknown_field: {written} has no aggregation {member}"
     if member and base in decision_keys:
-        return _decision_read(procedure, base, member)
+        return _decision_read(procedure, written, member)
     answer_type = _produced_types(procedure).get(base) if member else None
     if answer_type in ANSWER_TYPES:
         return (
-            f"unknown_field: {base} is a {answer_type} answer; its fields are value and confidence"
+            f"unknown_field: {written} is a {answer_type} answer; "
+            "its fields are value and confidence"
         )
     return f"unknown_key: {key} is read in {step.name} before any step produces it"
 
@@ -739,16 +759,26 @@ def validate_reads_available(procedure: Procedure) -> None:
     available = _guaranteed_keys(procedure)
     for_only = _for_only_keys(procedure)
     for step in procedure.steps:
-        reachable = available[step.name] | _loop_keys(procedure, step)
-        reachable |= _behind(procedure, step, available[step.name])
         for key, line in _reads_with_lines(step):
             if step.kind == "end" and key not in for_only and not is_loop_path(procedure, key):
                 continue
-            if key not in reachable and _answer_field_base(key) not in reachable:
-                # `unavailable` has nothing to say about a key that is not a loop path.
-                why = unavailable(procedure, step, key)
-                why = why or f"{key} is read in {step.name} but not every path to it produces it"
-                raise ProcedureError(f"procedure.aip:{line}: error unavailable_key: {why}")
+            _refuse_unavailable_read(procedure, step, key, line, available[step.name])
+
+
+def _refuse_unavailable_read(
+    procedure: Procedure, step: Step, key: str, line: int, guaranteed: set[str]
+) -> None:
+    """Refuse the read `key` of `step`, given the keys every path to the step carries."""
+    # What starts with an item is there in the body, whatever field it goes on to name.
+    if key.partition(".")[0] in _items_at(procedure, step):
+        return
+    reachable = guaranteed | _loop_keys(procedure, step) | _behind(procedure, step, guaranteed)
+    if key in reachable or _answer_field_base(key) in reachable:
+        return
+    # `unavailable` has nothing to say about a key that is not a loop path.
+    why = unavailable(procedure, step, key)
+    why = why or f"{key} is read in {step.name} but not every path to it produces it"
+    raise ProcedureError(f"procedure.aip:{line}: error unavailable_key: {why}")
 
 
 def required_end_keys(procedure: Procedure) -> tuple[str, ...]:
