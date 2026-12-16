@@ -85,14 +85,37 @@ def render_instruction(step: Step, state: JsonObject) -> str:
     return fill_paths(step.instruction, state, dict(step.assets))
 
 
+def as_written(path: str) -> str:
+    """The location of a resource for a caller that knows no procedure folder."""
+    return path
+
+
+def _reference_lines(step: Step, locate: Callable[[str], str]) -> list[str]:
+    """One line per reference of the step: the agent opens the file itself, if it needs it."""
+    if not step.references:
+        return []
+    return [
+        "References, files to read only if the task calls for them:",
+        *(
+            f"- {locate(path)}: {text}" if text else f"- {locate(path)}"
+            for path, text in step.references
+        ),
+    ]
+
+
 def build_prompt(
-    step: Step, state: JsonObject, rejection: str | None, loop_pass: LoopPass | None = None
+    step: Step,
+    state: JsonObject,
+    rejection: str | None,
+    loop_pass: LoopPass | None = None,
+    locate: Callable[[str], str] = as_written,
 ) -> str:
     """The prompt for one attempt; a rejection reason is added from the second attempt on."""
     reads = read_state(step, state)
     instruction = render_instruction(step, state)
     lines = [f"Step: {step.name}", *_loop_lines(loop_pass), instruction]
     lines.append(f"State: {json.dumps(reads, sort_keys=True)}")
+    lines.extend(_reference_lines(step, locate))
     lines.append("Answer with one JSON object with these keys:")
     for item in step.produces:
         labels = f" one of {list(item.labels)}" if item.labels else ""
@@ -113,6 +136,7 @@ class AgentExecutor:
     judges: Callable[[str], AgentPort] | None = None
     agent_name: str = ""
     monotonic: Callable[[], float] = no_clock
+    locate: Callable[[str], str] = as_written
 
     def __call__(
         self, step: Step, state: JsonObject, context: StepContext | None = None
@@ -129,7 +153,7 @@ class AgentExecutor:
         log: list[JsonValue] = []
         waited = 0.0
         for attempt in range(1, limit + 1):
-            prompt = build_prompt(step, state, rejection, loop_pass)
+            prompt = build_prompt(step, state, rejection, loop_pass, self.locate)
             asked_at = self.monotonic()
             raw_answer = self.agent.ask(prompt)
             waited += self.monotonic() - asked_at
