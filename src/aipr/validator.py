@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Iterator
 from dataclasses import replace
+from functools import partial
 from pathlib import PurePosixPath, PureWindowsPath
 from typing import NoReturn
 
@@ -100,8 +101,17 @@ def _outlives(procedure: Procedure, writer: str, holder: str) -> bool:
     )
 
 
-def _steps_before_loop(procedure: Procedure, loop: Loop) -> set[str]:
-    return _steps_before(procedure, procedure.step(loop.steps[0]), _run_successors)
+def _may_be_there_at(procedure: Procedure, writer: str, holder: str, loop: Loop) -> bool:
+    """Whether what `writer` leaves in the body of `holder` may be there when `loop` starts.
+
+    It lasts as long as a pass of the innermost For around `holder`, so `loop` must be inside
+    that For and be reached before the pass ends.
+    """
+    owner = next((each for each in _enclosing_loops(procedure, holder) if each.form == "for"), None)
+    if owner and not procedure.holds(owner, loop):
+        return False
+    successors = partial(_run_successors, within=owner.name if owner else "")
+    return writer in _steps_before(procedure, procedure.step(loop.steps[0]), successors)
 
 
 def _body_writes_of_item(procedure: Procedure, loop: Loop) -> Iterator[tuple[int, str]]:
@@ -117,22 +127,20 @@ def _body_writes_of_item(procedure: Procedure, loop: Loop) -> Iterator[tuple[int
 
 def _earlier_writes_of_item(procedure: Procedure, loop: Loop) -> Iterator[tuple[int, str]]:
     """A step outside the body whose write of the item may be there when the loop starts."""
-    before = _steps_before_loop(procedure, loop) - set(loop.steps)
     for step in procedure.steps:
-        if step.name not in before or not _outlives(procedure, step.loop, loop.parent):
+        if step.name in loop.steps or all(field.name != loop.item for field in step.produces):
             continue
-        if any(field.name == loop.item for field in step.produces):
+        if _may_be_there_at(procedure, step.name, step.loop, loop):
             yield loop.line, f"{loop.item} is produced in {step.name}"
 
 
 def _earlier_lists_named_as_item(procedure: Procedure, loop: Loop) -> Iterator[tuple[int, str]]:
     """Another For, apart from this loop, that may have left its Into list under the item."""
-    before = _steps_before_loop(procedure, loop)
     for other in procedure.loops:
         nested = other == loop or procedure.holds(loop, other) or procedure.holds(other, loop)
-        if nested or other.into != loop.item or other.steps[0] not in before:
+        if nested or other.into != loop.item:
             continue
-        if _outlives(procedure, other.parent, loop.parent):
+        if _may_be_there_at(procedure, other.steps[0], other.parent, loop):
             yield loop.line, f"{loop.item} is the Into list of For {other.name}"
 
 
@@ -234,22 +242,25 @@ def _pass_successors(procedure: Procedure, step: Step) -> set[str]:
     return {_enter(procedure, name) for name in targets}
 
 
-def _run_successors(procedure: Procedure, step: Step) -> set[str]:
-    """Where `step` leads, counting what a later pass sees: a Loop goes back, a For does not."""
+def _run_successors(procedure: Procedure, step: Step, within: str) -> set[str]:
+    """Where `step` leads, counting what a later pass sees: a Loop goes back, a For does not.
+
+    The end of a pass of the loop named `within`, if any, leads nowhere.
+    """
     targets = [name for name in step.targets if name != CONTINUE_TARGET]
     if step.continues or CONTINUE_TARGET in step.targets:
-        targets += _after_pass(procedure, procedure.find_loop(step.loop))
+        targets += _after_pass(procedure, procedure.find_loop(step.loop), within)
     return {_enter(procedure, name) for name in targets}
 
 
-def _after_pass(procedure: Procedure, loop: Loop | None) -> list[str]:
+def _after_pass(procedure: Procedure, loop: Loop | None, within: str) -> list[str]:
     """Where the end of a pass of `loop` may lead, without the next pass of a For."""
-    if loop is None:
+    if loop is None or loop.name == within:
         return []
     again = [] if loop.form == "for" else [loop.steps[0]]
     if loop.exit != CONTINUE_TARGET:
         return [*again, loop.exit]
-    return again + _after_pass(procedure, procedure.parent_loop(loop))
+    return again + _after_pass(procedure, procedure.parent_loop(loop), within)
 
 
 def _steps_before(

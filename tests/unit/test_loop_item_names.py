@@ -140,6 +140,46 @@ def test_item_named_like_a_key_that_is_not_there_is_accepted(body: str, first: s
     _validate(body, first)
 
 
+def _rounds(outer: str, later: str) -> str:
+    """A loop `outer` inside a Loop, its pass the loop with item x and then `later`."""
+    header = f"{outer} every Over lists As o, At_Most 2"
+    each = _each(_agent("in", "y"), exit_line="Next_Step work")
+    return _loop("Loop rounds 2 Times", _loop(header, each + later, "Continue"))
+
+
+_PRODUCES_X = _agent("work", "x")
+_COLLECTS_X = _loop(
+    "For work Over lists As row, At_Most 2, Collect out Into x",
+    _agent("weigh", "out"),
+    "Continue",
+)
+
+
+@pytest.mark.parametrize("later", [_PRODUCES_X, _COLLECTS_X], ids=["produced", "collected"])
+def test_item_named_like_what_a_later_pass_of_a_loop_around_the_for_lacks_is_accepted(
+    later: str,
+) -> None:
+    _validate(_rounds("For", later), "rounds")
+
+
+@pytest.mark.parametrize(
+    ("later", "problem"),
+    [(_PRODUCES_X, "x is produced in work"), (_COLLECTS_X, "x is the Into list of For work")],
+    ids=["produced", "collected"],
+)
+def test_item_named_like_what_the_next_pass_of_a_fold_holds_is_refused(
+    later: str, problem: str
+) -> None:
+    _refused(_rounds("Loop", later), f"{problem} and is the item of For each", "rounds")
+
+
+def test_item_named_like_a_key_a_loop_inside_the_for_pass_carries_round_is_refused() -> None:
+    each = _each(_agent("in", "y"), exit_line="Next_Step work")
+    rounds = _loop("Loop rounds 2 Times", each + _PRODUCES_X, "Continue")
+    around = _each(rounds, item="o", name="around")
+    _refused(around, "x is produced in work and is the item of For each", "around")
+
+
 def test_item_named_like_an_earlier_into_list_is_refused() -> None:
     body = _collecting("first", "x", "Next_Step each") + _each(_agent("in", "y"))
     _refused(body, "x is the Into list of For first and is the item of For each", "first")
