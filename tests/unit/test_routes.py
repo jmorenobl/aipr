@@ -5,6 +5,7 @@ import pytest
 from aipr.errors import ProcedureError
 from aipr.model import Aggregation, Field, Loop, Procedure, Question, Step
 from aipr.routes import answer_values, validate_route_branches, validate_route_reads
+from aipr.validator import validate_confidence_checks
 
 _TONE = Field("tone", "choice", labels=("calm", "angry"))
 
@@ -172,6 +173,70 @@ def test_a_route_on_something_else_than_an_answer_is_refused(key: str) -> None:
     assert str(raised.value) == (
         f"procedure.aip:18: error condition_on_plain_value: {key} "
         "is not an answer and a Route cannot branch on it"
+    )
+
+
+def _routing_an_item(
+    *labels: str, read: str = "one", collect: str = "tone", confidence: float | None = None
+) -> Procedure:
+    """A Route, in a For over the list another For collected, with one branch per line."""
+    route = Step(
+        "by_one",
+        "route",
+        reads=(read,),
+        reads_line=8,
+        branches=tuple((label, "end") for label in labels),
+        branch_lines=tuple(range(10, 10 + len(labels))),
+        confidence_below=confidence,
+        confidence_line=9 if confidence else 0,
+        loop="again",
+    )
+    loops = (
+        Loop(
+            "each", "", 2, False, ("classify",), "again", 1, 1, "for", "all", "it", collect, "ones"
+        ),
+        Loop("again", "", 2, False, ("by_one",), "end", 2, 2, "for", "ones", "one"),
+    )
+    return Procedure("p", (*_NOT_ANSWERS.steps, route), loops)
+
+
+@pytest.mark.parametrize(
+    ("read", "collect", "labels"),
+    [("one", "tone", ("calm", "angry")), ("one.tone", "verdict", ("a", "b"))],
+    ids=["a collected answer", "a question of a collected decision"],
+)
+def test_a_route_on_a_collected_item_is_accepted(
+    read: str, collect: str, labels: tuple[str, ...]
+) -> None:
+    procedure = _routing_an_item(*labels, read=read, collect=collect)
+    validate_route_branches(procedure)
+    validate_route_reads(procedure)
+
+
+def test_a_route_on_a_collected_item_names_it_as_written() -> None:
+    with pytest.raises(ProcedureError) as raised:
+        validate_route_branches(_routing_an_item("calm"))
+    assert str(raised.value) == (
+        "procedure.aip:8: error missing_branch: by_one has no branch for angry of one"
+    )
+
+
+@pytest.mark.parametrize("collect", ["name", "nothing"])
+def test_a_route_on_an_item_that_is_no_answer_is_refused(collect: str) -> None:
+    with pytest.raises(ProcedureError) as raised:
+        validate_route_reads(_routing_an_item("calm", collect=collect))
+    assert str(raised.value) == (
+        "procedure.aip:8: error condition_on_plain_value: one "
+        "is not an answer and a Route cannot branch on it"
+    )
+
+
+def test_a_route_cannot_check_the_confidence_of_an_agent_answer_item() -> None:
+    with pytest.raises(ProcedureError) as raised:
+        validate_confidence_checks(_routing_an_item("calm", "angry", confidence=0.5))
+    assert str(raised.value) == (
+        "procedure.aip:9: error confidence_on_agent_answer: "
+        "one is an agent's answer and has no confidence to check"
     )
 
 

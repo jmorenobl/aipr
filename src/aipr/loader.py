@@ -20,6 +20,7 @@ from aipr.validator import (
     validate_comparison_labels,
     validate_confidence_checks,
     validate_config,
+    validate_declared_types,
     validate_duplicate_producers,
     validate_loop_entry,
     validate_loop_flow,
@@ -32,6 +33,7 @@ from aipr.validator import (
     validate_requires_declared,
     validate_reserved_keys,
     validate_safe_checks,
+    validate_typed_reads,
     validate_unique_aggregations,
     validate_unique_names,
 )
@@ -98,7 +100,9 @@ def load_folder(folder: Path) -> tuple[Procedure, Config]:
     validate_collect(procedure)
     validate_aggregations_present(procedure)
     validate_duplicate_producers(procedure)
+    validate_declared_types(procedure)
     validate_reads(procedure)
+    validate_typed_reads(procedure)
     validate_reads_available(procedure)
     validate_route_reads(procedure)
     validate_unique_aggregations(procedure)

@@ -1,6 +1,6 @@
 """The immutable model of a procedure and of its aipr-only configuration."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from aipr.errors import ProcedureError
 
@@ -37,6 +37,9 @@ class Field:
     description: str = ""
     labels: tuple[str, ...] = ()
     line: int = 0
+    """The line of the clause that declares it."""
+    name_line: int = field(default=0, compare=False)
+    """The line of the name itself, which a list wrapped after a comma leaves below `line`."""
 
 
 @dataclass(frozen=True)
@@ -120,6 +123,8 @@ class Step:
     command: tuple[str, ...] = ()
     """The words of an Execute's Command, as written; empty without one."""
     command_line: int = 0
+    typed_reads: tuple[Field, ...] = ()
+    """The reads that write a type, each under its path and the line of its Read."""
 
     @property
     def jumps(self) -> tuple[tuple[str, int], ...]:

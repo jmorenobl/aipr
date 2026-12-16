@@ -66,6 +66,7 @@ class StepDraft:
     uses_lines: list[int] = field(default_factory=list)
     command: tuple[str, ...] = ()
     command_line: int = 0
+    typed_reads: list[Field] = field(default_factory=list)
 
     def freeze(self) -> Step:
         """The step as parsed: each field Step also has, lists made tuples."""
@@ -119,14 +120,25 @@ def read_field(cursor: Cursor, line: int, opener: str) -> Field:
     cursor.expect_sign(":", f"':' after '{name.text}'", line)
     kind = _read_type(cursor, LANGUAGE_TYPES, name.text, line)
     labels = read_labels(cursor, line) if cursor.at_sign("[") else ()
-    return Field(name.text, kind, cursor.description(line), labels, line)
+    return Field(name.text, kind, cursor.description(line), labels, line, name.line)
+
+
+def _typed_read(cursor: Cursor, path: str, line: int) -> Field:
+    """`: type [description]` after the path of a Read, the colon consumed."""
+    kind = _read_type(cursor, LANGUAGE_TYPES, path, line)
+    if cursor.at_sign("["):
+        raise syntax_error(line, f"a Read never lists labels: they go where {path} is produced")
+    return Field(path, kind, cursor.description(line), line=line)
 
 
 def _read(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
-    keys = cursor.comma_separated(
-        "a key", keyword.text, lambda what: cursor.list_word(what, keyword.line).text
-    )
-    draft.reads.extend(keys)
+    def read_item(what: str) -> str:
+        path = cursor.list_word(what, keyword.line).text
+        if cursor.accept(":"):
+            draft.typed_reads.append(_typed_read(cursor, path, keyword.line))
+        return path
+
+    draft.reads.extend(cursor.comma_separated("a key", keyword.text, read_item))
     draft.reads_line = keyword.line
 
 
@@ -144,10 +156,22 @@ def _require_type(cursor: Cursor, step: str, line: int) -> None:
         )
 
 
+def _produced_fields(cursor: Cursor, draft: StepDraft, line: int, opener: str) -> None:
+    """`<field> {, <field>}`: the keys of a Produce, or of a line that continues it."""
+
+    def read_item(what: str) -> Field:
+        # Only after a comma: there a keyword is the next clause, not a key without its type.
+        if cursor.at_sign(",", -1):
+            cursor.require_list_word(what, line)
+        _require_type(cursor, draft.name, line)
+        return read_field(cursor, line, opener)
+
+    draft.produces.extend(cursor.comma_separated("a key", opener, read_item))
+
+
 def _produce(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
     if draft.kind not in UNTYPED_PRODUCERS:
-        _require_type(cursor, draft.name, keyword.line)
-        draft.produces.append(read_field(cursor, keyword.line, keyword.text))
+        _produced_fields(cursor, draft, keyword.line, keyword.text)
         return
     key = cursor.expect_word(f"a key after '{keyword.text}'", keyword.line)
     if cursor.at_sign(":"):
@@ -343,12 +367,12 @@ def _history(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
 
 
 def _continued_field(cursor: Cursor, draft: StepDraft, name: Token) -> None:
-    """A `key: type` line under a Produce, which adds one more key to it."""
+    """A `key: type` line under a Produce, which adds its keys to it."""
     if not draft.produces:
         raise syntax_error(
             name.line, f"'<key>: <type>' continues a Produce, and {draft.name} has written none"
         )
-    _input(cursor, draft, name)
+    _produced_fields(cursor, draft, name.line, name.text)
 
 
 def _branch(cursor: Cursor, draft: StepDraft, label: Token) -> None:
