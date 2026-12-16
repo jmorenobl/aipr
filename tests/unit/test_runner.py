@@ -160,6 +160,44 @@ def test_start_goes_to_the_next_step() -> None:
     assert execute_start(START, {"text": "x"}).next_step == "summarise"
 
 
+@pytest.mark.parametrize(
+    ("declared", "given", "kept"),
+    [
+        ("true_or_false", True, {"value": True}),
+        ("choice", "a", {"value": "a"}),
+        ("score", {"value": "low"}, {"value": "low"}),
+    ],
+)
+def test_start_keeps_an_answer_input_as_an_answer_object(
+    declared: str, given: JsonValue, kept: JsonObject
+) -> None:
+    start = Step("start", "start", produces=(Field("key", declared),), next_step="end")
+    assert execute_start(start, {"key": given}).updates == {"key": kept}
+
+
+def _start_entry_of_a_run_with_an_answer_input() -> JsonValue:
+    start = Step("start", "start", produces=(Field("ok", "true_or_false"),), next_step="end")
+    store = FakeStore()
+    registry = build_registry(FakeAgent(), FakeScripts(), Config(()), 1)
+    procedure = Procedure("p", (start, Step("end", "end")))
+    run_procedure(procedure, {"ok": True}, registry, store, "r1")
+    trace = store.saved[-1]["trace"]
+    assert isinstance(trace, list)
+    return trace[0]
+
+
+def test_trace_input_of_start_is_what_it_kept() -> None:
+    entry = _start_entry_of_a_run_with_an_answer_input()
+    assert isinstance(entry, dict)
+    assert entry["input"] == {"ok": {"value": True}}
+
+
+def test_trace_result_of_start_is_empty() -> None:
+    entry = _start_entry_of_a_run_with_an_answer_input()
+    assert isinstance(entry, dict)
+    assert entry["result"] == {}
+
+
 def test_end_returns_only_the_keys_it_reads() -> None:
     assert execute_end(END, {"summary": "s", "text": "t"}).result == {"summary": "s"}
 

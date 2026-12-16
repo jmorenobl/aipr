@@ -77,6 +77,8 @@ def _step_input(step: Step, visible: Step, state: JsonObject) -> JsonObject:
 
 def _step_result(step: Step, outcome: StepOutcome) -> JsonObject:
     """What the step produced, with the key of a Decide or Aggregate peeled off."""
+    if step.kind == "start":
+        return {}
     if outcome.result is not None:
         return outcome.result
     if step.kind in ("decide", "aggregate"):
@@ -195,7 +197,8 @@ class _Run:
         entry = _entry(step.name, step.kind, "ok", outcome.attempts) | marks | outcome.extra
         if step.kind == "route":
             entry["read"] = step.reads[0] if step.reads else None
-        entry["input"] = _step_input(step, visible, state)
+        # Start reads nothing from before it: its input is what it has just kept.
+        entry["input"] = _step_input(step, visible, self.state if step.kind == "start" else state)
         entry["result"] = _step_result(step, outcome)
         waited = outcome.extra.get("waited_seconds", 0)
         waited_seconds = float(waited) if isinstance(waited, int | float) else 0.0

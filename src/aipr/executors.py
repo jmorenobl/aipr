@@ -52,11 +52,16 @@ class Executor(Protocol):
 def execute_start(
     step: Step, state: JsonObject, _context: StepContext | None = None
 ) -> StepOutcome:
-    """Refuse the run when an input the Start step declares is missing."""
+    """Refuse a missing input; keep each choice, score or true_or_false as an answer object."""
     missing = [item.name for item in step.produces if item.name not in state]
     if missing:
         raise UsageError(f"missing input: {', '.join(missing)}")
-    return StepOutcome(next_step=step.next_step)
+    answers = {
+        item.name: _answer_object(state[item.name])
+        for item in step.produces
+        if item.type in ANSWER_TYPES
+    }
+    return StepOutcome(answers, step.next_step)
 
 
 def execute_end(step: Step, state: JsonObject, _context: StepContext | None = None) -> StepOutcome:
