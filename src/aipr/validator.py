@@ -16,6 +16,7 @@ from aipr.loop_keys import (
     unavailable,
     unknown_field,
 )
+from aipr.loop_reads import until_problem
 from aipr.model import (
     ANSWER_TYPES,
     CONTINUE_TARGET,
@@ -709,18 +710,27 @@ def _check_until_aggregation(loop: Loop, procedure: Procedure) -> None:
         )
 
 
+def _check_until(procedure: Procedure, loop: Loop, types_by_key: dict[str, set[str]]) -> None:
+    if is_loop_path(procedure, loop.until):
+        _refuse_until_on_loop_key(procedure, loop)
+    _check_until_key(procedure, loop, types_by_key)
+    head_keys = _guaranteed_keys(procedure)[loop.steps[0]]
+    problem = until_problem(procedure, loop, head_keys)
+    if problem:
+        raise ProcedureError(f"procedure.aip:{loop.line}: error {problem}")
+
+
 def validate_loop_until(procedure: Procedure) -> None:
-    """Refuse a loop whose Until key no step of the procedure produces."""
+    """Refuse a loop header that names a key it cannot read, loop by loop in file order."""
     types_by_key: dict[str, set[str]] = {}
     for step in procedure.steps:
         for field in step.produces:
             types_by_key.setdefault(field.name, set()).add(field.type)
-    for over in (loop for loop in procedure.loops if loop.form in ("over", "for")):
-        _check_over_list(procedure, over, types_by_key)
-    for loop in (loop for loop in procedure.loops if loop.form == "until"):
-        if is_loop_path(procedure, loop.until):
-            _refuse_until_on_loop_key(procedure, loop)
-        _check_until_key(procedure, loop, types_by_key)
+    for loop in sorted(procedure.loops, key=lambda each: each.line):
+        if loop.form in ("over", "for"):
+            _check_over_list(procedure, loop, types_by_key)
+        elif loop.form == "until":
+            _check_until(procedure, loop, types_by_key)
 
 
 def _check_until_decision_choice(loop: Loop, procedure: Procedure) -> None:
