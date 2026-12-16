@@ -56,6 +56,9 @@ with verification gates before the run moves on. See [README.md](README.md) for 
   new aipr code is allowed only for something that is aipr's own (gates, `aipr.toml`, the CLI),
   with a scenario that fixes it and an entry in `docs/interpretations.md`; never as a new name
   for a case the spec already names.
+  The code of a failed run (`aipr run`, the run file, `trace`) is the one `runtime.md` names,
+  or the reference runtime's name where `runtime.md` names none (`invalid_input`,
+  `script_failed`, `requires_unmet`), never a new aipr code.
 
 ## Compatibility with the AIP language
 
