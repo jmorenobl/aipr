@@ -835,8 +835,51 @@ def test_branch_into_the_middle_of_a_body_is_rejected() -> None:
         validate_loop_entry(_jumper("fix"))
 
 
-def test_branch_to_the_first_step_of_a_body_is_accepted() -> None:
-    validate_loop_entry(_jumper("check"))
+def test_branch_to_the_first_step_of_a_body_is_rejected() -> None:
+    expected = "11: error jump_into_body: route goes to check, which is inside Loop l"
+    with pytest.raises(ProcedureError, match=expected):
+        validate_loop_entry(_jumper("check"))
+
+
+def test_branch_to_a_loop_by_its_name_is_accepted() -> None:
+    validate_loop_entry(_jumper("l"))
+
+
+def test_confidence_below_into_a_for_body_is_rejected_at_its_line() -> None:
+    check = Step("check", "route", confidence_target="fix", confidence_line=4)
+    fix = Step("fix", "agent", loop="each")
+    loop = Loop("each", "", 2, False, ("fix",), "end", 20, 8, form="for")
+    expected = "4: error jump_into_body: check goes to fix, which is inside For each"
+    with pytest.raises(ProcedureError, match=expected):
+        validate_loop_entry(Procedure("p", (check, fix), (loop,)))
+
+
+def test_loop_exit_into_another_body_is_rejected_at_the_exit_line() -> None:
+    steps = (Step("a", "agent", loop="first"), Step("b", "agent", loop="second"))
+    first = Loop("first", "", 2, False, ("a",), "b", 9, 5, form="times")
+    second = Loop("second", "", 2, False, ("b",), "end", 20, 12, form="times")
+    expected = "9: error jump_into_body: Loop first exits to b, which is inside Loop second"
+    with pytest.raises(ProcedureError, match=expected):
+        validate_loop_entry(Procedure("p", steps, (first, second)))
+
+
+def test_nested_loop_exiting_to_a_step_of_the_body_around_it_is_accepted() -> None:
+    inner_step = Step("improve", "agent", loop="inner")
+    after = Step("review", "agent", loop="outer")
+    outer = Loop("outer", "", 2, False, ("improve", "review"), "end", 30, 5, form="times")
+    inner = Loop("inner", "", 2, False, ("improve",), "review", 25, 14, form="times")
+    validate_loop_entry(Procedure("p", (inner_step, after), (outer, inner)))
+
+
+def test_first_jump_into_a_body_by_line_is_reported() -> None:
+    steps = (
+        Step("late", "agent", next_step="fix", next_line=9),
+        Step("early", "agent", next_step="fix", next_line=4),
+        Step("fix", "agent", loop="l"),
+    )
+    loop = Loop("l", "", 2, False, ("fix",), "end", 20, 12, form="times")
+    with pytest.raises(ProcedureError, match="4: error jump_into_body: early"):
+        validate_loop_entry(Procedure("p", steps, (loop,)))
 
 
 def test_outer_step_going_to_the_first_step_of_an_inner_body_is_rejected() -> None:

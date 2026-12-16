@@ -195,21 +195,32 @@ def validate_loop_flow(procedure: Procedure) -> None:
 
 
 def validate_loop_entry(procedure: Procedure) -> None:
-    """Refuse a step outside a loop that jumps into its body past the first step."""
+    """Refuse a jump or a loop exit into a body from outside: a body is entered by its loop's name.
+
+    The first such line of the file is reported.
+    """
+    loop_of = {step.name: step.loop for step in procedure.steps}
+    problems: list[tuple[int, str]] = []
+    for subject, around, target, line in _transfers(procedure):
+        loop = procedure.find_loop(loop_of.get(target, ""))
+        if loop and loop.name not in around:
+            problems.append(
+                (line, f"{subject} to {target}, which is inside {loop.word} {loop.name}")
+            )
+    if problems:
+        line, problem = min(problems)
+        raise ProcedureError(f"procedure.aip:{line}: error jump_into_body: {problem}")
+
+
+def _transfers(procedure: Procedure) -> Iterator[tuple[str, set[str], str, int]]:
+    """Every jump and loop exit: (subject, loops around the source, target, line)."""
     for step in procedure.steps:
-        jumps = [(step.next_step, step.next_line)]
-        jumps += [
-            (target, line)
-            for (_, target), line in zip(step.branches, step.branch_lines, strict=False)
-        ]
-        for target, line in jumps:
-            for loop in procedure.loops:
-                entered = loop.steps if procedure.parent_loop(loop) else loop.steps[1:]
-                if step.name not in loop.steps and target in entered:
-                    raise ProcedureError(
-                        f"procedure.aip:{line}: error jump_into_body: {step.name} "
-                        f"goes to {target}, which is inside Loop {loop.name}"
-                    )
+        around = _loop_names_around(procedure, step)
+        for target, line in step.jumps:
+            yield f"{step.name} goes", around, target, line
+    for loop in procedure.loops:
+        around = {outer.name for outer in _enclosing_loops(procedure, loop.name)} - {loop.name}
+        yield f"{loop.word} {loop.name} exits", around, loop.exit, loop.exit_line
 
 
 def validate_no_cycle_without_loop(procedure: Procedure) -> None:
