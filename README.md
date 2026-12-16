@@ -214,6 +214,8 @@ envelope leaves its runs unmeasured rather than at zero. `--json` prints every r
 `aipr make` turns a description in natural language into a procedure folder. An agent writes the
 files and `aipr validate` judges them; the diagnostics go back to the agent until the folder
 validates. It is the same loop as AIP's own `make_procedure`, with aipr's validator as the judge.
+The agent is handed a short reference of the language with every attempt: the five basic kinds
+of step, the order of a step's clauses, and two example procedures that the scenarios keep valid.
 A procedure that validates is well formed; whether it does what you meant is still for a person
 to review. `make` writes only inside the procedure folder and never overwrites a folder that is
 not empty.
@@ -270,7 +272,7 @@ Nobody wrote aipr's code by hand. A person wrote the contract, and
 [Lictor](https://github.com/jmorenobl/lictor) had agents implement it scenario by scenario,
 accepting a change only when deterministic checks passed.
 
-- **The specification is [`features/`](features/):** 975 Gherkin scenarios with IDs (`@RUN-005`,
+- **The specification is [`features/`](features/):** 988 Gherkin scenarios with IDs (`@RUN-005`,
   `@GAT-010`…), covering validation, the graph, runs, loops, aggregates, decisions, gates, traces,
   records in the reference format, `make` and `bench`.
 - **Every change passes the same gates:** ruff, mypy `--strict`, unit and acceptance tests,
@@ -278,7 +280,7 @@ accepting a change only when deterministic checks passed.
   never launches processes and has no mutable globals).
 - **The tests are checked too**, with mutation testing: 91 % of the mutants are killed, and line
   and branch coverage is 96 %.
-- **The suite is fast:** 2294 tests run in about a minute. The test agents are small scripts and the
+- **The suite is fast:** 2322 tests run in about a minute. The test agents are small scripts and the
   decision model is a fake HTTP server on 127.0.0.1, so no model is called.
 
 | Layer | Where | What it does |
@@ -300,7 +302,8 @@ accepting a change only when deterministic checks passed.
    where line breaks carry no meaning, `score` and `History` in `Decide`, the loop keys and
    `Times, At_Most`, the diagnostics the spec names, and what a run does when it fails, as
    `runtime.md` defines it.~~ Done.
-6. The card order of a step, the typed `Read` and the commas of a `Produce` in the `LANGUAGE_REFERENCE` that `aipr make` hands its agent.
+6. ~~The card order of a step, the typed `Read` and the commas of a `Produce` in the
+   `LANGUAGE_REFERENCE` that `aipr make` hands its agent.~~ Done.
 
 ## Development
 
