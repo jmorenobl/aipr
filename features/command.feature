@@ -424,7 +424,7 @@ Feature: Command says how an Execute launches its script
       """
     When I run "aipr validate greet"
     Then the exit code is 1
-    And the output contains the line "procedure.aip:10: error syntax_error: expected a clause or '}', got 'Command'"
+    And the output contains the line "procedure.aip:10: error syntax_error: 'Command' is not a clause of Task_Agent, which takes Read, Prompt, Use, Produce, Next_Step and Continue"
 
   @CMD-015
   Scenario: A key and a step may be called command

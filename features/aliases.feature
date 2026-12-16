@@ -422,8 +422,8 @@ Feature: Every keyword accepts the aliases the glossary lists
       }
 
       Task_Agent hello "Greet {name}." {
-        Produce greeting: string "The greeting."
         Input name,
+        Output greeting: string "The greeting."
         Go_To end
       }
 
@@ -433,7 +433,7 @@ Feature: Every keyword accepts the aliases the glossary lists
       """
     When I run "aipr validate greet"
     Then the exit code is 1
-    And the output contains the line "procedure.aip:10: error syntax_error: expected a key after ',', got 'Go_To'"
+    And the output contains the line "procedure.aip:9: error syntax_error: expected a key after ',', got 'Output'"
 
   @ALI-014
   Scenario: When without its arrow is a syntax_error at the line of the When
