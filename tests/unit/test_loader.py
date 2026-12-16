@@ -94,6 +94,51 @@ def test_an_existing_file_outside_the_resource_directories_is_a_missing_file_err
         load_folder(folder)
 
 
+NOT_UTF_8 = "Greet them at the café.\n".encode("latin-1")
+
+
+@pytest.mark.parametrize(
+    ("name", "message"),
+    [
+        ("ask.md", "procedure.aip:10: error unsupported: assets/ask.md is the Prompt of ask"),
+        ("config.json", "procedure.aip:11: error unsupported: assets/config.json is used in ask"),
+    ],
+)
+def test_a_prompt_file_or_asset_that_is_not_utf_8_is_unsupported(
+    folder: Path, name: str, message: str
+) -> None:
+    (folder / "assets" / name).write_bytes(NOT_UTF_8)
+    with pytest.raises(ProcedureError) as raised:
+        load_folder(folder)
+    assert str(raised.value) == (
+        f"{message} but it is not UTF-8 text: aipr reads a prompt file and an asset as text"
+    )
+
+
+def test_the_first_file_that_is_not_utf_8_by_line_is_reported(folder: Path) -> None:
+    (folder / "assets" / "ask.md").write_bytes(NOT_UTF_8)
+    (folder / "assets" / "config.json").write_bytes(NOT_UTF_8)
+    with pytest.raises(ProcedureError, match=r":10: error unsupported: assets/ask\.md"):
+        load_folder(folder)
+
+
+def test_a_missing_file_is_reported_before_one_that_is_not_utf_8(folder: Path) -> None:
+    (folder / "assets" / "ask.md").write_bytes(NOT_UTF_8)
+    (folder / "assets" / "config.json").unlink()
+    with pytest.raises(ProcedureError, match=r":11: error missing_file: assets/config\.json"):
+        load_folder(folder)
+
+
+@pytest.mark.parametrize("path", ["references/names.txt", "scripts/names.py"])
+def test_a_used_reference_or_script_that_is_not_utf_8_loads(folder: Path, path: str) -> None:
+    (folder / path).parent.mkdir()
+    (folder / path).write_bytes(NOT_UTF_8)
+    source = SOURCE.replace("assets/config.json", path)
+    (folder / "procedure.aip").write_text(source, encoding="utf-8")
+    procedure, _ = load_folder(folder)
+    assert procedure.step("ask").uses == (path,)
+
+
 def test_a_path_too_long_to_look_up_is_a_missing_file_error(folder: Path) -> None:
     source = SOURCE.replace("assets/ask.md", "assets/" + "a" * 5000)
     (folder / "procedure.aip").write_text(source, encoding="utf-8")

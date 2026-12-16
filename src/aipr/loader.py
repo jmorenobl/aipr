@@ -1,12 +1,13 @@
 """Loading and validating a procedure folder (reads files, nothing else)."""
 
+from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
 
 from aipr.errors import ProcedureError
 from aipr.model import Config, Procedure, Step
 from aipr.parser import parse_config, parse_procedure
-from aipr.resources import ABSENT, OUTSIDE, is_inside, resources_of
+from aipr.resources import ABSENT, NOT_TEXT, OUTSIDE, is_asset, is_inside, resources_of
 from aipr.routes import validate_route_branches, validate_route_reads
 from aipr.structure import validate_structure
 from aipr.validator import (
@@ -46,14 +47,23 @@ def _read_text(path: Path) -> str:
         raise ProcedureError(f"error missing_file: {path}") from error
 
 
-def _attach_files(folder: Path, step: Step) -> Step:
-    """Read the files a step uses: assets for scripts, the prompt file for the agent."""
-    assets = tuple(
-        (Path(path).stem, _read_text(folder / path))
-        for path in step.uses
-        if path.startswith("assets/")
-    )
-    instruction = _read_text(folder / step.prompt_file) if step.prompt_file else step.instruction
+def _read_resources(folder: Path, procedure: Procedure) -> dict[str, str]:
+    """The prompt files and assets by path as written, each read once."""
+    texts: dict[str, str] = {}
+    for resource in resources_of(procedure):
+        if resource.is_read_as_text and resource.path not in texts:
+            try:
+                texts[resource.path] = _read_text(folder / resource.path)
+            except UnicodeDecodeError as error:
+                diagnostic = resource.diagnostic(NOT_TEXT, code="unsupported")
+                raise ProcedureError(diagnostic) from error
+    return texts
+
+
+def _attach_files(step: Step, texts: Mapping[str, str]) -> Step:
+    """Give a step its files: assets for scripts, the prompt file for the agent."""
+    assets = tuple((Path(path).stem, texts[path]) for path in step.uses if is_asset(path))
+    instruction = texts[step.prompt_file] if step.prompt_file else step.instruction
     return replace(step, assets=assets, instruction=instruction)
 
 
@@ -86,7 +96,8 @@ def load_folder(folder: Path) -> tuple[Procedure, Config]:
     parsed = parse_procedure(_read_text(folder / "procedure.aip"))
     validate_structure(parsed)
     _require_resources(folder, parsed)
-    procedure = replace(parsed, steps=tuple(_attach_files(folder, step) for step in parsed.steps))
+    texts = _read_resources(folder, parsed)
+    procedure = replace(parsed, steps=tuple(_attach_files(step, texts) for step in parsed.steps))
     validate_requires_declared(procedure)
     validate_unique_names(procedure)
     validate_loop_flow(procedure)
