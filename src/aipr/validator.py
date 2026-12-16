@@ -1,6 +1,5 @@
 """Cross-checks between procedure.aip and aipr.toml; pure, no I/O."""
 
-import re
 from collections.abc import Iterator
 from pathlib import PurePosixPath, PureWindowsPath
 from typing import NoReturn
@@ -29,8 +28,7 @@ from aipr.model import (
     Step,
 )
 from aipr.paths import last_word
-
-_INTERPOLATED = re.compile(r"\{([A-Za-z_][\w.]*)\}")
+from aipr.templates import interpolated_paths
 
 
 def _enter(procedure: Procedure, name: str) -> str:
@@ -287,16 +285,11 @@ def validate_reads(procedure: Procedure) -> None:
         known = _keys_before(procedure, step) | _loop_keys(procedure, step) | into_keys
         _refuse_ambiguous_reads(step)
         _refuse_unknown_loop_fields(procedure, step, _behind(procedure, step, available[step.name]))
-        for key in step.reads:
-            _refuse_field_of_plain_key(procedure, step, key)
+        for key, line in _reads_with_lines(step):
+            _refuse_field_of_plain_key(procedure, key, line)
             if not {key, _answer_field_base(key)} & known and not is_loop_path(procedure, key):
-                raise _unproduced_read_error(procedure, step, key, aggregate_keys, decision_keys)
-        for key, line in _interpolated_keys(step):
-            if key not in known and not is_loop_path(procedure, key):
-                raise ProcedureError(
-                    f"procedure.aip:{line}: error unknown_key: {key} "
-                    f"is read in {step.name} before any step produces it"
-                )
+                problem = _unproduced_read(procedure, step, key, aggregate_keys, decision_keys)
+                raise ProcedureError(f"procedure.aip:{line}: error {problem}")
 
 
 def _behind(procedure: Procedure, step: Step, guaranteed: set[str]) -> set[str]:
@@ -306,14 +299,14 @@ def _behind(procedure: Procedure, step: Step, guaranteed: set[str]) -> set[str]:
 
 
 def _refuse_unknown_loop_fields(procedure: Procedure, step: Step, behind: set[str]) -> None:
-    """Refuse a read, from Read or from a question, of a field a loop key does not have."""
+    """Refuse a read, from Read or from a template, of a field a loop key does not have."""
     for key, line in _reads_with_lines(step):
         problem = unknown_field(procedure, step, key, behind)
         if problem:
             raise ProcedureError(f"procedure.aip:{line}: error unknown_field: {problem}")
 
 
-def _refuse_field_of_plain_key(procedure: Procedure, step: Step, key: str) -> None:
+def _refuse_field_of_plain_key(procedure: Procedure, key: str, line: int) -> None:
     """Refuse `<key>.<field>` when the key is a plain value, not an answer."""
     base, _, field = key.partition(".")
     if not field:
@@ -323,7 +316,7 @@ def _refuse_field_of_plain_key(procedure: Procedure, step: Step, key: str) -> No
         return
     article = "an" if kind in ("integer", "object") else "a"
     raise ProcedureError(
-        f"procedure.aip:{step.reads_line}: error unknown_field: "
+        f"procedure.aip:{line}: error unknown_field: "
         f"{base} is {article} {kind} and has no field {field}"
     )
 
@@ -347,16 +340,22 @@ def _answer_field_base(key: str) -> str:
     return base if field in ("value", "confidence") and base else key
 
 
-def _interpolated_keys(step: Step) -> list[tuple[str, int]]:
-    """The keys a Decide question interpolates, each with the line of its question."""
-    return [
-        (key, ask.line) for ask in step.questions for key in _INTERPOLATED.findall(ask.instruction)
-    ]
+def _templates_of(step: Step) -> list[tuple[str, int]]:
+    """Each template of `step` with its line: a Task_Agent's prompt or a Decide's questions.
+
+    A loaded Task_Agent holds its prompt as `instruction`, read from the Prompt file if any.
+    """
+    if step.kind == "agent":
+        return [(step.instruction, step.prompt_line if step.prompt_file else step.line)]
+    return [(ask.instruction, ask.line) for ask in step.questions]
 
 
 def _reads_with_lines(step: Step) -> list[tuple[str, int]]:
-    """Every key `step` reads, from Read and then from its questions, each with its line."""
-    return [(key, step.reads_line) for key in step.reads] + _interpolated_keys(step)
+    """Every key `step` reads, from Read and then from its templates, each with its line."""
+    interpolated = [
+        (key, line) for text, line in _templates_of(step) for key in interpolated_paths(text)
+    ]
+    return [(key, step.reads_line) for key in step.reads] + interpolated
 
 
 def _into_keys(procedure: Procedure) -> set[str]:
@@ -369,34 +368,25 @@ def _keys_produced_by_kind(procedure: Procedure, kind: str) -> set[str]:
     return {field.name for step in procedure.steps if step.kind == kind for field in step.produces}
 
 
-def _unproduced_read_error(
+def _unproduced_read(
     procedure: Procedure, step: Step, key: str, aggregate_keys: set[str], decision_keys: set[str]
-) -> ProcedureError:
-    """The error for a read no step produces: unknown_field for an Aggregate's or Decide's."""
+) -> str:
+    """What is wrong with a read no step produces: a field of an Aggregate, a Decide..."""
     base, _, member = key.partition(".")
     if member and base in aggregate_keys:
-        return ProcedureError(
-            f"procedure.aip:{step.reads_line}: error unknown_field: "
-            f"{base} has no aggregation {member}"
-        )
+        return f"unknown_field: {base} has no aggregation {member}"
     if member and base in decision_keys:
-        return _decision_read_error(procedure, step, base, member)
+        return _decision_read(procedure, base, member)
     answer_type = _produced_types(procedure).get(base) if member else None
     if answer_type in ANSWER_TYPES:
-        return ProcedureError(
-            f"procedure.aip:{step.reads_line}: error unknown_field: "
-            f"{base} is a {answer_type} answer; its fields are value and confidence"
+        return (
+            f"unknown_field: {base} is a {answer_type} answer; its fields are value and confidence"
         )
-    return ProcedureError(
-        f"procedure.aip:{step.reads_line}: error unknown_key: {key} "
-        f"is read in {step.name} before any step produces it"
-    )
+    return f"unknown_key: {key} is read in {step.name} before any step produces it"
 
 
-def _decision_read_error(
-    procedure: Procedure, step: Step, base: str, member: str
-) -> ProcedureError:
-    """The unknown_field error for a read `<decision>.<member>` that names no question."""
+def _decision_read(procedure: Procedure, base: str, member: str) -> str:
+    """What is wrong with a read `<decision>.<member>` that names no question."""
     question = member.partition(".")[0]
     asked = {
         ask.name: ask.type
@@ -404,13 +394,12 @@ def _decision_read_error(
         if other.kind == "decide"
         for ask in other.questions
     }
-    prefix = f"procedure.aip:{step.reads_line}: error unknown_field: "
     if question in asked and "." in member:
-        return ProcedureError(
-            f"{prefix}{base}.{question} is a {asked[question]} answer; "
+        return (
+            f"unknown_field: {base}.{question} is a {asked[question]} answer; "
             "its fields are value and confidence"
         )
-    return ProcedureError(f"{prefix}{base} has no question {question}")
+    return f"unknown_field: {base} has no question {question}"
 
 
 def _produced_types(procedure: Procedure) -> dict[str, str]:
