@@ -209,6 +209,7 @@ class _Reader:
     def open_loop(self, keyword: Token) -> None:
         loop = read_loop_header(self.cursor, keyword)
         loop.first = len(self.steps)
+        loop.parent = self.open_loops[-1].name if self.open_loops else ""
         self.open_loops.append(loop)
         while not self.cursor.accept("}"):
             if self.cursor.peek() is None:

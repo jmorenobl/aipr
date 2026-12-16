@@ -19,7 +19,7 @@ def _procedure(producer: str, *inner: Loop) -> Procedure:
 
 
 def _inner(form: str) -> Loop:
-    return Loop("each", "", 2, False, ("judge",), "improve", 20, 12, form=form)
+    return Loop("each", "", 2, False, ("judge",), "improve", 20, 12, form=form, parent="polish")
 
 
 def _over(items: str, form: str = "for") -> Loop:
@@ -86,7 +86,9 @@ HEAD = {"tickets", "rows", "all"}
 )
 def test_over_needs_a_list_at_the_head(loop: Loop, head_keys: set[str], expected: str) -> None:
     around = Loop("outer", "", 3, False, ("note",), "end", 50, 20, "for", "tickets", "group")
-    inner = Loop(loop.name, "", 3, False, ("note",), "", 40, 30, loop.form, loop.items, "n")
+    inner = Loop(
+        loop.name, "", 3, False, ("note",), "", 40, 30, loop.form, loop.items, "n", parent="outer"
+    )
     procedure = _listing(OUTER if loop.items != "group" else around, NOT_MINE, inner)
     assert over_problem(procedure, inner, head_keys) == expected
 
@@ -102,7 +104,7 @@ def test_over_needs_a_list_at_the_head(loop: Loop, head_keys: set[str], expected
     ],
 )
 def test_until_on_a_list_or_an_outer_item_is_a_plain_value(until: str, plain: bool) -> None:
-    review = Loop("review", until, 2, False, ("note",), "end", 40, 30)
+    review = Loop("review", until, 2, False, ("note",), "end", 40, 30, parent="outer")
     procedure = _listing(OUTER, NOT_MINE, review)
     expected = (
         f"condition_on_plain_value: {until} is the Until of Loop review but it is a plain value"
@@ -149,7 +151,21 @@ def test_collect_needs_its_key_at_every_pass_end(
     key: str, pass_ends: list[set[str]], expected: str
 ) -> None:
     every = Loop("every", "", 3, False, ("note",), "end", 50, 20, "for", "q", "it", key, "all")
-    nested = Loop("each", "", 3, False, ("note",), "", 40, 30, "for", "it", "t", into="replies")
+    nested = Loop(
+        "each",
+        "",
+        3,
+        False,
+        ("note",),
+        "",
+        40,
+        30,
+        "for",
+        "it",
+        "t",
+        into="replies",
+        parent="every",
+    )
     step = Step("note", "agent", produces=(Field("ready", "string"),))
     procedure = Procedure("p", (step,), (every, nested))
     assert collect_problem(procedure, every, pass_ends) == expected

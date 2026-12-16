@@ -187,6 +187,8 @@ class Loop:
     until_value: str = ""
     until_bar: str = ""
     """The bar of an Until as written, empty without one."""
+    parent: str = ""
+    """The loop whose body holds this one, by name; empty for a loop at the top level."""
 
     @property
     def word(self) -> str:
@@ -242,23 +244,27 @@ class Procedure:
 
     def parent_loop(self, loop: Loop) -> Loop | None:
         """The innermost loop whose body holds `loop`, if it is nested."""
-        around = [
-            other
-            for other in self.loops
-            if other.line < loop.line and other.exit_line > loop.exit_line
-        ]
-        return max(around, key=lambda other: other.line, default=None)
+        return self.find_loop(loop.parent) if loop.parent else None
+
+    def holds(self, loop: Loop, other: Loop) -> bool:
+        """Whether `other` sits in the body of `loop`, at any depth."""
+        around = self.parent_loop(other)
+        while around is not None:
+            if around.name == loop.name:
+                return True
+            around = self.parent_loop(around)
+        return False
 
     def first_element(self, loop: Loop) -> str:
         """Where a pass starts: a nested loop when it opens the body, else the first step."""
         if not loop.steps:
             return ""
-        opening = [
-            other
+        opening = (
+            other.name
             for other in self.loops
-            if other.line > loop.line and other.steps and other.steps[0] == loop.steps[0]
-        ]
-        return min(opening, key=lambda other: other.line).name if opening else loop.steps[0]
+            if other.parent == loop.name and other.steps and other.steps[0] == loop.steps[0]
+        )
+        return next(opening, loop.steps[0])
 
     def exit_targets(self, loop: Loop) -> tuple[str, ...]:
         """Where a loop's exit goes; for Continue, the loop around it and then that loop's exit."""

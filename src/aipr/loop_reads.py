@@ -71,9 +71,7 @@ def until_value_problem(procedure: Procedure, loop: Loop) -> str:
 def _inner_fors(procedure: Procedure, loop: Loop) -> list[Loop]:
     """The For loops anywhere inside the body of `loop`."""
     return [
-        inner
-        for inner in procedure.loops
-        if inner.form == "for" and inner.line > loop.line and inner.exit_line < loop.exit_line
+        inner for inner in procedure.loops if inner.form == "for" and procedure.holds(loop, inner)
     ]
 
 

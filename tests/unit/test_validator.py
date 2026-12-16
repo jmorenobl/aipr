@@ -791,7 +791,7 @@ def test_jump_leaving_a_body_is_reported_at_its_line_naming_the_loop(
 
 def test_nested_exit_leaving_a_for_names_both_loops_by_their_word() -> None:
     outer = Loop("each", "", 2, False, ("a",), "end", 30, 5, form="for")
-    inner = Loop("polish", "", 2, False, ("a",), "publish", 25, 8, form="times")
+    inner = Loop("polish", "", 2, False, ("a",), "publish", 25, 8, form="times", parent="each")
     procedure = Procedure("p", (Step("a", "agent", loop="polish"),), (outer, inner))
     expected = "25: error flow_leaves_body: Loop polish exits to publish, which is outside For each"
     with pytest.raises(ProcedureError, match=expected):
@@ -867,7 +867,9 @@ def test_nested_loop_exiting_to_a_step_of_the_body_around_it_is_accepted() -> No
     inner_step = Step("improve", "agent", loop="inner")
     after = Step("review", "agent", loop="outer")
     outer = Loop("outer", "", 2, False, ("improve", "review"), "end", 30, 5, form="times")
-    inner = Loop("inner", "", 2, False, ("improve",), "review", 25, 14, form="times")
+    inner = Loop(
+        "inner", "", 2, False, ("improve",), "review", 25, 14, form="times", parent="outer"
+    )
     validate_loop_entry(Procedure("p", (inner_step, after), (outer, inner)))
 
 

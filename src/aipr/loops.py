@@ -35,6 +35,7 @@ class LoopDraft:
     collect: str = ""
     into: str = ""
     condition: Condition = field(default_factory=Condition)
+    parent: str = ""
 
     @property
     def noun(self) -> str:
@@ -59,6 +60,7 @@ class LoopDraft:
             until_operator=self.condition.operator,
             until_value=self.condition.value,
             until_bar=self.condition.bar,
+            parent=self.parent,
         )
 
 
