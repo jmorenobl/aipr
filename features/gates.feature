@@ -223,3 +223,14 @@ Feature: Verification gates on agent steps
     Then the exit code is 1
     And the output contains "aipr.toml"
     And the output contains "error syntax_error"
+
+  @GAT-012
+  Scenario: A check path that climbs out of the folder is unsafe_path
+    Given the procedure "summary" has aipr.toml:
+      """
+      [steps.summarise]
+      checks = ["../outside.py"]
+      """
+    When I run "aipr validate summary"
+    Then the exit code is 1
+    And the output contains the line "aipr.toml: error unsafe_path: ../outside.py in summarise must be relative to the procedure folder"
