@@ -344,8 +344,7 @@ Feature: Validate an AIP procedure
       """
     When I run "aipr validate broken"
     Then the exit code is 1
-    And the output contains "unsafe_path"
-    And the output contains "../outside.py"
+    And the output contains the line "procedure.aip:11: error missing_file: ../outside.py is the Run_Script of escalate but it is outside assets/, references/ and scripts/"
 
   @VAL-016
   Scenario: A script with an absolute path is rejected
@@ -372,8 +371,7 @@ Feature: Validate an AIP procedure
       """
     When I run "aipr validate broken"
     Then the exit code is 1
-    And the output contains "unsafe_path"
-    And the output contains "/usr/bin/env"
+    And the output contains the line "procedure.aip:11: error missing_file: /usr/bin/env is the Run_Script of escalate but it is outside assets/, references/ and scripts/"
 
   @VAL-017
   Scenario: JSON diagnostics keep the code of an error found on a line
