@@ -256,7 +256,7 @@ are mapped to their labels), and `History true` sends the decision model the run
 read: `<loop>.index` inside its body, `<loop>.iterations` after it, and the bare `index` and
 `iterations`. Named strings that are defined twice, used without a definition or never used
 are reported, and so is a procedure whose shape is wrong (no `Start`, a step that says nowhere to
-go, a Route that reads two keys, a type that is not one of the language's).
+go, a Route that reads two keys, a type that is not one of the language's). A `Read` may say the type it expects (`Read name: string "…"`) and a `Produce` may name several keys separated by commas; a name has one type in a file (the labels of a `choice` in any order, the levels of a `score` in theirs); the item of a loop over a collected list is what was collected, so a Route or an `Until` may be on it.
 
 The compatibility fixtures in [`tests/fixtures/aip/`](tests/fixtures/aip/) are the
 `billing-support`, `billing-support-agent`, `dynamic-policy`, `fixed-policy`, `make_procedure` and
@@ -270,15 +270,15 @@ Nobody wrote aipr's code by hand. A person wrote the contract, and
 [Lictor](https://github.com/jmorenobl/lictor) had agents implement it scenario by scenario,
 accepting a change only when deterministic checks passed.
 
-- **The specification is [`features/`](features/):** 846 Gherkin scenarios with IDs (`@RUN-005`,
+- **The specification is [`features/`](features/):** 901 Gherkin scenarios with IDs (`@RUN-005`,
   `@GAT-010`…), covering validation, the graph, runs, loops, aggregates, decisions, gates, traces,
   records in the reference format, `make` and `bench`.
 - **Every change passes the same gates:** ruff, mypy `--strict`, unit and acceptance tests,
   complexity and duplication limits, and protected architecture tests (the core never prints,
   never launches processes and has no mutable globals).
-- **The tests are checked too**, with mutation testing: 89 % of the mutants are killed, and line
-  and branch coverage is 94 %.
-- **The suite is fast:** 1957 tests run in about a minute. The test agents are small scripts and the
+- **The tests are checked too**, with mutation testing: 90 % of the mutants are killed, and line
+  and branch coverage is 95 %.
+- **The suite is fast:** 2129 tests run in about a minute. The test agents are small scripts and the
   decision model is a fake HTTP server on 127.0.0.1, so no model is called.
 
 | Layer | Where | What it does |
@@ -301,8 +301,8 @@ accepting a change only when deterministic checks passed.
    ~~`Requires`~~ (done); ~~a parser
    where line breaks carry no meaning~~ (done); ~~`score` and `History` in `Decide`~~ (done); ~~`<loop>.index`, `index`, `iterations` and `Times, At_Most`~~
    (done); the diagnostics the spec names that aipr lacks (named strings and the shape of a
-   procedure, Route values, resources, templates and aliases, `Command`, the references handed to the agent, the flow diagnostics, what a loop header reads, the card of a step and the item's name, done; `Read name: type` and `type_mismatch` between declarations, then the head exit of an `Until`, still to come).
-6. The card order of a step in the `LANGUAGE_REFERENCE` that `aipr make` hands its agent.
+   procedure, Route values, resources, templates and aliases, `Command`, the references handed to the agent, the flow diagnostics, what a loop header reads, the card of a step and the item's name, `Read name: type`, several keys in a `Produce` and `type_mismatch` between declarations, done; the head exit of an `Until`, still to come).
+6. The card order of a step, the typed `Read` and the commas of a `Produce` in the `LANGUAGE_REFERENCE` that `aipr make` hands its agent.
 
 ## Development
 
