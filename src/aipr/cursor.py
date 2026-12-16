@@ -177,12 +177,3 @@ class Cursor:
             )
         self.used_names.add(token.text)
         return self.variables[token.text]
-
-    def text_since(self, start: int) -> str:
-        """The tokens from `start` to the next `{`, as written, joined by a space."""
-        found: list[str] = []
-        for token in self.tokens[start:]:
-            if token.kind is TokenKind.SIGN and token.text == "{":
-                break
-            found.append(token.text)
-        return " ".join(found)

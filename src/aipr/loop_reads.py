@@ -1,0 +1,120 @@
+"""Whether the run has what a loop header reads when it looks at it; pure, no I/O.
+
+Each problem is "<code>: <message>", or empty when there is none.
+"""
+
+from aipr.loop_keys import is_loop_path
+from aipr.model import Loop, Procedure
+
+_LIST_TYPES = frozenset({"list", "array"})
+
+
+def _outer_items(procedure: Procedure, loop: Loop) -> set[str]:
+    """The items of the loops around `loop`: the pass that reaches it holds them."""
+    items: set[str] = set()
+    outer = procedure.parent_loop(loop)
+    while outer is not None:
+        items.add(outer.item)
+        outer = procedure.parent_loop(outer)
+    return items - {""}
+
+
+def _list_type_problem(procedure: Procedure, key: str) -> str:
+    """The code and complaint about a key that is no list to go over, else empty."""
+    # A loop key is a number or an object of the runtime's, whether or not it is readable here.
+    if is_loop_path(procedure, key):
+        return "type_mismatch: it is not a list"
+    if any(each.into == key for each in procedure.loops):
+        return ""
+    types = {field.type for step in procedure.steps for field in step.produces if field.name == key}
+    if not types:
+        return "unknown_key: nothing produces it"
+    return "" if types & _LIST_TYPES else "type_mismatch: it is not a list"
+
+
+def over_problem(procedure: Procedure, loop: Loop, head_keys: set[str]) -> str:
+    """Why an Over or a For may find no list to go over.
+
+    `head_keys` holds the keys every path to the loop carries. The type of an item of an outer
+    loop is not followed, so it is left to the run.
+    """
+    if loop.items in _outer_items(procedure, loop):
+        return ""
+    subject = f"{loop.items} is the list of {loop.word} {loop.name}"
+    problem = _list_type_problem(procedure, loop.items)
+    if problem:
+        code, _, complaint = problem.partition(": ")
+        return f"{code}: {subject} but {complaint}"
+    if loop.items in head_keys:
+        return ""
+    return f"unavailable_key: {subject} but not every path to the loop produces it"
+
+
+def plain_until_problem(loop: Loop) -> str:
+    return (
+        f"condition_on_plain_value: {loop.until} "
+        f"is the Until of Loop {loop.name} but it is a plain value"
+    )
+
+
+def until_value_problem(procedure: Procedure, loop: Loop) -> str:
+    """Why an Until names something that is never an answer, whatever produced it.
+
+    A For's Into list and an outer loop's item have no declared type to look at.
+    """
+    lists = {each.into for each in procedure.loops}
+    if loop.until_key in lists | _outer_items(procedure, loop):
+        return plain_until_problem(loop)
+    return ""
+
+
+def _inner_fors(procedure: Procedure, loop: Loop) -> list[Loop]:
+    """The For loops anywhere inside the body of `loop`."""
+    return [
+        inner
+        for inner in procedure.loops
+        if inner.form == "for" and inner.line > loop.line and inner.exit_line < loop.exit_line
+    ]
+
+
+def collect_problem(procedure: Procedure, loop: Loop, pass_ends: list[set[str]]) -> str:
+    """Why a For may find nothing to collect from a pass.
+
+    `pass_ends` holds the keys carried at each point where a pass ends.
+    """
+    produced = {
+        field.name for step in procedure.steps if step.name in loop.steps for field in step.produces
+    }
+    subject = f"{loop.collect} is collected by For {loop.name}"
+    if loop.collect not in produced | {inner.into for inner in _inner_fors(procedure, loop)}:
+        return f"unknown_key: {subject} but no step of its body produces it"
+    if all(loop.collect in keys for keys in pass_ends):
+        return ""
+    return f"unavailable_key: {subject} but not every pass produces it"
+
+
+def _pass_keys(procedure: Procedure, loop: Loop) -> set[str]:
+    """The keys the body of `loop` writes that are still there when the pass is over.
+
+    What a pass of a nested For writes is lost when that For exits.
+    """
+    lost = {name for inner in _inner_fors(procedure, loop) for name in inner.steps}
+    return {
+        field.name
+        for step in procedure.steps
+        if step.name in loop.steps and step.name not in lost
+        for field in step.produces
+    }
+
+
+def until_problem(procedure: Procedure, loop: Loop, head_keys: set[str]) -> str:
+    """Why an Until may find no answer to look at.
+
+    `head_keys` holds the keys every path to the loop carries.
+    """
+    if loop.until_key in head_keys | _pass_keys(procedure, loop):
+        return ""
+    return (
+        f"unavailable_key: {loop.until} is the Until of Loop {loop.name} "
+        "but neither every path to the loop nor a pass of its body produces it"
+    )

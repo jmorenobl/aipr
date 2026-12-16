@@ -16,6 +16,13 @@ from aipr.loop_keys import (
     unavailable,
     unknown_field,
 )
+from aipr.loop_reads import (
+    collect_problem,
+    over_problem,
+    plain_until_problem,
+    until_problem,
+    until_value_problem,
+)
 from aipr.model import (
     ANSWER_TYPES,
     CONTINUE_TARGET,
@@ -549,29 +556,51 @@ def _ends_pass(step: Step) -> bool:
     return step.continues or CONTINUE_TARGET in (target for _, target in step.branches)
 
 
-def _check_collect(procedure: Procedure, loop: Loop, available: dict[str, set[str]]) -> None:
-    body = [procedure.step(name) for name in loop.steps]
-    if not any(loop.collect in _produced_names(step) for step in body):
-        raise ProcedureError(
-            f"procedure.aip:{loop.line}: error unknown_key: {loop.collect} "
-            f"is collected by For {loop.name} but no step of its body produces it"
-        )
-    for step in (step for step in body if step.loop == loop.name):
-        written = available[step.name] | _produced_names(step)
-        if _ends_pass(step) and loop.collect not in written:
-            raise ProcedureError(
-                f"procedure.aip:{loop.line}: error unavailable_key: {loop.collect} "
-                f"is collected by For {loop.name} but not every pass produces it"
-            )
+def _pass_ends(procedure: Procedure, loop: Loop, available: dict[str, set[str]]) -> list[set[str]]:
+    """The keys held at each point where a pass of `loop` can end.
+
+    A pass ends at a Continue of a direct step, and where a loop directly inside exits to
+    Continue.
+    """
+    body = (procedure.step(name) for name in loop.steps)
+    ends = [
+        available[step.name] | _produced_names(step)
+        for step in body
+        if step.loop == loop.name and _ends_pass(step)
+    ]
+    for inner in procedure.loops:
+        if inner.exit == CONTINUE_TARGET and procedure.parent_loop(inner) == loop:
+            ends += _exit_keys(procedure, inner, available)
+    return ends
+
+
+def _exit_keys(procedure: Procedure, loop: Loop, available: dict[str, set[str]]) -> list[set[str]]:
+    """The keys held at each point where `loop` can be left.
+
+    A For keeps nothing its passes wrote; a Loop keeps what the step that finished it had.
+    """
+    if loop.form == "for":
+        return [available[loop.steps[0]] | ({loop.into} if loop.into else set())]
+    ends = _pass_ends(procedure, loop, available)
+    if loop.form != "until":
+        return ends
+    body = (procedure.step(name) for name in loop.steps)
+    return ends + [
+        available[step.name] | _produced_names(step)
+        for step in body
+        if any(field.name == loop.until_key for field in step.produces)
+    ]
 
 
 def validate_collect(procedure: Procedure) -> None:
-    """Refuse a Collect whose key the body does not produce on every path to a Continue."""
+    """Refuse a Collect whose key some pass of the body ends without."""
     if not procedure.steps:
         return
     available = _guaranteed_keys(procedure)
     for loop in (loop for loop in procedure.loops if loop.form == "for" and loop.collect):
-        _check_collect(procedure, loop, available)
+        _refuse_header(
+            loop, collect_problem(procedure, loop, _pass_ends(procedure, loop, available))
+        )
 
 
 def _validate_into_producers(procedure: Procedure) -> None:
@@ -638,18 +667,16 @@ def validate_reserved_keys(procedure: Procedure) -> None:
         raise ProcedureError(problem)
 
 
-def _check_over_list(procedure: Procedure, loop: Loop, types_by_key: dict[str, set[str]]) -> None:
-    subject = f"{loop.items} is the list of {loop.word} {loop.name}"
-    # A loop key is a number or an object of the runtime's, whether or not it is readable here.
-    loop_key = is_loop_path(procedure, loop.items)
-    if not loop_key and loop.items not in types_by_key:
-        raise ProcedureError(
-            f"procedure.aip:{loop.line}: error unknown_key: {subject} but nothing produces it"
-        )
-    if loop_key or "list" not in types_by_key[loop.items]:
-        raise ProcedureError(
-            f"procedure.aip:{loop.line}: error type_mismatch: {subject} but it is not a list"
-        )
+def _head_keys(procedure: Procedure, loop: Loop) -> set[str]:
+    """What every path to `loop` carries; nothing when its body is not among the steps."""
+    if not procedure.steps:
+        return set()
+    return _guaranteed_keys(procedure).get(loop.steps[0], set())
+
+
+def _refuse_header(loop: Loop, problem: str) -> None:
+    if problem:
+        raise ProcedureError(f"procedure.aip:{loop.line}: error {problem}")
 
 
 def _refuse_until_on_loop_key(procedure: Procedure, loop: Loop) -> NoReturn:
@@ -668,10 +695,7 @@ def _refuse_until_on_loop_key(procedure: Procedure, loop: Loop) -> NoReturn:
 
 
 def _plain_until_error(loop: Loop) -> ProcedureError:
-    return ProcedureError(
-        f"procedure.aip:{loop.line}: error condition_on_plain_value: {loop.until} "
-        f"is the Until of Loop {loop.name} but it is a plain value"
-    )
+    return ProcedureError(f"procedure.aip:{loop.line}: error {plain_until_problem(loop)}")
 
 
 def _check_until_key(procedure: Procedure, loop: Loop, types_by_key: dict[str, set[str]]) -> None:
@@ -709,18 +733,25 @@ def _check_until_aggregation(loop: Loop, procedure: Procedure) -> None:
         )
 
 
+def _check_until(procedure: Procedure, loop: Loop, types_by_key: dict[str, set[str]]) -> None:
+    if is_loop_path(procedure, loop.until):
+        _refuse_until_on_loop_key(procedure, loop)
+    _refuse_header(loop, until_value_problem(procedure, loop))
+    _check_until_key(procedure, loop, types_by_key)
+    _refuse_header(loop, until_problem(procedure, loop, _head_keys(procedure, loop)))
+
+
 def validate_loop_until(procedure: Procedure) -> None:
-    """Refuse a loop whose Until key no step of the procedure produces."""
+    """Refuse a loop header that names a key it cannot read, loop by loop in file order."""
     types_by_key: dict[str, set[str]] = {}
     for step in procedure.steps:
         for field in step.produces:
             types_by_key.setdefault(field.name, set()).add(field.type)
-    for over in (loop for loop in procedure.loops if loop.form in ("over", "for")):
-        _check_over_list(procedure, over, types_by_key)
-    for loop in (loop for loop in procedure.loops if loop.form == "until"):
-        if is_loop_path(procedure, loop.until):
-            _refuse_until_on_loop_key(procedure, loop)
-        _check_until_key(procedure, loop, types_by_key)
+    for loop in sorted(procedure.loops, key=lambda each: each.line):
+        if loop.form in ("over", "for"):
+            _refuse_header(loop, over_problem(procedure, loop, _head_keys(procedure, loop)))
+        elif loop.form == "until":
+            _check_until(procedure, loop, types_by_key)
 
 
 def _check_until_decision_choice(loop: Loop, procedure: Procedure) -> None:

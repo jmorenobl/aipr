@@ -693,7 +693,7 @@ def test_loop_until_a_key_nothing_produces_is_rejected_at_the_loop_line() -> Non
 def test_loop_until_a_produced_key_is_accepted() -> None:
     procedure = _looped("fix")
     producer = Step("check", "agent", produces=(Field("ok", "true_or_false"),), loop="l")
-    validate_loop_until(Procedure("p", (producer,), procedure.loops))
+    validate_loop_until(Procedure("p", (producer, procedure.step("fix")), procedure.loops))
 
 
 def test_loop_until_a_plain_value_is_rejected_at_the_loop_line() -> None:

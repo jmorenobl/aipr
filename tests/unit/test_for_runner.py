@@ -113,8 +113,8 @@ def test_for_with_else_fail_is_a_syntax_error() -> None:
         parse_procedure(text)
 
 
-def test_for_with_an_unknown_option_is_unsupported() -> None:
-    with pytest.raises(ProcedureError, match="error unsupported"):
+def test_for_with_an_unknown_option_is_a_syntax_error() -> None:
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:8: error syntax_error"):
         parse_procedure(SOURCE.replace("At_Most 3", "At_Most 3, Fast"))
 
 
@@ -171,6 +171,42 @@ def test_for_collects_one_value_per_item_in_order_and_keeps_the_rest_out() -> No
     assert result.result == {"summary": "s", "replies": ["ra", "rb"]}
     state = store.saved[-1]["state"]
     assert state == {"tickets": ["a", "b"], "replies": ["ra", "rb"], "summary": "s"}
+
+
+NESTED = """Procedure batch "Reply."
+
+Start "Input." {
+  tickets: list "The tickets."
+  Next_Step group
+}
+
+For group Over tickets As part, At_Most 3 {
+  For each Over part As ticket, At_Most 3 {
+    Task_Agent draft "Reply to {ticket}" {
+      Read ticket
+      Produce reply: string "The reply."
+      Continue
+    }
+
+    Continue
+  }
+
+  Next_Step end
+}
+
+End "Done." {
+  Read tickets
+}
+"""
+
+
+def test_for_over_the_item_of_the_for_around_it_runs_one_pass_per_element() -> None:
+    agent = ScriptedAgent('{"reply": "a"}', '{"reply": "b"}', '{"reply": "c"}')
+    registry = build_registry(agent, NoScripts(), Config(), 1)
+    inputs: JsonObject = {"tickets": [["a", "b"], ["c"]]}
+    result = run_procedure(parse_procedure(NESTED), inputs, registry, FakeStore(), "r1")
+    assert result.done
+    assert len(agent.prompts) == 3
 
 
 def test_for_collects_answer_keys_as_answer_objects() -> None:
