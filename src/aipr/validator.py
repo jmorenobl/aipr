@@ -6,7 +6,12 @@ from pathlib import PurePosixPath, PureWindowsPath
 from typing import NoReturn
 
 from aipr import loop_keys
-from aipr.declarations import standing_for, typed_read_problems, with_article
+from aipr.declarations import (
+    declaration_problems,
+    standing_for,
+    typed_read_problems,
+    with_article,
+)
 from aipr.errors import ProcedureError
 from aipr.loop_keys import (
     body_keys,
@@ -438,10 +443,19 @@ def validate_reads(procedure: Procedure) -> None:
                 raise ProcedureError(f"procedure.aip:{line}: error {problem}")
 
 
+def _refuse_first(problems: Iterator[tuple[int, str]]) -> None:
+    for line, problem in problems:
+        raise ProcedureError(f"procedure.aip:{line}: error {problem}")
+
+
+def validate_declared_types(procedure: Procedure) -> None:
+    """Refuse a name declared with two types, at the later declaration."""
+    _refuse_first(declaration_problems(procedure))
+
+
 def validate_typed_reads(procedure: Procedure) -> None:
     """Refuse a Read that writes a type its key does not have."""
-    for line, problem in typed_read_problems(procedure):
-        raise ProcedureError(f"procedure.aip:{line}: error {problem}")
+    _refuse_first(typed_read_problems(procedure))
 
 
 def _behind(procedure: Procedure, step: Step, guaranteed: set[str]) -> set[str]:

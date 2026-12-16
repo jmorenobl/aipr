@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 
-from aipr.declarations import standing_for
+from aipr.declarations import disputed_names, standing_for
 from aipr.errors import ProcedureError
 from aipr.loop_keys import is_loop_path
 from aipr.model import ANSWER_TYPES, Field, Procedure, Step
@@ -45,11 +45,13 @@ def _route_reads(procedure: Procedure) -> Iterator[tuple[Step, str, str]]:
 def validate_route_branches(procedure: Procedure) -> None:
     """Refuse a Route whose branches are not exactly the values of the answer it reads.
 
-    A read that is no answer is left to the later checks, which know why it is not.
+    A read that is no answer is left to the later checks, which know why it is not; so is one
+    whose declarations disagree, which has no one list of values.
     """
     answers = answer_values(procedure)
+    judged = answers.keys() - disputed_names(procedure)
     for step, key, stood in _route_reads(procedure):
-        if stood in answers and not is_loop_path(procedure, key):
+        if stood in judged and not is_loop_path(procedure, key):
             _refuse_wrong_branches(step, key, answers[stood])
             _refuse_missing_branches(step, key, answers[stood])
 

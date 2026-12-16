@@ -4,12 +4,13 @@ Each problem is a (line, "<code>: <message>") pair.
 """
 
 from collections.abc import Iterator
+from dataclasses import dataclass
 
 from aipr.loop_keys import RESERVED_KEYS, is_loop_path
-from aipr.model import ANSWER_TYPES, Loop, Procedure
+from aipr.model import ANSWER_TYPES, Loop, Procedure, Step
 
-_FOLDED = {"number": "float", "array": "list", "aggregate": "aggregation"}
-"""The types that are another spelling of one; an Aggregate's key is modelled as `aggregate`."""
+_FOLDED = {"number": "float", "array": "list"}
+"""The types that are another spelling of one."""
 _VALUE_TYPES = {"true_or_false": "boolean", "choice": "string", "score": "string"}
 """The type of the plain value inside each answer."""
 _TAKES_AN = frozenset({"integer", "object", "array", "aggregation"})
@@ -39,23 +40,82 @@ def standing_for(procedure: Procedure, loop: Loop | None, path: str) -> str | No
     return f"{collected.pop()}{dot}{rest}" if len(collected) == 1 else None
 
 
-def _declarations(procedure: Procedure) -> Iterator[tuple[int, str, str]]:
-    """Every (line, name, type) declared: keys, questions and aggregations."""
-    for step in procedure.steps:
-        for field in step.produces:
-            yield field.line, field.name, field.type
-            for ask in step.questions:
-                yield ask.line, f"{field.name}.{ask.name}", ask.type
-            for each in step.aggregations:
-                yield each.line, f"{field.name}.{each.name}", "true_or_false"
+@dataclass(frozen=True)
+class _Declaration:
+    """One place where a step says what a name is."""
+
+    line: int
+    name: str
+    type: str
+    """The word as written; `aggregation` for the key of an Aggregate, which writes none."""
+    step: str
+    labels: tuple[str, ...] = ()
+
+    @property
+    def agreed(self) -> tuple[str, tuple[str, ...]]:
+        """What every declaration of one name has to share."""
+        kind = _folded(self.type)
+        # The order of a score's levels is their value; the labels of a choice are a set.
+        return kind, tuple(sorted(self.labels)) if kind == "choice" else self.labels
+
+    @property
+    def described(self) -> str:
+        labels = f" [{', '.join(self.labels)}]" if self.labels else ""
+        return f"{with_article(self.type)}{labels}"
+
+
+def _declarations_of(step: Step) -> Iterator[_Declaration]:
+    """The keys a step declares, with the questions and aggregations of each."""
+    for field in step.produces:
+        kind = "aggregation" if step.kind == "aggregate" else field.type
+        yield _Declaration(field.line, field.name, kind, step.name, field.labels)
+        for ask in step.questions:
+            name = f"{field.name}.{ask.name}"
+            yield _Declaration(ask.line, name, ask.type, step.name, ask.labels)
+        for each in step.aggregations:
+            name = f"{field.name}.{each.name}"
+            yield _Declaration(each.line, name, "true_or_false", step.name)
+
+
+def _declarations(procedure: Procedure) -> list[_Declaration]:
+    """Every declaration of the procedure, by line."""
+    found = (each for step in procedure.steps for each in _declarations_of(step))
+    return sorted(found, key=lambda each: each.line)
+
+
+def _first_declarations(procedure: Procedure) -> dict[str, _Declaration]:
+    first: dict[str, _Declaration] = {}
+    for each in _declarations(procedure):
+        first.setdefault(each.name, each)
+    return first
+
+
+def _disagreements(procedure: Procedure) -> Iterator[tuple[_Declaration, _Declaration]]:
+    """Each declaration that differs from the first one of its name, with that first one."""
+    first = _first_declarations(procedure)
+    for each in _declarations(procedure):
+        if each.agreed != first[each.name].agreed:
+            yield each, first[each.name]
+
+
+def declaration_problems(procedure: Procedure) -> Iterator[tuple[int, str]]:
+    """Each declaration that gives its name another type than the first one does."""
+    for later, first in _disagreements(procedure):
+        yield (
+            later.line,
+            f"type_mismatch: {later.name} is produced as {later.described} in {later.step} "
+            f"and as {first.described} in {first.step}",
+        )
+
+
+def disputed_names(procedure: Procedure) -> frozenset[str]:
+    """The names whose declarations do not all agree."""
+    return frozenset(later.name for later, _ in _disagreements(procedure))
 
 
 def _declared_types(procedure: Procedure) -> dict[str, str]:
     """The folded type of each declared name, the one of its first declaration."""
-    types: dict[str, str] = {}
-    for _, name, kind in sorted(_declarations(procedure), key=lambda each: each[0]):
-        types.setdefault(name, _folded(kind))
-    return types
+    return {name: _folded(first.type) for name, first in _first_declarations(procedure).items()}
 
 
 def _answer_field_type(kind: str, field: str) -> str | None:
