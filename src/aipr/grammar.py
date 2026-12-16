@@ -9,6 +9,7 @@ ALIASES = {
     "trigger_when": "use_when",
     "anti_pattern": "avoid",
     "task": "task_agent",
+    "agent_task": "task_agent",
     "questions": "answer_questions",
     "for_each": "for",
 }
