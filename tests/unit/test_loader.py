@@ -139,6 +139,34 @@ def test_a_used_reference_or_script_that_is_not_utf_8_loads(folder: Path, path: 
     assert procedure.step("ask").uses == (path,)
 
 
+@pytest.mark.parametrize("newline", [b"\n", b"\r\n", b"\r"])
+def test_a_procedure_that_is_not_utf_8_is_a_syntax_error_at_the_line_of_the_byte(
+    folder: Path, newline: bytes
+) -> None:
+    source = SOURCE.replace('"The text."', '"A name, such as José."').encode("latin-1")
+    (folder / "procedure.aip").write_bytes(source.replace(b"\n", newline))
+    with pytest.raises(ProcedureError) as raised:
+        load_folder(folder)
+    assert str(raised.value) == (
+        "procedure.aip:4: error syntax_error: expected UTF-8 text, got the byte 0xe9"
+    )
+
+
+def test_an_aipr_toml_that_is_not_utf_8_is_a_syntax_error(folder: Path) -> None:
+    (folder / "aipr.toml").write_bytes("# The gates of the café.\n".encode("latin-1"))
+    with pytest.raises(ProcedureError) as raised:
+        load_folder(folder)
+    assert str(raised.value) == (
+        "aipr.toml: error syntax_error: expected UTF-8 text, got the byte 0xe9"
+    )
+
+
+def test_a_prompt_file_with_windows_line_endings_is_read_with_newlines(folder: Path) -> None:
+    (folder / "assets" / "ask.md").write_bytes(b"One\r\nTwo\r\n")
+    procedure, _ = load_folder(folder)
+    assert procedure.step("ask").instruction == "One\nTwo\n"
+
+
 def test_a_path_too_long_to_look_up_is_a_missing_file_error(folder: Path) -> None:
     source = SOURCE.replace("assets/ask.md", "assets/" + "a" * 5000)
     (folder / "procedure.aip").write_text(source, encoding="utf-8")

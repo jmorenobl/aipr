@@ -370,12 +370,16 @@ def parse_procedure(text: str) -> Procedure:
     return _Reader(cursor).read()
 
 
+def config_syntax_error(reason: str) -> ProcedureError:
+    return ProcedureError(f"aipr.toml: error syntax_error: {reason}")
+
+
 def parse_config(text: str) -> Config:
     """Parse aipr.toml into per-step gate configuration."""
     try:
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as error:
-        raise ProcedureError(f"aipr.toml: error syntax_error: {error}") from error
+        raise config_syntax_error(str(error)) from error
     steps = data.get("steps", {})
     if not isinstance(steps, dict) or not all(isinstance(table, dict) for table in steps.values()):
         raise ProcedureError(
