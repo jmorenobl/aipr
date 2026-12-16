@@ -209,6 +209,29 @@ agent calls (retries and judges included) and the tokens and cost read from the
 `claude -p --output-format json` envelope; tokens in count the cache. An agent that prints no
 envelope leaves its runs unmeasured rather than at zero. `--json` prints every run.
 
+#### Measured with a real agent
+
+On 2026-12-16, with `claude -p --output-format json --model sonnet` in both arms (the skill arm
+with `--allowedTools Bash`), `d3` in a local Ollama for `Decide`, and a `--check` per procedure
+that tests the result itself (the ticket id the script computes, each commit's kind and the
+line's rules, which tickets were escalated and which replies quote the policy). Cost is the
+notional cost the envelope reports.
+
+| Procedure | aipr: ok, mean time, mean cost | skill: ok, mean time, mean cost |
+|---|---|---|
+| `billing-support-agent`, an angry message | 5/5, 1.4 s, $0.07 | 5/5, 7.5 s, $0.11 |
+| a changelog: a `For` over 5 commits, a `Loop … Until` a script accepts each line | 5/5, 11.9 s, $0.63 | 5/5, 11.3 s, $0.12 |
+| `ticket-triage` as written, 3 tickets | 0/10, 17.5 s, $0.36 | 10/10, 29.5 s, $0.16 |
+| the same, with a check in `aipr.toml` on `draft` and `fix` | 10/10, 19.4 s, $0.34 | 7/10, 28.3 s, $0.16 |
+
+What it says: aipr's agent sees only what a step tells it, so `ticket-triage`, whose policy check
+wants the policy's first sentence without saying so, hits its loop cap every time, while the skill
+agent reads the check script and passes; one check in `aipr.toml` that says why it rejects fixes
+that, and then aipr completes every run while the skill agent three times rewrote the reply
+the escalation script produced. aipr costs more where it makes many agent calls, since each call
+starts a fresh agent. What it does not say: 5 or 10 runs of four procedures on one model are not
+statistics, and the skill arm's failures may owe something to the check file it could read.
+
 ### From a description to a procedure
 
 `aipr make` turns a description in natural language into a procedure folder. An agent writes the
