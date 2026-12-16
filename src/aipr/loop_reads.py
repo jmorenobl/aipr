@@ -3,6 +3,7 @@
 Each problem is "<code>: <message>", or empty when there is none.
 """
 
+from aipr.declarations import standing_for
 from aipr.loop_keys import is_loop_path
 from aipr.model import Loop, Procedure
 
@@ -32,20 +33,34 @@ def _list_type_problem(procedure: Procedure, key: str) -> str:
     return "" if types & _LIST_TYPES else "type_mismatch: it is not a list"
 
 
+def _list_key_problem(procedure: Procedure, loop: Loop) -> str:
+    return _list_type_problem(procedure, loop.items)
+
+
+def _item_type_problem(procedure: Procedure, loop: Loop) -> str:
+    """The complaint about an outer item that holds no list; an unknown one is left to the run."""
+    key = standing_for(procedure, procedure.parent_loop(loop), loop.items)
+    if key is None:
+        return ""
+    problem = _list_type_problem(procedure, key)
+    # A collected key that nothing produces is the Collect's to report.
+    return problem if problem.startswith("type_mismatch") else ""
+
+
 def over_problem(procedure: Procedure, loop: Loop, head_keys: set[str]) -> str:
     """Why an Over or a For may find no list to go over.
 
-    `head_keys` holds the keys every path to the loop carries. The type of an item of an outer
-    loop is not followed, so it is left to the run.
+    `head_keys` holds the keys every path to the loop carries. The item of an outer loop is
+    there in every pass, and has the type of the key it holds.
     """
-    if loop.items in _outer_items(procedure, loop):
-        return ""
+    outer = loop.items in _outer_items(procedure, loop)
+    find = _item_type_problem if outer else _list_key_problem
+    problem = find(procedure, loop)
     subject = f"{loop.items} is the list of {loop.word} {loop.name}"
-    problem = _list_type_problem(procedure, loop.items)
     if problem:
         code, _, complaint = problem.partition(": ")
         return f"{code}: {subject} but {complaint}"
-    if loop.items in head_keys:
+    if outer or loop.items in head_keys:
         return ""
     return f"unavailable_key: {subject} but not every path to the loop produces it"
 
