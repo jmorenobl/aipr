@@ -7,6 +7,8 @@ ALIASES = {
     "output": "produce",
     "next": "next_step",
     "go_to": "next_step",
+    "run": "run_script",
+    "script": "run_script",
     "trigger_when": "use_when",
     "anti_pattern": "avoid",
     "task": "task_agent",

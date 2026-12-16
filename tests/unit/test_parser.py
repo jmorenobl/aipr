@@ -427,6 +427,22 @@ def test_short_aliases_are_accepted() -> None:
     assert (step.kind, step.reads, step.next_step) == ("agent", ("name",), "end")
 
 
+@pytest.mark.parametrize("keyword", ["Run", "RUN", "run", "Script", "SCRIPT", "script"])
+def test_run_and_script_name_the_script_of_an_execute(keyword: str) -> None:
+    text = (
+        'Procedure p "x"\nStart "i" {\n  Next_Step s\n}\n'
+        f'Execute s "d" {{\n  {keyword} scripts/s.py\n  Next_Step end\n}}\nEnd "e" {{\n}}\n'
+    )
+    assert parse_procedure(text).step("s").script == "scripts/s.py"
+
+
+@pytest.mark.parametrize("keyword", ["Run", "script", "run_script"])
+def test_a_script_clause_without_a_path_names_run_script(keyword: str) -> None:
+    text = f'Procedure p "x"\nExecute s "d" {{\n  {keyword} }}\nEnd "e" {{\n}}\n'
+    with pytest.raises(ProcedureError, match="expected a path after 'Run_Script', got '}'"):
+        parse_procedure(text)
+
+
 @pytest.mark.parametrize("keyword", ["Return", "OUTPUT", "produces"])
 def test_aggregate_produce_aliases_name_the_produced_key(keyword: str) -> None:
     text = (

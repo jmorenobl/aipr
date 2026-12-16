@@ -171,16 +171,16 @@ def _next_step(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
     draft.next_line = keyword.line
 
 
-def _path_clause(cursor: Cursor, keyword: Token) -> str:
-    return cursor.expect_word(f"a path after '{keyword.text}'", keyword.line).text
+def _path_clause(cursor: Cursor, keyword: Token, name: str) -> str:
+    return cursor.expect_word(f"a path after '{name}'", keyword.line).text
 
 
 def _run_script(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
-    draft.script = _path_clause(cursor, keyword)
+    draft.script = _path_clause(cursor, keyword, "Run_Script")
 
 
 def _prompt(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
-    draft.prompt_file = _path_clause(cursor, keyword)
+    draft.prompt_file = _path_clause(cursor, keyword, keyword.text)
 
 
 def _use(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
