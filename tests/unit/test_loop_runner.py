@@ -177,8 +177,30 @@ def test_over_loop_with_more_items_than_at_most_fails_without_a_pass(store: Fake
 
 
 def test_over_loop_over_something_that_is_not_a_list_fails(store: FakeStore) -> None:
-    result = _run_over(_over_procedure(3), "nope", ScriptedAgent(), store)
-    assert (result.done, result.failed_step) == (False, "again")
+    procedure = _over_procedure(3)
+    start, *rest = procedure.steps
+    outer = replace(procedure.loops[0], name="each")
+    inner = replace(procedure.loops[0], items="note", item="part", parent="each")
+    nested = replace(
+        procedure, steps=(replace(start, next_step="each"), *rest), loops=(outer, inner)
+    )
+    result = _run_over(nested, ["nope"], ScriptedAgent(), store)
+    assert (result.done, result.failed_step, result.code) == (False, "again", "invalid_input")
+
+
+def test_list_longer_than_the_cap_fails_with_the_cap_and_the_items(store: FakeStore) -> None:
+    result = _run_over(_over_procedure(1), ["a", "b"], ScriptedAgent(), store)
+    assert (result.code, store.saved[-1]["failure"]) == (
+        "loop_cap",
+        {
+            "code": "loop_cap",
+            "step": None,
+            "message": "loop_cap: again has 2 items, At_Most 1",
+            "loop": "again",
+            "cap": 1,
+            "count": 2,
+        },
+    )
 
 
 def test_key_that_already_holds_runs_no_pass(scripts: PrintingScripts, store: FakeStore) -> None:
@@ -233,6 +255,16 @@ def test_cap_without_the_key_failing_the_run_names_the_loop(
         "revise",
         "loop_cap: revise ran 2 passes, At_Most 2, and passed never held",
     )
+
+
+def test_cap_without_the_key_keeps_the_cap_and_the_passes_that_ran(
+    scripts: PrintingScripts, store: FakeStore
+) -> None:
+    agent = ScriptedAgent(*['{"passed": false}', '{"draft": "d"}'] * 2)
+    result = _run(_procedure(2), agent, scripts, store)
+    failure = store.saved[-1]["failure"]
+    assert isinstance(failure, dict)
+    assert (result.code, failure["cap"], failure["count"]) == ("loop_cap", 2, 2)
 
 
 def test_cap_with_else_exit_goes_on_to_the_exit(scripts: PrintingScripts, store: FakeStore) -> None:

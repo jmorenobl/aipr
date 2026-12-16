@@ -1,7 +1,7 @@
 """Step executors, chosen from a registry keyed by step kind."""
 
 import json
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Container, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -18,7 +18,7 @@ from aipr.gates import (
 )
 from aipr.jsonio import parse_agent_answer
 from aipr.model import ANSWER_TYPES, Config, JsonObject, JsonValue, LoopPass, Step, StepContext
-from aipr.ports import AgentPort, ScriptPort
+from aipr.ports import AgentPort, ScriptPort, ScriptResult
 from aipr.requirements import unmet
 from aipr.templates import fill_paths
 
@@ -49,14 +49,30 @@ class Executor(Protocol):
     ) -> StepOutcome: ...
 
 
+def _refuse_inputs_outside(fault: str, names: Iterable[str], allowed: Container[str]) -> None:
+    """Refuse the inputs among `names` that are not in `allowed`, in the order of `names`."""
+    outside = [name for name in names if name not in allowed]
+    if outside:
+        raise UsageError(f"{fault} input: {', '.join(outside)}")
+
+
 def execute_start(
     step: Step, state: JsonObject, _context: StepContext | None = None
 ) -> StepOutcome:
-    """Refuse the run when an input the Start step declares is missing."""
-    missing = [item.name for item in step.produces if item.name not in state]
-    if missing:
-        raise UsageError(f"missing input: {', '.join(missing)}")
-    return StepOutcome(next_step=step.next_step)
+    """Refuse a missing, undeclared or mistyped input; keep answer inputs as answer objects."""
+    declared = [item.name for item in step.produces]
+    _refuse_inputs_outside("missing", declared, state)
+    _refuse_inputs_outside("unknown", state, declared)
+    gates = [type_gate(step.produces), value_only_gate(step.produces)]
+    rejection = run_gates(gates, {}, state)
+    if rejection:
+        raise UsageError(f"invalid input: {rejection}")
+    answers = {
+        item.name: _answer_object(state[item.name])
+        for item in step.produces
+        if item.type in ANSWER_TYPES
+    }
+    return StepOutcome(answers, step.next_step)
 
 
 def execute_end(step: Step, state: JsonObject, _context: StepContext | None = None) -> StepOutcome:
@@ -259,6 +275,22 @@ def execute_route(
     )
 
 
+def _ran_and_failed(
+    step: Step, reason: str, code: str, details: JsonObject | None = None
+) -> StepFailedError:
+    """The failure of a step whose script ran: it is not retried, so it ran once."""
+    return StepFailedError(step.name, reason, code=code, details=details, attempts=1)
+
+
+def _script_failed_reason(script: str, result: ScriptResult) -> str:
+    """Why a script printed no usable object; -1 is the adapter's code for no exit at all."""
+    if result.exit_code in (0, -1):
+        return f"{script} did not print a JSON object"
+    last_line = result.stderr.strip().splitlines()[-1:]
+    exited = f"{script} exited with code {result.exit_code}"
+    return ": ".join([exited, *(line.strip() for line in last_line)])
+
+
 @dataclass(frozen=True)
 class ScriptExecutor:
     """Runs the step script with the keys it reads and keeps what it prints."""
@@ -279,16 +311,13 @@ class ScriptExecutor:
     def _validated(self, step: Step, state: JsonObject, printed: JsonObject) -> JsonObject:
         missing = [item.name for item in step.produces if item.name not in printed]
         if missing:
-            raise StepFailedError(
-                step.name,
-                f"{step.script} did not produce: {', '.join(missing)}",
-                code="invalid_output",
-            )
+            reason = f"{step.script} did not produce: {', '.join(missing)}"
+            raise _ran_and_failed(step, reason, "invalid_output")
         kept = _kept_answers(step, printed)
         values = {name: answer_value(value) for name, value in kept.items()}
         rejection = type_gate(step.produces)(state, values) or unexpected_field(step.produces, kept)
         if rejection:
-            raise StepFailedError(step.name, rejection, code="invalid_output")
+            raise _ran_and_failed(step, rejection, "invalid_output")
         return kept
 
     def __call__(
@@ -303,15 +332,11 @@ class ScriptExecutor:
         result = self.scripts.run(step.script, payload, step.command[2:])
         printed = parse_agent_answer(result.output) if result.ok else None
         if printed is None:
-            raise StepFailedError(
-                step.name,
-                f"{step.script} did not print a JSON object",
-                code="script_failed",
-                details={
-                    "script": step.script,
-                    "exit_code": result.exit_code,
-                    "stderr": result.stderr,
-                },
+            raise _ran_and_failed(
+                step,
+                _script_failed_reason(step.script, result),
+                "script_failed",
+                {"script": step.script, "exit_code": result.exit_code, "stderr": result.stderr},
             )
         kept = self._validated(step, state, printed)
         extra: JsonObject = {"script": step.script, "stdin": payload}

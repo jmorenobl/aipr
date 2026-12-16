@@ -3,8 +3,8 @@ from dataclasses import replace
 
 import pytest
 
-from aipr.errors import StepFailedError
-from aipr.executors import ScriptExecutor, execute_route
+from aipr.errors import StepFailedError, UsageError
+from aipr.executors import ScriptExecutor, execute_route, execute_start
 from aipr.model import Field, JsonObject, Step
 from aipr.ports import ScriptResult
 
@@ -32,6 +32,48 @@ SCRIPT = Step(
     next_step="end",
     script="scripts/escalate.py",
 )
+
+
+START = Step(
+    "start",
+    "start",
+    produces=(Field("title", "string"), Field("amount", "integer")),
+    next_step="end",
+)
+
+
+def test_start_refuses_an_input_of_another_type() -> None:
+    with pytest.raises(UsageError, match="invalid input: title: 5 is not of type string"):
+        execute_start(START, {"title": 5, "amount": 2})
+
+
+def test_start_names_the_first_mistyped_input_in_declaration_order() -> None:
+    with pytest.raises(UsageError, match="invalid input: title"):
+        execute_start(START, {"amount": "two", "title": 5})
+
+
+def test_start_refuses_undeclared_inputs_in_given_order_before_any_type() -> None:
+    with pytest.raises(UsageError, match=r"^unknown input: ticket, note$"):
+        execute_start(START, {"title": 5, "ticket": "T-0", "amount": 2, "note": "rush"})
+
+
+def test_start_refuses_an_answer_input_with_a_field_besides_its_value() -> None:
+    start = Step("start", "start", produces=(Field("tone", "choice", ("calm",)),), next_step="end")
+
+    with pytest.raises(UsageError, match=r"^invalid input: tone: unexpected field 'confidence'$"):
+        execute_start(start, {"tone": {"value": "calm", "confidence": 0.9}})
+
+
+def test_start_looks_at_every_type_before_any_extra_field() -> None:
+    start = Step(
+        "start",
+        "start",
+        produces=(Field("ok", "true_or_false"), Field("title", "string")),
+        next_step="end",
+    )
+
+    with pytest.raises(UsageError, match="invalid input: title"):
+        execute_start(start, {"ok": {"value": True, "noul": 0}, "title": 5})
 
 
 def test_route_follows_the_branch_of_the_plain_value() -> None:
@@ -76,6 +118,31 @@ def test_script_fails_when_it_exits_with_an_error() -> None:
         ScriptExecutor(FakeScripts(ScriptResult(False, "")))(SCRIPT, {})
 
 
+@pytest.mark.parametrize(
+    ("result", "reason"),
+    [
+        (
+            ScriptResult(False, '{"ticket_id": 7}', 3, "warming up\n  no reading \n\n"),
+            "scripts/escalate.py exited with code 3: no reading",
+        ),
+        (ScriptResult(False, "", 1, " \n"), "scripts/escalate.py exited with code 1"),
+        (
+            ScriptResult(False, "did not run", -1),
+            "scripts/escalate.py did not print a JSON object",
+        ),
+        (
+            ScriptResult(True, "seven", 0, "slow today\n"),
+            "scripts/escalate.py did not print a JSON object",
+        ),
+    ],
+    ids=["last_stderr_line", "silent_exit", "never_exited", "no_object"],
+)
+def test_a_script_failure_says_how_the_script_ended(result: ScriptResult, reason: str) -> None:
+    with pytest.raises(StepFailedError) as failure:
+        ScriptExecutor(FakeScripts(result))(SCRIPT, {})
+    assert (failure.value.code, failure.value.reason) == ("script_failed", reason)
+
+
 def test_script_fails_when_a_value_has_the_wrong_type() -> None:
     with pytest.raises(StepFailedError, match="ticket_id: 'x' is not of type integer"):
         ScriptExecutor(FakeScripts(ScriptResult(True, '{"ticket_id": "x"}')))(SCRIPT, {})
@@ -84,3 +151,18 @@ def test_script_fails_when_a_value_has_the_wrong_type() -> None:
 def test_script_fails_when_a_produced_key_is_missing() -> None:
     with pytest.raises(StepFailedError):
         ScriptExecutor(FakeScripts(ScriptResult(True, "{}")))(SCRIPT, {})
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        ScriptResult(False, ""),
+        ScriptResult(True, "{}"),
+        ScriptResult(True, '{"ticket_id": "x"}'),
+    ],
+    ids=["script_failed", "missing_key", "wrong_type"],
+)
+def test_a_script_that_ran_and_failed_counts_one_attempt(result: ScriptResult) -> None:
+    with pytest.raises(StepFailedError) as failure:
+        ScriptExecutor(FakeScripts(result))(SCRIPT, {})
+    assert failure.value.attempts == 1

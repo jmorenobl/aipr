@@ -2,15 +2,18 @@
 
 from collections.abc import Sequence
 
+import pytest
+
 from aipr.gates import (
     checks_gate,
     judge_gate,
+    mistyped,
     run_gates,
     type_gate,
     unexpected_field,
     value_only_gate,
 )
-from aipr.model import Field, JsonObject
+from aipr.model import Field, JsonObject, JsonValue
 from aipr.ports import ScriptResult
 
 
@@ -81,6 +84,59 @@ def test_type_gate_rejects_a_wrong_type() -> None:
 
 def test_type_gate_accepts_an_unknown_type() -> None:
     assert type_gate([Field("x", "mystery")])({}, {"x": 1}) is None
+
+
+@pytest.mark.parametrize(
+    ("kind", "value"),
+    [
+        ("string", "a"),
+        ("integer", 3),
+        ("float", 0.5),
+        ("float", 3),
+        ("number", 0.5),
+        ("number", 3),
+        ("boolean", False),
+        ("true_or_false", True),
+        ("true_or_false", {"value": True}),
+        ("list", []),
+        ("array", ["a"]),
+        ("object", {}),
+        ("decision", 1),
+        ("aggregation", 1),
+    ],
+)
+def test_mistyped_accepts_a_value_of_the_type(kind: str, value: JsonValue) -> None:
+    assert mistyped(Field("x", kind), value) is None
+
+
+@pytest.mark.parametrize(
+    ("kind", "value"),
+    [
+        ("string", 7),
+        ("integer", True),
+        ("integer", 3.0),
+        ("float", "high"),
+        ("float", True),
+        ("number", False),
+        ("boolean", 1),
+        ("true_or_false", "true"),
+        ("list", "a"),
+        ("array", {}),
+        ("object", ["en"]),
+        ("object", None),
+    ],
+)
+def test_mistyped_rejects_a_value_of_another_type(kind: str, value: JsonValue) -> None:
+    assert mistyped(Field("x", kind), value) == f"x: {value!r} is not of type {kind}"
+
+
+def test_mistyped_judges_an_object_field_as_it_is_even_with_a_value_key() -> None:
+    assert mistyped(Field("x", "object"), {"value": 1}) is None
+
+
+@pytest.mark.parametrize("kind", ["choice", "score"])
+def test_mistyped_skips_the_labels_of_a_field_that_has_none(kind: str) -> None:
+    assert mistyped(Field("x", kind), "anything") is None
 
 
 def test_checks_gate_passes_when_scripts_exit_zero() -> None:

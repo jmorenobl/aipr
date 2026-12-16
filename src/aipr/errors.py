@@ -32,6 +32,7 @@ class StepFailedError(AiprError):
         attempt_log: "list[JsonValue] | None" = None,
         code: str = "server",
         details: "dict[str, JsonValue] | None" = None,
+        attempts: int = 0,
     ) -> None:
         super().__init__(f"step {step} failed: {reason}")
         self.step = step
@@ -39,3 +40,5 @@ class StepFailedError(AiprError):
         self.code = code
         self.details: dict[str, JsonValue] = details or {}
         self.attempt_log: list[JsonValue] = attempt_log or []
+        self.attempts = attempts
+        """How many times the step ran, for a failure that keeps no attempt log."""

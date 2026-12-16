@@ -10,26 +10,55 @@ from aipr.ports import AgentPort, ScriptPort
 type Gate = Callable[[JsonObject, JsonObject], str | None]
 """Takes (state, output) and returns a rejection reason, or None when it passes."""
 
+
+def _is_boolean(value: JsonValue) -> bool:
+    return isinstance(value, bool)
+
+
+def _is_integer(value: JsonValue) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _is_number(value: JsonValue) -> bool:
+    return isinstance(value, int | float) and not isinstance(value, bool)
+
+
+def _is_list(value: JsonValue) -> bool:
+    return isinstance(value, list)
+
+
 _TYPES: dict[str, Callable[[JsonValue], bool]] = {
     "string": lambda value: isinstance(value, str),
-    "integer": lambda value: isinstance(value, int) and not isinstance(value, bool),
-    "number": lambda value: isinstance(value, int | float) and not isinstance(value, bool),
-    "true_or_false": lambda value: isinstance(value, bool),
+    "integer": _is_integer,
+    "float": _is_number,
+    "number": _is_number,
+    "boolean": _is_boolean,
+    "true_or_false": _is_boolean,
+    "list": _is_list,
+    "array": _is_list,
+    "object": lambda value: isinstance(value, dict),
 }
 
 
-def _reject_field(field: Field, output: JsonObject) -> str | None:
-    if field.name not in output:
-        return f"{field.name}: missing from the answer"
-    value = output[field.name]
+def mistyped(field: Field, value: JsonValue) -> str | None:
+    """Why the value does not fit the declared type of the field, or None when it does.
+
+    A labelled field that carries no labels, as in a typed Read, has no labels to check.
+    """
     if field.type in _ANSWER_FIELDS and isinstance(value, dict) and "value" in value:
         value = value["value"]
-    if field.type in LABELED_TYPES and value not in field.labels:
+    if field.type in LABELED_TYPES and field.labels and value not in field.labels:
         return f"{field.name}: {value!r} is not one of the labels {list(field.labels)}"
     accepts = _TYPES.get(field.type)
     if accepts is not None and not accepts(value):
         return f"{field.name}: {value!r} is not of type {field.type}"
     return None
+
+
+def _reject_field(field: Field, output: JsonObject) -> str | None:
+    if field.name not in output:
+        return f"{field.name}: missing from the answer"
+    return mistyped(field, output[field.name])
 
 
 _ANSWER_FIELDS: dict[str, tuple[str, ...]] = {

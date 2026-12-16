@@ -1,6 +1,7 @@
 """Unit tests of the executors and the runner, with in-memory fakes of the ports."""
 
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 
 import pytest
 
@@ -126,6 +127,24 @@ def test_failed_step_keeps_every_attempt_in_the_run_file() -> None:
     assert trace[-1] == failed
 
 
+def test_failed_script_step_is_traced_as_run_once() -> None:
+    weigh = Step(
+        "weigh",
+        "script",
+        produces=(Field("grams", "float"),),
+        next_step="end",
+        script="scripts/scale.py",
+    )
+    procedure = Procedure("parcel", (replace(START, next_step="weigh"), weigh, END))
+    scripts = FakeScripts(output='{"grams": "heavy"}')
+    registry = build_registry(FakeAgent(), scripts, Config(()), 3)
+    store = FakeStore()
+    run_procedure(procedure, {"text": "hi"}, registry, store, "r1")
+    trace = store.saved[-1]["trace"]
+    assert isinstance(trace, list)
+    assert trace[-1] == {"step": "weigh", "kind": "script", "status": "failed", "attempts": 1}
+
+
 def test_answer_that_is_not_json_is_a_rejected_attempt() -> None:
     agent = FakeAgent("no json", '{"summary": "ok"}')
     result = _run(agent, FakeScripts(), FakeStore())
@@ -160,6 +179,44 @@ def test_start_goes_to_the_next_step() -> None:
     assert execute_start(START, {"text": "x"}).next_step == "summarise"
 
 
+@pytest.mark.parametrize(
+    ("declared", "given", "kept"),
+    [
+        ("true_or_false", True, {"value": True}),
+        ("choice", "a", {"value": "a"}),
+        ("score", {"value": "low"}, {"value": "low"}),
+    ],
+)
+def test_start_keeps_an_answer_input_as_an_answer_object(
+    declared: str, given: JsonValue, kept: JsonObject
+) -> None:
+    start = Step("start", "start", produces=(Field("key", declared),), next_step="end")
+    assert execute_start(start, {"key": given}).updates == {"key": kept}
+
+
+def _start_entry_of_a_run_with_an_answer_input() -> JsonValue:
+    start = Step("start", "start", produces=(Field("ok", "true_or_false"),), next_step="end")
+    store = FakeStore()
+    registry = build_registry(FakeAgent(), FakeScripts(), Config(()), 1)
+    procedure = Procedure("p", (start, Step("end", "end")))
+    run_procedure(procedure, {"ok": True}, registry, store, "r1")
+    trace = store.saved[-1]["trace"]
+    assert isinstance(trace, list)
+    return trace[0]
+
+
+def test_trace_input_of_start_is_what_it_kept() -> None:
+    entry = _start_entry_of_a_run_with_an_answer_input()
+    assert isinstance(entry, dict)
+    assert entry["input"] == {"ok": {"value": True}}
+
+
+def test_trace_result_of_start_is_empty() -> None:
+    entry = _start_entry_of_a_run_with_an_answer_input()
+    assert isinstance(entry, dict)
+    assert entry["result"] == {}
+
+
 def test_end_returns_only_the_keys_it_reads() -> None:
     assert execute_end(END, {"summary": "s", "text": "t"}).result == {"summary": "s"}
 
@@ -177,7 +234,7 @@ def test_checks_receive_the_agent_output() -> None:
 
 
 def test_step_reads_an_aggregation_under_its_own_name() -> None:
-    first = Step("first", "start", next_step="pick")
+    first = Step("first", "start", produces=(Field("summary", "object"),), next_step="pick")
     pick = Step(
         "pick",
         "route",
@@ -193,7 +250,7 @@ def test_step_reads_an_aggregation_under_its_own_name() -> None:
 
 
 def test_end_reads_a_deep_path_under_its_last_word() -> None:
-    first = Step("first", "start", next_step="done")
+    first = Step("first", "start", produces=(Field("decision", "object"),), next_step="done")
     end = Step("done", "end", reads=("decision.tone.value",))
     registry = build_registry(FakeAgent(), FakeScripts(), Config(()), 1)
     state = {"decision": {"tone": {"value": "angry", "confidence": 0.9}}}
