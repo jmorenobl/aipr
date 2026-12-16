@@ -89,15 +89,14 @@ def _hidden_by_for(procedure: Procedure, loop: Loop, step: Step) -> bool:
     return False
 
 
-def _outlives(procedure: Procedure, writer: str, loop: Loop) -> bool:
-    """Whether a write made in the body of `writer` is still there at `loop`.
+def _outlives(procedure: Procedure, writer: str, holder: str) -> bool:
+    """Whether a write made in the body of `writer` is still there in the body of `holder`.
 
-    A For around the write that does not also hold `loop` has dropped it by then.
+    A For around the write that is not also around `holder` has dropped it by then.
     """
+    around_holder = _enclosing_loops(procedure, holder)
     return all(
-        procedure.holds(around, loop)
-        for around in _enclosing_loops(procedure, writer)
-        if around.form == "for"
+        loop in around_holder for loop in _enclosing_loops(procedure, writer) if loop.form == "for"
     )
 
 
@@ -120,7 +119,7 @@ def _earlier_writes_of_item(procedure: Procedure, loop: Loop) -> Iterator[tuple[
     """A step outside the body whose write of the item may be there when the loop starts."""
     before = _steps_before_loop(procedure, loop) - set(loop.steps)
     for step in procedure.steps:
-        if step.name not in before or not _outlives(procedure, step.loop, loop):
+        if step.name not in before or not _outlives(procedure, step.loop, loop.parent):
             continue
         if any(field.name == loop.item for field in step.produces):
             yield loop.line, f"{loop.item} is produced in {step.name}"
@@ -133,7 +132,7 @@ def _earlier_lists_named_as_item(procedure: Procedure, loop: Loop) -> Iterator[t
         nested = other == loop or procedure.holds(loop, other) or procedure.holds(other, loop)
         if nested or other.into != loop.item or other.steps[0] not in before:
             continue
-        if _outlives(procedure, other.parent, loop):
+        if _outlives(procedure, other.parent, loop.parent):
             yield loop.line, f"{loop.item} is the Into list of For {other.name}"
 
 
@@ -201,7 +200,10 @@ def validate_duplicate_producers(procedure: Procedure) -> None:
 
 
 def _earlier_steps_on_path(procedure: Procedure, step: Step) -> list[Step]:
-    """Steps that run before `step`: within its own pass if it is in a loop, else on any path."""
+    """Steps that run before `step`: within its own pass if it is in a loop, else on any path.
+
+    Only those whose writes are still there at `step`.
+    """
     before = _steps_before(procedure, step, _pass_successors if step.loop else _successors)
     mine = _loop_names_around(procedure, step)
     return [
@@ -210,6 +212,7 @@ def _earlier_steps_on_path(procedure: Procedure, step: Step) -> list[Step]:
         if other.name in before
         and other.name != step.name
         and (not mine or mine <= _loop_names_around(procedure, other))
+        and _outlives(procedure, other.loop, step.loop)
     ]
 
 
