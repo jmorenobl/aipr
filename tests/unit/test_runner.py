@@ -234,7 +234,7 @@ def test_checks_receive_the_agent_output() -> None:
 
 
 def test_step_reads_an_aggregation_under_its_own_name() -> None:
-    first = Step("first", "start", next_step="pick")
+    first = Step("first", "start", produces=(Field("summary", "object"),), next_step="pick")
     pick = Step(
         "pick",
         "route",
@@ -250,7 +250,7 @@ def test_step_reads_an_aggregation_under_its_own_name() -> None:
 
 
 def test_end_reads_a_deep_path_under_its_last_word() -> None:
-    first = Step("first", "start", next_step="done")
+    first = Step("first", "start", produces=(Field("decision", "object"),), next_step="done")
     end = Step("done", "end", reads=("decision.tone.value",))
     registry = build_registry(FakeAgent(), FakeScripts(), Config(()), 1)
     state = {"decision": {"tone": {"value": "angry", "confidence": 0.9}}}

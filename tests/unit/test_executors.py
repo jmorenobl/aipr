@@ -52,6 +52,11 @@ def test_start_names_the_first_mistyped_input_in_declaration_order() -> None:
         execute_start(START, {"amount": "two", "title": 5})
 
 
+def test_start_refuses_undeclared_inputs_in_given_order_before_any_type() -> None:
+    with pytest.raises(UsageError, match=r"^unknown input: ticket, note$"):
+        execute_start(START, {"title": 5, "ticket": "T-0", "amount": 2, "note": "rush"})
+
+
 def test_route_follows_the_branch_of_the_plain_value() -> None:
     assert execute_route(ROUTE, {"tone": "calm"}).next_step == "reply"
 

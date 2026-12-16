@@ -52,10 +52,14 @@ class Executor(Protocol):
 def execute_start(
     step: Step, state: JsonObject, _context: StepContext | None = None
 ) -> StepOutcome:
-    """Refuse a missing or mistyped input; keep each answer input as an answer object."""
-    missing = [item.name for item in step.produces if item.name not in state]
+    """Refuse a missing, undeclared or mistyped input; keep answer inputs as answer objects."""
+    declared = [item.name for item in step.produces]
+    missing = [name for name in declared if name not in state]
     if missing:
         raise UsageError(f"missing input: {', '.join(missing)}")
+    unknown = [name for name in state if name not in declared]
+    if unknown:
+        raise UsageError(f"unknown input: {', '.join(unknown)}")
     rejection = type_gate(step.produces)({}, state)
     if rejection:
         raise UsageError(f"invalid input: {rejection}")
