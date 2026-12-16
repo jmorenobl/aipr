@@ -84,3 +84,18 @@ def test_script_fails_when_a_value_has_the_wrong_type() -> None:
 def test_script_fails_when_a_produced_key_is_missing() -> None:
     with pytest.raises(StepFailedError):
         ScriptExecutor(FakeScripts(ScriptResult(True, "{}")))(SCRIPT, {})
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        ScriptResult(False, ""),
+        ScriptResult(True, "{}"),
+        ScriptResult(True, '{"ticket_id": "x"}'),
+    ],
+    ids=["script_failed", "missing_key", "wrong_type"],
+)
+def test_a_script_that_ran_and_failed_counts_one_attempt(result: ScriptResult) -> None:
+    with pytest.raises(StepFailedError) as failure:
+        ScriptExecutor(FakeScripts(result))(SCRIPT, {})
+    assert failure.value.attempts == 1

@@ -140,7 +140,8 @@ class _Run:
 
     def _record_failure(self, step: Step, failure: StepFailedError, marks: JsonObject) -> RunResult:
         """Trace the failed step, save the failed run and report it."""
-        failed = _entry(step.name, step.kind, "failed", len(failure.attempt_log)) | marks
+        attempts = len(failure.attempt_log) or failure.attempts
+        failed = _entry(step.name, step.kind, "failed", attempts) | marks
         if failure.attempt_log:
             failed["log"] = failure.attempt_log
         self.trace.append(failed)

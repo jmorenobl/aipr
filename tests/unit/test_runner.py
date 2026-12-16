@@ -1,6 +1,7 @@
 """Unit tests of the executors and the runner, with in-memory fakes of the ports."""
 
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 
 import pytest
 
@@ -124,6 +125,24 @@ def test_failed_step_keeps_every_attempt_in_the_run_file() -> None:
     trace = store.saved[-1]["trace"]
     assert isinstance(trace, list)
     assert trace[-1] == failed
+
+
+def test_failed_script_step_is_traced_as_run_once() -> None:
+    weigh = Step(
+        "weigh",
+        "script",
+        produces=(Field("grams", "float"),),
+        next_step="end",
+        script="scripts/scale.py",
+    )
+    procedure = Procedure("parcel", (replace(START, next_step="weigh"), weigh, END))
+    scripts = FakeScripts(output='{"grams": "heavy"}')
+    registry = build_registry(FakeAgent(), scripts, Config(()), 3)
+    store = FakeStore()
+    run_procedure(procedure, {"text": "hi"}, registry, store, "r1")
+    trace = store.saved[-1]["trace"]
+    assert isinstance(trace, list)
+    assert trace[-1] == {"step": "weigh", "kind": "script", "status": "failed", "attempts": 1}
 
 
 def test_answer_that_is_not_json_is_a_rejected_attempt() -> None:

@@ -264,6 +264,13 @@ def execute_route(
     )
 
 
+def _ran_and_failed(
+    step: Step, reason: str, code: str, details: JsonObject | None = None
+) -> StepFailedError:
+    """The failure of a step whose script ran: it is not retried, so it ran once."""
+    return StepFailedError(step.name, reason, code=code, details=details, attempts=1)
+
+
 @dataclass(frozen=True)
 class ScriptExecutor:
     """Runs the step script with the keys it reads and keeps what it prints."""
@@ -284,16 +291,13 @@ class ScriptExecutor:
     def _validated(self, step: Step, state: JsonObject, printed: JsonObject) -> JsonObject:
         missing = [item.name for item in step.produces if item.name not in printed]
         if missing:
-            raise StepFailedError(
-                step.name,
-                f"{step.script} did not produce: {', '.join(missing)}",
-                code="invalid_output",
-            )
+            reason = f"{step.script} did not produce: {', '.join(missing)}"
+            raise _ran_and_failed(step, reason, "invalid_output")
         kept = _kept_answers(step, printed)
         values = {name: answer_value(value) for name, value in kept.items()}
         rejection = type_gate(step.produces)(state, values) or unexpected_field(step.produces, kept)
         if rejection:
-            raise StepFailedError(step.name, rejection, code="invalid_output")
+            raise _ran_and_failed(step, rejection, "invalid_output")
         return kept
 
     def __call__(
@@ -308,15 +312,11 @@ class ScriptExecutor:
         result = self.scripts.run(step.script, payload, step.command[2:])
         printed = parse_agent_answer(result.output) if result.ok else None
         if printed is None:
-            raise StepFailedError(
-                step.name,
+            raise _ran_and_failed(
+                step,
                 f"{step.script} did not print a JSON object",
-                code="script_failed",
-                details={
-                    "script": step.script,
-                    "exit_code": result.exit_code,
-                    "stderr": result.stderr,
-                },
+                "script_failed",
+                {"script": step.script, "exit_code": result.exit_code, "stderr": result.stderr},
             )
         kept = self._validated(step, state, printed)
         extra: JsonObject = {"script": step.script, "stdin": payload}
