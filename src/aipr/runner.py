@@ -47,27 +47,6 @@ def _entry(step: str, kind: str, status: str, attempts: int) -> JsonObject:
     return {"step": step, "kind": kind, "status": status, "attempts": attempts}
 
 
-def _record(
-    run_id: str,
-    status: str,
-    state: JsonObject,
-    trace: list[JsonValue],
-    result: JsonObject | None = None,
-    failure: JsonObject | None = None,
-) -> JsonObject:
-    record: JsonObject = {
-        "run_id": run_id,
-        "status": status,
-        "done": status == "done",
-        "result": result,
-        "state": state,
-        "trace": trace,
-    }
-    if failure is not None:
-        record["failure"] = failure
-    return record
-
-
 def _step_input(step: Step, visible: Step, state: JsonObject) -> JsonObject:
     """What the step read: the declared fields for Start, else the keys read that exist."""
     if step.kind == "start":
@@ -171,10 +150,51 @@ class _Run:
             "message": failure.reason,
             **failure.details,
         }
-        self.store.save(
-            self.run_id, _record(self.run_id, "failed", self.state, self.trace, None, detail)
-        )
+        self._save("failed", failure=detail)
         return self._failed(step.name, detail)
+
+    def _record_success(
+        self,
+        step: Step,
+        outcome: StepOutcome,
+        marks: JsonObject,
+        step_input: JsonObject,
+        began: float,
+    ) -> None:
+        """Trace the step that ran and save the run as it stands after it."""
+        entry = _entry(step.name, step.kind, "ok", outcome.attempts) | marks | outcome.extra
+        if step.kind == "route":
+            entry["read"] = step.reads[0] if step.reads else None
+        entry["input"] = step_input
+        entry["result"] = _step_result(step, outcome)
+        waited = outcome.extra.get("waited_seconds", 0)
+        waited_seconds = float(waited) if isinstance(waited, int | float) else 0.0
+        entry["seconds"] = max(0.0, round(self.monotonic() - began - waited_seconds, 3))
+        if self.stamp is not None:
+            entry["at"] = self.stamp()
+        if outcome.attempt_log:
+            entry["log"] = outcome.attempt_log
+        self.trace.append(entry)
+        self._save("running" if outcome.result is None else "done", outcome.result)
+
+    def _save(
+        self,
+        status: str,
+        result: JsonObject | None = None,
+        failure: JsonObject | None = None,
+    ) -> None:
+        """Write the run file as the run stands now."""
+        record: JsonObject = {
+            "run_id": self.run_id,
+            "status": status,
+            "done": status == "done",
+            "result": result,
+            "state": self.state,
+            "trace": self.trace,
+        }
+        if failure is not None:
+            record["failure"] = failure
+        self.store.save(self.run_id, record)
 
     def _failed(self, name: str, failure: JsonObject) -> RunResult:
         """The result of a run stopped at `name`, told by the failure its run file keeps."""
@@ -194,24 +214,9 @@ class _Run:
         except StepFailedError as failure:
             return self._record_failure(step, failure, marks)
         self.state.update(outcome.updates)
-        entry = _entry(step.name, step.kind, "ok", outcome.attempts) | marks | outcome.extra
-        if step.kind == "route":
-            entry["read"] = step.reads[0] if step.reads else None
         # Start reads nothing from before it: its input is what it has just kept.
-        entry["input"] = _step_input(step, visible, self.state if step.kind == "start" else state)
-        entry["result"] = _step_result(step, outcome)
-        waited = outcome.extra.get("waited_seconds", 0)
-        waited_seconds = float(waited) if isinstance(waited, int | float) else 0.0
-        entry["seconds"] = max(0.0, round(self.monotonic() - began - waited_seconds, 3))
-        if self.stamp is not None:
-            entry["at"] = self.stamp()
-        if outcome.attempt_log:
-            entry["log"] = outcome.attempt_log
-        self.trace.append(entry)
-        status = "running" if outcome.result is None else "done"
-        self.store.save(
-            self.run_id, _record(self.run_id, status, self.state, self.trace, outcome.result)
-        )
+        step_input = _step_input(step, visible, self.state if step.kind == "start" else state)
+        self._record_success(step, outcome, marks, step_input, began)
         return outcome
 
     def _in_sight(self, key: str) -> JsonValue:
@@ -295,9 +300,7 @@ class _Run:
     def _fail_loop(self, loop: Loop, code: str, reason: str) -> RunResult:
         """Save the run as failed in a loop and return its result."""
         failure = _loop_failure(loop, code, reason)
-        self.store.save(
-            self.run_id, _record(self.run_id, "failed", self.state, self.trace, None, failure)
-        )
+        self._save("failed", failure=failure)
         return self._failed(loop.name, failure)
 
     def _over(self, loop: Loop) -> str | RunResult:
@@ -390,18 +393,7 @@ class _Run:
         if loop.form == "until":
             closing["resolution"] = self.resolutions.get(loop.name)
         self.trace.append(closing)
-        failed = status == "failed"
-        self.store.save(
-            self.run_id,
-            _record(
-                self.run_id,
-                "failed" if failed else "running",
-                self.state,
-                self.trace,
-                None,
-                failure,
-            ),
-        )
+        self._save("failed" if status == "failed" else "running", failure=failure)
 
     def _leave(self, loop: Loop, passes: int, reason: str) -> str:
         self.exited[loop.name] = passes
