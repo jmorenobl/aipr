@@ -16,9 +16,9 @@ from aipr.availability import (
 )
 from aipr.declarations import (
     declaration_problems,
+    no_such_field,
     standing_for,
     typed_read_problems,
-    with_article,
 )
 from aipr.errors import ProcedureError
 from aipr.loop_keys import (
@@ -35,6 +35,7 @@ from aipr.loop_reads import (
     outer_items,
     over_problem,
     plain_until_problem,
+    until_field_problem,
     until_problem,
     until_value_problem,
     watched_by_until,
@@ -494,10 +495,8 @@ def _refuse_field_of_plain_key(procedure: Procedure, key: str, stood: str, line:
     kind = _produced_types(procedure).get(base)
     if kind is None or kind in ANSWER_TYPES:
         return
-    raise ProcedureError(
-        f"procedure.aip:{line}: error unknown_field: "
-        f"{key.partition('.')[0]} is {with_article(kind)} and has no field {field}"
-    )
+    problem = no_such_field(key.partition(".")[0], kind, field)
+    raise ProcedureError(f"procedure.aip:{line}: error {problem}")
 
 
 def _refuse_ambiguous_reads(step: Step) -> None:
@@ -562,10 +561,7 @@ def _unproduced_read(
         return _decision_read(procedure, written, member)
     answer_type = _produced_types(procedure).get(base) if member else None
     if answer_type in ANSWER_TYPES:
-        return (
-            f"unknown_field: {written} is a {answer_type} answer; "
-            "its fields are value and confidence"
-        )
+        return no_such_field(written, answer_type, member)
     return f"unknown_key: {key} is read in {step.name} before any step produces it"
 
 
@@ -775,6 +771,10 @@ def _check_until_key(
             f"is the Until of Loop {loop.name} but no step produces it"
         )
     if watched.until_aggregation:
+        # A Decide's or an Aggregate's key has no declared type: its fields are looked up below.
+        kind = _produced_types(procedure).get(watched.until_key)
+        if kind is not None:
+            _refuse_header(loop, until_field_problem(loop, watched, kind))
         _check_until_aggregation(loop, watched, procedure)
         _check_until_decision_choice(loop, watched, procedure)
         return

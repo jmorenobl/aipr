@@ -20,6 +20,13 @@ def with_article(kind: str) -> str:
     return f"{'an' if kind in _TAKES_AN else 'a'} {kind}"
 
 
+def no_such_field(written: str, kind: str, field: str) -> str:
+    """The complaint about `<written>.<field>` on a key declared as `kind`, which lacks it."""
+    if kind in ANSWER_TYPES:
+        return f"unknown_field: {written} is a {kind} answer; its fields are value and confidence"
+    return f"unknown_field: {written} is {with_article(kind)} and has no field {field}"
+
+
 def _folded(kind: str) -> str:
     return _FOLDED.get(kind, kind)
 

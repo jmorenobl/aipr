@@ -3,9 +3,9 @@
 Each problem is "<code>: <message>", or empty when there is none.
 """
 
-from aipr.declarations import standing_for
+from aipr.declarations import no_such_field, standing_for
 from aipr.loop_keys import is_loop_path
-from aipr.model import Loop, Procedure
+from aipr.model import ANSWER_TYPES, Loop, Procedure
 from aipr.routes import answer_values
 
 _LIST_TYPES = frozenset({"list", "array"})
@@ -72,6 +72,17 @@ def plain_until_problem(loop: Loop) -> str:
         f"condition_on_plain_value: {loop.until} "
         f"is the Until of Loop {loop.name} but it is a plain value"
     )
+
+
+def until_field_problem(loop: Loop, watched: Loop, kind: str) -> str:
+    """Why an Until on a field of a key declared as `kind` is on no one answer: it always is.
+
+    `watched` is `loop` on the name its Until stands for.
+    """
+    field = watched.until_aggregation
+    if kind in _LIST_TYPES or (kind in ANSWER_TYPES and field in _ANSWER_FIELDS):
+        return plain_until_problem(loop)
+    return no_such_field(loop.until_key, kind, field)
 
 
 def watched_by_until(procedure: Procedure, loop: Loop) -> str:
