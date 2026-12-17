@@ -238,7 +238,8 @@ statistics, and the skill arm's failures may owe something to the check file it 
 files and `aipr validate` judges them; the diagnostics go back to the agent until the folder
 validates. It is the same loop as AIP's own `make_procedure`, with aipr's validator as the judge.
 The agent is handed a short reference of the language with every attempt: the five basic kinds
-of step, the order of a step's clauses, and two example procedures that the scenarios keep valid.
+of step, the order of a step's clauses, one loop (`Loop … Until … At_Most`) for a check and its
+fix, and three example procedures that the scenarios keep valid, the third one also run.
 A procedure that validates is well formed; whether it does what you meant is still for a person
 to review. `make` writes only inside the procedure folder and never overwrites a folder that is
 not empty.
@@ -273,7 +274,7 @@ the path (`Read tone.value` gives `{"value": "angry"}`); a `Task_Agent` template
 (`{tone.value}`), and checks and the judge see the state the step reads. A procedure with an
 `Execute` declares `Requires python <version>` (`missing_requires` otherwise), and before the
 first script a run reaches, aipr checks that the Python that runs scripts meets it
-(`requires_unmet`); aipr runs Python scripts only, so another interpreter, or a `Command` that is not `python <its Run_Script>` and its arguments, is `unsupported`. The
+(`requires_unmet`); aipr runs Python scripts only, so another interpreter, or a `Command` that is not `python <its Run_Script>` and its arguments, is `unsupported`, and so is a prompt file or an asset that is not UTF-8 text. The
 parser reads tokens, not lines, so line breaks carry no meaning: a clause or a list may wrap and
 steps may share a line; strings decode `\"`, `\\`, `\n` and `\t`, may span lines, and may be
 triple-quoted or named. `score` answers speak labels like `choice` (the decision model's levels
@@ -281,7 +282,7 @@ are mapped to their labels), and `History true` sends the decision model the run
 read: `<loop>.index` inside its body, `<loop>.iterations` after it, and the bare `index` and
 `iterations`. Named strings that are defined twice, used without a definition or never used
 are reported, and so is a procedure whose shape is wrong (no `Start`, a step that says nowhere to
-go, a Route that reads two keys, a type that is not one of the language's). A `Read` may say the type it expects (`Read name: string "…"`) and a `Produce` may name several keys separated by commas; a name has one type in a file (the labels of a `choice` in any order, the levels of a `score` in theirs); the item of a loop over a collected list is what was collected, so a Route or an `Until` may be on it; an `Until` whose answer may already be there when the loop is reached may end with no pass run, so a key only its body writes cannot be read after it; a key only a pass of a `For` wrote is free again after the `For`, for a later step or a later item. A run checks its inputs against the types `Start` declares before it starts, and what each step reads before the step runs; a failed run says why with a code (`loop_cap`, `invalid_input`, `invalid_output`, `script_failed`…), in `aipr run`'s output and in `aipr trace --json`.
+go, a Route that reads two keys, a type that is not one of the language's). A `Read` may say the type it expects (`Read name: string "…"`) and a `Produce` may name several keys separated by commas; a name has one type in a file (the labels of a `choice` in any order, the levels of a `score` in theirs); the item of a loop over a collected list is what was collected, so a Route or an `Until` may be on it; an `Until` whose answer may already be there when the loop is reached may end with no pass run, so a key only its body writes cannot be read after it; a key only a pass of a `For` wrote is free again after the `For`, for a later step or a later item. A run checks its inputs against the types `Start` declares before it starts, and what each step reads before the step runs; a failed run says why with a code (`loop_cap`, `invalid_input`, `invalid_output`, `script_failed`, `timeout`…), in `aipr run`'s output and in `aipr trace --json`.
 
 The compatibility fixtures in [`tests/fixtures/aip/`](tests/fixtures/aip/) are the
 `billing-support`, `billing-support-agent`, `dynamic-policy`, `fixed-policy`, `make_procedure` and
@@ -295,7 +296,7 @@ Nobody wrote aipr's code by hand. A person wrote the contract, and
 [Lictor](https://github.com/jmorenobl/lictor) had agents implement it scenario by scenario,
 accepting a change only when deterministic checks passed.
 
-- **The specification is [`features/`](features/):** 988 Gherkin scenarios with IDs (`@RUN-005`,
+- **The specification is [`features/`](features/):** 1011 Gherkin scenarios with IDs (`@RUN-005`,
   `@GAT-010`…), covering validation, the graph, runs, loops, aggregates, decisions, gates, traces,
   records in the reference format, `make` and `bench`.
 - **Every change passes the same gates:** ruff, mypy `--strict`, unit and acceptance tests,
@@ -303,7 +304,7 @@ accepting a change only when deterministic checks passed.
   never launches processes and has no mutable globals).
 - **The tests are checked too**, with mutation testing: 91 % of the mutants are killed, and line
   and branch coverage is 96 %.
-- **The suite is fast:** 2322 tests run in about a minute. The test agents are small scripts and the
+- **The suite is fast:** 2412 tests run in about a minute. The test agents are small scripts and the
   decision model is a fake HTTP server on 127.0.0.1, so no model is called.
 
 | Layer | Where | What it does |
@@ -327,6 +328,9 @@ accepting a change only when deterministic checks passed.
    `runtime.md` defines it.~~ Done.
 6. ~~The card order of a step, the typed `Read` and the commas of a `Produce` in the
    `LANGUAGE_REFERENCE` that `aipr make` hands its agent.~~ Done.
+7. ~~A real-agent validation (`aipr bench`, `aipr make`), and the robustness it called for: files
+   that are not UTF-8, a path missing after `Run_Script`, an `Until` on a field, a script past its
+   time, and a loop in `make`'s reference.~~ Done.
 
 ## Development
 
