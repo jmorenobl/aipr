@@ -7,7 +7,7 @@ import pytest
 from aipr.adapters.workspace import validate_in_temp_dir
 from aipr.clauses import KIND_CLAUSES, STEP_ORDER
 from aipr.grammar import STEP_KINDS
-from aipr.language_reference import EXAMPLES, LANGUAGE_REFERENCE, SORT_SCRIPT
+from aipr.language_reference import EXAMPLES, LANGUAGE_REFERENCE, SORT_SCRIPT, TWEET_SCRIPT
 from aipr.make import build_prompt
 
 NAMED_FILE = re.compile(r"(?:assets|references|scripts)/\w+\.\w+")
@@ -29,8 +29,12 @@ def test_reference_has_no_procedure_beyond_the_examples() -> None:
     assert len(re.findall(r'Procedure \w+ "', LANGUAGE_REFERENCE)) == len(EXAMPLES)
 
 
-def test_reference_ends_with_the_script() -> None:
-    assert LANGUAGE_REFERENCE.endswith(SORT_SCRIPT)
+def test_reference_ends_with_the_script_of_the_loop_example() -> None:
+    assert LANGUAGE_REFERENCE.endswith(TWEET_SCRIPT)
+
+
+def test_loop_section_follows_the_script_of_the_second_example() -> None:
+    assert f"{SORT_SCRIPT}\n\nLoops. A step that must run again" in LANGUAGE_REFERENCE
 
 
 def test_reference_gives_the_order_of_a_step() -> None:

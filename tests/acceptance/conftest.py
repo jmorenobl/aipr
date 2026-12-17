@@ -403,6 +403,21 @@ def _plain_file(world: World, path: str, docstring: str) -> None:
     world.write(path, docstring + "\n")
 
 
+@given(parsers.re(r'^a file "(?P<path>[^"]+)" encoded in Latin-1 with:$'))
+def _latin_1_file(world: World, path: str, docstring: str) -> None:
+    target = world.root / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes((docstring + "\n").encode("latin-1"))
+
+
+@given(
+    parsers.re(r"^a script may run for (?P<seconds>\d+(?:\.\d+)?) seconds$"),
+    converters={"seconds": float},
+)
+def _script_time(world: World, seconds: float) -> None:
+    world.monkeypatch.setattr("aipr.adapters.processes.SCRIPT_TIMEOUT_SECONDS", seconds)
+
+
 @given(
     parsers.re(r'^the fixture procedure "(?P<name>[^"]+)" from the AIP repository$'),
 )

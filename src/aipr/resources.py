@@ -8,6 +8,15 @@ from aipr.model import Procedure, Step
 RESOURCE_DIRECTORIES = ("assets", "references", "scripts")
 OUTSIDE = "it is outside assets/, references/ and scripts/"
 ABSENT = "the file does not exist"
+NOT_TEXT = "it is not UTF-8 text: aipr reads a prompt file and an asset as text"
+_SCRIPT_ROLE = "is the Run_Script of"
+_PROMPT_ROLE = "is the Prompt of"
+_USE_ROLE = "is used in"
+
+
+def is_asset(path: str) -> bool:
+    """Whether a Use path names an asset, whose content the step is handed."""
+    return path.startswith("assets/")
 
 
 @dataclass(frozen=True)
@@ -20,20 +29,25 @@ class Resource:
     """What the path is to the step, as a diagnostic words it: `is used in`."""
     step: str
 
-    def diagnostic(self, reason: str) -> str:
+    @property
+    def is_read_as_text(self) -> bool:
+        """Whether aipr reads the file: a script is launched and a reference only named."""
+        return self.role == _PROMPT_ROLE or (self.role == _USE_ROLE and is_asset(self.path))
+
+    def diagnostic(self, reason: str, code: str = "missing_file") -> str:
         return (
-            f"procedure.aip:{self.line}: error missing_file: "
+            f"procedure.aip:{self.line}: error {code}: "
             f"{self.path} {self.role} {self.step} but {reason}"
         )
 
 
 def _of_step(step: Step) -> Iterator[Resource]:
     if step.script:
-        yield Resource(step.script, step.script_line, "is the Run_Script of", step.name)
+        yield Resource(step.script, step.script_line, _SCRIPT_ROLE, step.name)
     if step.prompt_file:
-        yield Resource(step.prompt_file, step.prompt_line, "is the Prompt of", step.name)
+        yield Resource(step.prompt_file, step.prompt_line, _PROMPT_ROLE, step.name)
     for path, line in zip(step.uses, step.uses_lines, strict=True):
-        yield Resource(path, line, "is used in", step.name)
+        yield Resource(path, line, _USE_ROLE, step.name)
 
 
 def resources_of(procedure: Procedure) -> tuple[Resource, ...]:

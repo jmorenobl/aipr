@@ -59,15 +59,19 @@ class SubprocessScripts:
         return str(path) if found else argument
 
     def run(self, script: str, payload: JsonObject, arguments: Sequence[str] = ()) -> ScriptResult:
+        seconds = SCRIPT_TIMEOUT_SECONDS
         try:
             done = subprocess.run(
                 [sys.executable, str(self.folder / script), *map(self._resolved, arguments)],
                 input=json.dumps(payload),
                 capture_output=True,
                 text=True,
-                timeout=SCRIPT_TIMEOUT_SECONDS,
+                timeout=seconds,
                 check=False,
             )
-        except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+        except (OSError, ValueError) as error:
             return ScriptResult(False, f"{script} did not run: {error}", -1)
+        except subprocess.TimeoutExpired as error:
+            # Not error.timeout: after the pipes close it holds only the time that was left.
+            return ScriptResult(False, f"{script} did not run: {error}", -1, timed_out=seconds)
         return ScriptResult(done.returncode == 0, done.stdout, done.returncode, done.stderr)

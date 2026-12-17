@@ -15,6 +15,8 @@ class ScriptResult:
     output: str
     exit_code: int = 0
     stderr: str = ""
+    timed_out: float | None = None
+    """The seconds the script had when it was stopped for running past them."""
 
 
 class AgentPort(Protocol):

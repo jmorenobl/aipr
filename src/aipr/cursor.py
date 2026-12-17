@@ -113,6 +113,13 @@ class Cursor:
             raise self.expected(what, line)
         return self.advance()
 
+    def expect_path(self, what: str, line: int) -> Token:
+        """Any word but a keyword, in whatever case: no file under its folder is spelled so."""
+        token = self.peek()
+        if token is not None and token.text.lower() in self.keywords:
+            raise self.expected(what, line)
+        return self.expect_word(what, line)
+
     def expect_one_of(self, options: Collection[str], what: str, line: int) -> Token:
         """A word that writes one of the options, whatever its case."""
         token = self.accept_word(options)

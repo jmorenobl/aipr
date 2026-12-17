@@ -453,6 +453,36 @@ def test_a_script_clause_without_a_path_names_run_script(keyword: str) -> None:
         parse_procedure(text)
 
 
+_PATH_CLAUSES = [
+    ("Execute", "Run_Script", "Run_Script"),
+    ("Execute", "run", "Run_Script"),
+    ("Execute", "SCRIPT", "Run_Script"),
+    ("Task_Agent", "Prompt", "Prompt"),
+    ("Task_Agent", "template", "Prompt"),
+]
+
+
+@pytest.mark.parametrize("word", ["Produce", "produce", "NEXT_STEP", "return", "Use", "End"])
+@pytest.mark.parametrize(("kind", "keyword", "name"), _PATH_CLAUSES)
+def test_a_keyword_in_any_case_is_not_the_path_of_a_clause(
+    kind: str, keyword: str, name: str, word: str
+) -> None:
+    text = f'Procedure p "x"\n{kind} s "d" {{\n  {keyword}\n  {word} end\n}}\nEnd "e" {{\n}}\n'
+    with pytest.raises(ProcedureError) as raised:
+        parse_procedure(text)
+    assert str(raised.value) == (
+        f"procedure.aip:3: error syntax_error: expected a path after '{name}', got '{word}'"
+    )
+
+
+def test_a_word_that_is_no_keyword_is_the_path_of_a_script() -> None:
+    text = (
+        'Procedure p "x"\nStart "i" {\n  Next_Step s\n}\n'
+        'Execute s "d" {\n  Run_Script scripts/run\n  Next_Step end\n}\nEnd "e" {\n}\n'
+    )
+    assert parse_procedure(text).step("s").script == "scripts/run"
+
+
 @pytest.mark.parametrize("keyword", ["Return", "OUTPUT", "produces"])
 def test_aggregate_produce_aliases_name_the_produced_key(keyword: str) -> None:
     text = (
@@ -659,6 +689,51 @@ def test_loop_without_exit_is_refused_on_its_header_line() -> None:
     text = LOOP_SOURCE.replace("  Next_Step end\n}\nEnd", "}\nEnd")
     with pytest.raises(ProcedureError, match=r"procedure\.aip:6: error missing_loop_exit"):
         parse_procedure(text)
+
+
+EXITLESS = (
+    'Procedure p "P."\n\nStart "In." {\n  xs: list "Xs."\n  Next_Step again\n}\n\n'
+    "{open}\n"
+    '  Task_Agent fix "Fix." {\n    Continue\n  }\n'
+    "{close}\n"
+    'End "Done." {\n}\n'
+)
+EXIT_LINE = "the last line of its block is Next_Step <step>"
+OR_CONTINUE = ", or Continue to end the pass of the loop around it"
+
+
+@pytest.mark.parametrize(
+    ("opening", "closing", "message"),
+    [
+        (
+            "Loop again 2 Times {",
+            "}",
+            f"8: error missing_loop_exit: Loop again has no exit line: {EXIT_LINE}",
+        ),
+        (
+            "For again Over xs As x, At_Most 2 {",
+            "}",
+            f"8: error missing_loop_exit: For again has no exit line: {EXIT_LINE}",
+        ),
+        (
+            "Loop outer 2 Times {\nLoop again 2 Times {",
+            "}\n  Next_Step end\n}",
+            f"9: error missing_loop_exit: Loop again has no exit line: {EXIT_LINE}{OR_CONTINUE}",
+        ),
+        (
+            "Loop outer 2 Times {\nFor again Over xs As x, At_Most 2 {",
+            "}\n  Next_Step end\n}",
+            f"9: error missing_loop_exit: For again has no exit line: {EXIT_LINE}{OR_CONTINUE}",
+        ),
+    ],
+)
+def test_missing_loop_exit_names_the_loop_and_what_its_exit_may_be(
+    opening: str, closing: str, message: str
+) -> None:
+    text = EXITLESS.replace("{open}", opening).replace("{close}", closing)
+    with pytest.raises(ProcedureError) as caught:
+        parse_procedure(text)
+    assert str(caught.value) == f"procedure.aip:{message}"
 
 
 def test_word_between_loop_steps_is_a_syntax_error() -> None:

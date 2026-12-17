@@ -1,12 +1,14 @@
 """Loading and validating a procedure folder (reads files, nothing else)."""
 
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from pathlib import Path
 
 from aipr.errors import ProcedureError
+from aipr.lexer import syntax_error
 from aipr.model import Config, Procedure, Step
-from aipr.parser import parse_config, parse_procedure
-from aipr.resources import ABSENT, OUTSIDE, is_inside, resources_of
+from aipr.parser import config_syntax_error, parse_config, parse_procedure
+from aipr.resources import ABSENT, NOT_TEXT, OUTSIDE, is_asset, is_inside, resources_of
 from aipr.routes import validate_route_branches, validate_route_reads
 from aipr.structure import validate_structure
 from aipr.validator import (
@@ -39,21 +41,46 @@ from aipr.validator import (
 )
 
 
-def _read_text(path: Path) -> str:
+def _read_bytes(path: Path) -> bytes:
     try:
-        return path.read_text(encoding="utf-8")
+        return path.read_bytes()
     except OSError as error:
         raise ProcedureError(f"error missing_file: {path}") from error
 
 
-def _attach_files(folder: Path, step: Step) -> Step:
-    """Read the files a step uses: assets for scripts, the prompt file for the agent."""
-    assets = tuple(
-        (Path(path).stem, _read_text(folder / path))
-        for path in step.uses
-        if path.startswith("assets/")
-    )
-    instruction = _read_text(folder / step.prompt_file) if step.prompt_file else step.instruction
+def _decode(data: bytes) -> str:
+    """UTF-8 text with universal newlines, as `Path.read_text` gives it."""
+    return data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _read_source(path: Path, refuse: Callable[[int, str], ProcedureError]) -> str:
+    """The text of procedure.aip or aipr.toml; `refuse` gets the line of a byte that is not text."""
+    data = _read_bytes(path)
+    try:
+        return _decode(data)
+    except UnicodeDecodeError as error:
+        line = _decode(data[: error.start]).count("\n") + 1
+        reason = f"expected UTF-8 text, got the byte 0x{data[error.start]:02x}"
+        raise refuse(line, reason) from error
+
+
+def _read_resources(folder: Path, procedure: Procedure) -> dict[str, str]:
+    """The prompt files and assets by path as written, each read once."""
+    texts: dict[str, str] = {}
+    for resource in resources_of(procedure):
+        if resource.is_read_as_text and resource.path not in texts:
+            try:
+                texts[resource.path] = _decode(_read_bytes(folder / resource.path))
+            except UnicodeDecodeError as error:
+                diagnostic = resource.diagnostic(NOT_TEXT, code="unsupported")
+                raise ProcedureError(diagnostic) from error
+    return texts
+
+
+def _attach_files(step: Step, texts: Mapping[str, str]) -> Step:
+    """Give a step its files: assets for scripts, the prompt file for the agent."""
+    assets = tuple((Path(path).stem, texts[path]) for path in step.uses if is_asset(path))
+    instruction = texts[step.prompt_file] if step.prompt_file else step.instruction
     return replace(step, assets=assets, instruction=instruction)
 
 
@@ -83,10 +110,11 @@ def _require_checks(folder: Path, config: Config) -> None:
 
 def load_folder(folder: Path) -> tuple[Procedure, Config]:
     """Parse and validate procedure.aip and the optional aipr.toml of a folder."""
-    parsed = parse_procedure(_read_text(folder / "procedure.aip"))
+    parsed = parse_procedure(_read_source(folder / "procedure.aip", syntax_error))
     validate_structure(parsed)
     _require_resources(folder, parsed)
-    procedure = replace(parsed, steps=tuple(_attach_files(folder, step) for step in parsed.steps))
+    texts = _read_resources(folder, parsed)
+    procedure = replace(parsed, steps=tuple(_attach_files(step, texts) for step in parsed.steps))
     validate_requires_declared(procedure)
     validate_unique_names(procedure)
     validate_loop_flow(procedure)
@@ -114,7 +142,11 @@ def load_folder(folder: Path) -> tuple[Procedure, Config]:
     validate_choice_comparisons(procedure)
     validate_comparison_labels(procedure)
     toml_path = folder / "aipr.toml"
-    config = parse_config(_read_text(toml_path)) if toml_path.is_file() else Config()
+    config = Config()
+    if toml_path.is_file():
+        config = parse_config(
+            _read_source(toml_path, lambda _line, reason: config_syntax_error(reason))
+        )
     validate_config(procedure, config)
     validate_safe_checks(config)
     _require_checks(folder, config)
