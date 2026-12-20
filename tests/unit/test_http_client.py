@@ -1,5 +1,5 @@
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
@@ -19,14 +19,31 @@ class Echo(BaseHTTPRequestHandler):
 
 
 @pytest.fixture
-def base_url(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
+def serve(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Iterator[Callable[[type[BaseHTTPRequestHandler]], str]]:
+    """Start a test server on 127.0.0.1 with the given handler and return its base URL."""
     monkeypatch.setenv("NO_PROXY", "127.0.0.1")
     monkeypatch.setenv("no_proxy", "127.0.0.1")
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Echo)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    yield f"http://127.0.0.1:{server.server_address[1]}"
-    server.shutdown()
-    server.server_close()
+    servers: list[ThreadingHTTPServer] = []
+
+    def start(handler: type[BaseHTTPRequestHandler]) -> str:
+        server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        servers.append(server)
+        threading.Thread(
+            target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True
+        ).start()
+        return f"http://127.0.0.1:{server.server_address[1]}"
+
+    yield start
+    for server in servers:
+        server.shutdown()
+        server.server_close()
+
+
+@pytest.fixture
+def base_url(serve: Callable[[type[BaseHTTPRequestHandler]], str]) -> str:
+    return serve(Echo)
 
 
 def test_post_returns_status_and_body(base_url: str) -> None:
@@ -51,15 +68,6 @@ class NotHttp(BaseHTTPRequestHandler):
 
 
 def test_post_to_a_server_that_does_not_speak_http_reports_no_status(
-    monkeypatch: pytest.MonkeyPatch,
+    serve: Callable[[type[BaseHTTPRequestHandler]], str],
 ) -> None:
-    monkeypatch.setenv("NO_PROXY", "127.0.0.1")
-    monkeypatch.setenv("no_proxy", "127.0.0.1")
-    server = ThreadingHTTPServer(("127.0.0.1", 0), NotHttp)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    try:
-        reply = UrllibDecisionClient().post(f"http://127.0.0.1:{server.server_address[1]}/", {})
-    finally:
-        server.shutdown()
-        server.server_close()
-    assert reply.status is None
+    assert UrllibDecisionClient().post(f"{serve(NotHttp)}/", {}).status is None
