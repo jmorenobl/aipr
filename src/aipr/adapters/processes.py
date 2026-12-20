@@ -31,7 +31,8 @@ class SubprocessAgent:
                 input=prompt,
                 cwd=self.cwd,
                 capture_output=True,
-                text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=AGENT_TIMEOUT_SECONDS,
                 check=False,
             )
@@ -65,7 +66,8 @@ class SubprocessScripts:
                 [sys.executable, str(self.folder / script), *map(self._resolved, arguments)],
                 input=json.dumps(payload),
                 capture_output=True,
-                text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=seconds,
                 check=False,
             )

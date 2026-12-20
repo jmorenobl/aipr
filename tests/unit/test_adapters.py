@@ -142,3 +142,8 @@ def test_cli_reads_aipr_toml(folder: Path, tmp_path: Path) -> None:
 
 def test_the_sample_procedure_parses() -> None:
     assert parse_procedure(AIP).name == "p"
+
+
+def test_agent_adapter_reads_output_that_is_not_utf8_without_crashing(tmp_path: Path) -> None:
+    command = _command(tmp_path, "import sys\nsys.stdout.buffer.write(b'\\xff{}')\n")
+    assert SubprocessAgent(command).ask("hi") == "\ufffd{}"
