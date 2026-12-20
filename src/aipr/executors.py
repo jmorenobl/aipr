@@ -293,8 +293,11 @@ def _timed_out(step: Step, seconds: float) -> StepFailedError:
 
 
 def _script_failed_reason(script: str, result: ScriptResult) -> str:
-    """Why a script printed no usable object; -1 is the adapter's code for no exit at all."""
-    if result.exit_code in (0, -1):
+    """Why a script printed no usable object; -1 is the adapter's code for no exit at all,
+    with the cause in the output."""
+    if result.exit_code == -1:
+        return result.output
+    if result.exit_code == 0:
         return f"{script} did not print a JSON object"
     last_line = result.stderr.strip().splitlines()[-1:]
     exited = f"{script} exited with code {result.exit_code}"

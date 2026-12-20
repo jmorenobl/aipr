@@ -127,8 +127,8 @@ def test_script_fails_when_it_exits_with_an_error() -> None:
         ),
         (ScriptResult(False, "", 1, " \n"), "scripts/escalate.py exited with code 1"),
         (
-            ScriptResult(False, "did not run", -1),
-            "scripts/escalate.py did not print a JSON object",
+            ScriptResult(False, "scripts/escalate.py did not run: no such file", -1),
+            "scripts/escalate.py did not run: no such file",
         ),
         (
             ScriptResult(True, "seven", 0, "slow today\n"),
