@@ -52,3 +52,10 @@ def test_mak_010() -> None: ...
     "The language reference tells the agent that a procedure with a script declares Requires",
 )
 def test_mak_011() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "A context file that is not UTF-8 is a usage error before calling the agent",
+)
+def test_mak_012() -> None: ...

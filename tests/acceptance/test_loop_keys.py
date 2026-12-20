@@ -144,3 +144,18 @@ def test_lky_027() -> None: ...
 
 @scenario(FEATURE, "A loop's count as the list of a For is type_mismatch")
 def test_lky_028() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "An aggregation over a loop's count written exactly as the Read "
+    "is still condition_on_plain_value",
+)
+def test_lky_029() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "An Aggregate before a loop that reads the loop's key is unavailable_key on its Read",
+)
+def test_lky_030() -> None: ...

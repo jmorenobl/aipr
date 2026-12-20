@@ -91,3 +91,33 @@ def test_unt_017() -> None: ...
 
 @scenario(FEATURE, "The Mermaid graph writes the Until condition in the loop's head")
 def test_unt_018() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "An Until on the value of a question of a decision is condition_on_plain_value",
+)
+def test_unt_019() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "An Until on the confidence of a question of a decision is condition_on_plain_value",
+)
+def test_unt_020() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "An Until on the value of a question the decision does not have "
+    "is unknown_field on the question",
+)
+def test_unt_021() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "An Until on a field a question of a decision does not have is unknown_field: "
+    "its fields are value and confidence",
+)
+def test_unt_022() -> None: ...

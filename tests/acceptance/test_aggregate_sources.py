@@ -101,3 +101,21 @@ def test_ags_013() -> None: ...
     "A list collected from a key that is not an answer is condition_on_plain_value",
 )
 def test_ags_014() -> None: ...
+
+
+@scenario(FEATURE, "An aggregation whose source is written exactly as the Read is valid")
+def test_ags_015() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "A Read of one answer does not cover an aggregation over the whole decision",
+)
+def test_ags_016() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "A Read of one answer does not cover an aggregation over another answer of the decision",
+)
+def test_ags_017() -> None: ...

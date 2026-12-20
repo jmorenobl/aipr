@@ -83,3 +83,18 @@ def test_ity_011() -> None: ...
 
 @scenario(FEATURE, "A typed Read of the item says the type of the collected key")
 def test_ity_012() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "A field of an item with no type is the item's, "
+    "even when a later step produces a key of its name",
+)
+def test_ity_013() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "After the loop the name is the later key: a field of it is unknown_field",
+)
+def test_ity_014() -> None: ...

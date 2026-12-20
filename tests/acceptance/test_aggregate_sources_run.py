@@ -56,3 +56,10 @@ def test_asr_009() -> None: ...
 
 @scenario(FEATURE, "fixed-policy fails at the cap when a policy never clears the bar")
 def test_asr_010() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "An aggregation over the one answer a step reads is resolved from that answer",
+)
+def test_asr_011() -> None: ...
