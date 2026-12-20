@@ -1,0 +1,41 @@
+name: Mutation testing
+
+# Mutation testing measures the tests, not the code: about 9,000 mutants, each run against the
+# tests that cover it. It takes ~8 minutes on 24 cores and close to an hour on a hosted runner,
+# so it runs weekly and on demand instead of on every push (CI runs the full suite on every push).
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mutation:
+    name: mutation testing
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run python tools/mutation_report.py mutation-stats.json
+      - name: require at least 80 % of mutants killed
+        run: |
+          python3 - <<'EOF'
+          import json
+          s = json.load(open("mutation-stats.json"))
+          score = 100 * s["killed"] / max(1, s["total"] - s.get("skipped", 0))
+          print(f"mutation score: {score:.1f} % ({s['killed']} of {s['total']} killed)")
+          raise SystemExit(0 if score >= 80 else 1)
+          EOF
+      - name: keep the counts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutation-stats
+          path: mutation-stats.json
+          if-no-files-found: ignore
