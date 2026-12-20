@@ -8,6 +8,14 @@ from aipr.errors import UsageError
 from aipr.model import JsonObject
 
 
+def make_runs_folder(folder: Path) -> None:
+    """Create a runs folder up front so an unusable path fails before any step runs."""
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+    except OSError as error:
+        raise UsageError(f"cannot create runs folder {folder}") from error
+
+
 @dataclass(frozen=True)
 class FileRunStore:
     """Writes one JSON run file per run under a directory."""
@@ -15,11 +23,7 @@ class FileRunStore:
     directory: Path
 
     def prepare(self) -> None:
-        """Create the runs folder up front so an unusable path fails before any step runs."""
-        try:
-            self.directory.mkdir(parents=True, exist_ok=True)
-        except OSError as error:
-            raise UsageError(f"cannot create runs folder {self.directory}") from error
+        make_runs_folder(self.directory)
 
     def save(self, run_id: str, record: JsonObject) -> None:
         self.directory.mkdir(parents=True, exist_ok=True)

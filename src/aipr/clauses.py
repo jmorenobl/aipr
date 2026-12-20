@@ -8,10 +8,10 @@ from aipr.card import Card, Once, series
 from aipr.commands import split_command
 from aipr.conditions import NUMBER, read_condition
 from aipr.cursor import Cursor, describe
-from aipr.errors import ProcedureError
-from aipr.grammar import HEADER_WORDS, STEP_KINDS, canonical
+from aipr.errors import ProcedureError, diagnostic
+from aipr.grammar import HEADER_WORDS, canonical
 from aipr.lexer import Token, syntax_error
-from aipr.model import CONTINUE_TARGET, Aggregation, Field, Question, Step
+from aipr.model import CONTINUE_TARGET, KIND_NAMES, Aggregation, Field, Question, Step
 
 UNTYPED_PRODUCERS = {"aggregate": "aggregate", "decide": "decision"}
 """The step kinds whose Produce names a key without a type, and the type the key gets."""
@@ -150,9 +150,10 @@ def _require_type(cursor: Cursor, step: str, line: int) -> None:
     """A key with no colon after it has no type, whatever comes next."""
     key = cursor.peek()
     if key is not None and cursor.at_word() and not cursor.at_sign(":", 1):
-        raise ProcedureError(
-            f"procedure.aip:{line}: error missing_type: {key.text} is produced in {step} "
-            f"without a type; write {key.text}: <type>"
+        raise diagnostic(
+            line,
+            f"missing_type: {key.text} is produced in {step} "
+            f"without a type; write {key.text}: <type>",
         )
 
 
@@ -175,7 +176,7 @@ def _produce(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
         return
     key = cursor.expect_word(f"a key after '{keyword.text}'", keyword.line)
     if cursor.at_sign(":"):
-        label = draft.kind.capitalize()
+        label = KIND_NAMES[draft.kind]
         raise syntax_error(
             keyword.line, f"the Produce of {label} {draft.name} takes a key without a type"
         )
@@ -459,7 +460,6 @@ CLAUSE_WORDS = frozenset(word for table in KIND_CLAUSES.values() for word in tab
 
 _SHOWN = {key: clause.shown for table in KIND_CLAUSES.values() for key, clause in table.items()}
 """The name of a clause in a kind that does not take it."""
-_KIND_WORDS = {kind: word.title() for word, kind in STEP_KINDS.items()}
 STEP_ORDER = "the order of a step is Read, the lines of its kind, Produce, then where it goes"
 _ORDERS = {"route": "the order of a Route is Read, then its check and its branches"}
 
@@ -472,7 +472,7 @@ def clause_of(kind: str, key: str, line: int) -> Clause:
     names = list(dict.fromkeys(clause.shown for clause in taken.values() if clause.listed))
     raise syntax_error(
         line,
-        f"'{_SHOWN[key]}' is not a clause of {_KIND_WORDS[kind]}, which takes "
+        f"'{_SHOWN[key]}' is not a clause of {KIND_NAMES[kind]}, which takes "
         f"{series(names, 'and')}",
     )
 

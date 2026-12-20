@@ -3,7 +3,7 @@
 import re
 from collections.abc import Callable, Collection, Mapping
 
-from aipr.errors import ProcedureError
+from aipr.errors import ProcedureError, diagnostic
 from aipr.grammar import OPENERS, canonical
 from aipr.lexer import Token, TokenKind, syntax_error
 
@@ -182,9 +182,10 @@ class Cursor:
         if token.kind is TokenKind.STRING:
             return token.value
         if token.text not in self.variables:
-            raise ProcedureError(
-                f"procedure.aip:{line}: error unknown_name: {token.text} is used where a "
-                "string goes, but no named string has that name"
+            raise diagnostic(
+                line,
+                f"unknown_name: {token.text} is used where a "
+                "string goes, but no named string has that name",
             )
         self.used_names.add(token.text)
         return self.variables[token.text]

@@ -1,12 +1,9 @@
 """Aggregate steps: each answer of a source is tested alone, then All, Any or None folds them."""
 
+from aipr.jsonio import answer_value, as_number
 from aipr.model import Aggregation, JsonObject, JsonValue
 
 _PLACES = 6
-
-
-def _answer_value(answer: JsonValue) -> JsonValue:
-    return answer["value"] if isinstance(answer, dict) and "value" in answer else answer
 
 
 def _expected(aggregation: Aggregation) -> JsonValue:
@@ -18,25 +15,19 @@ def _expected(aggregation: Aggregation) -> JsonValue:
     return aggregation.value
 
 
-def _number(value: JsonValue) -> float | None:
-    if isinstance(value, bool) or not isinstance(value, int | float):
-        return None
-    return float(value)
-
-
 def _probability_of(answer: JsonValue, expected: JsonValue) -> float | None:
     """The probability the answer's value equals `expected`, if the answer carries one."""
     if not isinstance(answer, dict):
         return None
     if isinstance(expected, bool):
-        noul = _number(answer.get("noul"))
+        noul = as_number(answer.get("noul"))
         if noul is None:
             return None
         return noul if expected else 1 - noul
     probabilities = answer.get("probabilities")
     if not isinstance(probabilities, dict):
         return None
-    return _number(probabilities.get(str(expected)))
+    return as_number(probabilities.get(str(expected)))
 
 
 def _probability(aggregation: Aggregation, answer: JsonValue) -> float | None:
@@ -46,8 +37,8 @@ def _probability(aggregation: Aggregation, answer: JsonValue) -> float | None:
     return round(1 - found if aggregation.operator == "!=" else found, _PLACES)
 
 
-def _resolve_answer(aggregation: Aggregation, source: str, answer: JsonValue) -> JsonObject:
-    value = _answer_value(answer)
+def resolve_answer(aggregation: Aggregation, source: str, answer: JsonValue) -> JsonObject:
+    value = answer_value(answer)
     met = (value == _expected(aggregation)) != (aggregation.operator == "!=")
     probability = _probability(aggregation, answer)
     bar = aggregation.bar
@@ -60,11 +51,6 @@ def _resolve_answer(aggregation: Aggregation, source: str, answer: JsonValue) ->
         "probability": probability,
         "barred": barred,
     }
-
-
-def resolve_answer(aggregation: Aggregation, source: str, answer: JsonValue) -> JsonObject:
-    """How one answer fares against an aggregation's (or an Until's) condition."""
-    return _resolve_answer(aggregation, source, answer)
 
 
 def _is_flag_object(found: JsonValue) -> bool:
@@ -116,7 +102,7 @@ def _answers(source: str, state: JsonObject) -> list[tuple[str, JsonValue]]:
 def resolve(aggregation: Aggregation, state: JsonObject) -> list[JsonObject]:
     """How each answer of the aggregation's source resolved."""
     return [
-        _resolve_answer(aggregation, source, answer)
+        resolve_answer(aggregation, source, answer)
         for source, answer in _answers(aggregation.source, state)
     ]
 

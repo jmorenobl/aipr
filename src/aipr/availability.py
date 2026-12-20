@@ -83,7 +83,7 @@ def _step_landings(procedure: Procedure, step: Step) -> Iterator[_Landing]:
         if name != CONTINUE_TARGET:
             yield enter(procedure, name), ()
     loop = procedure.find_loop(step.loop)
-    if loop and (step.continues or CONTINUE_TARGET in step.targets):
+    if loop and step.ends_pass:
         yield from _end_pass(procedure, loop, ())
     yield from _until_landings(procedure, step)
 

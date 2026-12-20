@@ -14,6 +14,11 @@ class ProcedureError(AiprError):
     """The procedure folder is not valid (exit code 1)."""
 
 
+def diagnostic(line: int, problem: str) -> ProcedureError:
+    """A ProcedureError at a line of procedure.aip; `problem` is `<code>: <message>`."""
+    return ProcedureError(f"procedure.aip:{line}: error {problem}")
+
+
 class UsageError(AiprError):
     """The command line or the inputs are not valid (exit code 3)."""
 

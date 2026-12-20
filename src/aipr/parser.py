@@ -18,7 +18,7 @@ from aipr.clauses import (
     clause_of,
 )
 from aipr.cursor import Cursor
-from aipr.errors import ProcedureError
+from aipr.errors import ProcedureError, diagnostic
 from aipr.grammar import ALIASES, HEADER_WORDS, LOOP_WORDS, OPENERS, STEP_KINDS, canonical
 from aipr.lexer import Token, TokenKind, syntax_error, tokenize
 from aipr.loops import LoopDraft, read_loop_header
@@ -46,7 +46,7 @@ _CLAUSE_KEYS = {word: word for word in CLAUSE_WORDS}
 
 
 def _unclosed(name: str, line: int) -> ProcedureError:
-    return ProcedureError(f"procedure.aip:{line}: error unclosed_step: {name}")
+    return diagnostic(line, f"unclosed_step: {name}")
 
 
 def _missing_exit(loop: LoopDraft) -> ProcedureError:
@@ -54,9 +54,8 @@ def _missing_exit(loop: LoopDraft) -> ProcedureError:
     exits = "the last line of its block is Next_Step <step>"
     if loop.parent:
         exits += ", or Continue to end the pass of the loop around it"
-    return ProcedureError(
-        f"procedure.aip:{loop.header_line}: error missing_loop_exit: "
-        f"{loop.noun} {loop.name} has no exit line: {exits}"
+    return diagnostic(
+        loop.header_line, f"missing_loop_exit: {loop.noun} {loop.name} has no exit line: {exits}"
     )
 
 
@@ -144,10 +143,11 @@ class _Reader:
             raise cursor.expected(f"a string after '{name.text} ='", name.line)
         cursor.advance()
         if name.text in self.string_lines:
-            raise ProcedureError(
-                f"procedure.aip:{name.line}: error duplicate_name: "
+            raise diagnostic(
+                name.line,
+                f"duplicate_name: "
                 f"{name.text} is already a named string, defined on line "
-                f"{self.string_lines[name.text]}"
+                f"{self.string_lines[name.text]}",
             )
         self.string_lines[name.text] = name.line
 
@@ -168,14 +168,13 @@ class _Reader:
         draft = self._step_header(keyword, kind)
         if self.open_loops and kind == "start":
             loop = self.open_loops[-1]
-            raise ProcedureError(
-                f"procedure.aip:{keyword.line}: error start_in_loop: "
-                f"Start is inside {loop.noun} {loop.name}"
+            raise diagnostic(
+                keyword.line, f"start_in_loop: Start is inside {loop.noun} {loop.name}"
             )
         if self.open_loops and kind == "end":
-            raise ProcedureError(
-                f"procedure.aip:{keyword.line}: error end_in_loop: "
-                f"End {draft.name} is inside Loop {self.open_loops[-1].name}"
+            raise diagnostic(
+                keyword.line,
+                f"end_in_loop: End {draft.name} is inside Loop {self.open_loops[-1].name}",
             )
         card = card_of(kind, draft.name)
         while not self.cursor.accept("}"):
@@ -249,9 +248,7 @@ class _Reader:
     def _close_loop(self, loop: LoopDraft) -> None:
         body = self.steps[loop.first :]
         if not body:
-            raise ProcedureError(
-                f"procedure.aip:{loop.header_line}: error empty_loop: Loop {loop.name} has no steps"
-            )
+            raise diagnostic(loop.header_line, f"empty_loop: Loop {loop.name} has no steps")
         if not loop.exit:
             raise _missing_exit(loop)
         self.steps[loop.first :] = [
@@ -269,9 +266,10 @@ class _Reader:
         """A nested loop may end by Continue, which ends the pass of the loop around it."""
         loop = self.open_loops[-1]
         if len(self.open_loops) < _NESTED:
-            raise ProcedureError(
-                f"procedure.aip:{keyword.line}: error continue_outside_loop: "
-                f"Continue ends Loop {loop.name}, which is not inside another loop"
+            raise diagnostic(
+                keyword.line,
+                f"continue_outside_loop: "
+                f"Continue ends Loop {loop.name}, which is not inside another loop",
             )
         loop.exit = CONTINUE_TARGET
         loop.exit_line = keyword.line
@@ -279,9 +277,10 @@ class _Reader:
     def read_requires(self, keyword: Token) -> None:
         interpreter, version = _read_requires(self.cursor, keyword)
         if interpreter != "python":
-            raise ProcedureError(
-                f"procedure.aip:{keyword.line}: error unsupported: Requires {interpreter} "
-                f"{version}: aipr runs python scripts only; write Requires python <version>"
+            raise diagnostic(
+                keyword.line,
+                f"unsupported: Requires {interpreter} "
+                f"{version}: aipr runs python scripts only; write Requires python <version>",
             )
         self.requires.append((interpreter, version))
 
@@ -308,9 +307,9 @@ def _refuse_continue(draft: StepDraft) -> None:
         if target == CONTINUE_TARGET
     ]
     if lines:
-        raise ProcedureError(
-            f"procedure.aip:{min(lines)}: error continue_outside_loop: "
-            f"Continue in step {draft.name} is outside a Loop body"
+        raise diagnostic(
+            min(lines),
+            f"continue_outside_loop: Continue in step {draft.name} is outside a Loop body",
         )
 
 
@@ -360,7 +359,7 @@ def _check_target(target: str, line: int, known: set[str], starts: set[str]) -> 
         reason = target
     else:
         return
-    raise ProcedureError(f"procedure.aip:{line}: error unknown_step: {reason}")
+    raise diagnostic(line, f"unknown_step: {reason}")
 
 
 def parse_procedure(text: str) -> Procedure:
@@ -368,6 +367,11 @@ def parse_procedure(text: str) -> Procedure:
     tokens = tokenize(text)
     cursor = Cursor(tokens, KEYWORDS, named_strings(tokens))
     return _Reader(cursor).read()
+
+
+def _invalid_config(reason: str) -> ProcedureError:
+    """A value in aipr.toml with the wrong type or shape."""
+    return ProcedureError(f"aipr.toml: error invalid_config: {reason}")
 
 
 def config_syntax_error(reason: str) -> ProcedureError:
@@ -382,9 +386,7 @@ def parse_config(text: str) -> Config:
         raise config_syntax_error(str(error)) from error
     steps = data.get("steps", {})
     if not isinstance(steps, dict) or not all(isinstance(table, dict) for table in steps.values()):
-        raise ProcedureError(
-            "aipr.toml: error invalid_config: steps must be a table of step tables"
-        )
+        raise _invalid_config("steps must be a table of step tables")
     return Config(
         tuple((name, _step_config(table)) for name, table in steps.items()),
         _decision_model(data.get("decision_model")),
@@ -403,9 +405,7 @@ def _decision_model(model: object) -> DecisionModelConfig | None:
         and model["model"]
     ):
         return DecisionModelConfig(model["url"], model["model"])
-    raise ProcedureError(
-        "aipr.toml: error invalid_config: decision_model must be a table with url and model strings"
-    )
+    raise _invalid_config("decision_model must be a table with url and model strings")
 
 
 def _judge_command(table: dict[str, object]) -> str | None:
@@ -413,15 +413,13 @@ def _judge_command(table: dict[str, object]) -> str | None:
     if judge is None:
         return None
     if not isinstance(judge, str):
-        raise ProcedureError("aipr.toml: error invalid_config: judge must be a command string")
+        raise _invalid_config("judge must be a command string")
     try:
         words = shlex.split(judge)
     except ValueError as error:
-        raise ProcedureError(
-            f"aipr.toml: error invalid_config: judge is not a valid command: {error}"
-        ) from error
+        raise _invalid_config(f"judge is not a valid command: {error}") from error
     if not words:
-        raise ProcedureError("aipr.toml: error invalid_config: judge must not be empty")
+        raise _invalid_config("judge must not be empty")
     return judge
 
 
@@ -430,23 +428,21 @@ def _max_attempts(table: dict[str, object]) -> int | None:
     if attempts is None:
         return None
     if isinstance(attempts, bool) or not isinstance(attempts, int) or attempts < 1:
-        raise ProcedureError(
-            "aipr.toml: error invalid_config: max_attempts must be a whole number, at least 1"
-        )
+        raise _invalid_config("max_attempts must be a whole number, at least 1")
     return attempts
 
 
 def _criteria(table: dict[str, object]) -> str:
     criteria = table.get("criteria", "")
     if not isinstance(criteria, str):
-        raise ProcedureError("aipr.toml: error invalid_config: criteria must be a text")
+        raise _invalid_config("criteria must be a text")
     return criteria
 
 
 def _step_config(table: dict[str, object]) -> StepConfig:
     checks = table.get("checks", [])
     if not isinstance(checks, list) or not all(isinstance(item, str) for item in checks):
-        raise ProcedureError("aipr.toml: error invalid_config: checks must be a list of paths")
+        raise _invalid_config("checks must be a list of paths")
     return StepConfig(
         checks=tuple(str(item) for item in checks),
         max_attempts=_max_attempts(table),

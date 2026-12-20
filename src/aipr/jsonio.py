@@ -8,6 +8,18 @@ from aipr.model import JsonObject, JsonValue
 _CODE_BLOCK = re.compile(r"```[A-Za-z0-9_-]*[ \t]*\n(.*?)\n?```", re.DOTALL)
 
 
+def as_number(value: JsonValue) -> float | None:
+    """A JSON number as a float; None for anything else, booleans included."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    return float(value)
+
+
+def answer_value(value: JsonValue) -> JsonValue:
+    """The value of an answer object, or the plain value itself."""
+    return value["value"] if isinstance(value, dict) and "value" in value else value
+
+
 def _load_object(text: str) -> JsonObject | None:
     try:
         value: JsonValue = json.loads(text)

@@ -3,7 +3,7 @@
 import json
 from collections.abc import Callable, Sequence
 
-from aipr.jsonio import parse_agent_answer
+from aipr.jsonio import as_number, parse_agent_answer
 from aipr.model import LABELED_TYPES, Field, JsonObject, JsonValue
 from aipr.ports import AgentPort, ScriptPort
 
@@ -20,7 +20,7 @@ def _is_integer(value: JsonValue) -> bool:
 
 
 def _is_number(value: JsonValue) -> bool:
-    return isinstance(value, int | float) and not isinstance(value, bool)
+    return as_number(value) is not None
 
 
 def _is_list(value: JsonValue) -> bool:

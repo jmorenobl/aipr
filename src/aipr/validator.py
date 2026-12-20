@@ -6,7 +6,6 @@ from functools import partial
 from pathlib import PurePosixPath, PureWindowsPath
 from typing import NoReturn
 
-from aipr import loop_keys
 from aipr.availability import (
     enclosing_loops,
     enter,
@@ -20,7 +19,7 @@ from aipr.declarations import (
     standing_for,
     typed_read_problems,
 )
-from aipr.errors import ProcedureError
+from aipr.errors import ProcedureError, diagnostic
 from aipr.loop_keys import (
     body_keys,
     exited_keys,
@@ -43,6 +42,7 @@ from aipr.loop_reads import (
 from aipr.model import (
     ANSWER_TYPES,
     CONTINUE_TARGET,
+    KIND_NAMES,
     LABELED_TYPES,
     Aggregation,
     Config,
@@ -59,7 +59,7 @@ from aipr.templates import interpolated_paths
 def _successors(procedure: Procedure, step: Step) -> set[str]:
     targets = list(step.targets)
     loop = procedure.find_loop(step.loop)
-    if (step.continues or CONTINUE_TARGET in targets) and loop:
+    if step.ends_pass and loop:
         targets += [loop.steps[0], *procedure.exit_targets(loop)]
     return {enter(procedure, name) for name in targets if name}
 
@@ -165,9 +165,8 @@ def _validate_item_producers(procedure: Procedure) -> None:
         clashes = (clash for find in _ITEM_CLASHES for clash in find(procedure, loop))
         line, cause = next(clashes, (0, ""))
         if cause:
-            raise ProcedureError(
-                f"procedure.aip:{line}: error duplicate_producer: "
-                f"{cause} and is the item of {loop.word} {loop.name}"
+            raise diagnostic(
+                line, f"duplicate_producer: {cause} and is the item of {loop.word} {loop.name}"
             )
 
 
@@ -186,9 +185,8 @@ def _repeated_in_a_step[Named: (Field, Aggregation)](
 def _refuse_repeated_keys(procedure: Procedure) -> None:
     """Refuse a step that produces one name twice, at the second."""
     for step, field in _repeated_in_a_step(procedure, lambda step: step.produces):
-        raise ProcedureError(
-            f"procedure.aip:{field.name_line}: error duplicate_producer: "
-            f"{field.name} is produced twice in {step.name}"
+        raise diagnostic(
+            field.name_line, f"duplicate_producer: {field.name} is produced twice in {step.name}"
         )
 
 
@@ -202,9 +200,10 @@ def validate_duplicate_producers(procedure: Procedure) -> None:
         for field in step.produces:
             for other in earlier:
                 if any(f.name == field.name for f in other.produces):
-                    raise ProcedureError(
-                        f"procedure.aip:{field.line}: error duplicate_producer: {field.name} "
-                        f"is produced in {step.name} and already in {other.name}"
+                    raise diagnostic(
+                        field.line,
+                        f"duplicate_producer: {field.name} "
+                        f"is produced in {step.name} and already in {other.name}",
                     )
 
 
@@ -234,11 +233,7 @@ def _pass_successors(procedure: Procedure, step: Step) -> set[str]:
     """Where `step` leads without going back to a loop head."""
     targets = [name for name in step.targets if name]
     loop = procedure.find_loop(step.loop)
-    if (
-        (step.continues or CONTINUE_TARGET in step.targets)
-        and loop
-        and loop.exit != CONTINUE_TARGET
-    ):
+    if step.ends_pass and loop and loop.exit != CONTINUE_TARGET:
         targets.append(loop.exit)
     return {enter(procedure, name) for name in targets}
 
@@ -249,7 +244,7 @@ def _run_successors(procedure: Procedure, step: Step, within: str) -> set[str]:
     The end of a pass of the loop named `within`, if any, leads nowhere.
     """
     targets = [name for name in step.targets if name != CONTINUE_TARGET]
-    if step.continues or CONTINUE_TARGET in step.targets:
+    if step.ends_pass:
         targets += _after_pass(procedure, procedure.find_loop(step.loop), within)
     return {enter(procedure, name) for name in targets}
 
@@ -288,9 +283,7 @@ def validate_unique_names(procedure: Procedure) -> None:
     seen: set[str] = set()
     for line, name in sorted(named, key=lambda item: item[0]):
         if name in seen:
-            raise ProcedureError(
-                f"procedure.aip:{line}: error duplicate_step: {name} is defined more than once"
-            )
+            raise diagnostic(line, f"duplicate_step: {name} is defined more than once")
         seen.add(name)
 
 
@@ -309,9 +302,10 @@ def _validate_loop_exits(procedure: Procedure, bodies: dict[str, set[str]]) -> N
     for loop in procedure.loops:
         parent = procedure.parent_loop(loop)
         if parent and loop.exit != CONTINUE_TARGET and loop.exit not in bodies[parent.name]:
-            raise ProcedureError(
-                f"procedure.aip:{loop.exit_line}: error flow_leaves_body: {loop.word} {loop.name} "
-                f"exits to {loop.exit}, which is outside {parent.word} {parent.name}"
+            raise diagnostic(
+                loop.exit_line,
+                f"flow_leaves_body: {loop.word} {loop.name} "
+                f"exits to {loop.exit}, which is outside {parent.word} {parent.name}",
             )
 
 
@@ -325,9 +319,10 @@ def validate_loop_flow(procedure: Procedure) -> None:
             continue
         for target, line in step.jumps:
             if target != CONTINUE_TARGET and target not in bodies[loop.name]:
-                raise ProcedureError(
-                    f"procedure.aip:{line}: error flow_leaves_body: {step.name} "
-                    f"goes to {target}, which is outside {loop.word} {loop.name}"
+                raise diagnostic(
+                    line,
+                    f"flow_leaves_body: {step.name} "
+                    f"goes to {target}, which is outside {loop.word} {loop.name}",
                 )
 
 
@@ -346,7 +341,7 @@ def validate_loop_entry(procedure: Procedure) -> None:
             )
     if problems:
         line, problem = min(problems)
-        raise ProcedureError(f"procedure.aip:{line}: error jump_into_body: {problem}")
+        raise diagnostic(line, f"jump_into_body: {problem}")
 
 
 def _transfers(procedure: Procedure) -> Iterator[tuple[str, set[str], str, int]]:
@@ -388,9 +383,8 @@ def _walk(
         if target not in edges:
             continue
         if target in path:
-            raise ProcedureError(
-                f"procedure.aip:{line}: error cycle_without_loop: {name} "
-                f"goes back to {target} and there is no Loop"
+            raise diagnostic(
+                line, f"cycle_without_loop: {name} goes back to {target} and there is no Loop"
             )
         _walk(edges, target, path, done)
     path.pop()
@@ -406,7 +400,7 @@ def validate_reachable(procedure: Procedure) -> None:
         if step.name not in seen:
             line, subject = _unreached_subject(procedure, step, seen)
             problem = f"{subject} is not reached by any step"
-            raise ProcedureError(f"procedure.aip:{line}: error unreachable_step: {problem}")
+            raise diagnostic(line, f"unreachable_step: {problem}")
 
 
 def _reached_steps(procedure: Procedure) -> set[str]:
@@ -455,12 +449,12 @@ def validate_reads(procedure: Procedure) -> None:
                 problem = _unproduced_read(
                     procedure, step, key, stood, aggregate_keys, decision_keys
                 )
-                raise ProcedureError(f"procedure.aip:{line}: error {problem}")
+                raise diagnostic(line, f"{problem}")
 
 
 def _refuse_first(problems: Iterator[tuple[int, str]]) -> None:
     for line, problem in problems:
-        raise ProcedureError(f"procedure.aip:{line}: error {problem}")
+        raise diagnostic(line, f"{problem}")
 
 
 def validate_declared_types(procedure: Procedure) -> None:
@@ -484,7 +478,7 @@ def _refuse_unknown_loop_fields(procedure: Procedure, step: Step, behind: set[st
     for key, line in _reads_with_lines(step):
         problem = unknown_field(procedure, step, key, behind)
         if problem:
-            raise ProcedureError(f"procedure.aip:{line}: error unknown_field: {problem}")
+            raise diagnostic(line, f"unknown_field: {problem}")
 
 
 def _refuse_field_of_plain_key(procedure: Procedure, key: str, stood: str, line: int) -> None:
@@ -496,7 +490,7 @@ def _refuse_field_of_plain_key(procedure: Procedure, key: str, stood: str, line:
     if kind is None or kind in ANSWER_TYPES:
         return
     problem = no_such_field(key.partition(".")[0], kind, field)
-    raise ProcedureError(f"procedure.aip:{line}: error {problem}")
+    raise diagnostic(line, f"{problem}")
 
 
 def _refuse_ambiguous_reads(step: Step) -> None:
@@ -506,9 +500,9 @@ def _refuse_ambiguous_reads(step: Step) -> None:
         word = last_word(key)
         earlier = first_by_word.setdefault(word, key)
         if earlier != key:
-            raise ProcedureError(
-                f"procedure.aip:{step.reads_line}: error ambiguous_read: "
-                f"{earlier} and {key} both reach {step.name} as {word}"
+            raise diagnostic(
+                step.reads_line,
+                f"ambiguous_read: {earlier} and {key} both reach {step.name} as {word}",
             )
 
 
@@ -659,9 +653,9 @@ def _validate_into_producers(procedure: Procedure) -> None:
     """The Into list is produced at the For header: nothing else may produce it."""
     for loop in (loop for loop in procedure.loops if loop.form == "for" and loop.into):
         if loop.into == loop.item:
-            raise ProcedureError(
-                f"procedure.aip:{loop.line}: error duplicate_producer: {loop.into} "
-                f"is the item and the Into list of For {loop.name}"
+            raise diagnostic(
+                loop.line,
+                f"duplicate_producer: {loop.into} is the item and the Into list of For {loop.name}",
             )
         _refuse_into_producer(procedure, loop)
 
@@ -675,9 +669,10 @@ def _refuse_into_producer(procedure: Procedure, loop: Loop) -> None:
                 continue
             before = index < first and not step.loop
             line = loop.line if before else field.line
-            raise ProcedureError(
-                f"procedure.aip:{line}: error duplicate_producer: {field.name} "
-                f"is produced in {step.name} and is the Into list of For {loop.name}"
+            raise diagnostic(
+                line,
+                f"duplicate_producer: {field.name} "
+                f"is produced in {step.name} and is the Into list of For {loop.name}",
             )
 
 
@@ -707,7 +702,7 @@ def _refuse_unavailable_read(
     # `unavailable` has nothing to say about a key that is not a loop path.
     why = unavailable(procedure, step, key)
     why = why or f"{key} is read in {step.name} but not every path to it produces it"
-    raise ProcedureError(f"procedure.aip:{line}: error unavailable_key: {why}")
+    raise diagnostic(line, f"unavailable_key: {why}")
 
 
 def required_end_keys(procedure: Procedure) -> tuple[str, ...]:
@@ -717,9 +712,6 @@ def required_end_keys(procedure: Procedure) -> tuple[str, ...]:
         return ()
     available = guaranteed_keys(procedure)[end.name]
     return tuple(key for key in end.reads if key in available)
-
-
-RESERVED_KEYS = loop_keys.RESERVED_KEYS
 
 
 def validate_reserved_keys(procedure: Procedure) -> None:
@@ -736,7 +728,7 @@ def _head_keys(procedure: Procedure, loop: Loop) -> set[str]:
 
 def _refuse_header(loop: Loop, problem: str) -> None:
     if problem:
-        raise ProcedureError(f"procedure.aip:{loop.line}: error {problem}")
+        raise diagnostic(loop.line, f"{problem}")
 
 
 def _refuse_until_on_loop_key(procedure: Procedure, loop: Loop) -> NoReturn:
@@ -747,15 +739,15 @@ def _refuse_until_on_loop_key(procedure: Procedure, loop: Loop) -> NoReturn:
     behind = _behind(procedure, point, guaranteed_keys(procedure)[point.name])
     problem = unknown_field(procedure, point, loop.until, behind)
     if problem:
-        raise ProcedureError(f"procedure.aip:{loop.line}: error unknown_field: {problem}")
+        raise diagnostic(loop.line, f"unknown_field: {problem}")
     if loop.until not in behind | body_keys(procedure, point):
         why = unavailable(procedure, point, loop.until)
-        raise ProcedureError(f"procedure.aip:{loop.line}: error unavailable_key: {why}")
+        raise diagnostic(loop.line, f"unavailable_key: {why}")
     raise _plain_until_error(loop)
 
 
 def _plain_until_error(loop: Loop) -> ProcedureError:
-    return ProcedureError(f"procedure.aip:{loop.line}: error {plain_until_problem(loop)}")
+    return diagnostic(loop.line, f"{plain_until_problem(loop)}")
 
 
 def _check_until_key(
@@ -766,9 +758,9 @@ def _check_until_key(
     `watched` is `loop` on the name its Until stands for; messages name it as `loop` writes it.
     """
     if watched.until_key not in types_by_key:
-        raise ProcedureError(
-            f"procedure.aip:{loop.line}: error unknown_key: {loop.until} "
-            f"is the Until of Loop {loop.name} but no step produces it"
+        raise diagnostic(
+            loop.line,
+            f"unknown_key: {loop.until} is the Until of Loop {loop.name} but no step produces it",
         )
     if watched.until_aggregation:
         # A Decide's or an Aggregate's key has no declared type: its fields are looked up below.
@@ -782,11 +774,7 @@ def _check_until_key(
         raise _plain_until_error(loop)
     labeled = types_by_key[watched.until] & set(LABELED_TYPES)
     if labeled and not loop.until_operator:
-        raise ProcedureError(
-            f"procedure.aip:{loop.line}: error comparison_required: {loop.until} "
-            f"is a {sorted(labeled)[0]}, so the Until of Loop {loop.name} "
-            "must compare it with == or !="
-        )
+        raise _comparison_required(loop, sorted(labeled)[0])
 
 
 def _check_until_aggregation(loop: Loop, watched: Loop, procedure: Procedure) -> None:
@@ -796,9 +784,8 @@ def _check_until_aggregation(loop: Loop, watched: Loop, procedure: Procedure) ->
     questions = {ask.name for step in producers for ask in step.questions}
     fields, noun = (names, "aggregation") if names else (questions, "question")
     if fields and watched.until_aggregation not in fields:
-        raise ProcedureError(
-            f"procedure.aip:{loop.line}: error unknown_field: "
-            f"{loop.until_key} has no {noun} {watched.until_aggregation}"
+        raise diagnostic(
+            loop.line, f"unknown_field: {loop.until_key} has no {noun} {watched.until_aggregation}"
         )
 
 
@@ -832,10 +819,14 @@ def _check_until_decision_choice(loop: Loop, watched: Loop, procedure: Procedure
     """Refuse an Until on a choice question of a Decide that does not compare it."""
     if loop.until_operator or watched.until not in _labeled_decision_answers(procedure):
         return
-    raise ProcedureError(
-        f"procedure.aip:{loop.line}: error comparison_required: "
-        f"{loop.until} is a {_decision_answer_type(procedure, watched.until)}, so the Until of "
-        f"Loop {loop.name} must compare it with == or !="
+    raise _comparison_required(loop, _decision_answer_type(procedure, watched.until))
+
+
+def _comparison_required(loop: Loop, kind: str) -> ProcedureError:
+    return diagnostic(
+        loop.line,
+        f"comparison_required: {loop.until} is a {kind}, "
+        f"so the Until of Loop {loop.name} must compare it with == or !=",
     )
 
 
@@ -933,9 +924,8 @@ def validate_aggregation_bars(procedure: Procedure) -> None:
         name = written if culprit == source else culprit
         for keys, code, description in unbarrable:
             if culprit in keys:
-                raise ProcedureError(
-                    f"procedure.aip:{line}: error {code}: "
-                    f"{name} is {description} and has no probability to bar"
+                raise diagnostic(
+                    line, f"{code}: {name} is {description} and has no probability to bar"
                 )
 
 
@@ -948,9 +938,9 @@ def validate_confidence_checks(procedure: Procedure) -> None:
             stood = standing_for(procedure, loop, key)
             for keys, code, description in unchecked:
                 if stood in keys:
-                    raise ProcedureError(
-                        f"procedure.aip:{step.confidence_line}: error {code}: "
-                        f"{key} is {description} and has no confidence to check"
+                    raise diagnostic(
+                        step.confidence_line,
+                        f"{code}: {key} is {description} and has no confidence to check",
                     )
 
 
@@ -1032,9 +1022,9 @@ def validate_choice_comparisons(procedure: Procedure) -> None:
                 continue
             culprit, kind = _labeled_culprit(aggregation.source, labeled_keys, answers)
             if culprit:
-                raise ProcedureError(
-                    f"procedure.aip:{aggregation.line}: error comparison_required: "
-                    f"{culprit} is a {kind} and needs == or != with a label"
+                raise diagnostic(
+                    aggregation.line,
+                    f"comparison_required: {culprit} is a {kind} and needs == or != with a label",
                 )
 
 
@@ -1042,13 +1032,7 @@ def _answer_label_maps(procedure: Procedure) -> tuple[dict[str, tuple[str, ...]]
     """The labels of every choice answer, and the names of every true_or_false answer."""
     labels = _choice_labels(procedure)
     boolean_keys = _keys_produced_as(procedure, "true_or_false")
-    boolean_keys |= {
-        f"{field.name}.{aggregation.name}"
-        for step in procedure.steps
-        if step.kind == "aggregate"
-        for field in step.produces
-        for aggregation in step.aggregations
-    }
+    boolean_keys |= _aggregation_sources(procedure)
     for answer, answer_labels in _decision_labels(procedure).items():
         if answer_labels == ("true", "false"):
             boolean_keys.add(answer)
@@ -1104,15 +1088,16 @@ def validate_comparison_labels(procedure: Procedure) -> None:
     for line, source, written, value in _label_comparisons(procedure):
         problem = _label_mismatch(source, written, value, labels, boolean_keys)
         if problem:
-            raise ProcedureError(f"procedure.aip:{line}: error unknown_label: {problem}")
+            raise diagnostic(line, f"unknown_label: {problem}")
 
 
 def validate_unique_aggregations(procedure: Procedure) -> None:
     """Refuse an Aggregate step that names two aggregations alike."""
     for step, aggregation in _repeated_in_a_step(procedure, lambda step: step.aggregations):
-        raise ProcedureError(
-            f"procedure.aip:{aggregation.line}: error duplicate_aggregation: "
-            f"the aggregation {aggregation.name} is already named in {step.name}"
+        raise diagnostic(
+            aggregation.line,
+            f"duplicate_aggregation: "
+            f"the aggregation {aggregation.name} is already named in {step.name}",
         )
 
 
@@ -1121,21 +1106,15 @@ def validate_aggregations_present(procedure: Procedure) -> None:
     for step in procedure.steps:
         if step.kind not in ("aggregate", "decide"):
             continue
-        label = "Aggregate" if step.kind == "aggregate" else "Decide"
+        label = KIND_NAMES[step.kind]
         if step.kind == "aggregate" and not step.aggregations:
-            raise ProcedureError(
-                f"procedure.aip:{step.line}: error missing_clause: "
-                f"Aggregate {step.name} has no aggregations"
+            raise diagnostic(
+                step.line, f"missing_clause: Aggregate {step.name} has no aggregations"
             )
         if step.kind == "decide" and not step.questions:
-            raise ProcedureError(
-                f"procedure.aip:{step.line}: error missing_clause: "
-                f"Decide {step.name} asks no question"
-            )
+            raise diagnostic(step.line, f"missing_clause: Decide {step.name} asks no question")
         if not step.produces:
-            raise ProcedureError(
-                f"procedure.aip:{step.line}: error missing_clause: {label} {step.name} names no key"
-            )
+            raise diagnostic(step.line, f"missing_clause: {label} {step.name} names no key")
 
 
 _MIN_CHOICE_LABELS = 2
@@ -1162,14 +1141,9 @@ def validate_question_labels(procedure: Procedure) -> None:
         for question in step.questions:
             problem = _label_problem(question)
             if problem:
-                raise ProcedureError(
-                    f"procedure.aip:{question.line}: error question_labels: "
-                    f"{question.name}: {problem}"
-                )
+                raise diagnostic(question.line, f"question_labels: {question.name}: {problem}")
             if question.name in seen:
-                raise ProcedureError(
-                    f"procedure.aip:{question.line}: error duplicate_question: {question.name}"
-                )
+                raise diagnostic(question.line, f"duplicate_question: {question.name}")
             seen.add(question.name)
             _check_criteria_labels(question)
 
@@ -1187,16 +1161,14 @@ def _check_key_labels(fields: tuple[Field, ...]) -> None:
         elif len(set(field.labels)) != len(field.labels):
             problem = "a label is repeated"
         if problem:
-            raise ProcedureError(
-                f"procedure.aip:{field.line}: error question_labels: {field.name}: {problem}"
-            )
+            raise diagnostic(field.line, f"question_labels: {field.name}: {problem}")
 
 
 def _check_criteria_labels(question: Question) -> None:
     """Refuse a criterion written for a label the question does not have."""
     for (label, _text), line in zip(question.criteria, question.criteria_lines, strict=False):
         if label not in question.answer_labels:
-            raise ProcedureError(f"procedure.aip:{line}: error unknown_label: {label}")
+            raise diagnostic(line, f"unknown_label: {label}")
 
 
 def validate_aggregation_sources_read(procedure: Procedure) -> None:
@@ -1205,9 +1177,9 @@ def validate_aggregation_sources_read(procedure: Procedure) -> None:
         for aggregation in step.aggregations:
             key = aggregation.source.split(".", 1)[0]
             if key not in step.reads:
-                raise ProcedureError(
-                    f"procedure.aip:{aggregation.line}: error source_not_read: "
-                    f"the source {aggregation.source} is not in Read"
+                raise diagnostic(
+                    aggregation.line,
+                    f"source_not_read: the source {aggregation.source} is not in Read",
                 )
 
 
@@ -1245,9 +1217,8 @@ def validate_aggregation_decision_questions(procedure: Procedure) -> None:
         for aggregation in step.aggregations:
             base, _, member = aggregation.source.partition(".")
             if member and base in questions and member not in questions[base]:
-                raise ProcedureError(
-                    f"procedure.aip:{aggregation.line}: error unknown_field: "
-                    f"{base} has no question {member}"
+                raise diagnostic(
+                    aggregation.line, f"unknown_field: {base} has no question {member}"
                 )
 
 
@@ -1257,9 +1228,10 @@ def validate_aggregation_plain_sources(procedure: Procedure) -> None:
     for step in procedure.steps:
         for aggregation in step.aggregations:
             if aggregation.source in plain or is_loop_path(procedure, aggregation.source):
-                raise ProcedureError(
-                    f"procedure.aip:{aggregation.line}: error condition_on_plain_value: "
-                    f"{aggregation.source} is not an answer and cannot be aggregated"
+                raise diagnostic(
+                    aggregation.line,
+                    f"condition_on_plain_value: "
+                    f"{aggregation.source} is not an answer and cannot be aggregated",
                 )
 
 
@@ -1280,10 +1252,11 @@ def validate_requires_declared(procedure: Procedure) -> None:
     first = next((step for step in procedure.steps if step.kind == "script"), None)
     if first is None or procedure.requires:
         return
-    raise ProcedureError(
-        f"procedure.aip:{first.line}: error missing_requires: Execute {first.name} runs a "
+    raise diagnostic(
+        first.line,
+        f"missing_requires: Execute {first.name} runs a "
         "script, but the header declares no Requires; add Requires <interpreter> <version>, "
-        "such as Requires python 3.10"
+        "such as Requires python 3.10",
     )
 
 

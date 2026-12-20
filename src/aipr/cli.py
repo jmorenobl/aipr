@@ -24,7 +24,13 @@ from aipr.adapters.workspace import (
 from aipr.bench import ArmExecutor, ArmRun, Check, check_reason, run_bench
 from aipr.decide import DecideExecutor
 from aipr.errors import AiprError, MakeFailedError, ProcedureError, StepFailedError, UsageError
-from aipr.executors import AgentExecutor, Executor, ScriptExecutor, build_registry
+from aipr.executors import (
+    AgentExecutor,
+    Executor,
+    ScriptExecutor,
+    build_registry,
+    refuse_missing_inputs,
+)
 from aipr.graph import render_mermaid_graph, render_text_graph
 from aipr.jsonio import parse_object
 from aipr.loader import load_folder
@@ -262,13 +268,22 @@ def _inputs(args: argparse.Namespace) -> JsonObject:
     return inputs
 
 
+def _new_run_id() -> str:
+    return uuid.uuid4().hex[:12]
+
+
+def _prepared_store(args: argparse.Namespace) -> FileRunStore:
+    store = FileRunStore(args.runs_dir)
+    store.prepare()
+    return store
+
+
 def _run(args: argparse.Namespace) -> RunResult:
     inputs = _inputs(args)
     procedure, config = load_folder(args.folder)
     registry = _registry(args, config, SubprocessAgent, UrllibDecisionClient(), procedure.requires)
-    store = FileRunStore(args.runs_dir)
-    store.prepare()
-    run_id = uuid.uuid4().hex[:12]
+    store = _prepared_store(args)
+    run_id = _new_run_id()
     if args.aip_home is None:
         return run_timed(procedure, inputs, registry, store, run_id, Clocks(None, _monotonic))
     home = AipHomeStore(args.aip_home)
@@ -291,8 +306,7 @@ def _run(args: argparse.Namespace) -> RunResult:
 def _aipr_arm(
     args: argparse.Namespace, procedure: Procedure, config: Config, inputs: JsonObject
 ) -> ArmExecutor:
-    store = FileRunStore(args.runs_dir)
-    store.prepare()
+    store = _prepared_store(args)
     has_decide = any(step.kind == "decide" for step in procedure.steps)
 
     def execute() -> ArmRun:
@@ -304,7 +318,7 @@ def _aipr_arm(
             CountingDecisions(UrllibDecisionClient(), log),
             procedure.requires,
         )
-        run = run_procedure(procedure, inputs, registry, store, uuid.uuid4().hex[:12])
+        run = run_procedure(procedure, inputs, registry, store, _new_run_id())
         return ArmRun(
             run.done,
             run.reason,
@@ -354,9 +368,7 @@ def _check(path: str | None, inputs: JsonObject) -> Check | None:
 def _bench(args: argparse.Namespace) -> int:
     inputs = _inputs(args)
     procedure, config = load_folder(args.folder)
-    missing = [item.name for item in procedure.steps[0].produces if item.name not in inputs]
-    if missing:
-        raise UsageError(f"missing input: {', '.join(missing)}")
+    refuse_missing_inputs(procedure.steps[0], inputs)
     check = _check(args.check, inputs)
     report = run_bench(
         procedure.name,

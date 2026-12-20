@@ -5,6 +5,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
+from aipr.adapters.store import make_runs_folder
 from aipr.errors import UsageError
 from aipr.model import JsonObject
 from aipr.record import is_bundled
@@ -21,11 +22,7 @@ class AipHomeStore:
         return self.home / "runs"
 
     def prepare(self) -> None:
-        """Create the runs folder up front so an unusable path fails before any step runs."""
-        try:
-            self.runs.mkdir(parents=True, exist_ok=True)
-        except OSError as error:
-            raise UsageError(f"cannot create runs folder {self.runs}") from error
+        make_runs_folder(self.runs)
 
     def save(self, run_id: str, record: JsonObject) -> None:
         text = json.dumps(record, indent=2)

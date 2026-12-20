@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from aipr.card import Once, series
 from aipr.conditions import Condition, read_condition
 from aipr.cursor import Cursor
-from aipr.errors import ProcedureError
+from aipr.errors import diagnostic
 from aipr.grammar import canonical
 from aipr.lexer import Token, syntax_error
 from aipr.model import Loop
@@ -176,7 +176,7 @@ def _require_cap(draft: LoopDraft, form: _Form) -> None:
         message = f"a {form.noun} needs At_Most to bound it"
     else:
         message = f"{form.noun} {draft.name} has At_Most 0, and a cap is at least 1"
-    raise ProcedureError(f"procedure.aip:{draft.header_line}: error missing_cap: {message}")
+    raise diagnostic(draft.header_line, f"missing_cap: {message}")
 
 
 def read_loop_header(cursor: Cursor, keyword: Token) -> LoopDraft:

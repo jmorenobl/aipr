@@ -16,7 +16,7 @@ from aipr.gates import (
     unexpected_field,
     value_only_gate,
 )
-from aipr.jsonio import parse_agent_answer
+from aipr.jsonio import answer_value, as_number, parse_agent_answer
 from aipr.model import ANSWER_TYPES, Config, JsonObject, JsonValue, LoopPass, Step, StepContext
 from aipr.ports import AgentPort, ScriptPort, ScriptResult
 from aipr.requirements import unmet
@@ -56,12 +56,17 @@ def _refuse_inputs_outside(fault: str, names: Iterable[str], allowed: Container[
         raise UsageError(f"{fault} input: {', '.join(outside)}")
 
 
+def refuse_missing_inputs(start: Step, inputs: Container[str]) -> None:
+    """Refuse a run whose inputs lack a key the Start step declares."""
+    _refuse_inputs_outside("missing", [item.name for item in start.produces], inputs)
+
+
 def execute_start(
     step: Step, state: JsonObject, _context: StepContext | None = None
 ) -> StepOutcome:
     """Refuse a missing, undeclared or mistyped input; keep answer inputs as answer objects."""
     declared = [item.name for item in step.produces]
-    _refuse_inputs_outside("missing", declared, state)
+    refuse_missing_inputs(step, state)
     _refuse_inputs_outside("unknown", state, declared)
     gates = [type_gate(step.produces), value_only_gate(step.produces)]
     rejection = run_gates(gates, {}, state)
@@ -222,11 +227,6 @@ def _kept_answers(step: Step, printed: JsonObject) -> JsonObject:
     }
 
 
-def answer_value(value: JsonValue) -> JsonValue:
-    """The value of an answer object, or the plain value itself."""
-    return value["value"] if isinstance(value, dict) and "value" in value else value
-
-
 @dataclass(frozen=True)
 class _ConfidenceCheck:
     """The result of a Route's Confidence_Below against one answer."""
@@ -241,7 +241,7 @@ def _confidence_check(step: Step, answer: JsonValue) -> _ConfidenceCheck | None:
     if bar is None:
         return None
     raw = answer.get("confidence") if isinstance(answer, dict) else None
-    confidence = float(raw) if isinstance(raw, int | float) and not isinstance(raw, bool) else None
+    confidence = as_number(raw)
     fired = confidence is None or confidence < bar
     entry: JsonObject = {"below": bar, "confidence": confidence, "fired": fired}
     if fired:
@@ -381,13 +381,11 @@ def build_registry(
     scripts: ScriptPort,
     config: Config,
     default_attempts: int,
-    judges: Callable[[str], AgentPort] | None = None,
-    agent_name: str = "",
 ) -> Mapping[str, Executor]:
     """The strategy table the runner dispatches on."""
     return {
         "start": execute_start,
-        "agent": AgentExecutor(agent, scripts, config, default_attempts, judges, agent_name),
+        "agent": AgentExecutor(agent, scripts, config, default_attempts),
         "route": execute_route,
         "script": ScriptExecutor(scripts),
         "aggregate": execute_aggregate,

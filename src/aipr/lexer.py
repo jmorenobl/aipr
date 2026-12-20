@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from enum import Enum
 
-from aipr.errors import ProcedureError
+from aipr.errors import ProcedureError, diagnostic
 
 WORD_PUNCTUATION = "_./-"
 """The characters a word has besides letters and digits."""
@@ -34,7 +34,7 @@ class Token:
 
 
 def syntax_error(line: int, message: str) -> ProcedureError:
-    return ProcedureError(f"procedure.aip:{line}: error syntax_error: {message}")
+    return diagnostic(line, f"syntax_error: {message}")
 
 
 class _Scanner:

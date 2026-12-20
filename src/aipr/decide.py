@@ -7,7 +7,7 @@ from http import HTTPStatus
 
 from aipr.errors import StepFailedError
 from aipr.executors import StepOutcome, no_clock, read_state
-from aipr.jsonio import parse_object
+from aipr.jsonio import as_number, parse_object
 from aipr.model import DecisionModelConfig, JsonObject, JsonValue, Question, Step, StepContext
 from aipr.ports import DecisionPort
 from aipr.templates import fill_paths
@@ -56,14 +56,8 @@ def build_request(
     return {"model": model, "state": sent, "questions": questions}
 
 
-def _number(value: JsonValue) -> float | None:
-    if isinstance(value, bool) or not isinstance(value, int | float):
-        return None
-    return float(value)
-
-
 def _noul_answer(raw: JsonObject) -> JsonObject | None:
-    probability = _number(raw.get("noul"))
+    probability = as_number(raw.get("noul"))
     if raw.get("type") != "noul" or probability is None:
         return None
     return {
@@ -76,7 +70,7 @@ def _noul_answer(raw: JsonObject) -> JsonObject | None:
 def _choice_answer(raw: JsonObject) -> JsonObject | None:
     if raw.get("type") != "choice" or not isinstance(raw.get("choice"), str):
         return None
-    if _number(raw.get("confidence")) is None or not isinstance(raw.get("probabilities"), dict):
+    if as_number(raw.get("confidence")) is None or not isinstance(raw.get("probabilities"), dict):
         return None
     return {
         "value": raw["choice"],
@@ -90,7 +84,7 @@ def _level_chances(raw: JsonObject, count: int) -> tuple[JsonObject, list[float]
     levels = raw.get("probabilities")
     if not isinstance(levels, dict) or set(levels) != {str(n) for n in range(count)}:
         return None
-    chances = [_number(levels[str(n)]) for n in range(count)]
+    chances = [as_number(levels[str(n)]) for n in range(count)]
     numbers = [chance for chance in chances if chance is not None]
     return (levels, numbers) if len(numbers) == count else None
 
@@ -99,7 +93,7 @@ def _score_answer(raw: JsonObject, labels: tuple[str, ...]) -> JsonObject | None
     """A score answer: levels are numbered from 0 and the likeliest label is the value."""
     if raw.get("type") != "score":
         return None
-    if _number(raw.get("score")) is None or _number(raw.get("confidence")) is None:
+    if as_number(raw.get("score")) is None or as_number(raw.get("confidence")) is None:
         return None
     found = _level_chances(raw, len(labels))
     if found is None:

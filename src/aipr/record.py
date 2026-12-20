@@ -7,8 +7,8 @@ from datetime import datetime
 from pathlib import PurePosixPath
 
 from aipr.model import ANSWER_TYPES, KIND_NAMES, JsonObject, JsonValue, Procedure
+from aipr.resources import RESOURCE_DIRECTORIES
 
-RESOURCE_FOLDERS = ("assets", "references", "scripts")
 _IDENTITY: JsonObject = {"agent": "aipr", "session": None, "user": None}
 
 
@@ -27,7 +27,7 @@ def is_bundled(path: PurePosixPath) -> bool:
     """Whether a file of the procedure folder (relative path) enters the bundle id."""
     return (
         len(path.parts) > 1
-        and path.parts[0] in RESOURCE_FOLDERS
+        and path.parts[0] in RESOURCE_DIRECTORIES
         and "__pycache__" not in path.parts[:-1]
         and path.name != ".DS_Store"
     )

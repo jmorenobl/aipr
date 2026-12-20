@@ -3,7 +3,7 @@
 from collections.abc import Iterator
 
 from aipr.declarations import disputed_names, standing_for
-from aipr.errors import ProcedureError
+from aipr.errors import diagnostic
 from aipr.loop_keys import is_loop_path
 from aipr.model import ANSWER_TYPES, Field, Procedure, Step
 
@@ -67,9 +67,8 @@ def _refuse_wrong_branches(step: Step, key: str, values: tuple[str, ...]) -> Non
         return
     named = ", ".join(label for label, _ in wrong)
     verdict = ("is not a label", "are not labels")[len(wrong) > 1]
-    raise ProcedureError(
-        f"procedure.aip:{wrong[0][1]}: error unknown_label: "
-        f"{named} {verdict} of {key} ({', '.join(values)})"
+    raise diagnostic(
+        wrong[0][1], f"unknown_label: {named} {verdict} of {key} ({', '.join(values)})"
     )
 
 
@@ -77,9 +76,9 @@ def _refuse_missing_branches(step: Step, key: str, values: tuple[str, ...]) -> N
     covered = {label for label, _ in step.branches}
     missing = [value for value in values if value not in covered]
     if missing:
-        raise ProcedureError(
-            f"procedure.aip:{step.reads_line}: error missing_branch: {step.name} "
-            f"has no branch for {', '.join(missing)} of {key}"
+        raise diagnostic(
+            step.reads_line,
+            f"missing_branch: {step.name} has no branch for {', '.join(missing)} of {key}",
         )
 
 
@@ -88,7 +87,7 @@ def validate_route_reads(procedure: Procedure) -> None:
     answers = answer_values(procedure)
     for step, key, stood in _route_reads(procedure):
         if stood not in answers:
-            raise ProcedureError(
-                f"procedure.aip:{step.reads_line}: error condition_on_plain_value: "
-                f"{key} is not an answer and a Route cannot branch on it"
+            raise diagnostic(
+                step.reads_line,
+                f"condition_on_plain_value: {key} is not an answer and a Route cannot branch on it",
             )

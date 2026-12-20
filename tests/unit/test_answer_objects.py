@@ -1,4 +1,5 @@
-from aipr.executors import _answer_object, answer_value
+from aipr.executors import _answer_object
+from aipr.jsonio import answer_value
 
 
 def test_plain_value_is_stored_as_an_answer_object() -> None:

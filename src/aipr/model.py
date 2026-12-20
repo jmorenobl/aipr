@@ -143,6 +143,11 @@ class Step:
         names = (self.next_step, *(target for _, target in self.branches), self.confidence_target)
         return tuple(name for name in names if name)
 
+    @property
+    def ends_pass(self) -> bool:
+        """Whether some way out of this step ends the pass of its loop (Continue)."""
+        return self.continues or CONTINUE_TARGET in self.targets
+
 
 @dataclass(frozen=True)
 class LoopPass:
