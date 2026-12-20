@@ -3,6 +3,8 @@ name: Mutation testing
 # Mutation testing measures the tests, not the code: about 9,000 mutants, each run against the
 # tests that cover it. It takes ~8 minutes on 24 cores and close to an hour on a hosted runner,
 # so it runs weekly and on demand instead of on every push (CI runs the full suite on every push).
+# The weekly run is skipped when nothing under src/ or tests/ (or the dependencies) changed since
+# the last mutation run that passed; a run started by hand always goes ahead.
 on:
   schedule:
     - cron: "17 3 * * 1"
@@ -10,10 +12,39 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
+  changed:
+    name: code changed since the last passing run?
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.diff.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "started by hand: run"; echo "run=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          last=$(gh run list --workflow mutation.yml --status success --limit 1 --json headSha -q '.[0].headSha')
+          if [ -z "$last" ] || ! git cat-file -e "$last^{commit}" 2>/dev/null; then
+            echo "no passing run to compare with: run"; echo "run=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if git diff --quiet "$last" HEAD -- src tests pyproject.toml uv.lock; then
+            echo "nothing changed since $last: skip"; echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "code changed since $last: run"; echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
   mutation:
     name: mutation testing
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
