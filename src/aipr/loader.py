@@ -40,6 +40,36 @@ from aipr.validator import (
     validate_unique_names,
 )
 
+PROCEDURE_CHECKS: tuple[Callable[[Procedure], None], ...] = (
+    validate_requires_declared,
+    validate_unique_names,
+    validate_loop_flow,
+    validate_loop_entry,
+    validate_no_cycle_without_loop,
+    validate_question_labels,
+    validate_route_branches,
+    validate_reachable,
+    validate_reserved_keys,
+    validate_loop_until,
+    validate_collect,
+    validate_aggregations_present,
+    validate_duplicate_producers,
+    validate_declared_types,
+    validate_reads,
+    validate_typed_reads,
+    validate_reads_available,
+    validate_route_reads,
+    validate_unique_aggregations,
+    validate_aggregation_sources_read,
+    validate_aggregation_plain_sources,
+    validate_aggregation_decision_questions,
+    validate_aggregation_bars,
+    validate_confidence_checks,
+    validate_choice_comparisons,
+    validate_comparison_labels,
+)
+"""The checks of a parsed procedure, in the order its diagnostics are reported."""
+
 
 def _read_bytes(path: Path) -> bytes:
     try:
@@ -115,32 +145,8 @@ def load_folder(folder: Path) -> tuple[Procedure, Config]:
     _require_resources(folder, parsed)
     texts = _read_resources(folder, parsed)
     procedure = replace(parsed, steps=tuple(_attach_files(step, texts) for step in parsed.steps))
-    validate_requires_declared(procedure)
-    validate_unique_names(procedure)
-    validate_loop_flow(procedure)
-    validate_loop_entry(procedure)
-    validate_no_cycle_without_loop(procedure)
-    validate_question_labels(procedure)
-    validate_route_branches(procedure)
-    validate_reachable(procedure)
-    validate_reserved_keys(procedure)
-    validate_loop_until(procedure)
-    validate_collect(procedure)
-    validate_aggregations_present(procedure)
-    validate_duplicate_producers(procedure)
-    validate_declared_types(procedure)
-    validate_reads(procedure)
-    validate_typed_reads(procedure)
-    validate_reads_available(procedure)
-    validate_route_reads(procedure)
-    validate_unique_aggregations(procedure)
-    validate_aggregation_sources_read(procedure)
-    validate_aggregation_plain_sources(procedure)
-    validate_aggregation_decision_questions(procedure)
-    validate_aggregation_bars(procedure)
-    validate_confidence_checks(procedure)
-    validate_choice_comparisons(procedure)
-    validate_comparison_labels(procedure)
+    for check in PROCEDURE_CHECKS:
+        check(procedure)
     toml_path = folder / "aipr.toml"
     config = Config()
     if toml_path.is_file():
