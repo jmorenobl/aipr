@@ -163,7 +163,7 @@ class AgentExecutor:
         gates: list[Gate] = [checks_gate(self.scripts, settings.checks)]
         if settings.judge and self.judges is not None:
             gates.append(judge_gate(self.judges(settings.judge), settings.criteria))
-        limit = settings.max_attempts or self.default_attempts
+        limit = self.default_attempts if settings.max_attempts is None else settings.max_attempts
         reads = read_state(step, state)
         rejection: str | None = None
         log: list[JsonValue] = []

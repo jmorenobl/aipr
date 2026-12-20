@@ -423,16 +423,31 @@ def _judge_command(table: dict[str, object]) -> str | None:
     return judge
 
 
+def _max_attempts(table: dict[str, object]) -> int | None:
+    attempts = table.get("max_attempts")
+    if attempts is None:
+        return None
+    if isinstance(attempts, bool) or not isinstance(attempts, int) or attempts < 1:
+        raise ProcedureError(
+            "aipr.toml: error invalid_config: max_attempts must be a whole number, at least 1"
+        )
+    return attempts
+
+
+def _criteria(table: dict[str, object]) -> str:
+    criteria = table.get("criteria", "")
+    if not isinstance(criteria, str):
+        raise ProcedureError("aipr.toml: error invalid_config: criteria must be a text")
+    return criteria
+
+
 def _step_config(table: dict[str, object]) -> StepConfig:
     checks = table.get("checks", [])
-    attempts = table.get("max_attempts")
     if not isinstance(checks, list) or not all(isinstance(item, str) for item in checks):
         raise ProcedureError("aipr.toml: error invalid_config: checks must be a list of paths")
-    judge = _judge_command(table)
-    criteria = table.get("criteria", "")
     return StepConfig(
         checks=tuple(str(item) for item in checks),
-        max_attempts=attempts if isinstance(attempts, int) else None,
-        judge=judge,
-        criteria=criteria if isinstance(criteria, str) else "",
+        max_attempts=_max_attempts(table),
+        judge=_judge_command(table),
+        criteria=_criteria(table),
     )

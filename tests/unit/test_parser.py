@@ -829,3 +829,16 @@ def test_config_with_a_valid_decision_model_is_accepted() -> None:
 def test_config_with_invalid_toml_is_refused() -> None:
     with pytest.raises(ProcedureError, match=r"aipr\.toml: error syntax_error"):
         parse_config("[steps")
+
+
+@pytest.mark.parametrize("value", ['"2"', "2.5", "0", "-1", "true"])
+def test_config_with_max_attempts_that_is_not_a_positive_whole_number_is_refused(
+    value: str,
+) -> None:
+    with pytest.raises(ProcedureError, match="invalid_config: max_attempts"):
+        parse_config(f"[steps.draft]\nmax_attempts = {value}\n")
+
+
+def test_config_with_criteria_that_is_not_a_text_is_refused() -> None:
+    with pytest.raises(ProcedureError, match="invalid_config: criteria must be a text"):
+        parse_config("[steps.draft]\ncriteria = 3\n")
