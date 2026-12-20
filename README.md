@@ -462,8 +462,8 @@ gates: do not trust the agent to follow instructions; make the harness enforce t
 - **Every change passes the same gates:** ruff, mypy `--strict`, unit and acceptance tests,
   complexity and duplication limits, and protected architecture tests (the core never prints,
   never launches processes and has no mutable globals).
-- **The tests are checked too:** mutation testing kills 91 % of the mutants, and line and branch
-  coverage is 96 %.
+- **The tests are checked too:** mutation testing kills 91 % of the mutants (8,346 of 9,124, run
+  weekly in CI), and line and branch coverage is 99 %.
 - **The suite is fast:** 2426 tests in about 20 seconds, with no model called.
 
 | Layer | Where | What it does |

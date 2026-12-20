@@ -1,3 +1,18 @@
+@font-face {
+  font-family: "Nunito Sans";
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url("fonts/nunito-sans-latin.woff2") format("woff2");
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("fonts/jetbrains-mono-latin.woff2") format("woff2");
+}
+
 :root {
   --bg: #0f1013;
   --surface: #18191c;
@@ -312,7 +327,9 @@ h3.mid { font-size: 28px; font-weight: 800; margin-top: 64px; }
   .flow { grid-template-columns: 1fr; }
   .flow .arrow { transform: rotate(90deg); justify-self: center; }
   .kinds, .grid2 { grid-template-columns: 1fr; }
-  .nav nav a:not(.gh) { display: none; }
+  .nav { flex-wrap: wrap; row-gap: 10px; }
+  .nav nav { width: 100%; gap: 16px; font-size: 13.5px; overflow-x: auto; white-space: nowrap; }
+  .nav nav a.gh { background: none; color: var(--cyan); padding: 0; margin-left: auto; }
 }
 @media (max-width: 560px) {
   body { font-size: 16px; }

@@ -2,7 +2,7 @@
 
 Haiku for the agents; Nemotron 3.5 Decision (`nemotron-decision-b4k`) as the decision model for AIP and
 aipr. 30 test cases × 5 reps × 3 arms; 10 perturbed cases × 3 arms; the SOP on Sonnet × 30. Spend:
-7.57 USD. Cases and truth were frozen in `f2d51a6` before any arm ran.
+7.57 USD. Cases and truth were frozen in commit `f2d51a6` of the bench's private working repository before any arm ran. The files in `cases/` and `truth/` here are byte-identical to that commit; the four `cases/*.py` scripts differ only in formatting (the same syntax tree) and a lint header.
 
 | | SOP Haiku | AIP + skill | aipr | SOP Sonnet |
 |---|---|---|---|---|
