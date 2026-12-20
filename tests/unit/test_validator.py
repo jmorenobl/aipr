@@ -652,6 +652,38 @@ def test_dotted_source_whose_key_is_read_is_accepted() -> None:
     validate_aggregation_sources_read(Procedure("p", (aggregate,)))
 
 
+def test_source_written_exactly_as_the_read_is_accepted() -> None:
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        reads=("classification.billing",),
+        aggregations=(Aggregation("billing", "all", "classification.billing", line=12),),
+    )
+    validate_aggregation_sources_read(Procedure("p", (aggregate,)))
+
+
+def test_read_of_one_answer_does_not_cover_the_whole_key() -> None:
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        reads=("classification.billing",),
+        aggregations=(Aggregation("every", "all", "classification", line=12),),
+    )
+    with pytest.raises(ProcedureError, match=r"source_not_read: the source classification is"):
+        validate_aggregation_sources_read(Procedure("p", (aggregate,)))
+
+
+def test_read_of_one_answer_does_not_cover_another_answer() -> None:
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        reads=("classification.billing",),
+        aggregations=(Aggregation("tone", "all", "classification.tone", line=12),),
+    )
+    with pytest.raises(ProcedureError, match=r"source_not_read: the source classification.tone"):
+        validate_aggregation_sources_read(Procedure("p", (aggregate,)))
+
+
 def test_agent_answer_without_a_bar_is_accepted() -> None:
     validate_aggregation_bars(_barred("agent", None))
 

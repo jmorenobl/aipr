@@ -1194,12 +1194,16 @@ def _check_criteria_labels(question: Question) -> None:
             raise diagnostic(line, f"unknown_label: {label}")
 
 
+def _read_covers(read: str, source: str) -> bool:
+    """Whether a Read names the source itself or the key the source is a part of."""
+    return source == read or source.startswith(f"{read}.")
+
+
 def validate_aggregation_sources_read(procedure: Procedure) -> None:
     """Refuse an aggregation whose source key the Aggregate step does not Read."""
     for step in procedure.steps:
         for aggregation in step.aggregations:
-            key = aggregation.source.split(".", 1)[0]
-            if key not in step.reads:
+            if not any(_read_covers(read, aggregation.source) for read in step.reads):
                 raise diagnostic(
                     aggregation.line,
                     f"source_not_read: the source {aggregation.source} is not in Read",
