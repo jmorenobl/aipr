@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 
 from aipr.model import JsonObject, JsonValue, LoopPass, Procedure
-from aipr.record import history_keys
+from aipr.record import HistoryReader
 
 
 def _marks(entry: JsonObject) -> list[tuple[JsonValue, JsonValue]]:
@@ -32,10 +32,11 @@ def run_history(
 ) -> tuple[JsonObject, ...]:
     """The finished steps the step running in `passes` may see, in trace order."""
     kept: list[JsonObject] = []
+    reader = HistoryReader.of(procedure)
     for entry in trace:
         if not isinstance(entry, dict) or _hidden(entry, passes):
             continue
-        keys = history_keys(entry, procedure)
+        keys = reader.keys(entry)
         if keys is not None:
             kept.append(keys)
     return tuple(kept)

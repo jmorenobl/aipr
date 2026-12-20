@@ -1,6 +1,6 @@
 """Cross-checks between procedure.aip and aipr.toml; pure, no I/O."""
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import replace
 from functools import partial
 from pathlib import PurePosixPath, PureWindowsPath
@@ -195,8 +195,13 @@ def validate_duplicate_producers(procedure: Procedure) -> None:
     _refuse_repeated_keys(procedure)
     _validate_item_producers(procedure)
     _validate_into_producers(procedure)
+    graphs = {
+        False: _predecessors(procedure, _successors),
+        True: _predecessors(procedure, _pass_successors),
+    }
+    around = {step.name: _loop_names_around(procedure, step) for step in procedure.steps}
     for step in procedure.steps:
-        earlier = _earlier_steps_on_path(procedure, step)
+        earlier = _earlier_steps_on_path(procedure, step, graphs[bool(step.loop)], around)
         for field in step.produces:
             for other in earlier:
                 if any(f.name == field.name for f in other.produces):
@@ -207,19 +212,25 @@ def validate_duplicate_producers(procedure: Procedure) -> None:
                     )
 
 
-def _earlier_steps_on_path(procedure: Procedure, step: Step) -> list[Step]:
+def _earlier_steps_on_path(
+    procedure: Procedure,
+    step: Step,
+    predecessors: Mapping[str, set[str]],
+    around: Mapping[str, set[str]],
+) -> list[Step]:
     """Steps that run before `step`: within its own pass if it is in a loop, else on any path.
 
-    Only those whose writes are still there at `step`.
+    `predecessors` follows pass edges for a step in a loop, every edge otherwise; `around` maps
+    each step to the loops that hold it. Only steps whose writes are still there at `step`.
     """
-    before = _steps_before(procedure, step, _pass_successors if step.loop else _successors)
-    mine = _loop_names_around(procedure, step)
+    before = _walk_back(predecessors, step.name)
+    mine = around[step.name]
     return [
         other
         for other in procedure.steps
         if other.name in before
         and other.name != step.name
-        and (not mine or mine <= _loop_names_around(procedure, other))
+        and (not mine or mine <= around[other.name])
         and _outlives(procedure, other.loop, step.loop)
     ]
 
@@ -263,12 +274,24 @@ def _steps_before(
     procedure: Procedure, target: Step, successors: Callable[[Procedure, Step], set[str]]
 ) -> set[str]:
     """Steps that can run before `target`, following the edges `successors` gives."""
+    return _walk_back(_predecessors(procedure, successors), target.name)
+
+
+def _predecessors(
+    procedure: Procedure, successors: Callable[[Procedure, Step], set[str]]
+) -> dict[str, set[str]]:
+    """For each step, the steps that lead straight to it along the edges `successors` gives."""
     predecessors: dict[str, set[str]] = {step.name: set() for step in procedure.steps}
     for step in procedure.steps:
         for name in successors(procedure, step) & predecessors.keys():
             predecessors[name].add(step.name)
+    return predecessors
+
+
+def _walk_back(predecessors: Mapping[str, set[str]], target: str) -> set[str]:
+    """Every step that can run before `target` in the `predecessors` graph."""
     seen: set[str] = set()
-    pending = [target.name]
+    pending = [target]
     while pending:
         for name in predecessors[pending.pop()] - seen:
             seen.add(name)

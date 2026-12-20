@@ -135,30 +135,46 @@ def _wrap_result(
     return written
 
 
-def history_keys(entry: JsonObject, procedure: Procedure) -> JsonObject | None:
-    """The six keys a finished step has in the record; None for an entry that is not a step."""
-    kind = KIND_NAMES.get(str(entry.get("kind")))
-    if kind is None or entry.get("status") != "ok":
-        return None
-    producers = _producers(procedure)
-    current, passes = _pass_marks(entry)
-    reads = _step_reads(procedure, entry.get("step"))
-    return {
-        "step": entry.get("step"),
-        "kind": kind,
-        "pass": current,
-        "passes": passes,
-        "input": _wrap_input(producers, reads, entry.get("input")),
-        "result": _wrap_result(producers, str(entry.get("kind")), reads, entry.get("result")),
-    }
+@dataclass(frozen=True)
+class HistoryReader:
+    """Reads trace entries as record history; the procedure's tables are built once."""
+
+    producers: Mapping[str, tuple[str, str]]
+    reads: Mapping[str, tuple[str, ...]]
+    """The keys each step reads; none for Start."""
+
+    @classmethod
+    def of(cls, procedure: Procedure) -> "HistoryReader":
+        reads = {step.name: () if step.kind == "start" else step.reads for step in procedure.steps}
+        return cls(_producers(procedure), reads)
+
+    def keys(self, entry: JsonObject) -> JsonObject | None:
+        """The six keys a finished step has in the record; None for an entry that is not a step."""
+        kind = KIND_NAMES.get(str(entry.get("kind")))
+        if kind is None or entry.get("status") != "ok":
+            return None
+        current, passes = _pass_marks(entry)
+        name = entry.get("step")
+        reads = self.reads.get(name, ()) if isinstance(name, str) else ()
+        return {
+            "step": name,
+            "kind": kind,
+            "pass": current,
+            "passes": passes,
+            "input": _wrap_input(self.producers, reads, entry.get("input")),
+            "result": _wrap_result(
+                self.producers, str(entry.get("kind")), reads, entry.get("result")
+            ),
+        }
 
 
 def _history(trace: list[JsonValue], procedure: Procedure) -> list[JsonValue]:
     history: list[JsonValue] = []
+    reader = HistoryReader.of(procedure)
     for entry in trace:
         if not isinstance(entry, dict):
             continue
-        keys = history_keys(entry, procedure)
+        keys = reader.keys(entry)
         if keys is None:
             continue
         history.append(
@@ -172,14 +188,6 @@ def _history(trace: list[JsonValue], procedure: Procedure) -> list[JsonValue]:
             }
         )
     return history
-
-
-def _step_reads(procedure: Procedure, name: JsonValue) -> tuple[str, ...]:
-    """The keys the named step reads; none for Start or an unknown step."""
-    for step in procedure.steps:
-        if step.name == name:
-            return () if step.kind == "start" else step.reads
-    return ()
 
 
 _KIND_FIELDS: dict[str, tuple[tuple[str, JsonValue], ...]] = {
