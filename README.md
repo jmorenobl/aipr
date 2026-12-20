@@ -1,4 +1,6 @@
-# aipr — an orchestrator-driven runner for AIP procedures
+# AIPR — AIP Runner
+
+**Your agent does the thinking. AIPR does the driving.**
 
 [![CI](https://github.com/jmorenobl/aipr/actions/workflows/ci.yml/badge.svg)](https://github.com/jmorenobl/aipr/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
@@ -6,34 +8,90 @@
 ![Runtime dependencies: none](https://img.shields.io/badge/runtime%20deps-none-brightgreen.svg)
 [![Built with Lictor](https://img.shields.io/badge/built%20with-Lictor-6f42c1.svg)](https://github.com/jmorenobl/lictor)
 
-> **Status:** experimental. Built spec-first with [Lictor](https://github.com/jmorenobl/lictor): the
-> scenarios in [`features/`](features/) are the specification, and the code is generated and
-> verified against them.
+**AIPR** runs procedures written in the **Agent Instruction Protocol (AIP)**, the language for agent
+skills created by [Zach Blumenfeld](https://www.linkedin.com/in/zachblumenfeld) and Jim Webber at
+Neo4j. You write the procedure once. AIPR walks it step by step, runs the scripts, asks a decision
+model the judgment questions, and calls your agent (Claude Code, Codex, opencode…) only for the
+steps that really need one. Every answer is checked before the run moves on, and every step is
+written down.
 
-`aipr` runs procedures written in the **Agent Instruction Protocol (AIP)** language, created by
-[Zach Blumenfeld](https://www.linkedin.com/in/zachblumenfeld) and Jim Webber at Neo4j. It is an
-independent, experimental implementation that explores a different way of running the same
-procedures. It is not affiliated with Neo4j or the AIP project.
+> **Status:** experimental. An independent implementation, not affiliated with Neo4j or the AIP
+> project.
 
-**The idea in one line:** the agent never sees the whole procedure and never decides what runs
-next. aipr walks the graph, calls the agent only where a step needs one, and checks every answer
-before the run moves on.
+---
 
-## Credit where it is due
+## The problem with a skill in prose
 
-AIP is Zach Blumenfeld's and Jim Webber's work. If you want AIP itself, go there first:
+Give an agent a procedure in prose and it will mostly follow it. Mostly is the catch:
 
-- **AIP repository** (language, compiler, reference runtime, console, MCP server):
-  [github.com/zach-blumenfeld/aip](https://github.com/zach-blumenfeld/aip)
-- **Paper:** *AIP: A Graph Representation for Learning and Governing Agent Skills*,
-  [arXiv:2606.04781](https://arxiv.org/abs/2606.04781)
-- **Benchmark harness and run data:**
-  [github.com/zach-blumenfeld/aip-skillbench](https://github.com/zach-blumenfeld/aip-skillbench)
-- **Talk:** *Graph Programming*, AWS re:Invent 2026
+- 🎲 **Two runs, two different paths.** The same input can be approved today and escalated tomorrow.
+- 🧾 **The audit trail is whatever the agent says it did.** No record shows which rules it actually checked.
+- 🧮 **Arithmetic by eye.** 86.95 USD is 79.99 EUR, just under an 80 EUR cap. An agent reading
+  prose gets that right almost every time.
+- 💸 **Every step costs a full agent**, including the steps a ten-line script could do.
 
-aipr was written after reading Zach's post about that talk, because AIP shares its spirit with
-what I was doing in Lictor: **do not trust the agent to follow instructions; make the harness
-enforce them.**
+## The AIPR way
+
+```mermaid
+flowchart LR
+    subgraph skill["A skill in prose"]
+        direction TB
+        A1["🤖 agent reads the whole procedure"] --> A2["🤖 decides what to do next"]
+        A2 --> A3["🤖 does the step, checks itself"]
+        A3 --> A2
+    end
+    subgraph aipr["AIPR"]
+        direction TB
+        B1["⚙️ AIPR walks the graph"] --> B2["📜 scripts: the hard rules"]
+        B1 --> B3["⚖️ decision model: the judgment calls"]
+        B1 --> B4["🤖 agent: only where words are needed"]
+        B4 --> B5["✅ gates check the answer"]
+        B5 -- "rejected, with the reason" --> B4
+    end
+```
+
+| | A skill in prose | AIPR |
+|---|---|---|
+| **Who decides what runs next** | the agent | the procedure graph |
+| **Hard rules** (caps, dates, totals) | the agent, by reading | a script, exactly |
+| **Judgment rules** | the agent | a decision model, with a probability |
+| **Same input, same path** | usually | always |
+| **Record of what happened** | the agent's own account | a run file written after every step |
+| **Agent calls** | the whole procedure | only the `Task_Agent` steps |
+
+---
+
+## 📊 Results at a glance
+
+We reviewed expense claims against a 17-rule policy: 30 claims with a known right answer, each run
+5 times, with Claude **Haiku** as the agent. The rival is the setup most teams start with: Haiku
+following a written SOP, with Bash to compute whatever it wants. The design follows the loan
+benchmark Neo4j presented at AWS re:Invent 2026.
+
+<table>
+<tr>
+<td align="center"><h2>0 / 45</h2>clean claims escalated<br><sub>the prose SOP: 5 / 45</sub></td>
+<td align="center"><h2>30 / 30</h2>cases with the same outcome<br>and path in every repeat<br><sub>the prose SOP: 26 / 30</sub></td>
+<td align="center"><h2>−46 %</h2>cost per review<br><sub>0.0045 $ vs 0.0084 $</sub></td>
+<td align="center"><h2>4.5×</h2>faster<br><sub>5.5 s vs 24.7 s</sub></td>
+</tr>
+</table>
+
+```mermaid
+xychart-beta
+    title "Cost per review, USD (Claude Haiku)"
+    x-axis ["SOP in prose", "AIP reference + skill", "AIPR"]
+    y-axis "USD" 0 --> 0.012
+    bar [0.0084, 0.0102, 0.0045]
+```
+
+On accuracy the SOP comes out slightly ahead, within the noise: 95.3 % against 90.0 %, with
+overlapping confidence intervals. Every miss AIPR makes is a judgment call by the decision model;
+the rules a script checks were always right. **A better decision model raises AIPR's accuracy;
+nothing else in it has to change.** The full tables and the method are in
+[Benchmarks](#-benchmarks).
+
+---
 
 ## See it run
 
@@ -64,7 +122,7 @@ $ aipr run billing-support-agent \
 ```
 
 Every step is recorded. Here the agent first answered with a label the procedure does not
-declare; aipr rejected it, sent the reason back, and the second answer went through:
+declare; AIPR rejected it, sent the reason back, and the second answer went through:
 
 ```console
 $ aipr trace ac4c16d6ce1e
@@ -84,49 +142,93 @@ triage agent ok attempts=2
 
 ```mermaid
 flowchart LR
-    P["procedure.aip<br/>+ aipr.toml"] --> O{{"aipr<br/>orchestrator"}}
+    P["procedure.aip<br/>+ aipr.toml"] --> O{{"AIPR<br/>orchestrator"}}
+    O -- "Execute" --> S["scripts/*.py"]
+    O -- "Decide" --> D["decision model<br/>(local, e.g. Ollama)"]
     O -- "Task_Agent:<br/>prompt on stdin" --> A["agent CLI<br/>claude -p · codex exec · opencode run"]
     A -- "JSON answer" --> G["gates<br/>1. type check<br/>2. deterministic checks<br/>3. judge (optional)"]
     G -- "rejected:<br/>the reason goes back" --> A
     G -- "accepted" --> O
-    O -- "Execute" --> S["scripts/*.py"]
     O -- "Route" --> O
     O -- "after every step" --> R[("run file")]
 ```
 
-- **The orchestrator drives.** It is a plain loop over a finite state machine. `Execute` steps run
-  scripts, `Route` steps branch on a value, and only `Task_Agent` steps launch an agent.
-- **Any agent CLI works** if it reads a prompt on stdin and prints JSON, with its own tools and
-  your own subscription. The `claude -p --output-format json` envelope is understood, and so is
-  JSON wrapped in a markdown code block.
-- **Gates run in order:** the answer's shape (keys, types, labels), then your deterministic
-  checks, then an LLM judge only if every check passed. Deterministic first, judgement last.
-- **Every step is written to a run file**, so `aipr trace` can show what each attempt answered and
-  why it was accepted or rejected.
+1. **The orchestrator drives.** It is a plain loop over a finite state machine. `Execute` steps run
+   scripts, `Route` steps branch on a value, `Decide` steps ask the decision model, and only
+   `Task_Agent` steps launch an agent.
+2. **Any agent CLI works** if it reads a prompt on stdin and prints JSON, with its own tools, skills
+   and your own subscription. The `claude -p --output-format json` envelope is understood, and so is
+   JSON wrapped in a markdown code block.
+3. **Gates run in order:** the answer's shape (keys, types, labels), then your deterministic
+   checks, then an LLM judge only if every check passed. Deterministic checks first, judgment last.
+4. **Every step is written to a run file**, so `aipr trace` shows what each attempt answered and
+   why it was accepted or rejected.
 
-## How aipr differs from the reference runtime
+---
 
-Both enforce the procedure. They put the control in different places, and they check different
-things.
+## 🌱 How AIPR came to be
 
-| | AIP reference runtime | aipr |
-|---|---|---|
-| **Who drives** | The agent calls `run` and `resume`; the runtime is a state machine that waits at each `Task_Agent` step. | The orchestrator walks the graph and launches the agent as a subprocess at each `Task_Agent` step. The agent never sees the whole procedure and never decides what runs next. |
-| **Which agent** | Whoever calls the runtime: Claude Code over MCP, an SDK client, or `aip agent` (a chat model over an OpenAI-compatible endpoint). | Any agent CLI that reads a prompt on stdin and prints JSON: `claude -p`, `codex exec`, `opencode run`… with its own tools, and your subscription. |
-| **What is checked** | The shape of the answer: keys, types, labels. | The shape first, then **verification gates** per step: deterministic checks, and an optional judge only if the checks pass. A rejected answer goes back to the agent with the reason. |
-| **Scope** | The whole AIP 0.9 language, a catalog server, run records, audit queries and a console. | A subset of the language (see below), local run files, a trace, and an export of runs the AIP console can read (frozen). |
+```mermaid
+timeline
+    title From NL Compute to AIPR
+    December 2025 : NL Compute, a compiler for natural language
+                  : you say what you want, it compiles to a YAML program of primitive instructions
+                  : a Python interpreter runs the program
+                  : shelved, because the YAML layer and a home-made instruction set were too heavy
+    2026 : AIP 0.9, by Zach Blumenfeld and Jim Webber (Neo4j)
+         : the language the idea was missing, with a graph you can read, check and audit
+    December 2026 : AIPR
+                  : the interpreter idea, reborn on AIP
+```
 
-The gates come from Lictor's philosophy: deterministic checks as many as possible, an LLM judge
-only for what needs judgement, and only after the deterministic checks pass.
+In December 2025 I started a project called **NL Compute**, short for *Natural Language Compute*.
+The idea was a compiler for natural language. You describe what you want done, and the compiler
+turns it into a program made of a small set of primitives, the way source code becomes CPU
+instructions. The program was a YAML file, and a Python interpreter executed it step by step.
 
-## Install
+I shelved it after a few weeks. Writing programs in YAML was clumsy, and designing a good
+instruction set on my own was a project in itself.
+
+A year later I read about **AIP**. Zach Blumenfeld and Jim Webber had designed the language
+NL Compute was missing: a readable, checkable graph of steps, with scripts for what must be exact,
+a decision model for judgment calls and an agent only where you need one. So I picked the idea up
+again on top of their protocol. AIPR keeps both halves of NL Compute:
+
+- **`aipr make`** is the compiler: a description in natural language becomes a procedure, and
+  AIPR's validator keeps sending the diagnostics back until the procedure is valid.
+- **`aipr run`** is the interpreter: it executes the procedure step by step and checks every
+  answer.
+
+## Credit where it is due
+
+AIP is Zach Blumenfeld's and Jim Webber's work. If you want AIP itself, go there first:
+
+- **AIP repository** (language, compiler, reference runtime, console, MCP server):
+  [github.com/zach-blumenfeld/aip](https://github.com/zach-blumenfeld/aip)
+- **Paper:** *AIP: A Graph Representation for Learning and Governing Agent Skills*,
+  [arXiv:2606.04781](https://arxiv.org/abs/2606.04781)
+- **Benchmark harness and run data:**
+  [github.com/zach-blumenfeld/aip-skillbench](https://github.com/zach-blumenfeld/aip-skillbench)
+- **Talk:** *Graph Programming*, AWS re:Invent 2026
+
+---
+
+## Quick start
 
 ```bash
 uv tool install git+https://github.com/jmorenobl/aipr   # or: pipx install git+https://…
 aipr --help
 ```
 
-Python 3.12 or later. aipr uses only the standard library at runtime.
+Python 3.12 or later. AIPR uses only the standard library at runtime.
+
+```bash
+aipr validate my-procedure                       # is it valid AIP?
+aipr graph my-procedure --format mermaid         # what does it look like?
+aipr run my-procedure --inputs @inputs.json \
+     --agent-cmd "claude -p --output-format json" # run it
+aipr trace <run_id>                              # what happened, step by step?
+```
 
 ## Commands
 
@@ -141,9 +243,10 @@ aipr bench <folder> --inputs JSON --agent-cmd CMD [--skill-cmd CMD] [--repeat N]
 
 Exit codes: `0` ok · `1` invalid procedure · `2` the run failed · `3` usage error or invalid input.
 
-### Verification gates
+### ✅ Verification gates
 
-Gates for a step live in `aipr.toml`, beside `procedure.aip`:
+Gates for a step live in `aipr.toml`, beside `procedure.aip`, so the procedure itself stays
+portable: the AIP reference runtime ignores that file.
 
 ```toml
 [steps.reply]
@@ -155,11 +258,45 @@ max_attempts = 3
 
 A check that fails prints its reason, and that reason goes back to the agent like a type error.
 
-### Runs in the AIP console
+### ⚖️ The decision model
 
-With `--aip-home DIR`, `aipr run` also writes the run as the AIP reference runtime records it,
-in `DIR/runs/<run_id>.json`, once the run is done or has failed. `aip runs` reads it, and so
-does the AIP console started on the procedure folder:
+A `Decide` step asks the decision model named in `aipr.toml`. That can be any endpoint with the
+TypeSafe API shape, such as a decision model in a local Ollama:
+
+```toml
+decision_model = {url = "http://localhost:11434/v1/systemone", model = "nemotron-decision-b4k"}
+```
+
+The benchmarks use NVIDIA's **Nemotron 3.5 Decision** (8B), which fits on a 16 GB GPU. In
+Ollama 0.40.25 it rejects inputs longer than 512 tokens unless its batch size is raised. The
+variant above is built with this `Modelfile`:
+
+```
+FROM nemotron-3.5-decision:8b
+PARAMETER num_batch 4096
+```
+
+Without a decision model, a run fails at the first `Decide` with `no_decision_model`.
+
+### 🏗️ From a description to a procedure
+
+`aipr make` turns a description in natural language into a procedure folder. An agent writes the
+files and `aipr validate` judges them; the diagnostics go back to the agent until the folder
+validates. It is the same loop as AIP's own `make_procedure`, with AIPR's validator as the judge.
+With every attempt the agent gets a short reference of the language:
+
+- the five basic kinds of step and the order of a step's clauses;
+- one loop (`Loop … Until … At_Most`) for a check and its fix;
+- three example procedures that the scenarios keep valid, the third of which they also run.
+
+A procedure that validates is well formed; whether it does what you meant is still for a person
+to review. `make` writes only inside the procedure folder and never overwrites a folder that is
+not empty.
+
+### 🖥️ Runs in the AIP console
+
+With `--aip-home DIR`, `aipr run` also writes the run as the AIP reference runtime records it, so
+`aip runs` and the AIP console can show it:
 
 ```console
 $ aipr run billing-support-agent --inputs '{"message": "..."}' \
@@ -167,32 +304,15 @@ $ aipr run billing-support-agent --inputs '{"message": "..."}' \
 $ AIP_HOME=~/aip-runs npx aip-console billing-support-agent
 ```
 
-The record names the folder and the working folder by their absolute paths and carries the
-same bundle id the reference compiler gives the folder. aipr's own run file and `aipr trace`
-do not change. Each step's entry outside loops carries when it was written, its own time,
-what it read and produced, and the fields of its kind.
+This export is a convenience, not part of the language. It was built against the reference runtime
+at commit `fc820df` and is frozen there.
 
-This export is a convenience, not part of the language: it was built against the reference
-runtime at commit `fc820df` and is frozen there. aipr does not follow later changes to the
-record format, and it does not write the loops' own entries, the fields of each failure code,
-or anything an AIP server needs.
+### 🧪 Your own comparison
 
-### The decision model
+`aipr bench` runs the same procedure with the same inputs N times in two arms, taking turns:
 
-A `Decide` step asks the decision model named in `aipr.toml`, any endpoint with the TypeSafe API
-shape, such as `d3` in a local Ollama:
-
-```toml
-decision_model = {url = "http://localhost:11434/v1/systemone", model = "d3"}
-```
-
-Without it, a run fails at the first `Decide` with `no_decision_model`.
-
-### aipr against a plain skill
-
-`aipr bench` runs the same procedure with the same inputs N times (`--repeat`, 5 by default) in
-two arms, taking turns: aipr as `aipr run` does, and one agent call that gets `procedure.aip` as a
-plain skill and follows it on its own, in a fresh copy of the folder without `aipr.toml`.
+- AIPR, as `aipr run` does;
+- one agent call that gets `procedure.aip` as a plain skill and follows it on its own.
 
 ```console
 $ aipr bench billing-support-agent --inputs '{"message": "..."}' \
@@ -201,111 +321,145 @@ $ aipr bench billing-support-agent --inputs '{"message": "..."}' \
     --check bench/check_ticket.py
 ```
 
-A run succeeds when it completes (an aipr run ends `done`; a skill answer is a JSON object with
-the keys `End` reads, of the declared types) and, with `--check`, when that script exits 0 on
-`{"inputs": ..., "result": ...}`. Keep the check outside the procedure folder: the skill agent
-can read that folder. The report gives, per arm, the successes, the median and mean time, the
-agent calls (retries and judges included) and the tokens and cost read from the
-`claude -p --output-format json` envelope; tokens in count the cache. An agent that prints no
-envelope leaves its runs unmeasured rather than at zero. `--json` prints every run.
+The report gives, per arm, the successes, the time, the agent calls, and the tokens and cost read
+from the `claude -p` envelope. Keep `--check` outside the procedure folder, where the skill agent
+cannot read it.
 
-#### Measured with a real agent
+---
 
-On 2026-12-16, with `claude -p --output-format json --model sonnet` in both arms (the skill arm
-with `--allowedTools Bash`), `d3` in a local Ollama for `Decide`, and a `--check` per procedure
-that tests the result itself (the ticket id the script computes, each commit's kind and the
-line's rules, which tickets were escalated and which replies quote the policy). Cost is the
-notional cost the envelope reports.
+## 📈 Benchmarks
 
-| Procedure | aipr: ok, mean time, mean cost | skill: ok, mean time, mean cost |
+### The setup
+
+The task is to review a travel expense claim against a written policy and decide: **approve**,
+**return** (something is missing), **reject** (a hard rule is broken) or **escalate** (a judgment
+rule is not clearly met). Then write a message to the employee and a note to the approver.
+
+- **Hard rules** have an exact answer: receipts above 25 EUR, a 60-day deadline, caps on meals,
+  hotels and taxis, the mileage rate, no alcohol, approver ≠ employee, pre-approval above 2000 EUR,
+  dates within the trip, no duplicates, hotel nights ≤ trip nights.
+- **Judgment rules** need a reading: is the business purpose concrete? Are guests at a meal named?
+  Is an upgrade justified? Does every item fit the trip? Does anything look personal?
+
+Three arms, all with **Claude Haiku** as the agent and the user's real Claude Code setup:
+
+| Arm | What the agent gets |
+|---|---|
+| **SOP** | the policy and a step-by-step SOP in prose, the claim, and Bash |
+| **AIP reference** | the procedure, the official AIP skill, and the reference runtime to drive |
+| **AIPR** | only the `write_messages` step; AIPR runs everything else |
+
+In AIP and AIPR the procedure is the same file: scripts check the hard rules, Nemotron 3.5 Decision
+judges each judgment rule, scripts decide the outcome, and the agent writes the two messages.
+
+How the bench was kept honest:
+
+- The right answers for the hard rules come from two implementations written separately.
+- The judgment labels were set by two labellers independently, one of them blind; they agreed on
+  every label (95 of 95 on the long claims, 105 of 105 on the short ones).
+- The cases and the truth were frozen in a commit before any arm ran.
+- Every case was run 5 times, with the arms interleaved in a seeded order.
+
+### Long claims: 16–28 items, four currencies, 17 rules
+
+| | SOP (Haiku) | AIP reference | **AIPR** | SOP (Sonnet) |
+|---|---|---|---|---|
+| Fully correct (outcome, failed rules, missing items) | 95.3 % | 92.7 % | 90.0 % | 100 % |
+| Clean claims escalated | 5 / 45 | 0 / 45 | **0 / 45** | 0 / 9 |
+| Hard-rule verdicts wrong | 2 | 0 | **0** | 0 |
+| Evidence (the figure behind each numeric rule) | 82.7 % | 100 % | **100 %** | 100 % |
+| Same outcome in all 5 repeats | 26 / 30 | 29 / 30 | **30 / 30** | – |
+| Same path in all 5 repeats | – | 29 / 30 | **30 / 30** | – |
+| Cost per review | 0.0084 $ | 0.0102 $ | **0.0045 $** | 0.127 $ |
+| Time per review | 24.7 s | 14.0 s | **5.5 s** | 15.8 s |
+
+### Short claims: 1–4 items, 12 rules
+
+| | SOP (Haiku) | AIP reference | **AIPR** |
+|---|---|---|---|
+| Fully correct | 98.7 % | 96.0 % | **96.7 %** |
+| Clean claims escalated | 0 / 50 | 0 / 50 | 0 / 50 |
+| Evidence | 90 % | 99.3 % | **100 %** |
+| Same outcome in all 5 repeats | 28 / 30 | 29 / 30 | **30 / 30** |
+| Cost per review | 0.0062 $ | 0.0086 $ | **0.0041 $** |
+| Time per review | 13.4 s | 11.7 s | **5.1 s** |
+
+### What the numbers say
+
+- 🔁 **The same input takes the same path, every time.** AIPR makes the same decision through the
+  same steps in all 5 repeats of every case. When it is wrong, it is wrong the same way every
+  time, which makes the error easy to find and to fix.
+- 🧾 **The trail is recorded, not told.** In AIPR, the runtime writes every rule's verdict and the
+  figure behind it. The SOP's trail is the agent's own account, and that account left out the
+  figure in 17 % of the long-claim reviews.
+- 🧮 **Hard rules are exact.** The scripts got every hard rule right. Haiku is good at arithmetic,
+  but not perfect: it rejected an 86.95 USD taxi (79.99 EUR) as over the 80 EUR cap.
+- 🚦 **No false alarms.** The SOP escalated 11 % of the clean long claims to a person; AIPR escalated none.
+- 💸 **A third to a half cheaper, and 2.5–4.5× faster**, because the agent runs once, for the one
+  step that needs words.
+- ⚖️ **Accuracy depends on the decision model.** Every AIPR miss is a judgment call by
+  Nemotron: a meal whose guests are not named, or a vague purpose. With an older decision model
+  (d3), AIPR scored 84 % on the short claims; with Nemotron it scores 96.7 %. A better model
+  raises the ceiling without touching the procedure.
+- 🤝 **Against the AIP reference runtime, with the same model**, AIPR misses the same cases for
+  half the cost and in under half the time, with no driving failures. The one difference is a
+  borderline case: the reference asks the decision model all its questions in one call, the
+  probabilities wobble between repeats, and some repeats land on the right side of the bar. Once, the reference arm's agent
+  never started the run, because Claude Code's permissions blocked a command it tried first.
+
+Caveats: 30 cases per bench, one domain, one agent model. Both labellers of the judgment rules
+are Claude models. Read the tables as a measured comparison, not as a universal law.
+
+---
+
+## How AIPR differs from the AIP reference runtime
+
+Both enforce the procedure. They put the control in different places, and they check different
+things.
+
+| | AIP reference runtime | AIPR |
 |---|---|---|
-| `billing-support-agent`, an angry message | 5/5, 1.4 s, $0.07 | 5/5, 7.5 s, $0.11 |
-| a changelog: a `For` over 5 commits, a `Loop … Until` a script accepts each line | 5/5, 11.9 s, $0.63 | 5/5, 11.3 s, $0.12 |
-| `ticket-triage` as written, 3 tickets | 0/10, 17.5 s, $0.36 | 10/10, 29.5 s, $0.16 |
-| the same, with a check in `aipr.toml` on `draft` and `fix` | 10/10, 19.4 s, $0.34 | 7/10, 28.3 s, $0.16 |
-
-What it says: aipr's agent sees only what a step tells it, so `ticket-triage`, whose policy check
-wants the policy's first sentence without saying so, hits its loop cap every time, while the skill
-agent reads the check script and passes; one check in `aipr.toml` that says why it rejects fixes
-that, and then aipr completes every run while the skill agent three times rewrote the reply
-the escalation script produced. aipr costs more where it makes many agent calls, since each call
-starts a fresh agent. What it does not say: 5 or 10 runs of four procedures on one model are not
-statistics, and the skill arm's failures may owe something to the check file it could read.
-
-### From a description to a procedure
-
-`aipr make` turns a description in natural language into a procedure folder. An agent writes the
-files and `aipr validate` judges them; the diagnostics go back to the agent until the folder
-validates. It is the same loop as AIP's own `make_procedure`, with aipr's validator as the judge.
-The agent is handed a short reference of the language with every attempt: the five basic kinds
-of step, the order of a step's clauses, one loop (`Loop … Until … At_Most`) for a check and its
-fix, and three example procedures that the scenarios keep valid, the third one also run.
-A procedure that validates is well formed; whether it does what you meant is still for a person
-to review. `make` writes only inside the procedure folder and never overwrites a folder that is
-not empty.
+| **Who drives** | The agent calls `run` and `resume`; the runtime waits at each `Task_Agent` step. | The orchestrator walks the graph and launches the agent as a subprocess at each `Task_Agent` step. |
+| **Which agent** | Whoever calls the runtime: Claude Code over MCP, an SDK client, or `aip agent`. | Any agent CLI that reads a prompt on stdin and prints JSON. |
+| **What is checked** | The shape of the answer: keys, types, labels. | The shape first, then deterministic checks and an optional judge per step. A rejected answer goes back with the reason. |
+| **Scope** | The whole AIP 0.9 language, a catalog server, run records, audit queries and a console. | A large subset of the language, local run files, a trace, and an export the AIP console can read. |
 
 ## Compatibility
 
-aipr aims to be compatible with the AIP 0.9 **language**, not with the reference tool: the same
-procedure must mean the same thing in both. It reads the same procedure folders
-(`procedure.aip` plus `assets/`, `references/` and `scripts/`), calls scripts with the stdin/stdout
-JSON contract, and uses the diagnostic codes the spec names. How a run is driven, what is
-checked and what the user sees are aipr's own. Where the spec is silent, aipr decides and
-records the decision in [`docs/interpretations.md`](docs/interpretations.md), with the scenario
-that fixes it; that file also lists the known divergences that are still to be fixed. The gates live in a separate `aipr.toml` beside
-`procedure.aip`, so a procedure stays portable: the reference runtime ignores that file.
+AIPR aims to be compatible with the AIP 0.9 **language**, not with the reference tool: the same
+procedure means the same thing in both.
 
-Supported today: `Start`, `Task_Agent`, `Execute`, `Route` and `End`, named strings, the header
-clauses, keyword aliases and case-insensitive keywords, and loops: `Loop … Until … At_Most`
-(with `Else_Fail`/`Else_Exit`), `Loop … Times` and `Loop … Over` folds, `For … Over` with
-independent passes and `Collect … Into` (also `For_Each`), `Continue` from a step or a `Route`
-branch, `<loop>.iterations`, and loops nested in loops to any depth; an `Over` may go over a list a `For` collected or over the item of a loop around it, and a `For` may collect the list of a `For` nested in it; the item of that loop may be named like the key that was collected (`Collect reply Into replies`, then `For … Over replies As reply`); `aipr graph` draws each
-loop (a Mermaid subgraph in `--format mermaid`, nested like the loops). `Aggregate` combines answers from agents, scripts, inputs, other
-aggregations or a list a `For` collected, with `All`, `Any` and `None`, `==`/`!=` and strict
-`With Probability_Above` bars, and a `Route` reads one aggregation (`summary.all_hold`). `Decide` asks a decision model over HTTP (`true_or_false` and `choice`
-questions, criteria, `{key}` in a question), and a `Route` may check an answer's confidence with
-`Confidence_Below`. A `Loop … Until` takes a condition on one answer (`== v`, `!= v`,
-`With Probability_Above p`), and an `Aggregate` also reads a whole decision, one of its answers,
-a question through a list of decisions or the whole key of another `Aggregate`. Answers are
-answer objects, as the spec defines them: an agent's, a script's or an input's `choice`, `score` or
-`true_or_false` answer is stored as `{"value": ...}` (with the confidence a script measured), each aggregation as
-`{"value": true}` or `{"value": false}`, and a step receives what it reads under the last word of
-the path (`Read tone.value` gives `{"value": "angry"}`); a `Task_Agent` template names a field
-(`{tone.value}`), and checks and the judge see the state the step reads. A procedure with an
-`Execute` declares `Requires python <version>` (`missing_requires` otherwise), and before the
-first script a run reaches, aipr checks that the Python that runs scripts meets it
-(`requires_unmet`); aipr runs Python scripts only, so another interpreter, or a `Command` that is not `python <its Run_Script>` and its arguments, is `unsupported`, and so is a prompt file or an asset that is not UTF-8 text. The
-parser reads tokens, not lines, so line breaks carry no meaning: a clause or a list may wrap and
-steps may share a line; strings decode `\"`, `\\`, `\n` and `\t`, may span lines, and may be
-triple-quoted or named. `score` answers speak labels like `choice` (the decision model's levels
-are mapped to their labels), and `History true` sends the decision model the run so far. A loop's name is a key a step can
-read: `<loop>.index` inside its body, `<loop>.iterations` after it, and the bare `index` and
-`iterations`. Named strings that are defined twice, used without a definition or never used
-are reported, and so is a procedure whose shape is wrong (no `Start`, a step that says nowhere to
-go, a Route that reads two keys, a type that is not one of the language's). A `Read` may say the type it expects (`Read name: string "…"`) and a `Produce` may name several keys separated by commas; a name has one type in a file (the labels of a `choice` in any order, the levels of a `score` in theirs); the item of a loop over a collected list is what was collected, so a Route or an `Until` may be on it; an `Until` whose answer may already be there when the loop is reached may end with no pass run, so a key only its body writes cannot be read after it; a key only a pass of a `For` wrote is free again after the `For`, for a later step or a later item. A run checks its inputs against the types `Start` declares before it starts, and what each step reads before the step runs; a failed run says why with a code (`loop_cap`, `invalid_input`, `invalid_output`, `script_failed`, `timeout`…), in `aipr run`'s output and in `aipr trace --json`.
+- **Procedure folders:** it reads `procedure.aip` plus `assets/`, `references/` and `scripts/`.
+- **Scripts:** it calls them with the JSON contract on stdin and stdout.
+- **Diagnostics:** it uses the codes the spec names.
+- **Where the spec is silent:** AIPR decides, and records the decision in
+  [`docs/interpretations.md`](docs/interpretations.md).
 
-The compatibility fixtures in [`tests/fixtures/aip/`](tests/fixtures/aip/) are the
-`billing-support`, `billing-support-agent`, `dynamic-policy`, `fixed-policy`, `make_procedure` and
-`ticket-triage` examples from the AIP repository, copied unchanged under the Apache
-License 2.0 (see [`NOTICE`](NOTICE)). All six validate, and the scenarios run `ticket-triage`,
-`dynamic-policy` and `fixed-policy` end to end with test agents and a fake decision model.
+**Supported today:**
+
+- the step kinds `Start`, `Task_Agent`, `Execute`, `Route`, `Decide`, `Aggregate` and `End`;
+- every loop form, nested to any depth;
+- answer objects as the spec defines them, `Requires`, and the failure codes of `runtime.md`.
+
+The full list is in [`docs/compatibility.md`](docs/compatibility.md). Six examples from the AIP
+repository are copied unchanged in [`tests/fixtures/aip/`](tests/fixtures/aip/) under the Apache
+License 2.0; all of them validate, and three of them run end to end in the tests.
 
 ## Built spec-first with Lictor
 
-Nobody wrote aipr's code by hand. A person wrote the contract, and
+Nobody wrote AIPR's code by hand. A person wrote the contract, and
 [Lictor](https://github.com/jmorenobl/lictor) had agents implement it scenario by scenario,
-accepting a change only when deterministic checks passed.
+accepting a change only when deterministic checks passed. It is the same philosophy as AIPR's
+gates: do not trust the agent to follow instructions; make the harness enforce them.
 
 - **The specification is [`features/`](features/):** 1011 Gherkin scenarios with IDs (`@RUN-005`,
-  `@GAT-010`…), covering validation, the graph, runs, loops, aggregates, decisions, gates, traces,
-  records in the reference format, `make` and `bench`.
+  `@GAT-010`…).
 - **Every change passes the same gates:** ruff, mypy `--strict`, unit and acceptance tests,
   complexity and duplication limits, and protected architecture tests (the core never prints,
   never launches processes and has no mutable globals).
-- **The tests are checked too**, with mutation testing: 91 % of the mutants are killed, and line
-  and branch coverage is 96 %.
-- **The suite is fast:** 2412 tests run in about a minute. The test agents are small scripts and the
-  decision model is a fake HTTP server on 127.0.0.1, so no model is called.
+- **The tests are checked too:** mutation testing kills 91 % of the mutants, and line and branch
+  coverage is 96 %.
+- **The suite is fast:** 2412 tests in about a minute, with no model called.
 
 | Layer | Where | What it does |
 |---|---|---|
@@ -315,22 +469,15 @@ accepting a change only when deterministic checks passed.
 
 ## Roadmap
 
-1. ~~The MVP in `features/`: `make`, `validate`, `graph`, `run` with gates, `trace`.~~ Done.
-2. ~~`aipr bench`: the same procedure run N times by aipr and by an agent following it as a plain
-   skill, comparing success, time and tokens.~~ Done.
-3. ~~`Decide`, `Confidence_Below`, conditions in `Until` and a `Decide` as an `Aggregate`
-   source, and nested loops.~~ Done.
-4. ~~Writing runs in the reference runtime's record format (`--aip-home`), so they show up in
-   the AIP console.~~ Frozen after the record's frame and each step's entry outside loops.
-5. ~~The language as the AIP 0.9 spec defines it: answers as answer objects, `Requires`, a parser
-   where line breaks carry no meaning, `score` and `History` in `Decide`, the loop keys and
-   `Times, At_Most`, the diagnostics the spec names, and what a run does when it fails, as
-   `runtime.md` defines it.~~ Done.
-6. ~~The card order of a step, the typed `Read` and the commas of a `Produce` in the
-   `LANGUAGE_REFERENCE` that `aipr make` hands its agent.~~ Done.
-7. ~~A real-agent validation (`aipr bench`, `aipr make`), and the robustness it called for: files
-   that are not UTF-8, a path missing after `Run_Script`, an `Until` on a field, a script past its
-   time, and a loop in `make`'s reference.~~ Done.
+1. ~~The MVP: `make`, `validate`, `graph`, `run` with gates, `trace`.~~ Done.
+2. ~~`aipr bench`: AIPR against a plain skill.~~ Done.
+3. ~~`Decide`, `Aggregate`, conditions in `Until`, nested loops.~~ Done.
+4. ~~Runs in the AIP console (`--aip-home`).~~ Frozen at the reference's `fc820df`.
+5. ~~The language as the AIP 0.9 spec defines it.~~ Done.
+6. ~~A real-agent validation and the robustness it called for.~~ Done.
+7. ~~A benchmark against a prose SOP and the AIP reference runtime, in the regime Neo4j
+   measures.~~ Done.
+8. A hash of the procedure in AIPR's own run file, so every run says which version it ran.
 
 ## Development
 
