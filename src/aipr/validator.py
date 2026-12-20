@@ -465,8 +465,9 @@ def validate_reads(procedure: Procedure) -> None:
         loop = procedure.find_loop(step.loop)
         for key, line in _reads_with_lines(step):
             # An item is asked about as the key it holds; one that holds no known key, as written.
-            stood = standing_for(procedure, loop, key) or key
-            _refuse_field_of_plain_key(procedure, key, stood, line)
+            held = standing_for(procedure, loop, key)
+            stood = held or key
+            _refuse_field_of_plain_key(procedure, key, held, line)
             names = {key, _answer_field_base(key), stood, _answer_field_base(stood)}
             if not names & known and not is_loop_path(procedure, key):
                 problem = _unproduced_read(
@@ -504,8 +505,16 @@ def _refuse_unknown_loop_fields(procedure: Procedure, step: Step, behind: set[st
             raise diagnostic(line, f"unknown_field: {problem}")
 
 
-def _refuse_field_of_plain_key(procedure: Procedure, key: str, stood: str, line: int) -> None:
-    """Refuse `<key>.<field>` when the key `stood` for it is a plain value, not an answer."""
+def _refuse_field_of_plain_key(
+    procedure: Procedure, key: str, stood: str | None, line: int
+) -> None:
+    """Refuse `<key>.<field>` when the key `stood` for it is a plain value, not an answer.
+
+    An item that holds no known key (`stood` is None) is the item's own, whatever a step
+    produces under its name.
+    """
+    if stood is None:
+        return
     base, _, field = stood.partition(".")
     if not field:
         return

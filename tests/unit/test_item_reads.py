@@ -119,6 +119,12 @@ def test_a_wrong_read_of_the_item_names_it_as_written(
     assert str(raised.value) == f"procedure.aip:7: error {complaint}"
 
 
+def test_a_field_of_an_untyped_item_is_not_judged_by_a_later_key_of_its_name() -> None:
+    procedure = _procedure(DECISION, "one.value", items="tickets")
+    later = Step("later", "agent", produces=(Field("one", "string"),))
+    validate_reads(replace(procedure, steps=(*procedure.steps, later)))
+
+
 def test_the_item_of_a_list_nothing_collected_has_no_question() -> None:
     with pytest.raises(ProcedureError) as raised:
         validate_reads(_procedure(DECISION, "one.ready", items="tickets"))
