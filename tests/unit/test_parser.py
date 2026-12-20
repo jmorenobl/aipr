@@ -831,6 +831,12 @@ def test_config_with_invalid_toml_is_refused() -> None:
         parse_config("[steps")
 
 
+@pytest.mark.parametrize("judge", ['""', '"   "'])
+def test_config_with_an_empty_judge_is_refused(judge: str) -> None:
+    with pytest.raises(ProcedureError, match="invalid_config: judge must not be empty"):
+        parse_config(f"[steps.draft]\njudge = {judge}\n")
+
+
 @pytest.mark.parametrize("value", ['"2"', "2.5", "0", "-1", "true"])
 def test_config_with_max_attempts_that_is_not_a_positive_whole_number_is_refused(
     value: str,

@@ -415,11 +415,13 @@ def _judge_command(table: dict[str, object]) -> str | None:
     if not isinstance(judge, str):
         raise ProcedureError("aipr.toml: error invalid_config: judge must be a command string")
     try:
-        shlex.split(judge)
+        words = shlex.split(judge)
     except ValueError as error:
         raise ProcedureError(
             f"aipr.toml: error invalid_config: judge is not a valid command: {error}"
         ) from error
+    if not words:
+        raise ProcedureError("aipr.toml: error invalid_config: judge must not be empty")
     return judge
 
 

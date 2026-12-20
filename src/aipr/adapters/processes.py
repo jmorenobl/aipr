@@ -35,7 +35,7 @@ class SubprocessAgent:
                 timeout=AGENT_TIMEOUT_SECONDS,
                 check=False,
             )
-        except (OSError, subprocess.TimeoutExpired) as error:
+        except (OSError, ValueError, subprocess.TimeoutExpired) as error:
             raise StepFailedError("agent", f"the agent command did not run: {error}") from error
         return done.stdout
 
