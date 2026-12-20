@@ -324,8 +324,7 @@ class ScriptExecutor:
             reason = f"{step.script} did not produce: {', '.join(missing)}"
             raise _ran_and_failed(step, reason, "invalid_output")
         kept = _kept_answers(step, printed)
-        values = {name: answer_value(value) for name, value in kept.items()}
-        rejection = type_gate(step.produces)(state, values) or unexpected_field(step.produces, kept)
+        rejection = type_gate(step.produces)(state, kept) or unexpected_field(step.produces, kept)
         if rejection:
             raise _ran_and_failed(step, rejection, "invalid_output")
         return kept

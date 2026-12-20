@@ -184,3 +184,10 @@ def test_a_script_that_ran_and_failed_counts_one_attempt(result: ScriptResult) -
     with pytest.raises(StepFailedError) as failure:
         ScriptExecutor(FakeScripts(result))(SCRIPT, {})
     assert failure.value.attempts == 1
+
+
+def test_script_keeps_an_object_that_has_a_value_key() -> None:
+    step = replace(SCRIPT, produces=(Field("measure", "object"),))
+    printed = '{"measure": {"value": 3, "unit": "kg"}}'
+    outcome = ScriptExecutor(FakeScripts(ScriptResult(True, printed)))(step, {})
+    assert outcome.updates == {"measure": {"value": 3, "unit": "kg"}}
