@@ -61,24 +61,19 @@ def _command(text: str) -> str:
     return text
 
 
-def _attempts(text: str) -> int:
-    try:
-        value = int(text)
-    except ValueError:
-        raise argparse.ArgumentTypeError(f"invalid int value: {text!r}") from None
-    if value < 1:
-        raise argparse.ArgumentTypeError("--max-attempts must be at least 1")
-    return value
+def _at_least_one(option: str) -> Callable[[str], int]:
+    """An argparse type for a whole number of at least 1, named `option` in its message."""
 
+    def parse(text: str) -> int:
+        try:
+            value = int(text)
+        except ValueError:
+            raise argparse.ArgumentTypeError(f"invalid int value: {text!r}") from None
+        if value < 1:
+            raise argparse.ArgumentTypeError(f"{option} must be at least 1")
+        return value
 
-def _repeat(text: str) -> int:
-    try:
-        value = int(text)
-    except ValueError:
-        raise argparse.ArgumentTypeError(f"invalid int value: {text!r}") from None
-    if value < 1:
-        raise argparse.ArgumentTypeError("--repeat must be at least 1")
-    return value
+    return parse
 
 
 def _add_run_options(command: argparse.ArgumentParser) -> None:
@@ -86,7 +81,9 @@ def _add_run_options(command: argparse.ArgumentParser) -> None:
     command.add_argument("--inputs", default="{}")
     command.add_argument("--agent-cmd", type=_command, required=True)
     command.add_argument("--runs-dir", type=Path, default=Path(".aipr-runs"))
-    command.add_argument("--max-attempts", type=_attempts, default=DEFAULT_MAX_ATTEMPTS)
+    command.add_argument(
+        "--max-attempts", type=_at_least_one("--max-attempts"), default=DEFAULT_MAX_ATTEMPTS
+    )
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -106,7 +103,9 @@ def _build_parser() -> argparse.ArgumentParser:
     make.add_argument("--out", type=Path, required=True)
     make.add_argument("--agent-cmd", type=_command, required=True)
     make.add_argument("--context", type=Path, action="append", default=[])
-    make.add_argument("--max-attempts", type=_attempts, default=DEFAULT_MAKE_ATTEMPTS)
+    make.add_argument(
+        "--max-attempts", type=_at_least_one("--max-attempts"), default=DEFAULT_MAKE_ATTEMPTS
+    )
     trace = commands.add_parser("trace", help="print the steps a run executed")
     trace.add_argument("run_id")
     trace.add_argument("--runs-dir", type=Path, default=Path(".aipr-runs"))
@@ -115,7 +114,7 @@ def _build_parser() -> argparse.ArgumentParser:
     bench = commands.add_parser("bench", help="compare aipr with a plain skill run")
     _add_run_options(bench)
     bench.add_argument("--skill-cmd", type=_command)
-    bench.add_argument("--repeat", type=_repeat, default=DEFAULT_REPEAT)
+    bench.add_argument("--repeat", type=_at_least_one("--repeat"), default=DEFAULT_REPEAT)
     bench.add_argument("--check")
     bench.add_argument("--json", action="store_true")
     return parser
