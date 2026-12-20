@@ -217,9 +217,15 @@ def _make(args: argparse.Namespace) -> int:
 
 def _read_context(path: Path) -> str:
     try:
-        return f"Context {path}:\n{path.read_text(encoding='utf-8')}"
+        data = path.read_bytes()
     except OSError as error:
         raise UsageError(f"cannot read context file {path}") from error
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError as error:
+        reason = f"expected UTF-8 text, got the byte 0x{data[error.start]:02x}"
+        raise UsageError(f"cannot read context file {path}: {reason}") from error
+    return f"Context {path}:\n{text}"
 
 
 def _program_name(command: str) -> str:
