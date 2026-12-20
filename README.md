@@ -483,6 +483,12 @@ gates: do not trust the agent to follow instructions; make the harness enforce t
 7. ~~A benchmark against a prose SOP and the AIP reference runtime, in the regime Neo4j
    measures.~~ Done.
 8. A hash of the procedure in AIPR's own run file, so every run says which version it ran.
+9. Resume a failed run: the failed step runs again from the state before it, as `runtime.md`
+   says (`loop_cap` is not resumable), and only on the procedure the run started with.
+10. Pauses: a run that stops to wait for answers and goes on with `aipr resume`, the answers
+    checked as strictly as inputs (`runtime.md`, "Pauses").
+11. A cache of steps, so a resumed or repeated run does not pay again for what it already has.
+12. Scripts in other interpreters than Python, and every shape of `Command`.
 
 ## Development
 
