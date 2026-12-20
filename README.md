@@ -173,7 +173,7 @@ flowchart LR
 ```mermaid
 timeline
     title From NL Compute to AIPR
-    December 2025 : NL Compute, a compiler for natural language
+    November 2025 : NL Compute, a compiler for natural language
                   : you say what you want, it compiles to a YAML program of primitive instructions
                   : a Python interpreter runs the program
                   : shelved, because the YAML layer and a home-made instruction set were too heavy
@@ -183,7 +183,7 @@ timeline
                   : the interpreter idea, reborn on AIP
 ```
 
-In December 2025 I started a project called **NL Compute**, short for *Natural Language Compute*.
+In November 2025 I started a project called **NL Compute**, short for *Natural Language Compute*.
 The idea was a compiler for natural language. You describe what you want done, and the compiler
 turns it into a program made of a small set of primitives, the way source code becomes CPU
 instructions. The program was a YAML file, and a Python interpreter executed it step by step.
