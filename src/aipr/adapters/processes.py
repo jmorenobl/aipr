@@ -38,7 +38,16 @@ class SubprocessAgent:
             )
         except (OSError, ValueError, subprocess.TimeoutExpired) as error:
             raise StepFailedError("agent", f"the agent command did not run: {error}") from error
+        return _answer_text(done)
+
+
+def _answer_text(done: "subprocess.CompletedProcess[str]") -> str:
+    """What the agent printed; when it failed silently, its last stderr line, so the attempt
+    log shows why (the text is no JSON object, so the attempt is still rejected and retried)."""
+    last_line = done.stderr.strip().splitlines()[-1:]
+    if done.returncode == 0 or done.stdout.strip() or not last_line:
         return done.stdout
+    return f"the agent command exited with code {done.returncode}: {last_line[0].strip()}"
 
 
 @dataclass(frozen=True)

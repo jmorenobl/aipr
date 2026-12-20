@@ -147,3 +147,9 @@ def test_the_sample_procedure_parses() -> None:
 def test_agent_adapter_reads_output_that_is_not_utf8_without_crashing(tmp_path: Path) -> None:
     command = _command(tmp_path, "import sys\nsys.stdout.buffer.write(b'\\xff{}')\n")
     assert SubprocessAgent(command).ask("hi") == "\ufffd{}"
+
+
+def test_agent_adapter_gives_the_last_stderr_line_of_a_silent_failure(tmp_path: Path) -> None:
+    source = "import sys\nsys.stderr.write('warming\\nboom: no credit\\n')\nsys.exit(7)\n"
+    answer = SubprocessAgent(_command(tmp_path, source)).ask("hi")
+    assert answer == "the agent command exited with code 7: boom: no credit"
