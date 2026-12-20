@@ -30,6 +30,7 @@ from aipr.loop_keys import (
     unknown_field,
 )
 from aipr.loop_reads import (
+    ANSWER_FIELDS,
     collect_problem,
     outer_items,
     over_problem,
@@ -813,12 +814,25 @@ def _check_until_aggregation(loop: Loop, watched: Loop, procedure: Procedure) ->
     """Refuse an Until on an aggregation the Aggregate producing the key does not have."""
     producers = [step for step in procedure.steps if watched.until_key in produced_names(step)]
     names = {aggregation.name for step in producers for aggregation in step.aggregations}
-    questions = {ask.name for step in producers for ask in step.questions}
-    fields, noun = (names, "aggregation") if names else (questions, "question")
-    if fields and watched.until_aggregation not in fields:
+    questions = {ask.name: ask.type for step in producers for ask in step.questions}
+    if names:
+        _refuse_missing_field(loop, watched.until_aggregation, names, "aggregation")
+        return
+    question, _, field = watched.until_aggregation.partition(".")
+    _refuse_missing_field(loop, question, set(questions), "question")
+    if field in ANSWER_FIELDS and questions:
+        raise _plain_until_error(loop)
+    if field and questions:
         raise diagnostic(
-            loop.line, f"unknown_field: {loop.until_key} has no {noun} {watched.until_aggregation}"
+            loop.line,
+            f"unknown_field: {loop.until_key}.{question} is a {questions[question]} answer; "
+            "its fields are value and confidence",
         )
+
+
+def _refuse_missing_field(loop: Loop, field: str, fields: set[str], noun: str) -> None:
+    if fields and field not in fields:
+        raise diagnostic(loop.line, f"unknown_field: {loop.until_key} has no {noun} {field}")
 
 
 def _check_until(procedure: Procedure, loop: Loop, types_by_key: dict[str, set[str]]) -> None:

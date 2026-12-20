@@ -9,7 +9,7 @@ from aipr.model import ANSWER_TYPES, Loop, Procedure
 from aipr.routes import answer_values
 
 _LIST_TYPES = frozenset({"list", "array"})
-_ANSWER_FIELDS = ("value", "confidence")
+ANSWER_FIELDS = ("value", "confidence")
 
 
 def outer_items(procedure: Procedure, loop: Loop) -> set[str]:
@@ -80,7 +80,7 @@ def until_field_problem(loop: Loop, watched: Loop, kind: str) -> str:
     `watched` is `loop` on the name its Until stands for.
     """
     field = watched.until_aggregation
-    if kind in _LIST_TYPES or (kind in ANSWER_TYPES and field in _ANSWER_FIELDS):
+    if kind in _LIST_TYPES or (kind in ANSWER_TYPES and field in ANSWER_FIELDS):
         return plain_until_problem(loop)
     return no_such_field(loop.until_key, kind, field)
 
@@ -95,7 +95,7 @@ def watched_by_until(procedure: Procedure, loop: Loop) -> str:
 
 def _is_answer_field(procedure: Procedure, name: str) -> bool:
     base, _, field = name.rpartition(".")
-    return field in _ANSWER_FIELDS and base in answer_values(procedure)
+    return field in ANSWER_FIELDS and base in answer_values(procedure)
 
 
 def until_value_problem(procedure: Procedure, loop: Loop) -> str:
