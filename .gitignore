@@ -14,3 +14,6 @@ mutants/
 docs/lictor-feedback.md
 config.txt
 .aipr-runs/
+
+# Third-party slides kept locally for reference; never commit them
+/Graph Programming with AIP*.pdf

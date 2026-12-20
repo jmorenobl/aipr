@@ -13,8 +13,8 @@
 **AIPR** runs procedures written in the **Agent Instruction Protocol (AIP)**, the language for agent
 skills created by [Zach Blumenfeld](https://www.linkedin.com/in/zachblumenfeld) and Jim Webber at
 Neo4j. You write the procedure once. AIPR walks it step by step, runs the scripts, asks a decision
-model the judgment questions, and calls your agent (Claude Code, Codex, opencode…) only for the
-steps that really need one. Every answer is checked before the run moves on, and every step is
+model the judgment questions, and calls your agent (Claude Code, or any CLI that reads a prompt and
+prints JSON) only for the steps that really need one. Every answer is checked before the run moves on, and every step is
 written down.
 
 > **Status:** experimental. An independent implementation, not affiliated with Neo4j or the AIP
@@ -147,7 +147,7 @@ flowchart LR
     P["procedure.aip<br/>+ aipr.toml"] --> O{{"AIPR<br/>orchestrator"}}
     O -- "Execute" --> S["scripts/*.py"]
     O -- "Decide" --> D["decision model<br/>(local, e.g. Ollama)"]
-    O -- "Task_Agent:<br/>prompt on stdin" --> A["agent CLI<br/>claude -p · codex exec · opencode run"]
+    O -- "Task_Agent:<br/>prompt on stdin" --> A["agent CLI<br/>e.g. claude -p"]
     A -- "JSON answer" --> G["gates<br/>1. type check<br/>2. deterministic checks<br/>3. judge (optional)"]
     G -- "rejected:<br/>the reason goes back" --> A
     G -- "accepted" --> O
@@ -227,7 +227,7 @@ Python 3.12 or later. AIPR uses only the standard library at runtime.
 ```bash
 aipr validate my-procedure                       # is it valid AIP?
 aipr graph my-procedure --format mermaid         # what does it look like?
-aipr run my-procedure --inputs @inputs.json \
+aipr run my-procedure --inputs "$(cat inputs.json)" \
      --agent-cmd "claude -p --output-format json" # run it
 aipr trace <run_id>                              # what happened, step by step?
 ```

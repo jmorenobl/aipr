@@ -5,7 +5,7 @@
   --border: #2a2c31;
   --text: #f3f4f6;
   --muted: #a3a6ad;
-  --dim: #6b6f78;
+  --dim: #8e929b;
   --cyan: #8be3e8;
   --teal: #10303a;
   --teal-border: #3d8e97;
@@ -136,7 +136,7 @@ main { max-width: var(--max); margin: 0 auto; padding: 0 24px; }
 .node rect { fill: #121317; stroke-width: 1.6; }
 .node text { fill: var(--text); font: 800 13px var(--sans); text-anchor: middle; }
 .node text.k { font: 600 10px var(--sans); }
-.node:not(.on) { opacity: 0.38; }
+.node:not(.on) { opacity: 0.5; }
 .node.start rect { stroke: var(--k-start); stroke-dasharray: 4 3; }
 .node.start .k { fill: var(--k-start); }
 .node.script rect { stroke: var(--k-script); }
@@ -328,4 +328,8 @@ h3.mid { font-size: 28px; font-weight: 800; margin-top: 64px; }
 @media (max-width: 560px) {
   table.compare { min-width: 600px; font-size: 15px; }
   .compare th, .compare td { padding: 12px 14px; }
+}
+@media (max-width: 560px) {
+  .hero-graph { overflow-x: auto; }
+  .hero-graph svg { min-width: 480px; }
 }
