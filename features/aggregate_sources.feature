@@ -530,3 +530,117 @@ Feature: Validate the sources of an Aggregate beyond a single answer
     When I run "aipr validate claims"
     Then the exit code is 1
     And the output contains "procedure.aip:21: error condition_on_plain_value: notes"
+
+  @AGS-015
+  Scenario: An aggregation whose source is written exactly as the Read is valid
+    Given a procedure folder "triage" with procedure.aip:
+      """
+      Procedure triage "Classify a message and sum up one answer."
+
+      Start "Input." {
+        message: string "The customer's message."
+        Next_Step classify
+      }
+
+      Decide classify "Classify the message." {
+        Read message
+        Answer_Questions {
+          billing: true_or_false "Is it about a charge?"
+          tone: choice [angry, calm] "How does the customer sound?"
+        }
+        Produce classification
+        Next_Step summarize
+      }
+
+      Aggregate summarize "What the model said about the charge." {
+        Read classification.billing
+        Aggregations {
+          billing: All classification.billing With Probability_Above 0.7
+        }
+        Produce summary
+        Next_Step end
+      }
+
+      End "The summary." {
+        Read summary
+      }
+      """
+    When I run "aipr validate triage"
+    Then the exit code is 0
+    And the output contains "ok triage: 4 steps"
+
+  @AGS-016
+  Scenario: A Read of one answer does not cover an aggregation over the whole decision
+    Given a procedure folder "triage" with procedure.aip:
+      """
+      Procedure triage "Classify a message and sum up the whole decision."
+
+      Start "Input." {
+        message: string "The customer's message."
+        Next_Step classify
+      }
+
+      Decide classify "Classify the message." {
+        Read message
+        Answer_Questions {
+          billing: true_or_false "Is it about a charge?"
+          refund: true_or_false "Does the customer ask for money back?"
+        }
+        Produce classification
+        Next_Step summarize
+      }
+
+      Aggregate summarize "What the model said." {
+        Read classification.billing
+        Aggregations {
+          every: All classification
+        }
+        Produce summary
+        Next_Step end
+      }
+
+      End "The summary." {
+        Read summary
+      }
+      """
+    When I run "aipr validate triage"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:21: error source_not_read: the source classification is not in Read"
+
+@AGS-017
+  Scenario: A Read of one answer does not cover an aggregation over another answer of the decision
+    Given a procedure folder "triage" with procedure.aip:
+      """
+      Procedure triage "Classify a message and sum up one answer."
+
+      Start "Input." {
+        message: string "The customer's message."
+        Next_Step classify
+      }
+
+      Decide classify "Classify the message." {
+        Read message
+        Answer_Questions {
+          billing: true_or_false "Is it about a charge?"
+          tone: choice [angry, calm] "How does the customer sound?"
+        }
+        Produce classification
+        Next_Step summarize
+      }
+
+      Aggregate summarize "What the model said about the charge." {
+        Read classification.billing
+        Aggregations {
+          tone: All classification.tone With Probability_Above 0.7
+        }
+        Produce summary
+        Next_Step end
+      }
+
+      End "The summary." {
+        Read summary
+      }
+      """
+    When I run "aipr validate triage"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:21: error source_not_read: the source classification.tone is not in Read"

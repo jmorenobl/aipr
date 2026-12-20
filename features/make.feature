@@ -123,3 +123,16 @@ Feature: Make a procedure from a description
     Then the exit code is 0
     And the prompt the test agent received for step "make" contains "A procedure with an Execute step declares Requires python <version> in the header"
     And that prompt does not contain "Task_Agent, Run_Script"
+
+  @MAK-012
+  Scenario: A context file that is not UTF-8 is a usage error before calling the agent
+    Given a file "policy.md" encoded in Latin-1 with:
+      """
+      Refunds are only possible within 30 days, in the café too.
+      """
+    And a test agent that answers step "make" with the files of fixture "greet-valid"
+    When I run make with "--context policy.md", the description "Answer refund requests" into "refunds"
+    Then the exit code is 3
+    And the test agent was never called
+    And the folder "refunds" does not exist
+    And the output contains "cannot read context file policy.md: expected UTF-8 text, got the byte 0xe9"

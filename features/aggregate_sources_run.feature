@@ -388,3 +388,55 @@ Feature: Run Aggregate steps over decisions and over other aggregations
     And its "failed_step" is "revise"
     And the test decision model received 3 requests
     And the output contains "loop_cap: revise ran 3 passes, At_Most 3, and check_summary.all_hold never held"
+
+  @ASR-011
+  Scenario: An aggregation over the one answer a step reads is resolved from that answer
+    Given a procedure folder "charge" with procedure.aip:
+      """
+      Procedure charge "Classify a message and sum up the answer about the charge."
+
+      Start "Input." {
+        message: string "The customer's message."
+        Next_Step classify
+      }
+
+      Decide classify "Classify the message." {
+        Read message
+        Answer_Questions {
+          billing: true_or_false "Is it about a charge?"
+          tone: choice [angry, calm] "How does the customer sound?"
+        }
+        Produce classification
+        Next_Step summarize
+      }
+
+      Aggregate summarize "What the model said about the charge." {
+        Read classification.billing
+        Aggregations {
+          billing: All classification.billing With Probability_Above 0.7
+        }
+        Produce summary
+        Next_Step end
+      }
+
+      End "The summary." {
+        Read summary
+      }
+      """
+    And the procedure "charge" has aipr.toml:
+      """
+      decision_model = {url = "TEST_MODEL_URL", model = "d3"}
+      """
+    And a test decision model that answers:
+      """
+      {"model": "d3", "answers": {"billing": {"type": "noul", "noul": 0.9}, "tone": {"type": "choice", "choice": "angry", "probabilities": {"angry": 0.65, "calm": 0.35}, "confidence": 0.3}}}
+      """
+    When I run the procedure "charge" with inputs:
+      """
+      {"message": "I was charged twice!"}
+      """
+    Then the exit code is 0
+    And its "result" is:
+      """
+      {"summary": {"billing": {"value": true}}}
+      """

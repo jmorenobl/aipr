@@ -1069,3 +1069,80 @@ Feature: Loop keys
     When I run "aipr validate tidy"
     Then the exit code is 1
     And the output contains the line "procedure.aip:18: error type_mismatch: polish.iterations is the list of For recount but it is not a list"
+
+  @LKY-029
+  Scenario: An aggregation over a loop's count written exactly as the Read is still condition_on_plain_value
+    Given a procedure folder "tidy" with procedure.aip:
+      """
+      Procedure tidy "Improve a draft twice, then sum up."
+
+      Start "Input." {
+        draft: string "The draft."
+        Next_Step polish
+      }
+
+      Loop polish 2 Times {
+        Task_Agent improve "Improve this draft: {draft}" {
+          Read draft
+          Produce draft: string "The improved draft."
+          Continue
+        }
+
+        Next_Step summarize
+      }
+
+      Aggregate summarize "The passes that ran." {
+        Read polish.iterations
+        Aggregations {
+          all_ran: All polish.iterations
+        }
+        Produce summary
+        Next_Step end
+      }
+
+      End "The draft." {
+        Read draft
+      }
+      """
+    When I run "aipr validate tidy"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:21: error condition_on_plain_value: polish.iterations is not an answer and cannot be aggregated"
+
+  @LKY-030
+  Scenario: An Aggregate before a loop that reads the loop's key is unavailable_key on its Read
+    Given a procedure folder "tidy" with procedure.aip:
+      """
+      Procedure tidy "Sum up, then improve a draft twice."
+
+      Start "Input." {
+        draft: string "The draft."
+        Next_Step summarize
+      }
+
+      Aggregate summarize "The passes that ran." {
+        Read polish.iterations
+        Aggregations {
+          all_ran: All polish.iterations
+        }
+        Produce summary
+        Next_Step polish
+      }
+
+      Loop polish 2 Times {
+        Task_Agent improve "Improve this draft: {draft}" {
+          Read draft
+          Produce draft: string "The improved draft."
+          Continue
+        }
+
+        Next_Step end
+      }
+
+      End "The draft." {
+        Read draft
+        Read summary
+      }
+      """
+    When I run "aipr validate tidy"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:9: error unavailable_key: polish.iterations is read in summarize, where Loop polish is neither running nor behind on every path"

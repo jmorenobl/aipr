@@ -580,3 +580,73 @@ Feature: The item of a loop over a collected list has the type of the key that w
     When I run "aipr validate triage"
     Then the exit code is 1
     And the output contains the line "procedure.aip:20: error type_mismatch: flag is read as a string in write, but it is a true_or_false"
+
+  @ITY-013
+  Scenario: A field of an item with no type is the item's, even when a later step produces a key of its name
+    Given a procedure folder "batch" with procedure.aip:
+      """
+      Procedure batch "Reply to every ticket, then pick the ticket to escalate."
+
+      Start "Input." {
+        tickets: list "The tickets."
+        Next_Step each
+      }
+
+      For each Over tickets As ticket, At_Most 5, Collect reply Into replies {
+        Task_Agent draft "Reply to this ticket: {ticket.value}" {
+          Read ticket.value
+          Produce reply: string "The reply."
+          Continue
+        }
+
+        Next_Step pick
+      }
+
+      Task_Agent pick "Pick the ticket to escalate." {
+        Read tickets, replies
+        Produce ticket: string "The ticket to escalate."
+        Next_Step end
+      }
+
+      End "The ticket to escalate." {
+        Read ticket
+      }
+      """
+    When I run "aipr validate batch"
+    Then the exit code is 0
+    And the output contains "ok batch: 4 steps"
+
+@ITY-014
+  Scenario: After the loop the name is the later key: a field of it is unknown_field
+    Given a procedure folder "batch" with procedure.aip:
+      """
+      Procedure batch "Reply to every ticket, then pick the ticket to escalate."
+
+      Start "Input." {
+        tickets: list "The tickets."
+        Next_Step each
+      }
+
+      For each Over tickets As ticket, At_Most 5, Collect reply Into replies {
+        Task_Agent draft "Reply to this ticket: {ticket.value}" {
+          Read ticket.value
+          Produce reply: string "The reply."
+          Continue
+        }
+
+        Next_Step pick
+      }
+
+      Task_Agent pick "Pick the ticket to escalate." {
+        Read tickets, replies
+        Produce ticket: string "The ticket to escalate."
+        Next_Step end
+      }
+
+      End "The ticket to escalate." {
+        Read ticket.value
+      }
+      """
+    When I run "aipr validate batch"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:25: error unknown_field: ticket is a string and has no field value"

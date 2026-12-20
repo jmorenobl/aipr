@@ -691,3 +691,131 @@ Feature: Validate conditions in Loop Until
       subgraph Loop_revise ["Loop revise"]
       revise{{"Until tone != angry, At_Most 3"}}
       """
+
+  @UNT-019
+  Scenario: An Until on the value of a question of a decision is condition_on_plain_value
+    Given a procedure folder "queue" with procedure.aip:
+      """
+      Procedure queue "Work on a ticket until the model says it is ready."
+
+      Start "Input." {
+        ticket: string "The ticket."
+        Next_Step work
+      }
+
+      Loop work Until verdict.ready.value, At_Most 2, Else_Exit {
+        Decide check "Check the ticket." {
+          Read ticket
+          Answer_Questions {
+            ready: true_or_false "Is the ticket ready?"
+          }
+          Produce verdict
+          Continue
+        }
+
+        Next_Step end
+      }
+
+      End "The ticket." {
+        Read ticket
+      }
+      """
+    When I run "aipr validate queue"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:8: error condition_on_plain_value: verdict.ready.value is the Until of Loop work but it is a plain value"
+
+  @UNT-020
+  Scenario: An Until on the confidence of a question of a decision is condition_on_plain_value
+    Given a procedure folder "queue" with procedure.aip:
+      """
+      Procedure queue "Work on a ticket until the model is sure it is ready."
+
+      Start "Input." {
+        ticket: string "The ticket."
+        Next_Step work
+      }
+
+      Loop work Until verdict.ready.confidence, At_Most 2, Else_Exit {
+        Decide check "Check the ticket." {
+          Read ticket
+          Answer_Questions {
+            ready: true_or_false "Is the ticket ready?"
+          }
+          Produce verdict
+          Continue
+        }
+
+        Next_Step end
+      }
+
+      End "The ticket." {
+        Read ticket
+      }
+      """
+    When I run "aipr validate queue"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:8: error condition_on_plain_value: verdict.ready.confidence is the Until of Loop work but it is a plain value"
+
+  @UNT-021
+  Scenario: An Until on the value of a question the decision does not have is unknown_field on the question
+    Given a procedure folder "queue" with procedure.aip:
+      """
+      Procedure queue "Work on a ticket until the model says it is done."
+
+      Start "Input." {
+        ticket: string "The ticket."
+        Next_Step work
+      }
+
+      Loop work Until verdict.done.value, At_Most 2, Else_Exit {
+        Decide check "Check the ticket." {
+          Read ticket
+          Answer_Questions {
+            ready: true_or_false "Is the ticket ready?"
+          }
+          Produce verdict
+          Continue
+        }
+
+        Next_Step end
+      }
+
+      End "The ticket." {
+        Read ticket
+      }
+      """
+    When I run "aipr validate queue"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:8: error unknown_field: verdict has no question done"
+
+@UNT-022
+  Scenario: An Until on a field a question of a decision does not have is unknown_field: its fields are value and confidence
+    Given a procedure folder "queue" with procedure.aip:
+      """
+      Procedure queue "Work on a ticket until the model says it is ready."
+
+      Start "Input." {
+        ticket: string "The ticket."
+        Next_Step work
+      }
+
+      Loop work Until verdict.ready.checked, At_Most 2, Else_Exit {
+        Decide check "Check the ticket." {
+          Read ticket
+          Answer_Questions {
+            ready: true_or_false "Is the ticket ready?"
+          }
+          Produce verdict
+          Continue
+        }
+
+        Next_Step end
+      }
+
+      End "The ticket." {
+        Read ticket
+      }
+      """
+    When I run "aipr validate queue"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:8: error unknown_field: verdict.ready is a true_or_false answer; its fields are value and confidence"
