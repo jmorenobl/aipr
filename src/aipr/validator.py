@@ -820,6 +820,13 @@ def _check_until_aggregation(loop: Loop, watched: Loop, procedure: Procedure) ->
         return
     question, _, field = watched.until_aggregation.partition(".")
     _refuse_missing_field(loop, question, set(questions), "question")
+    _refuse_field_of_answer(loop, question, field, questions)
+
+
+def _refuse_field_of_answer(
+    loop: Loop, question: str, field: str, questions: dict[str, str]
+) -> None:
+    """Refuse an Until on a field of a Decide's answer: the answer itself is what it can test."""
     if field in ANSWER_FIELDS and questions:
         raise _plain_until_error(loop)
     if field and questions:
