@@ -189,13 +189,16 @@ def _make(args: argparse.Namespace) -> int:
     if out.exists() and any(out.iterdir()):
         raise UsageError(f"{out} already exists and is not empty")
     context = [_read_context(path) for path in args.context]
-    result = make_procedure(
-        args.description,
-        context,
-        SubprocessAgent(args.agent_cmd),
-        validate_in_temp_dir,
-        args.max_attempts,
-    )
+    try:
+        result = make_procedure(
+            args.description,
+            context,
+            SubprocessAgent(args.agent_cmd),
+            validate_in_temp_dir,
+            args.max_attempts,
+        )
+    except StepFailedError as error:
+        raise MakeFailedError(error.reason) from error
     try:
         write_files(out, result.files)
     except OSError as error:
@@ -380,7 +383,7 @@ def _report(result: RunResult) -> str:
 def _exit_code(error: AiprError) -> int:
     if isinstance(error, UsageError):
         return EXIT_USAGE
-    if isinstance(error, MakeFailedError):
+    if isinstance(error, MakeFailedError | StepFailedError):
         return EXIT_RUN_FAILED
     return EXIT_INVALID_PROCEDURE
 

@@ -36,3 +36,10 @@ def test_non_positive_or_non_numeric_max_attempts_is_a_usage_error(
 
     assert code == 3
     assert "--max-attempts" in capsys.readouterr().out
+
+
+def test_make_exits_2_when_the_agent_command_does_not_run(tmp_path: Path) -> None:
+    code = main(
+        ["make", "describe", "--out", str(tmp_path / "o"), "--agent-cmd", "/nonexistent/agent"]
+    )
+    assert code == 2
