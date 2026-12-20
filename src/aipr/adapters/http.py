@@ -1,5 +1,6 @@
 """HTTP adapter: posts requests to the decision model."""
 
+import http.client
 import json
 import urllib.error
 import urllib.request
@@ -30,3 +31,5 @@ class UrllibDecisionClient:
             return HttpReply(error.code, error.read().decode("utf-8", "replace"))
         except (urllib.error.URLError, OSError) as error:
             return HttpReply(None, str(getattr(error, "reason", error)))
+        except http.client.HTTPException as error:  # a reply that is not HTTP, or cut short
+            return HttpReply(None, str(error) or type(error).__name__)
