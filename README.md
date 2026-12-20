@@ -8,6 +8,8 @@
 ![Runtime dependencies: none](https://img.shields.io/badge/runtime%20deps-none-brightgreen.svg)
 [![Built with Lictor](https://img.shields.io/badge/built%20with-Lictor-6f42c1.svg)](https://github.com/jmorenobl/lictor)
 
+**🌐 [jmorenobl.github.io/aipr](https://jmorenobl.github.io/aipr/)**
+
 **AIPR** runs procedures written in the **Agent Instruction Protocol (AIP)**, the language for agent
 skills created by [Zach Blumenfeld](https://www.linkedin.com/in/zachblumenfeld) and Jim Webber at
 Neo4j. You write the procedure once. AIPR walks it step by step, runs the scripts, asks a decision
@@ -462,7 +464,7 @@ gates: do not trust the agent to follow instructions; make the harness enforce t
   never launches processes and has no mutable globals).
 - **The tests are checked too:** mutation testing kills 91 % of the mutants, and line and branch
   coverage is 96 %.
-- **The suite is fast:** 2412 tests in about a minute, with no model called.
+- **The suite is fast:** 2426 tests in about 20 seconds, with no model called.
 
 | Layer | Where | What it does |
 |---|---|---|

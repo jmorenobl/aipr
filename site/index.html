@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIPR — AIP Runner</title>
+<meta name="description" content="AIPR runs Agent Instruction Protocol procedures the same way every time: scripts for the hard rules, a decision model for judgment calls, your agent only where words are needed. Every answer gated, every step recorded.">
+<meta property="og:title" content="AIPR — AIP Runner">
+<meta property="og:description" content="Your agent does the thinking. AIPR does the driving.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f1013'/%3E%3Cpath d='M8 9 L16 16 L24 11 M16 16 L13 24' stroke='%238be3e8' stroke-width='2.2' fill='none'/%3E%3Ccircle cx='8' cy='9' r='3' fill='%2310303a' stroke='%238be3e8' stroke-width='1.8'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%2310303a' stroke='%238be3e8' stroke-width='1.8'/%3E%3Ccircle cx='24' cy='11' r='3' fill='%2310303a' stroke='%23c4b5fd' stroke-width='1.8'/%3E%3Ccircle cx='13' cy='24' r='3' fill='%2310303a' stroke='%238be3e8' stroke-width='1.8'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700;6..12,800;6..12,900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="nav">
+  <a class="brand" href="#top">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 9 L16 16 L24 11 M16 16 L13 24"/><circle cx="8" cy="9" r="3"/><circle cx="16" cy="16" r="3"/><circle class="alt" cx="24" cy="11" r="3"/><circle cx="13" cy="24" r="3"/></svg>
+    AIPR
+  </a>
+  <nav>
+    <a href="#problem">Why</a>
+    <a href="#how">How it works</a>
+    <a href="#results">Results</a>
+    <a href="#start">Quick start</a>
+    <a class="gh" href="https://github.com/jmorenobl/aipr">GitHub</a>
+  </nav>
+</header>
+
+<main id="top">
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-text">
+    <p class="eyebrow">AIP Runner · open source · Apache 2.0</p>
+    <h1>Your agent does the thinking.<br><span class="accent">AIPR does the driving.</span></h1>
+    <p class="lead">AIPR runs procedures written in the <strong>Agent Instruction Protocol (AIP)</strong>. It walks the graph itself: scripts for the hard rules, a decision model for the judgment calls, and your agent only for the steps that need words. Every answer is checked before the run moves on, and every step is written down.</p>
+    <div class="cta">
+      <a class="btn primary" href="#start">Quick start</a>
+      <a class="btn" href="https://github.com/jmorenobl/aipr">View on GitHub</a>
+    </div>
+    <ul class="chips">
+      <li>Python 3.12+</li>
+      <li>Zero runtime dependencies</li>
+      <li>Claude Code · Codex · opencode</li>
+    </ul>
+  </div>
+
+  <figure class="hero-graph" aria-label="The expense review procedure as a graph, with one run highlighted">
+    <svg viewBox="0 0 540 760" role="img">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#5b5e66"/></marker>
+        <marker id="arrow-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8be3e8"/></marker>
+      </defs>
+
+      <!-- edges not taken -->
+      <g class="edge">
+        <path d="M290 200 L300 250"/>
+        <path d="M330 196 Q440 210 450 250"/>
+        <path d="M150 580 L150 600 Q150 610 160 618 L240 652"/>
+        <path d="M300 290 L300 520 Q300 560 290 600 L280 646"/>
+        <path d="M450 290 L450 540 Q450 600 340 650"/>
+      </g>
+      <path class="edge" d="M150 498 Q160 520 170 540" marker-end="url(#arrow)"/>
+
+      <!-- the run that was taken -->
+      <g class="edge on">
+        <path d="M270 62 L270 92" marker-end="url(#arrow-on)"/>
+        <path d="M270 132 L270 162" marker-end="url(#arrow-on)"/>
+        <path d="M240 198 L130 250" marker-end="url(#arrow-on)"/>
+        <path d="M130 290 L130 330" marker-end="url(#arrow-on)"/>
+        <path d="M100 370 Q60 350 80 300" marker-end="url(#arrow-on)"/>
+        <path d="M160 290 Q200 380 180 412" marker-end="url(#arrow-on)"/>
+        <path d="M130 452 L120 480" marker-end="url(#arrow-on)"/>
+        <path d="M100 518 L70 548" marker-end="url(#arrow-on)"/>
+        <path d="M70 588 Q90 640 196 660" marker-end="url(#arrow-on)"/>
+        <path d="M270 690 L270 712" marker-end="url(#arrow-on)"/>
+      </g>
+      <text class="elabel on" x="168" y="230">ok</text>
+      <text class="elabel" x="300" y="234">incomplete</text>
+      <text class="elabel" x="400" y="216">violation</text>
+      <text class="elabel on" x="66" y="536">true</text>
+      <text class="elabel" x="168" y="536">false</text>
+      <text class="elabel on" x="30" y="344">× 5</text>
+
+      <!-- nodes -->
+      <g class="node start on"><rect x="205" y="22" width="130" height="40" rx="20"/><text x="270" y="40">start</text><text class="k" x="270" y="54">▸ inputs</text></g>
+      <g class="node script on"><rect x="205" y="92" width="130" height="40" rx="7"/><text x="270" y="110">check_hard</text><text class="k" x="270" y="124">&gt;_ script · 12 rules</text></g>
+      <g class="node route on"><rect x="205" y="162" width="130" height="40" rx="20"/><text x="270" y="180">by_status</text><text class="k" x="270" y="194">⇉ route</text></g>
+      <g class="node loop on"><rect x="55" y="250" width="150" height="40" rx="7"/><text x="130" y="268">judge_each</text><text class="k" x="130" y="282">↻ for each rule</text></g>
+      <g class="node decide on"><rect x="65" y="330" width="130" height="40" rx="7"/><text x="130" y="348">judge_rule</text><text class="k" x="130" y="362">◠ decision model</text></g>
+      <g class="node aggregate on"><rect x="70" y="412" width="130" height="40" rx="7"/><text x="135" y="430">combine</text><text class="k" x="135" y="444">⋈ aggregate</text></g>
+      <g class="node route on"><rect x="60" y="480" width="130" height="40" rx="20"/><text x="125" y="498">by_judgment</text><text class="k" x="125" y="512">⇉ route</text></g>
+      <g class="node script on"><rect x="10" y="548" width="120" height="40" rx="7"/><text x="70" y="566">approve</text><text class="k" x="70" y="580">&gt;_ script</text></g>
+      <g class="node script"><rect x="150" y="548" width="120" height="40" rx="7"/><text x="210" y="566">escalate</text><text class="k" x="210" y="580">&gt;_ script</text></g>
+      <g class="node script"><rect x="245" y="250" width="110" height="40" rx="7"/><text x="300" y="268">return</text><text class="k" x="300" y="282">&gt;_ script</text></g>
+      <g class="node script"><rect x="395" y="250" width="110" height="40" rx="7"/><text x="450" y="268">reject</text><text class="k" x="450" y="282">&gt;_ script</text></g>
+      <g class="node agent on"><rect x="196" y="650" width="148" height="40" rx="7"/><text x="270" y="668">write_messages</text><text class="k" x="270" y="682">✎ your agent</text></g>
+      <g class="node end on"><rect x="215" y="712" width="110" height="40" rx="7"/><text x="270" y="730">end</text><text class="k" x="270" y="744">✓ result</text></g>
+    </svg>
+    <figcaption>An expense claim reviewed by AIPR: twelve hard rules in a script, five judgment rules in a decision model, one agent call at the end.</figcaption>
+  </figure>
+</section>
+
+<!-- PROBLEM -->
+<section id="problem" class="section">
+  <p class="eyebrow">The problem with a skill in prose</p>
+  <h2>Give an agent a procedure in prose and it will <em>mostly</em> follow it.</h2>
+  <p class="sub">Mostly is the catch.</p>
+  <div class="numbered">
+    <div class="row"><span class="n">1</span><div><h3>Two runs, two different paths</h3><p>The same input can be approved today and escalated tomorrow.</p></div></div>
+    <div class="row"><span class="n">2</span><div><h3>The audit trail is whatever the agent says it did</h3><p>No record shows which rules it actually checked.</p></div></div>
+    <div class="row"><span class="n">3</span><div><h3>Arithmetic by eye</h3><p>86.95 USD is 79.99 EUR, just under an 80 EUR cap. An agent reading prose gets that right almost every time.</p></div></div>
+    <div class="row"><span class="n">4</span><div><h3>Every step costs a full agent</h3><p>Including the steps a ten-line script could do.</p></div></div>
+  </div>
+</section>
+
+<!-- COMPARE -->
+<section class="section">
+  <p class="eyebrow">Procedural knowledge</p>
+  <h2>Written is portable. Coded is enforced. AIP is both.</h2>
+  <div class="grid3">
+    <div class="card">
+      <p class="eyebrow small">Write</p>
+      <h3>Prompts and skills</h3>
+      <dl class="yn"><dt>Portable</dt><dd class="yes">Yes</dd><dt>Enforced</dt><dd class="no">No</dd></dl>
+    </div>
+    <div class="card">
+      <p class="eyebrow small">Code</p>
+      <h3>Harness and orchestration</h3>
+      <dl class="yn"><dt>Portable</dt><dd class="no">No</dd><dt>Enforced</dt><dd class="yes">Yes</dd></dl>
+    </div>
+    <div class="card hl">
+      <p class="eyebrow small">AIP + AIPR</p>
+      <h3>One readable procedure, run as a graph</h3>
+      <dl class="yn"><dt>Portable</dt><dd class="yes">Yes</dd><dt>Enforced</dt><dd class="yes">Yes</dd></dl>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="compare">
+      <thead><tr><th></th><th>A skill in prose</th><th class="hl">AIPR</th></tr></thead>
+      <tbody>
+        <tr><td>Who decides what runs next</td><td>the agent</td><td class="hl">the procedure graph</td></tr>
+        <tr><td>Hard rules (caps, dates, totals)</td><td>the agent, by reading</td><td class="hl">a script, exactly</td></tr>
+        <tr><td>Judgment rules</td><td>the agent</td><td class="hl">a decision model, with a probability</td></tr>
+        <tr><td>Same input, same path</td><td>usually</td><td class="hl">always</td></tr>
+        <tr><td>Record of what happened</td><td>the agent’s own account</td><td class="hl">a run file written after every step</td></tr>
+        <tr><td>Agent calls</td><td>the whole procedure</td><td class="hl">only the <code>Task_Agent</code> steps</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- RESULTS -->
+<section id="results" class="section">
+  <p class="eyebrow">Benchmark · expense claims · Claude Haiku</p>
+  <h2>Same path every time, for half the cost</h2>
+  <p class="sub">30 expense claims with a known right answer, reviewed against a 17-rule policy, 5 runs each. The rival is the setup most teams start with: Haiku following a written SOP, with Bash to compute whatever it wants.</p>
+  <div class="stats">
+    <div class="stat"><span class="big">30/30</span><h3>same outcome and path</h3><p>in every repeat. The prose SOP: 26 of 30.</p></div>
+    <div class="stat"><span class="big">0/45</span><h3>clean claims escalated</h3><p>No false alarms. The prose SOP sent 5 of 45 to a person.</p></div>
+    <div class="stat"><span class="big">−46%</span><h3>cost per review</h3><p>0.0045 $ against 0.0084 $: the agent runs once, for the one step that needs words.</p></div>
+    <div class="stat"><span class="big">4.5×</span><h3>faster</h3><p>5.5 s against 24.7 s per review.</p></div>
+  </div>
+
+  <div class="table-wrap">
+    <table class="compare bench">
+      <thead><tr><th>Long claims: 16–28 items, four currencies</th><th>SOP (Haiku)</th><th>AIP reference</th><th class="hl">AIPR</th></tr></thead>
+      <tbody>
+        <tr><td>Fully correct</td><td>95.3 %</td><td>92.7 %</td><td class="hl">90.0 %</td></tr>
+        <tr><td>Clean claims escalated</td><td class="bad">5 / 45</td><td>0 / 45</td><td class="hl">0 / 45</td></tr>
+        <tr><td>Hard-rule verdicts wrong</td><td class="bad">2</td><td>0</td><td class="hl">0</td></tr>
+        <tr><td>Evidence behind each numeric rule</td><td>82.7 %</td><td>100 %</td><td class="hl">100 %</td></tr>
+        <tr><td>Same outcome in all 5 repeats</td><td>26 / 30</td><td>29 / 30</td><td class="hl">30 / 30</td></tr>
+        <tr><td>Cost per review</td><td>0.0084 $</td><td>0.0102 $</td><td class="hl">0.0045 $</td></tr>
+        <tr><td>Time per review</td><td>24.7 s</td><td>14.0 s</td><td class="hl">5.5 s</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout">
+    <strong>Honest about accuracy.</strong> On correctness the SOP comes out slightly ahead, within the noise. Every miss AIPR makes is a judgment call by the decision model; the rules a script checks were always right. <span class="accent">A better decision model raises AIPR’s accuracy, and nothing else in it has to change.</span>
+  </div>
+  <p class="fine">Hard-rule truth from two separate implementations; judgment labels from two labellers, one of them blind; cases frozen in a commit before any arm ran. Everything needed to rerun it is in <a href="https://github.com/jmorenobl/aipr/tree/main/bench">bench/</a>.</p>
+</section>
+
+<!-- HOW -->
+<section id="how" class="section">
+  <p class="eyebrow">How it works</p>
+  <h2>The orchestrator drives. The agent answers. The gates check.</h2>
+  <div class="flow">
+    <div class="card"><p class="eyebrow small">1 · Write</p><h3>procedure.aip</h3><p>A readable graph of steps in AIP 0.9. Gates for each step live beside it in <code>aipr.toml</code>, so the procedure stays portable.</p></div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="card hl"><p class="eyebrow small">2 · Run</p><h3>A loop over the graph</h3><p>A finite state machine and a plain loop. It runs each step with the right executor and writes the run file after every step.</p></div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="card"><p class="eyebrow small">3 · Audit</p><h3><code>aipr trace</code></h3><p>What every attempt answered, and why it was accepted or rejected. Runs can also be exported for the AIP console.</p></div>
+  </div>
+
+  <div class="kinds">
+    <div class="code-card">
+      <div class="win"><i></i><i></i><i></i><span>expense-review/procedure.aip</span></div>
+<pre><code><span class="kw">For</span> judge_each <span class="kw">Over</span> judgment_rules <span class="kw">As</span> rule, <span class="kw">At_Most</span> 20,
+    <span class="kw">Collect</span> verdict <span class="kw">Into</span> verdicts {
+  <span class="kw">Decide</span> judge_rule <span class="str">"Judge one judgment rule."</span> {
+    <span class="cl">Read</span> claim_summary
+    <span class="cl">Answer_Questions</span> {
+      holds: <span class="ty">true_or_false</span> meets_rule
+    }
+    <span class="cl">Produce</span> verdict
+    <span class="cl">Continue</span>
+  }
+  <span class="cl">Next_Step</span> combine
+}
+
+<span class="kw">Aggregate</span> combine <span class="str">"Every rule holds, and the model was sure."</span> {
+  <span class="cl">Read</span> verdicts
+  <span class="cl">Aggregations</span> {
+    all_hold: <span class="kw">All</span> verdicts.holds <span class="kw">With</span> <span class="cl">Probability_Above</span> 0.75
+  }
+  <span class="cl">Produce</span> judgment
+  <span class="cl">Next_Step</span> by_judgment
+}</code></pre>
+    </div>
+    <ul class="kind-list">
+      <li><code class="c-start">Start</code><span>Typed inputs from the caller</span></li>
+      <li><code class="c-script">Execute</code><span>A script: JSON in, JSON out. The hard rules.</span></li>
+      <li><code class="c-decide">Decide</code><span>A decision model answers, with a probability</span></li>
+      <li><code class="c-route">Route</code><span>Branch on one answer</span></li>
+      <li><code class="c-aggregate">Aggregate</code><span>Combine answers: All, Any, None</span></li>
+      <li><code class="c-agent">Task_Agent</code><span>Your agent. The only step that launches one.</span></li>
+      <li><code class="c-loop">Loops</code><span>For … Over · Loop … Until · nested, always capped</span></li>
+      <li><code class="c-end">End</code><span>Declares the result</span></li>
+    </ul>
+  </div>
+
+  <h3 class="mid">Every answer passes three gates, in order</h3>
+  <div class="gates">
+    <div class="gate"><span class="n">1</span><div><h4>Type check</h4><p>Keys, types and labels, as the procedure declares them.</p></div></div>
+    <div class="gate"><span class="n">2</span><div><h4>Deterministic checks</h4><p>Your own scripts. Exit 0 passes; anything else prints the reason.</p></div></div>
+    <div class="gate"><span class="n">3</span><div><h4>Judge <small>optional</small></h4><p>An LLM judge against your criteria, only if every check passed.</p></div></div>
+  </div>
+  <p class="loopback">✗ Rejected? The reason goes back to the agent, like a type error, and it tries again.</p>
+</section>
+
+<!-- SEE IT RUN -->
+<section class="section">
+  <p class="eyebrow">See it run</p>
+  <h2>Every step recorded, every rejection explained</h2>
+  <p class="sub">The <code>billing-support-agent</code> example from the AIP repository, unchanged. The agent first answered with a label the procedure does not declare; AIPR rejected it, sent the reason back, and the second answer went through.</p>
+  <div class="term">
+    <div class="win"><i></i><i></i><i></i><span>terminal</span></div>
+<pre><span class="p">$</span> aipr run billing-support-agent \
+    --inputs '{"message": "Third overcharge this year. Fix it or I cancel."}' \
+    --agent-cmd "claude -p --output-format json"
+<span class="dim">{"run_id": "ac4c16d6ce1e", "done": true, "result": {..., "ticket_id": 7404, "queue": "tier2"}}</span>
+
+<span class="p">$</span> aipr trace ac4c16d6ce1e
+start     start  <span class="ok">ok</span> attempts=1
+triage    agent  <span class="ok">ok</span> attempts=2
+by_tone   route  <span class="ok">ok</span> attempts=1
+escalate  script <span class="ok">ok</span> attempts=1
+end       end    <span class="ok">ok</span> attempts=1
+
+<span class="p">$</span> aipr trace ac4c16d6ce1e --step triage
+triage agent <span class="ok">ok</span> attempts=2
+  attempt 1: {"billing": true, "tone": "furious"} <span class="bad">rejected: tone: 'furious' is not one of the labels ['angry', 'calm']</span>
+  attempt 2: {"billing": true, "tone": "angry"} <span class="ok">accepted</span></pre>
+  </div>
+</section>
+
+<!-- QUICK START -->
+<section id="start" class="section">
+  <p class="eyebrow">Quick start</p>
+  <h2>Install it, point it at a procedure, run it</h2>
+  <div class="grid2">
+    <div class="term small">
+      <div class="win"><i></i><i></i><i></i><span>install</span></div>
+<pre><span class="p">$</span> uv tool install git+https://github.com/jmorenobl/aipr
+<span class="p">$</span> aipr --help</pre>
+    </div>
+    <div class="term small">
+      <div class="win"><i></i><i></i><i></i><span>use</span></div>
+<pre><span class="p">$</span> aipr validate my-procedure            <span class="dim"># is it valid AIP?</span>
+<span class="p">$</span> aipr graph my-procedure --format mermaid
+<span class="p">$</span> aipr run my-procedure --inputs @inputs.json \
+     --agent-cmd "claude -p --output-format json"
+<span class="p">$</span> aipr trace &lt;run_id&gt;                    <span class="dim"># what happened?</span></pre>
+    </div>
+  </div>
+  <div class="grid3 tight">
+    <div class="card"><p class="eyebrow small">aipr make</p><h3>From a description to a procedure</h3><p>An agent writes the files, AIPR’s validator sends the diagnostics back, until the folder is valid AIP.</p></div>
+    <div class="card"><p class="eyebrow small">aipr bench</p><h3>Your own comparison</h3><p>The same procedure, N times, against one agent following it as a plain skill. Successes, time, calls, tokens and cost.</p></div>
+    <div class="card"><p class="eyebrow small">--aip-home</p><h3>Runs in the AIP console</h3><p>Write each run the way the AIP reference runtime records it, and browse it in the AIP console.</p></div>
+  </div>
+</section>
+
+<!-- LICTOR -->
+<section class="section">
+  <p class="eyebrow">Built spec-first with Lictor</p>
+  <h2>Nobody wrote AIPR’s code by hand</h2>
+  <p class="sub">A person wrote the contract. <a href="https://github.com/jmorenobl/lictor">Lictor</a> had agents implement it scenario by scenario, accepting a change only when deterministic checks passed. The same philosophy as AIPR’s gates: don’t trust the agent to follow instructions; make the harness enforce them.</p>
+  <div class="stats four">
+    <div class="stat slim"><span class="big">1,011</span><h3>Gherkin scenarios</h3><p>The specification, in <code>features/</code>.</p></div>
+    <div class="stat slim"><span class="big">2,426</span><h3>tests in ~20 s</h3><p>Unit, acceptance and architecture. No model called.</p></div>
+    <div class="stat slim"><span class="big">91%</span><h3>mutants killed</h3><p>The tests are tested too.</p></div>
+    <div class="stat slim"><span class="big">0</span><h3>runtime dependencies</h3><p>Only the Python standard library.</p></div>
+  </div>
+</section>
+
+<!-- ORIGIN -->
+<section class="section">
+  <p class="eyebrow">How AIPR came to be</p>
+  <h2>From a compiler for natural language to a runner for AIP</h2>
+  <ol class="timeline">
+    <li><span class="when">December 2025</span><h3>NL Compute</h3><p>A compiler for natural language: describe what you want, get a YAML program of primitive instructions that a Python interpreter runs. Shelved: the YAML layer and a home-made instruction set were too heavy.</p></li>
+    <li><span class="when">2026</span><h3>AIP 0.9</h3><p>Zach Blumenfeld and Jim Webber design the language the idea was missing: a graph you can read, check and audit.</p></li>
+    <li class="now"><span class="when">December 2026</span><h3>AIPR</h3><p>The interpreter idea, reborn on AIP. <code>aipr make</code> is the compiler; <code>aipr run</code> is the interpreter.</p></li>
+  </ol>
+</section>
+
+<!-- CREDITS -->
+<section class="section credits">
+  <p class="eyebrow">Credit where it is due</p>
+  <h2>AIP is Zach Blumenfeld’s and Jim Webber’s work</h2>
+  <p class="sub">AIPR is an independent implementation of the AIP 0.9 language, not affiliated with Neo4j or the AIP project. If you want AIP itself, go there first.</p>
+  <div class="grid3 links">
+    <a class="card link" href="https://github.com/zach-blumenfeld/aip"><p class="eyebrow small">Repository</p><h3>AIP</h3><p>Language, compiler, reference runtime, console and MCP server.</p></a>
+    <a class="card link" href="https://arxiv.org/abs/2606.04781"><p class="eyebrow small">Paper</p><h3>A Graph Representation for Learning and Governing Agent Skills</h3><p>arXiv:2606.04781</p></a>
+    <a class="card link" href="https://github.com/zach-blumenfeld/aip-skillbench"><p class="eyebrow small">Benchmarks</p><h3>aip-skillbench</h3><p>Harness and run data behind AIP’s own numbers.</p></a>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div>
+    <strong>AIPR — AIP Runner</strong> · Apache License 2.0 · by <a href="https://github.com/jmorenobl">Jorge Moreno</a>
+  </div>
+  <div class="foot-links">
+    <a href="https://github.com/jmorenobl/aipr">GitHub</a>
+    <a href="https://github.com/jmorenobl/aipr#readme">Docs</a>
+    <a href="https://github.com/jmorenobl/aipr/tree/main/bench">Benchmarks</a>
+  </div>
+</footer>
+
+</body>
+</html>
