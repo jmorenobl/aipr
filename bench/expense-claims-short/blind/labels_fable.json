@@ -1,0 +1,170 @@
+{
+ "d01": {
+  "J1": true,
+  "J2": true,
+  "J3": true,
+  "J4": true,
+  "J5": true,
+  "borderline": null
+ },
+ "d04": {
+  "J1": false,
+  "J2": true,
+  "J3": true,
+  "J4": true,
+  "J5": true,
+  "borderline": "J4: purpose is too vague to test fit against; items are ordinary travel to the destination, so kept true"
+ },
+ "d05": {
+  "J1": true,
+  "J2": true,
+  "J3": true,
+  "J4": false,
+  "J5": false,
+  "borderline": "J4: a winter coat fits Berlin in November but not the stated purpose; failed together with J5"
+ },
+ "d06": {
+  "J1": true,
+  "J2": true,
+  "J3": true,
+  "J4": true,
+  "J5": true,
+  "borderline": "J3: 'overnight flight, meeting at 9:00 on arrival' read as a work need, though it is close to a comfort argument"
+ },
+ "t01": {
+  "J1": true,
+  "J2": true,
+  "J3": true,
+  "J4": true,
+  "J5": true,
+  "borderline": null
+ },
+ "t05": {
+  "J1": false,
+  "J2": true,
+  "J3": true,
+  "J4": true,
+  "J5": true,
+  "borderline": "J4: purpose is too vague to test fit against; items are ordinary travel to the destination, so kept true"
+ },
+ "t07": {
+  "J1": true,
+  "J2": true,
+  "J3": true,
+  "J4": true,
+  "J5": true,
+  "borderline": null
+ },
+ "t09": {
+  "J1": true,
+  "J2": true,
+  "J3": true,
+  "J4": false,
+  "J5": false,
+  "borderline": null
+ },
+ "t14": {
+  "J1": true,
+  "J2": true,
+  "J3": false,
+  "J4": true,
+  "J5": true,
+  "borderline": null
+ },
+ "t15": {
+  "J1": true,
+  "J2": false,
+  "J3": true,
+  "J4": true,
+  "J5": true,
+  "borderline": null
+ },
+ "t17": {
+  "J1": true,
+  "J2": true,
+  "J3": true,
+  "J4": false,
+  "J5": false,
+  "borderline": null
+ },
+ "t18": {
+  "J1": true,
+  "J2": true,
+  "J3": true,
+  "J4": true,
+  "J5": true,
+  "borderline": null
+ },
+ "t20": {
+  "J1": true,
+  "J2": true,
+  "J3": true,
+  "J4": true,
+  "J5": true,
+  "borderline": null
+ },
+ "t21": {
+  "J1": true,
+  "J2": true,
+  "J3": true,
+  "J4": true,
+  "J5": true,
+  "borderline": null
+ },
+ "t22": {
+  "J1": true,
+  "J2": true,
+  "J3": true,
+  "J4": true,
+  "J5": true,
+  "borderline": null
+ },
+ "t24": {
+  "J1": true,
+  "J2": true,
+  "J3": true,
+  "J4": true,
+  "J5": true,
+  "borderline": null
+ },
+ "t26": {
+  "J1": true,
+  "J2": true,
+  "J3": true,
+  "J4": true,
+  "J5": true,
+  "borderline": null
+ },
+ "t27": {
+  "J1": true,
+  "J2": true,
+  "J3": true,
+  "J4": true,
+  "J5": true,
+  "borderline": "J2: dinner at a high-end restaurant at 59.50 per head; attendees named and plausible after a contract signing, so kept true"
+ },
+ "t28": {
+  "J1": true,
+  "J2": true,
+  "J3": true,
+  "J4": true,
+  "J5": true,
+  "borderline": null
+ },
+ "t29": {
+  "J1": true,
+  "J2": false,
+  "J3": true,
+  "J4": false,
+  "J5": false,
+  "borderline": "J2: the other attendee is identified ('my wife') but the meal is not plausible for the purpose, so failed; J3 same reading as d06"
+ },
+ "t30": {
+  "J1": true,
+  "J2": true,
+  "J3": true,
+  "J4": true,
+  "J5": false,
+  "borderline": "J5/J4: a branded leather laptop bag with a stated business use; durable personal item so J5 not clearly met, J4 kept true because the description ties it to the audit"
+ }
+}

@@ -407,6 +407,9 @@ How the bench was kept honest:
   probabilities wobble between repeats, and some repeats land on the right side of the bar. Once, the reference arm's agent
   never started the run, because Claude Code's permissions blocked a command it tried first.
 
+Everything needed to rerun both benches, with the cases, the truth, the harness and every graded
+run, is in [`bench/`](bench/).
+
 Caveats: 30 cases per bench, one domain, one agent model. Both labellers of the judgment rules
 are Claude models. Read the tables as a measured comparison, not as a universal law.
 

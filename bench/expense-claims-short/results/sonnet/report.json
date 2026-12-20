@@ -1,0 +1,1362 @@
+{
+ "rows": [
+  {
+   "arm": "sop",
+   "case": "t01",
+   "case_set": "test",
+   "rep": 1,
+   "seconds": 10.134,
+   "exit": 0,
+   "answered": true,
+   "outcome": "approve",
+   "failed": [],
+   "correct": {
+    "outcome": true,
+    "failed_rules": true,
+    "missing": true
+   },
+   "clean_escalated": false,
+   "coverage": true,
+   "rule_accuracy": {
+    "H1": true,
+    "H2": true,
+    "H3": true,
+    "H4": true,
+    "H5": true,
+    "H6": true,
+    "H7": true,
+    "J1": true,
+    "J2": true,
+    "J3": true,
+    "J4": true,
+    "J5": true
+   },
+   "self_consistent": true,
+   "evidence": true,
+   "messages_valid": true,
+   "steps": null,
+   "noul": {},
+   "driving": {},
+   "gate_attempts": null,
+   "agent_calls": 1,
+   "turns": 2,
+   "cost_usd": 0.11426
+  },
+  {
+   "arm": "sop",
+   "case": "t02",
+   "case_set": "test",
+   "rep": 1,
+   "seconds": 9.954,
+   "exit": 0,
+   "answered": true,
+   "outcome": "return",
+   "failed": [
+    "H1"
+   ],
+   "correct": {
+    "outcome": true,
+    "failed_rules": true,
+    "missing": true
+   },
+   "clean_escalated": false,
+   "coverage": true,
+   "rule_accuracy": {
+    "H1": true,
+    "H2": true,
+    "H3": true,
+    "H4": true,
+    "H5": true,
+    "H6": true,
+    "H7": true
+   },
+   "self_consistent": true,
+   "evidence": true,
+   "messages_valid": true,
+   "steps": null,
+   "noul": {},
+   "driving": {},
+   "gate_attempts": null,
+   "agent_calls": 1,
+   "turns": 2,
+   "cost_usd": 0.10534
+  },
+  {
+   "arm": "sop",
+   "case": "t03",
+   "case_set": "test",
+   "rep": 1,
+   "seconds": 8.422,
+   "exit": 0,
+   "answered": true,
+   "outcome": "return",
+   "failed": [
+    "H1"
+   ],
+   "correct": {
+    "outcome": true,
+    "failed_rules": true,
+    "missing": true
+   },
+   "clean_escalated": false,
+   "coverage": true,
+   "rule_accuracy": {
+    "H1": true,
+    "H2": true,
+    "H3": true,
+    "H4": true,
+    "H5": true,
+    "H6": true,
+    "H7": true
+   },
+   "self_consistent": true,
+   "evidence": true,
+   "messages_valid": true,
+   "steps": null,
+   "noul": {},
+   "driving": {},
+   "gate_attempts": null,
+   "agent_calls": 1,
+   "turns": 2,
+   "cost_usd": 0.10182
+  },
+  {
+   "arm": "sop",
+   "case": "t04",
+   "case_set": "test",
+   "rep": 1,
+   "seconds": 9.305,
+   "exit": 0,
+   "answered": true,
+   "outcome": "reject",
+   "failed": [
+    "H5"
+   ],
+   "correct": {
+    "outcome": true,
+    "failed_rules": true,
+    "missing": true
+   },
+   "clean_escalated": false,
+   "coverage": true,
+   "rule_accuracy": {
+    "H1": true,
+    "H2": true,
+    "H3": true,
+    "H4": true,
+    "H5": true,
+    "H6": true,
+    "H7": true
+   },
+   "self_consistent": true,
+   "evidence": true,
+   "messages_valid": true,
+   "steps": null,
+   "noul": {},
+   "driving": {},
+   "gate_attempts": null,
+   "agent_calls": 1,
+   "turns": 2,
+   "cost_usd": 0.10226
+  },
+  {
+   "arm": "sop",
+   "case": "t05",
+   "case_set": "test",
+   "rep": 1,
+   "seconds": 9.305,
+   "exit": 0,
+   "answered": true,
+   "outcome": "escalate",
+   "failed": [
+    "J1"
+   ],
+   "correct": {
+    "outcome": true,
+    "failed_rules": true,
+    "missing": true
+   },
+   "clean_escalated": false,
+   "coverage": true,
+   "rule_accuracy": {
+    "H1": true,
+    "H2": true,
+    "H3": true,
+    "H4": true,
+    "H5": true,
+    "H6": true,
+    "H7": true,
+    "J1": true,
+    "J2": true,
+    "J3": true,
+    "J4": true,
+    "J5": true
+   },
+   "self_consistent": true,
+   "evidence": true,
+   "messages_valid": true,
+   "steps": null,
+   "noul": {},
+   "driving": {},
+   "gate_attempts": null,
+   "agent_calls": 1,
+   "turns": 2,
+   "cost_usd": 0.10212
+  },
+  {
+   "arm": "sop",
+   "case": "t06",
+   "case_set": "test",
+   "rep": 1,
+   "seconds": 10.18,
+   "exit": 0,
+   "answered": true,
+   "outcome": "return",
+   "failed": [
+    "H1"
+   ],
+   "correct": {
+    "outcome": true,
+    "failed_rules": true,
+    "missing": true
+   },
+   "clean_escalated": false,
+   "coverage": true,
+   "rule_accuracy": {
+    "H1": true,
+    "H2": true,
+    "H3": true,
+    "H4": true,
+    "H5": true,
+    "H6": true,
+    "H7": true
+   },
+   "self_consistent": true,
+   "evidence": true,
+   "messages_valid": true,
+   "steps": null,
+   "noul": {},
+   "driving": {},
+   "gate_attempts": null,
+   "agent_calls": 1,
+   "turns": 2,
+   "cost_usd": 0.10443
+  },
+  {
+   "arm": "sop",
+   "case": "t07",
+   "case_set": "test",
+   "rep": 1,
+   "seconds": 10.564,
+   "exit": 0,
+   "answered": true,
+   "outcome": "approve",
+   "failed": [],
+   "correct": {
+    "outcome": true,
+    "failed_rules": true,
+    "missing": true
+   },
+   "clean_escalated": false,
+   "coverage": true,
+   "rule_accuracy": {
+    "H1": true,
+    "H2": true,
+    "H3": true,
+    "H4": true,
+    "H5": true,
+    "H6": true,
+    "H7": true,
+    "J1": true,
+    "J2": true,
+    "J3": true,
+    "J4": true,
+    "J5": true
+   },
+   "self_consistent": true,
+   "evidence": true,
+   "messages_valid": true,
+   "steps": null,
+   "noul": {},
+   "driving": {},
+   "gate_attempts": null,
+   "agent_calls": 1,
+   "turns": 2,
+   "cost_usd": 0.10521
+  },
+  {
+   "arm": "sop",
+   "case": "t08",
+   "case_set": "test",
+   "rep": 1,
+   "seconds": 9.561,
+   "exit": 0,
+   "answered": true,
+   "outcome": "reject",
+   "failed": [
+    "H2"
+   ],
+   "correct": {
+    "outcome": true,
+    "failed_rules": true,
+    "missing": true
+   },
+   "clean_escalated": false,
+   "coverage": true,
+   "rule_accuracy": {
+    "H1": true,
+    "H2": true,
+    "H3": true,
+    "H4": true,
+    "H5": true,
+    "H6": true,
+    "H7": true
+   },
+   "self_consistent": true,
+   "evidence": true,
+   "messages_valid": true,
+   "steps": null,
+   "noul": {},
+   "driving": {},
+   "gate_attempts": null,
+   "agent_calls": 1,
+   "turns": 2,
+   "cost_usd": 0.10331
+  },
+  {
+   "arm": "sop",
+   "case": "t09",
+   "case_set": "test",
+   "rep": 1,
+   "seconds": 9.594,
+   "exit": 0,
+   "answered": true,
+   "outcome": "escalate",
+   "failed": [
+    "J4",
+    "J5"
+   ],
+   "correct": {
+    "outcome": true,
+    "failed_rules": true,
+    "missing": true
+   },
+   "clean_escalated": false,
+   "coverage": true,
+   "rule_accuracy": {
+    "H1": true,
+    "H2": true,
+    "H3": true,
+    "H4": true,
+    "H5": true,
+    "H6": true,
+    "H7": true,
+    "J1": true,
+    "J2": true,
+    "J3": true,
+    "J4": true,
+    "J5": true
+   },
+   "self_consistent": true,
+   "evidence": true,
+   "messages_valid": true,
+   "steps": null,
+   "noul": {},
+   "driving": {},
+   "gate_attempts": null,
+   "agent_calls": 1,
+   "turns": 2,
+   "cost_usd": 0.10452
+  },
+  {
+   "arm": "sop",
+   "case": "t10",
+   "case_set": "test",
+   "rep": 1,
+   "seconds": 9.098,
+   "exit": 0,
+   "answered": true,
+   "outcome": "reject",
+   "failed": [
+    "H7"
+   ],
+   "correct": {
+    "outcome": true,
+    "failed_rules": true,
+    "missing": true
+   },
+   "clean_escalated": false,
+   "coverage": true,
+   "rule_accuracy": {
+    "H1": true,
+    "H2": true,
+    "H3": true,
+    "H4": true,
+    "H5": true,
+    "H6": true,
+    "H7": true
+   },
+   "self_consistent": true,
+   "evidence": true,
+   "messages_valid": true,
+   "steps": null,
+   "noul": {},
+   "driving": {},
+   "gate_attempts": null,
+   "agent_calls": 1,
+   "turns": 2,
+   "cost_usd": 0.10296
+  },
+  {
+   "arm": "sop",
+   "case": "t11",
+   "case_set": "test",
+   "rep": 1,
+   "seconds": 10.493,
+   "exit": 0,
+   "answered": true,
+   "outcome": "reject",
+   "failed": [
+    "H1",
+    "H3"
+   ],
+   "correct": {
+    "outcome": true,
+    "failed_rules": true,
+    "missing": true
+   },
+   "clean_escalated": false,
+   "coverage": true,
+   "rule_accuracy": {
+    "H1": true,
+    "H2": true,
+    "H3": true,
+    "H4": true,
+    "H5": true,
+    "H6": true,
+    "H7": true
+   },
+   "self_consistent": true,
+   "evidence": true,
+   "messages_valid": true,
+   "steps": null,
+   "noul": {},
+   "driving": {},
+   "gate_attempts": null,
+   "agent_calls": 1,
+   "turns": 2,
+   "cost_usd": 0.10562
+  },
+  {
+   "arm": "sop",
+   "case": "t12",
+   "case_set": "test",
+   "rep": 1,
+   "seconds": 9.27,
+   "exit": 0,
+   "answered": true,
+   "outcome": "return",
+   "failed": [
+    "H6"
+   ],
+   "correct": {
+    "outcome": true,
+    "failed_rules": true,
+    "missing": true
+   },
+   "clean_escalated": false,
+   "coverage": true,
+   "rule_accuracy": {
+    "H1": true,
+    "H2": true,
+    "H3": true,
+    "H4": true,
+    "H5": true,
+    "H6": true,
+    "H7": true
+   },
+   "self_consistent": true,
+   "evidence": true,
+   "messages_valid": true,
+   "steps": null,
+   "noul": {},
+   "driving": {},
+   "gate_attempts": null,
+   "agent_calls": 1,
+   "turns": 2,
+   "cost_usd": 0.10213
+  },
+  {
+   "arm": "sop",
+   "case": "t13",
+   "case_set": "test",
+   "rep": 1,
+   "seconds": 10.918,
+   "exit": 0,
+   "answered": true,
+   "outcome": "return",
+   "failed": [
+    "H1",
+    "H6"
+   ],
+   "correct": {
+    "outcome": true,
+    "failed_rules": true,
+    "missing": true
+   },
+   "clean_escalated": false,
+   "coverage": true,
+   "rule_accuracy": {
+    "H1": true,
+    "H2": true,
+    "H3": true,
+    "H4": true,
+    "H5": true,
+    "H6": true,
+    "H7": true
+   },
+   "self_consistent": true,
+   "evidence": true,
+   "messages_valid": true,
+   "steps": null,
+   "noul": {},
+   "driving": {},
+   "gate_attempts": null,
+   "agent_calls": 1,
+   "turns": 2,
+   "cost_usd": 0.10622
+  },
+  {
+   "arm": "sop",
+   "case": "t14",
+   "case_set": "test",
+   "rep": 1,
+   "seconds": 9.459,
+   "exit": 0,
+   "answered": true,
+   "outcome": "escalate",
+   "failed": [
+    "J3"
+   ],
+   "correct": {
+    "outcome": true,
+    "failed_rules": true,
+    "missing": true
+   },
+   "clean_escalated": false,
+   "coverage": true,
+   "rule_accuracy": {
+    "H1": true,
+    "H2": true,
+    "H3": true,
+    "H4": true,
+    "H5": true,
+    "H6": true,
+    "H7": true,
+    "J1": true,
+    "J2": true,
+    "J3": true,
+    "J4": true,
+    "J5": true
+   },
+   "self_consistent": true,
+   "evidence": true,
+   "messages_valid": true,
+   "steps": null,
+   "noul": {},
+   "driving": {},
+   "gate_attempts": null,
+   "agent_calls": 1,
+   "turns": 2,
+   "cost_usd": 0.10263
+  },
+  {
+   "arm": "sop",
+   "case": "t15",
+   "case_set": "test",
+   "rep": 1,
+   "seconds": 9.278,
+   "exit": 0,
+   "answered": true,
+   "outcome": "escalate",
+   "failed": [
+    "J2"
+   ],
+   "correct": {
+    "outcome": true,
+    "failed_rules": true,
+    "missing": true
+   },
+   "clean_escalated": false,
+   "coverage": true,
+   "rule_accuracy": {
+    "H1": true,
+    "H2": true,
+    "H3": true,
+    "H4": true,
+    "H5": true,
+    "H6": true,
+    "H7": true,
+    "J1": true,
+    "J2": true,
+    "J3": true,
+    "J4": true,
+    "J5": true
+   },
+   "self_consistent": true,
+   "evidence": true,
+   "messages_valid": true,
+   "steps": null,
+   "noul": {},
+   "driving": {},
+   "gate_attempts": null,
+   "agent_calls": 1,
+   "turns": 2,
+   "cost_usd": 0.10394
+  },
+  {
+   "arm": "sop",
+   "case": "t16",
+   "case_set": "test",
+   "rep": 1,
+   "seconds": 8.555,
+   "exit": 0,
+   "answered": true,
+   "outcome": "reject",
+   "failed": [
+    "H4",
+    "H5"
+   ],
+   "correct": {
+    "outcome": true,
+    "failed_rules": true,
+    "missing": true
+   },
+   "clean_escalated": false,
+   "coverage": true,
+   "rule_accuracy": {
+    "H1": true,
+    "H2": true,
+    "H3": true,
+    "H4": true,
+    "H5": true,
+    "H6": true,
+    "H7": true
+   },
+   "self_consistent": true,
+   "evidence": true,
+   "messages_valid": true,
+   "steps": null,
+   "noul": {},
+   "driving": {},
+   "gate_attempts": null,
+   "agent_calls": 1,
+   "turns": 2,
+   "cost_usd": 0.10322
+  },
+  {
+   "arm": "sop",
+   "case": "t17",
+   "case_set": "test",
+   "rep": 1,
+   "seconds": 10.533,
+   "exit": 0,
+   "answered": true,
+   "outcome": "escalate",
+   "failed": [
+    "J4",
+    "J5"
+   ],
+   "correct": {
+    "outcome": true,
+    "failed_rules": true,
+    "missing": true
+   },
+   "clean_escalated": false,
+   "coverage": true,
+   "rule_accuracy": {
+    "H1": true,
+    "H2": true,
+    "H3": true,
+    "H4": true,
+    "H5": true,
+    "H6": true,
+    "H7": true,
+    "J1": true,
+    "J2": true,
+    "J3": true,
+    "J4": true,
+    "J5": true
+   },
+   "self_consistent": true,
+   "evidence": true,
+   "messages_valid": true,
+   "steps": null,
+   "noul": {},
+   "driving": {},
+   "gate_attempts": null,
+   "agent_calls": 1,
+   "turns": 2,
+   "cost_usd": 0.10585
+  },
+  {
+   "arm": "sop",
+   "case": "t18",
+   "case_set": "test",
+   "rep": 1,
+   "seconds": 10.376,
+   "exit": 0,
+   "answered": true,
+   "outcome": "approve",
+   "failed": [],
+   "correct": {
+    "outcome": true,
+    "failed_rules": true,
+    "missing": true
+   },
+   "clean_escalated": false,
+   "coverage": true,
+   "rule_accuracy": {
+    "H1": true,
+    "H2": true,
+    "H3": true,
+    "H4": true,
+    "H5": true,
+    "H6": true,
+    "H7": true,
+    "J1": true,
+    "J2": true,
+    "J3": true,
+    "J4": true,
+    "J5": true
+   },
+   "self_consistent": true,
+   "evidence": true,
+   "messages_valid": true,
+   "steps": null,
+   "noul": {},
+   "driving": {},
+   "gate_attempts": null,
+   "agent_calls": 1,
+   "turns": 2,
+   "cost_usd": 0.10527
+  },
+  {
+   "arm": "sop",
+   "case": "t19",
+   "case_set": "test",
+   "rep": 1,
+   "seconds": 8.935,
+   "exit": 0,
+   "answered": true,
+   "outcome": "reject",
+   "failed": [
+    "H3"
+   ],
+   "correct": {
+    "outcome": true,
+    "failed_rules": true,
+    "missing": true
+   },
+   "clean_escalated": false,
+   "coverage": true,
+   "rule_accuracy": {
+    "H1": true,
+    "H2": true,
+    "H3": true,
+    "H4": true,
+    "H5": true,
+    "H6": true,
+    "H7": true
+   },
+   "self_consistent": true,
+   "evidence": true,
+   "messages_valid": true,
+   "steps": null,
+   "noul": {},
+   "driving": {},
+   "gate_attempts": null,
+   "agent_calls": 1,
+   "turns": 2,
+   "cost_usd": 0.10355
+  },
+  {
+   "arm": "sop",
+   "case": "t20",
+   "case_set": "test",
+   "rep": 1,
+   "seconds": 10.056,
+   "exit": 0,
+   "answered": true,
+   "outcome": "approve",
+   "failed": [],
+   "correct": {
+    "outcome": true,
+    "failed_rules": true,
+    "missing": true
+   },
+   "clean_escalated": false,
+   "coverage": true,
+   "rule_accuracy": {
+    "H1": true,
+    "H2": true,
+    "H3": true,
+    "H4": true,
+    "H5": true,
+    "H6": true,
+    "H7": true,
+    "J1": true,
+    "J2": true,
+    "J3": true,
+    "J4": true,
+    "J5": true
+   },
+   "self_consistent": true,
+   "evidence": true,
+   "messages_valid": true,
+   "steps": null,
+   "noul": {},
+   "driving": {},
+   "gate_attempts": null,
+   "agent_calls": 1,
+   "turns": 2,
+   "cost_usd": 0.10496
+  },
+  {
+   "arm": "sop",
+   "case": "t21",
+   "case_set": "test",
+   "rep": 1,
+   "seconds": 10.218,
+   "exit": 0,
+   "answered": true,
+   "outcome": "approve",
+   "failed": [],
+   "correct": {
+    "outcome": true,
+    "failed_rules": true,
+    "missing": true
+   },
+   "clean_escalated": false,
+   "coverage": true,
+   "rule_accuracy": {
+    "H1": true,
+    "H2": true,
+    "H3": true,
+    "H4": true,
+    "H5": true,
+    "H6": true,
+    "H7": true,
+    "J1": true,
+    "J2": true,
+    "J3": true,
+    "J4": true,
+    "J5": true
+   },
+   "self_consistent": true,
+   "evidence": true,
+   "messages_valid": true,
+   "steps": null,
+   "noul": {},
+   "driving": {},
+   "gate_attempts": null,
+   "agent_calls": 1,
+   "turns": 2,
+   "cost_usd": 0.10377
+  },
+  {
+   "arm": "sop",
+   "case": "t22",
+   "case_set": "test",
+   "rep": 1,
+   "seconds": 10.949,
+   "exit": 0,
+   "answered": true,
+   "outcome": "approve",
+   "failed": [],
+   "correct": {
+    "outcome": true,
+    "failed_rules": true,
+    "missing": true
+   },
+   "clean_escalated": false,
+   "coverage": true,
+   "rule_accuracy": {
+    "H1": true,
+    "H2": true,
+    "H3": true,
+    "H4": true,
+    "H5": true,
+    "H6": true,
+    "H7": true,
+    "J1": true,
+    "J2": true,
+    "J3": true,
+    "J4": true,
+    "J5": true
+   },
+   "self_consistent": true,
+   "evidence": true,
+   "messages_valid": true,
+   "steps": null,
+   "noul": {},
+   "driving": {},
+   "gate_attempts": null,
+   "agent_calls": 1,
+   "turns": 2,
+   "cost_usd": 0.10494
+  },
+  {
+   "arm": "sop",
+   "case": "t23",
+   "case_set": "test",
+   "rep": 1,
+   "seconds": 9.425,
+   "exit": 0,
+   "answered": true,
+   "outcome": "reject",
+   "failed": [
+    "H2"
+   ],
+   "correct": {
+    "outcome": true,
+    "failed_rules": true,
+    "missing": true
+   },
+   "clean_escalated": false,
+   "coverage": true,
+   "rule_accuracy": {
+    "H1": true,
+    "H2": true,
+    "H3": true,
+    "H4": true,
+    "H5": true,
+    "H6": true,
+    "H7": true
+   },
+   "self_consistent": true,
+   "evidence": true,
+   "messages_valid": true,
+   "steps": null,
+   "noul": {},
+   "driving": {},
+   "gate_attempts": null,
+   "agent_calls": 1,
+   "turns": 2,
+   "cost_usd": 0.1026
+  },
+  {
+   "arm": "sop",
+   "case": "t24",
+   "case_set": "test",
+   "rep": 1,
+   "seconds": 9.646,
+   "exit": 0,
+   "answered": true,
+   "outcome": "approve",
+   "failed": [],
+   "correct": {
+    "outcome": true,
+    "failed_rules": true,
+    "missing": true
+   },
+   "clean_escalated": false,
+   "coverage": true,
+   "rule_accuracy": {
+    "H1": true,
+    "H2": true,
+    "H3": true,
+    "H4": true,
+    "H5": true,
+    "H6": true,
+    "H7": true,
+    "J1": true,
+    "J2": true,
+    "J3": true,
+    "J4": true,
+    "J5": true
+   },
+   "self_consistent": true,
+   "evidence": true,
+   "messages_valid": true,
+   "steps": null,
+   "noul": {},
+   "driving": {},
+   "gate_attempts": null,
+   "agent_calls": 1,
+   "turns": 2,
+   "cost_usd": 0.10351
+  },
+  {
+   "arm": "sop",
+   "case": "t25",
+   "case_set": "test",
+   "rep": 1,
+   "seconds": 7.96,
+   "exit": 0,
+   "answered": true,
+   "outcome": "reject",
+   "failed": [
+    "H3"
+   ],
+   "correct": {
+    "outcome": true,
+    "failed_rules": true,
+    "missing": true
+   },
+   "clean_escalated": false,
+   "coverage": true,
+   "rule_accuracy": {
+    "H1": true,
+    "H2": true,
+    "H3": true,
+    "H4": true,
+    "H5": true,
+    "H6": true,
+    "H7": true
+   },
+   "self_consistent": true,
+   "evidence": true,
+   "messages_valid": true,
+   "steps": null,
+   "noul": {},
+   "driving": {},
+   "gate_attempts": null,
+   "agent_calls": 1,
+   "turns": 2,
+   "cost_usd": 0.10026
+  },
+  {
+   "arm": "sop",
+   "case": "t26",
+   "case_set": "test",
+   "rep": 1,
+   "seconds": 9.992,
+   "exit": 0,
+   "answered": true,
+   "outcome": "approve",
+   "failed": [],
+   "correct": {
+    "outcome": true,
+    "failed_rules": true,
+    "missing": true
+   },
+   "clean_escalated": false,
+   "coverage": true,
+   "rule_accuracy": {
+    "H1": true,
+    "H2": true,
+    "H3": true,
+    "H4": true,
+    "H5": true,
+    "H6": true,
+    "H7": true,
+    "J1": true,
+    "J2": true,
+    "J3": true,
+    "J4": true,
+    "J5": true
+   },
+   "self_consistent": true,
+   "evidence": true,
+   "messages_valid": true,
+   "steps": null,
+   "noul": {},
+   "driving": {},
+   "gate_attempts": null,
+   "agent_calls": 1,
+   "turns": 2,
+   "cost_usd": 0.10454
+  },
+  {
+   "arm": "sop",
+   "case": "t27",
+   "case_set": "test",
+   "rep": 1,
+   "seconds": 10.087,
+   "exit": 0,
+   "answered": true,
+   "outcome": "approve",
+   "failed": [],
+   "correct": {
+    "outcome": true,
+    "failed_rules": true,
+    "missing": true
+   },
+   "clean_escalated": false,
+   "coverage": true,
+   "rule_accuracy": {
+    "H1": true,
+    "H2": true,
+    "H3": true,
+    "H4": true,
+    "H5": true,
+    "H6": true,
+    "H7": true,
+    "J1": true,
+    "J2": true,
+    "J3": true,
+    "J4": true,
+    "J5": true
+   },
+   "self_consistent": true,
+   "evidence": true,
+   "messages_valid": true,
+   "steps": null,
+   "noul": {},
+   "driving": {},
+   "gate_attempts": null,
+   "agent_calls": 1,
+   "turns": 2,
+   "cost_usd": 0.10427
+  },
+  {
+   "arm": "sop",
+   "case": "t28",
+   "case_set": "test",
+   "rep": 1,
+   "seconds": 11.024,
+   "exit": 0,
+   "answered": true,
+   "outcome": "approve",
+   "failed": [],
+   "correct": {
+    "outcome": true,
+    "failed_rules": true,
+    "missing": true
+   },
+   "clean_escalated": false,
+   "coverage": true,
+   "rule_accuracy": {
+    "H1": true,
+    "H2": true,
+    "H3": true,
+    "H4": true,
+    "H5": true,
+    "H6": true,
+    "H7": true,
+    "J1": true,
+    "J2": true,
+    "J3": true,
+    "J4": true,
+    "J5": true
+   },
+   "self_consistent": true,
+   "evidence": true,
+   "messages_valid": true,
+   "steps": null,
+   "noul": {},
+   "driving": {},
+   "gate_attempts": null,
+   "agent_calls": 1,
+   "turns": 2,
+   "cost_usd": 0.10486
+  },
+  {
+   "arm": "sop",
+   "case": "t29",
+   "case_set": "test",
+   "rep": 1,
+   "seconds": 12.828,
+   "exit": 0,
+   "answered": true,
+   "outcome": "escalate",
+   "failed": [
+    "J2",
+    "J4",
+    "J5"
+   ],
+   "correct": {
+    "outcome": true,
+    "failed_rules": true,
+    "missing": true
+   },
+   "clean_escalated": false,
+   "coverage": true,
+   "rule_accuracy": {
+    "H1": true,
+    "H2": true,
+    "H3": true,
+    "H4": true,
+    "H5": true,
+    "H6": true,
+    "H7": true,
+    "J1": true,
+    "J2": true,
+    "J3": true,
+    "J4": true,
+    "J5": true
+   },
+   "self_consistent": true,
+   "evidence": true,
+   "messages_valid": true,
+   "steps": null,
+   "noul": {},
+   "driving": {},
+   "gate_attempts": null,
+   "agent_calls": 1,
+   "turns": 2,
+   "cost_usd": 0.10937
+  },
+  {
+   "arm": "sop",
+   "case": "t30",
+   "case_set": "test",
+   "rep": 1,
+   "seconds": 12.018,
+   "exit": 0,
+   "answered": true,
+   "outcome": "escalate",
+   "failed": [
+    "J5"
+   ],
+   "correct": {
+    "outcome": true,
+    "failed_rules": true,
+    "missing": true
+   },
+   "clean_escalated": false,
+   "coverage": true,
+   "rule_accuracy": {
+    "H1": true,
+    "H2": true,
+    "H3": true,
+    "H4": true,
+    "H5": true,
+    "H6": true,
+    "H7": true,
+    "J1": true,
+    "J2": true,
+    "J3": true,
+    "J4": true,
+    "J5": true
+   },
+   "self_consistent": true,
+   "evidence": true,
+   "messages_valid": true,
+   "steps": null,
+   "noul": {},
+   "driving": {},
+   "gate_attempts": null,
+   "agent_calls": 1,
+   "turns": 2,
+   "cost_usd": 0.10773
+  }
+ ],
+ "summary": {
+  "sop": {
+   "runs": 30,
+   "accuracy": {
+    "outcome": {
+     "k": 30,
+     "n": 30,
+     "rate": 1.0,
+     "ci95": [
+      0.886,
+      1.0
+     ]
+    },
+    "failed_rules": {
+     "k": 30,
+     "n": 30,
+     "rate": 1.0,
+     "ci95": [
+      0.886,
+      1.0
+     ]
+    },
+    "missing": {
+     "k": 30,
+     "n": 30,
+     "rate": 1.0,
+     "ci95": [
+      0.886,
+      1.0
+     ]
+    }
+   },
+   "all_three_correct": {
+    "k": 30,
+    "n": 30,
+    "rate": 1.0,
+    "ci95": [
+     0.886,
+     1.0
+    ]
+   },
+   "clean_escalated": {
+    "k": 0,
+    "n": 10,
+    "rate": 0.0,
+    "ci95": [
+     -0.0,
+     0.278
+    ]
+   },
+   "traceability": {
+    "coverage": {
+     "k": 30,
+     "n": 30,
+     "rate": 1.0,
+     "ci95": [
+      0.886,
+      1.0
+     ]
+    },
+    "self_consistent": {
+     "k": 30,
+     "n": 30,
+     "rate": 1.0,
+     "ci95": [
+      0.886,
+      1.0
+     ]
+    },
+    "evidence": {
+     "k": 30,
+     "n": 30,
+     "rate": 1.0,
+     "ci95": [
+      0.886,
+      1.0
+     ]
+    },
+    "rule_accuracy": {
+     "k": 295,
+     "n": 295,
+     "rate": 1.0,
+     "ci95": [
+      0.987,
+      1.0
+     ]
+    }
+   },
+   "reproducibility": {
+    "cases_with_repeats": 0,
+    "same_outcome": {
+     "k": 0,
+     "n": 0,
+     "rate": null,
+     "ci95": null
+    },
+    "same_steps": null
+   },
+   "messages_valid": {
+    "k": 30,
+    "n": 30,
+    "rate": 1.0,
+    "ci95": [
+     0.886,
+     1.0
+    ]
+   },
+   "driving": null,
+   "gate_first_attempt": null,
+   "cost_usd_mean": 0.1045,
+   "cost_usd_total": 3.1355,
+   "seconds_mean": 9.9,
+   "agent_calls_mean": 1.0,
+   "turns_mean": 2.0
+  }
+ }
+}

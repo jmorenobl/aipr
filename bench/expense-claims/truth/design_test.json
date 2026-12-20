@@ -1,0 +1,152 @@
+{
+ "t01": {
+  "design": "clean, 5 days in GBP, with a business-class flight whose business need is stated",
+  "breaks": []
+ },
+ "t02": {
+  "design": "hotel exactly at the Paris cap, 200.00 a night",
+  "breaks": []
+ },
+ "t03": {
+  "design": "solo dinner of 57.14 CHF, 59.997 EUR, 60.00 after rounding",
+  "breaks": []
+ },
+ "t04": {
+  "design": "total above 2000 with a preapproval; taxi of 86.95 USD is 79.99 EUR",
+  "breaks": []
+ },
+ "t05": {
+  "design": "submitted exactly 60 days after the first item; trip by own car; mileage of 143 km (37.18) without a receipt",
+  "breaks": []
+ },
+ "t06": {
+  "design": "an alcohol item",
+  "breaks": [
+   "H7"
+  ]
+ },
+ "t07": {
+  "design": "21.37 GBP without a receipt: 25.0029 EUR, 25.00 after rounding, so no receipt needed",
+  "breaks": []
+ },
+ "t08": {
+  "design": "8 days by train, two hotels whose nights add up to the trip's 7",
+  "breaks": []
+ },
+ "t09": {
+  "design": "city outside the table: hotel at 118.00 under the 120.00 default; lunch of 59.50 a head; item of exactly 25.00 without a receipt",
+  "breaks": []
+ },
+ "t10": {
+  "design": "total 1998.40, just under 2000, no preapproval; two taxis on one day with different amounts",
+  "breaks": []
+ },
+ "t11": {
+  "design": "22.00 GBP without a receipt is 25.74 EUR",
+  "breaks": [
+   "H1"
+  ]
+ },
+ "t12": {
+  "design": "euro total just above 2046 without a preapproval; the raw amounts add up to less than 2000",
+  "breaks": [
+   "H9"
+  ]
+ },
+ "t13": {
+  "design": "three items without receipts spread over 7 days",
+  "breaks": [
+   "H1"
+  ]
+ },
+ "t14": {
+  "design": "total above 2000 without a preapproval, and a dinner without a receipt",
+  "breaks": [
+   "H1",
+   "H9"
+  ]
+ },
+ "t15": {
+  "design": "hotel without a receipt",
+  "breaks": [
+   "H1"
+  ]
+ },
+ "t16": {
+  "design": "hotel at 135.00 a night: over the Lisbon cap of 130, under Berlin's",
+  "breaks": [
+   "H4"
+  ]
+ },
+ "t17": {
+  "design": "meal of 103.00 GBP for 2: 51.50 GBP a head but 60.26 EUR",
+  "breaks": [
+   "H3"
+  ]
+ },
+ "t18": {
+  "design": "trip by own car: 349 km claimed at 91.00, due 90.74",
+  "breaks": [
+   "H6"
+  ]
+ },
+ "t19": {
+  "design": "a taxi entered twice",
+  "breaks": [
+   "H11"
+  ]
+ },
+ "t20": {
+  "design": "6 hotel nights on a 5-night trip, each night under the cap",
+  "breaks": [
+   "H12"
+  ]
+ },
+ "t21": {
+  "design": "a taxi of 70.00 GBP, 81.90 EUR; and a lunch the day after the trip",
+  "breaks": [
+   "H5",
+   "H10"
+  ]
+ },
+ "t22": {
+  "design": "the first day's items submitted 61 days later",
+  "breaks": [
+   "H2"
+  ]
+ },
+ "t23": {
+  "design": "the employee approves their own claim",
+  "breaks": [
+   "H8"
+  ]
+ },
+ "t24": {
+  "design": "vague purpose",
+  "breaks": []
+ },
+ "t25": {
+  "design": "a meal for 3 that names nobody",
+  "breaks": []
+ },
+ "t26": {
+  "design": "a business-class flight with no reason given",
+  "breaks": []
+ },
+ "t27": {
+  "design": "souvenirs for the family",
+  "breaks": []
+ },
+ "t28": {
+  "design": "a taxi in another city than the trip's",
+  "breaks": []
+ },
+ "t29": {
+  "design": "a suite upgrade justified only by comfort",
+  "breaks": []
+ },
+ "t30": {
+  "design": "a meal for 4 that names only one of the others",
+  "breaks": []
+ }
+}

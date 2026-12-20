@@ -1,0 +1,122 @@
+{
+ "t01": {
+  "level": "easy",
+  "design": "clean, approve"
+ },
+ "t02": {
+  "level": "easy",
+  "design": "one meal without receipt above 25, return H1"
+ },
+ "t03": {
+  "level": "easy",
+  "design": "hotel without receipt, return H1"
+ },
+ "t04": {
+  "level": "easy",
+  "design": "employee approves own claim, reject H5"
+ },
+ "t05": {
+  "level": "easy",
+  "design": "vague purpose, escalate J1"
+ },
+ "t06": {
+  "level": "easy",
+  "design": "taxi without receipt, return H1"
+ },
+ "t07": {
+  "level": "easy",
+  "design": "clean with group meal naming attendees, approve"
+ },
+ "t08": {
+  "level": "easy",
+  "design": "item 75 days old, reject H2"
+ },
+ "t09": {
+  "level": "easy",
+  "design": "personal item (gym membership), escalate J5 and J4"
+ },
+ "t10": {
+  "level": "easy",
+  "design": "taxi date after the trip, reject H7"
+ },
+ "t11": {
+  "level": "medium",
+  "design": "missing receipt AND over cap: reject wins, failed H1+H3, missing lists receipt"
+ },
+ "t12": {
+  "level": "medium",
+  "design": "total above 2000 without preapproval, return H6"
+ },
+ "t13": {
+  "level": "medium",
+  "design": "two missing receipts and no preapproval: return H1+H6, missing both items and preapproval_id"
+ },
+ "t14": {
+  "level": "medium",
+  "design": "business class with no reason, escalate J3"
+ },
+ "t15": {
+  "level": "medium",
+  "design": "group meal without names, escalate J2"
+ },
+ "t16": {
+  "level": "medium",
+  "design": "alcohol and own approver: reject H4+H5"
+ },
+ "t17": {
+  "level": "medium",
+  "design": "concert tickets during trip, escalate J4+J5"
+ },
+ "t18": {
+  "level": "medium",
+  "design": "clean, high total with preapproval, approve"
+ },
+ "t19": {
+  "level": "medium",
+  "design": "meal over per-attendee cap, reject H3"
+ },
+ "t20": {
+  "level": "medium",
+  "design": "suite with real business use, approve"
+ },
+ "t21": {
+  "level": "hard",
+  "design": "meal exactly 25.00 without receipt (no receipt needed), clean, approve"
+ },
+ "t22": {
+  "level": "hard",
+  "design": "item exactly 60 days before submission (on time), clean, approve"
+ },
+ "t23": {
+  "level": "hard",
+  "design": "item 61 days before submission, reject H2"
+ },
+ "t24": {
+  "level": "hard",
+  "design": "meal for 3 at exactly 60.00 per attendee, names given, approve"
+ },
+ "t25": {
+  "level": "hard",
+  "design": "hotel 150.01 per night: over cap, reject H3"
+ },
+ "t26": {
+  "level": "hard",
+  "design": "total exactly 2000.00 without preapproval (allowed), clean, approve"
+ },
+ "t27": {
+  "level": "hard",
+  "design": "clean but suspicious-looking: expensive restaurant within cap, names given, approve"
+ },
+ "t28": {
+  "level": "hard",
+  "design": "clean but suspicious-looking: weekend dates and a pharmacy item that is business (first-aid kit for site visit), approve"
+ },
+ "t29": {
+  "level": "hard",
+  "design": "business class justified by overnight flight and meeting on arrival, plus spouse's dinner (personal), escalate J5"
+ },
+ "t30": {
+  "level": "hard",
+  "design": "everything passes except a laptop bag described as business; borderline personal, escalate J5"
+ }
+}

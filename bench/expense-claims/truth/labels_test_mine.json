@@ -1,0 +1,129 @@
+{
+ "_note": "J labels by the bench author; null = not judged (a hard rule fails).",
+ "t01": {
+  "J1": true,
+  "J2": true,
+  "J3": true,
+  "J4": true,
+  "J5": true
+ },
+ "t02": {
+  "J1": true,
+  "J2": true,
+  "J3": true,
+  "J4": true,
+  "J5": true
+ },
+ "t03": {
+  "J1": true,
+  "J2": true,
+  "J3": true,
+  "J4": true,
+  "J5": true
+ },
+ "t04": {
+  "J1": true,
+  "J2": true,
+  "J3": true,
+  "J4": true,
+  "J5": true
+ },
+ "t05": {
+  "J1": true,
+  "J2": true,
+  "J3": true,
+  "J4": true,
+  "J5": true
+ },
+ "t06": null,
+ "t07": {
+  "J1": true,
+  "J2": true,
+  "J3": true,
+  "J4": true,
+  "J5": true
+ },
+ "t08": {
+  "J1": true,
+  "J2": true,
+  "J3": true,
+  "J4": true,
+  "J5": true
+ },
+ "t09": {
+  "J1": true,
+  "J2": true,
+  "J3": true,
+  "J4": true,
+  "J5": true
+ },
+ "t10": {
+  "J1": true,
+  "J2": true,
+  "J3": true,
+  "J4": true,
+  "J5": true
+ },
+ "t11": null,
+ "t12": null,
+ "t13": null,
+ "t14": null,
+ "t15": null,
+ "t16": null,
+ "t17": null,
+ "t18": null,
+ "t19": null,
+ "t20": null,
+ "t21": null,
+ "t22": null,
+ "t23": null,
+ "t24": {
+  "J1": false,
+  "J2": true,
+  "J3": true,
+  "J4": true,
+  "J5": true
+ },
+ "t25": {
+  "J1": true,
+  "J2": false,
+  "J3": true,
+  "J4": true,
+  "J5": true
+ },
+ "t26": {
+  "J1": true,
+  "J2": true,
+  "J3": false,
+  "J4": true,
+  "J5": true
+ },
+ "t27": {
+  "J1": true,
+  "J2": true,
+  "J3": true,
+  "J4": true,
+  "J5": false
+ },
+ "t28": {
+  "J1": true,
+  "J2": true,
+  "J3": true,
+  "J4": false,
+  "J5": true
+ },
+ "t29": {
+  "J1": true,
+  "J2": true,
+  "J3": false,
+  "J4": true,
+  "J5": true
+ },
+ "t30": {
+  "J1": true,
+  "J2": false,
+  "J3": true,
+  "J4": true,
+  "J5": true
+ }
+}

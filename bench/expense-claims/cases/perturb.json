@@ -1,0 +1,1901 @@
+{
+ "p-t03": {
+  "trip": {
+   "start": "2026-11-23",
+   "end": "2026-11-26",
+   "destination": "Zurich"
+  },
+  "submitted_on": "2026-12-08",
+  "purpose": "Quarterly risk-model review with Alpenbank's model validation team",
+  "items": [
+   {
+    "amount": 36.0,
+    "category": "other",
+    "currency": "EUR",
+    "date": "2026-11-26",
+    "description": "Parking at Valencia airport, 4 days",
+    "receipt": true
+   },
+   {
+    "amount": 5.72,
+    "category": "mileage",
+    "currency": "EUR",
+    "date": "2026-11-26",
+    "description": "Drive back from Valencia airport after the return flight",
+    "km": 22,
+    "receipt": false
+   },
+   {
+    "amount": 189.4,
+    "category": "flight",
+    "currency": "EUR",
+    "date": "2026-11-26",
+    "description": "Valencia-Zurich flight, economy, return",
+    "receipt": true
+   },
+   {
+    "amount": 34.57,
+    "category": "taxi",
+    "currency": "CHF",
+    "date": "2026-11-26",
+    "description": "Taxi from the hotel to the airport in Zurich",
+    "receipt": true
+   },
+   {
+    "amount": 20.32,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "CHF",
+    "date": "2026-11-26",
+    "description": "Lunch near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 57.14,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "CHF",
+    "date": "2026-11-25",
+    "description": "Dinner at Zeughauskeller after the validation session",
+    "receipt": true
+   },
+   {
+    "amount": 35.65,
+    "category": "taxi",
+    "currency": "CHF",
+    "date": "2026-11-25",
+    "description": "Taxi to Alpenbank's site",
+    "receipt": true
+   },
+   {
+    "amount": 21.37,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "CHF",
+    "date": "2026-11-25",
+    "description": "Lunch near the client's office",
+    "receipt": true
+   },
+   {
+    "amount": 43.73,
+    "category": "taxi",
+    "currency": "CHF",
+    "date": "2026-11-24",
+    "description": "Taxi to Alpenbank's site",
+    "receipt": true
+   },
+   {
+    "amount": 119.0,
+    "attendees": 3,
+    "category": "meal",
+    "currency": "CHF",
+    "date": "2026-11-24",
+    "description": "Working dinner with Lukas Meier and Anna Keller (Alpenbank) on the next steps of the work",
+    "receipt": true
+   },
+   {
+    "amount": 28.35,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "CHF",
+    "date": "2026-11-24",
+    "description": "Lunch near the client's office",
+    "receipt": true
+   },
+   {
+    "amount": 36.89,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "CHF",
+    "date": "2026-11-23",
+    "description": "Dinner near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 20.38,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "CHF",
+    "date": "2026-11-23",
+    "description": "Lunch near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 576,
+    "category": "hotel",
+    "currency": "CHF",
+    "date": "2026-11-23",
+    "description": "Hotel Central, standard room, 3 nights",
+    "nights": 3,
+    "receipt": true
+   },
+   {
+    "amount": 24.63,
+    "category": "taxi",
+    "currency": "CHF",
+    "date": "2026-11-23",
+    "description": "Taxi from the airport to the hotel in Zurich",
+    "receipt": true
+   },
+   {
+    "amount": 189.4,
+    "category": "flight",
+    "currency": "EUR",
+    "date": "2026-11-23",
+    "description": "Valencia-Zurich flight, economy, outbound",
+    "receipt": true
+   },
+   {
+    "amount": 5.72,
+    "category": "mileage",
+    "currency": "EUR",
+    "date": "2026-11-23",
+    "description": "Drive to Valencia airport for the outbound flight",
+    "km": 22,
+    "receipt": false
+   }
+  ],
+  "employee_id": "E3103",
+  "approver_id": "E4002"
+ },
+ "p-t07": {
+  "trip": {
+   "start": "2026-11-23",
+   "end": "2026-11-28",
+   "destination": "London"
+  },
+  "submitted_on": "2026-12-10",
+  "purpose": "User-acceptance testing of the Kingsway Insurance broker portal",
+  "items": [
+   {
+    "amount": 54.0,
+    "category": "other",
+    "currency": "EUR",
+    "date": "2026-11-28",
+    "description": "Parking at Valencia airport, 6 days",
+    "receipt": true
+   },
+   {
+    "amount": 5.72,
+    "category": "mileage",
+    "currency": "EUR",
+    "date": "2026-11-28",
+    "description": "Drive back from Valencia airport after the return flight",
+    "km": 22,
+    "receipt": false
+   },
+   {
+    "amount": 151.8,
+    "category": "flight",
+    "currency": "EUR",
+    "date": "2026-11-28",
+    "description": "Valencia-London flight, economy, return",
+    "receipt": true
+   },
+   {
+    "amount": 26.02,
+    "category": "taxi",
+    "currency": "GBP",
+    "date": "2026-11-28",
+    "description": "Taxi from the hotel to the airport in London",
+    "receipt": true
+   },
+   {
+    "amount": 14.01,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "GBP",
+    "date": "2026-11-28",
+    "description": "Lunch near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 31.11,
+    "category": "taxi",
+    "currency": "GBP",
+    "date": "2026-11-27",
+    "description": "Taxi to Kingsway Insurance's site",
+    "receipt": true
+   },
+   {
+    "amount": 28.48,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "GBP",
+    "date": "2026-11-27",
+    "description": "Dinner near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 16.02,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "GBP",
+    "date": "2026-11-27",
+    "description": "Lunch near the client's office",
+    "receipt": true
+   },
+   {
+    "amount": 23.17,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "GBP",
+    "date": "2026-11-26",
+    "description": "Dinner near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 18.39,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "GBP",
+    "date": "2026-11-26",
+    "description": "Lunch near the client's office",
+    "receipt": false
+   },
+   {
+    "amount": 5.8,
+    "category": "other",
+    "currency": "GBP",
+    "date": "2026-11-26",
+    "description": "Metro rides to the client's office",
+    "receipt": false
+   },
+   {
+    "amount": 21.37,
+    "category": "other",
+    "currency": "GBP",
+    "date": "2026-11-25",
+    "description": "USB-C adapters for the test devices",
+    "receipt": false
+   },
+   {
+    "amount": 8.59,
+    "category": "other",
+    "currency": "GBP",
+    "date": "2026-11-25",
+    "description": "Printing of meeting documents for Kingsway Insurance",
+    "receipt": false
+   },
+   {
+    "amount": 27.16,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "GBP",
+    "date": "2026-11-25",
+    "description": "Dinner near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 20.25,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "GBP",
+    "date": "2026-11-25",
+    "description": "Lunch near the client's office",
+    "receipt": true
+   },
+   {
+    "amount": 5.8,
+    "category": "other",
+    "currency": "GBP",
+    "date": "2026-11-25",
+    "description": "Metro rides to the client's office",
+    "receipt": false
+   },
+   {
+    "amount": 32.83,
+    "category": "taxi",
+    "currency": "GBP",
+    "date": "2026-11-24",
+    "description": "Taxi to Kingsway Insurance's site",
+    "receipt": true
+   },
+   {
+    "amount": 122.45,
+    "attendees": 3,
+    "category": "meal",
+    "currency": "GBP",
+    "date": "2026-11-24",
+    "description": "Working dinner with Emma Clarke and Raj Singh (Kingsway Insurance) on the next steps of the work",
+    "receipt": true
+   },
+   {
+    "amount": 16.85,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "GBP",
+    "date": "2026-11-24",
+    "description": "Lunch near the client's office",
+    "receipt": false
+   },
+   {
+    "amount": 23.15,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "GBP",
+    "date": "2026-11-23",
+    "description": "Dinner near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 19.12,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "GBP",
+    "date": "2026-11-23",
+    "description": "Lunch near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 840,
+    "category": "hotel",
+    "currency": "GBP",
+    "date": "2026-11-23",
+    "description": "Hotel Central, standard room, 5 nights",
+    "nights": 5,
+    "receipt": true
+   },
+   {
+    "amount": 27.48,
+    "category": "taxi",
+    "currency": "GBP",
+    "date": "2026-11-23",
+    "description": "Taxi from the airport to the hotel in London",
+    "receipt": true
+   },
+   {
+    "amount": 151.8,
+    "category": "flight",
+    "currency": "EUR",
+    "date": "2026-11-23",
+    "description": "Valencia-London flight, economy, outbound",
+    "receipt": true
+   },
+   {
+    "amount": 5.72,
+    "category": "mileage",
+    "currency": "EUR",
+    "date": "2026-11-23",
+    "description": "Drive to Valencia airport for the outbound flight",
+    "km": 22,
+    "receipt": false
+   }
+  ],
+  "employee_id": "E3107",
+  "approver_id": "E4001"
+ },
+ "p-t10": {
+  "trip": {
+   "start": "2026-11-17",
+   "end": "2026-11-21",
+   "destination": "Seville"
+  },
+  "submitted_on": "2026-12-03",
+  "purpose": "Training of Giralda Health's call-centre supervisors on the new CRM",
+  "items": [
+   {
+    "amount": 13.94,
+    "category": "taxi",
+    "currency": "EUR",
+    "date": "2026-11-21",
+    "description": "Taxi from Valencia Joaqu\u00edn Sorolla station after the return train",
+    "receipt": true
+   },
+   {
+    "amount": 64.7,
+    "category": "train",
+    "currency": "EUR",
+    "date": "2026-11-21",
+    "description": "Valencia-Seville train, return",
+    "receipt": true
+   },
+   {
+    "amount": 12.6,
+    "category": "taxi",
+    "currency": "EUR",
+    "date": "2026-11-21",
+    "description": "Taxi from the hotel to the station in Seville",
+    "receipt": true
+   },
+   {
+    "amount": 12.98,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "EUR",
+    "date": "2026-11-21",
+    "description": "Lunch near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 14.26,
+    "category": "taxi",
+    "currency": "EUR",
+    "date": "2026-11-20",
+    "description": "Taxi to Giralda Health's site",
+    "receipt": true
+   },
+   {
+    "amount": 18.44,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "EUR",
+    "date": "2026-11-20",
+    "description": "Dinner near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 16.68,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "EUR",
+    "date": "2026-11-20",
+    "description": "Lunch near the client's office",
+    "receipt": false
+   },
+   {
+    "amount": 14.8,
+    "category": "taxi",
+    "currency": "EUR",
+    "date": "2026-11-19",
+    "description": "Taxi back from Giralda Health's office to the training venue",
+    "receipt": true
+   },
+   {
+    "amount": 14.2,
+    "category": "taxi",
+    "currency": "EUR",
+    "date": "2026-11-19",
+    "description": "Taxi from the training venue to Giralda Health's office",
+    "receipt": true
+   },
+   {
+    "amount": 11.55,
+    "category": "other",
+    "currency": "EUR",
+    "date": "2026-11-19",
+    "description": "Printing of meeting documents for Giralda Health",
+    "receipt": false
+   },
+   {
+    "amount": 18.75,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "EUR",
+    "date": "2026-11-19",
+    "description": "Dinner near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 17.55,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "EUR",
+    "date": "2026-11-19",
+    "description": "Lunch near the client's office",
+    "receipt": true
+   },
+   {
+    "amount": 2.8,
+    "category": "other",
+    "currency": "EUR",
+    "date": "2026-11-19",
+    "description": "Metro rides to the client's office",
+    "receipt": false
+   },
+   {
+    "amount": 1124.68,
+    "category": "other",
+    "currency": "EUR",
+    "date": "2026-11-18",
+    "description": "Hire of the training room at Hotel Central for the CRM sessions",
+    "receipt": true
+   },
+   {
+    "amount": 13.24,
+    "category": "taxi",
+    "currency": "EUR",
+    "date": "2026-11-18",
+    "description": "Taxi to Giralda Health's site",
+    "receipt": true
+   },
+   {
+    "amount": 112.69,
+    "attendees": 3,
+    "category": "meal",
+    "currency": "EUR",
+    "date": "2026-11-18",
+    "description": "Working dinner with Luc\u00eda Romero and Pablo Ortega (Giralda Health) on the next steps of the work",
+    "receipt": true
+   },
+   {
+    "amount": 17.49,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "EUR",
+    "date": "2026-11-18",
+    "description": "Lunch near the client's office",
+    "receipt": true
+   },
+   {
+    "amount": 28.58,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "EUR",
+    "date": "2026-11-17",
+    "description": "Dinner near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 11.31,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "EUR",
+    "date": "2026-11-17",
+    "description": "Lunch near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 368,
+    "category": "hotel",
+    "currency": "EUR",
+    "date": "2026-11-17",
+    "description": "Hotel Central, standard room, 4 nights",
+    "nights": 4,
+    "receipt": true
+   },
+   {
+    "amount": 10.7,
+    "category": "taxi",
+    "currency": "EUR",
+    "date": "2026-11-17",
+    "description": "Taxi from the station to the hotel in Seville",
+    "receipt": true
+   },
+   {
+    "amount": 64.7,
+    "category": "train",
+    "currency": "EUR",
+    "date": "2026-11-17",
+    "description": "Valencia-Seville train, outbound",
+    "receipt": true
+   },
+   {
+    "amount": 13.76,
+    "category": "taxi",
+    "currency": "EUR",
+    "date": "2026-11-17",
+    "description": "Taxi to Valencia Joaqu\u00edn Sorolla station for the outbound train",
+    "receipt": true
+   }
+  ],
+  "employee_id": "E3110",
+  "approver_id": "E4005"
+ },
+ "p-t11": {
+  "trip": {
+   "start": "2026-10-26",
+   "end": "2026-10-30",
+   "destination": "London"
+  },
+  "submitted_on": "2026-11-11",
+  "purpose": "Penetration-test readout for Thames Mutual's security team",
+  "items": [
+   {
+    "amount": 45.0,
+    "category": "other",
+    "currency": "EUR",
+    "date": "2026-10-30",
+    "description": "Parking at Valencia airport, 5 days",
+    "receipt": true
+   },
+   {
+    "amount": 5.72,
+    "category": "mileage",
+    "currency": "EUR",
+    "date": "2026-10-30",
+    "description": "Drive back from Valencia airport after the return flight",
+    "km": 22,
+    "receipt": false
+   },
+   {
+    "amount": 151.8,
+    "category": "flight",
+    "currency": "EUR",
+    "date": "2026-10-30",
+    "description": "Valencia-London flight, economy, return",
+    "receipt": true
+   },
+   {
+    "amount": 17.2,
+    "category": "taxi",
+    "currency": "GBP",
+    "date": "2026-10-30",
+    "description": "Taxi from the hotel to the airport in London",
+    "receipt": true
+   },
+   {
+    "amount": 20.73,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "GBP",
+    "date": "2026-10-30",
+    "description": "Lunch near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 22.0,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "GBP",
+    "date": "2026-10-29",
+    "description": "Lunch at Borough Market between sessions",
+    "receipt": false
+   },
+   {
+    "amount": 31.16,
+    "category": "taxi",
+    "currency": "GBP",
+    "date": "2026-10-29",
+    "description": "Taxi to Thames Mutual's site",
+    "receipt": true
+   },
+   {
+    "amount": 31.91,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "GBP",
+    "date": "2026-10-29",
+    "description": "Dinner near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 8.57,
+    "category": "other",
+    "currency": "GBP",
+    "date": "2026-10-28",
+    "description": "Printing of meeting documents for Thames Mutual",
+    "receipt": false
+   },
+   {
+    "amount": 31.95,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "GBP",
+    "date": "2026-10-28",
+    "description": "Dinner near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 16.42,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "GBP",
+    "date": "2026-10-28",
+    "description": "Lunch near the client's office",
+    "receipt": true
+   },
+   {
+    "amount": 5.8,
+    "category": "other",
+    "currency": "GBP",
+    "date": "2026-10-28",
+    "description": "Metro rides to the client's office",
+    "receipt": false
+   },
+   {
+    "amount": 16.77,
+    "category": "taxi",
+    "currency": "GBP",
+    "date": "2026-10-27",
+    "description": "Taxi to Thames Mutual's site",
+    "receipt": true
+   },
+   {
+    "amount": 110.42,
+    "attendees": 3,
+    "category": "meal",
+    "currency": "GBP",
+    "date": "2026-10-27",
+    "description": "Working dinner with Olivia Hart and Tom Reid (Thames Mutual) on the next steps of the work",
+    "receipt": true
+   },
+   {
+    "amount": 20.08,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "GBP",
+    "date": "2026-10-27",
+    "description": "Lunch near the client's office",
+    "receipt": true
+   },
+   {
+    "amount": 25.64,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "GBP",
+    "date": "2026-10-26",
+    "description": "Dinner near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 18.8,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "GBP",
+    "date": "2026-10-26",
+    "description": "Lunch near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 672,
+    "category": "hotel",
+    "currency": "GBP",
+    "date": "2026-10-26",
+    "description": "Hotel Central, standard room, 4 nights",
+    "nights": 4,
+    "receipt": true
+   },
+   {
+    "amount": 30.77,
+    "category": "taxi",
+    "currency": "GBP",
+    "date": "2026-10-26",
+    "description": "Taxi from the airport to the hotel in London",
+    "receipt": true
+   },
+   {
+    "amount": 151.8,
+    "category": "flight",
+    "currency": "EUR",
+    "date": "2026-10-26",
+    "description": "Valencia-London flight, economy, outbound",
+    "receipt": true
+   },
+   {
+    "amount": 5.72,
+    "category": "mileage",
+    "currency": "EUR",
+    "date": "2026-10-26",
+    "description": "Drive to Valencia airport for the outbound flight",
+    "km": 22,
+    "receipt": false
+   }
+  ],
+  "employee_id": "E3111",
+  "approver_id": "E4001"
+ },
+ "p-t12": {
+  "trip": {
+   "start": "2026-11-02",
+   "end": "2026-11-06",
+   "destination": "Zurich"
+  },
+  "submitted_on": "2026-11-18",
+  "purpose": "Implementation of the trade-reporting interface for Alpenbank",
+  "items": [
+   {
+    "amount": 45.0,
+    "category": "other",
+    "currency": "EUR",
+    "date": "2026-11-06",
+    "description": "Parking at Valencia airport, 5 days",
+    "receipt": true
+   },
+   {
+    "amount": 5.72,
+    "category": "mileage",
+    "currency": "EUR",
+    "date": "2026-11-06",
+    "description": "Drive back from Valencia airport after the return flight",
+    "km": 22,
+    "receipt": false
+   },
+   {
+    "amount": 189.4,
+    "category": "flight",
+    "currency": "EUR",
+    "date": "2026-11-06",
+    "description": "Valencia-Zurich flight, economy, return",
+    "receipt": true
+   },
+   {
+    "amount": 43.92,
+    "category": "taxi",
+    "currency": "CHF",
+    "date": "2026-11-06",
+    "description": "Taxi from the hotel to the airport in Zurich",
+    "receipt": true
+   },
+   {
+    "amount": 31.84,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "CHF",
+    "date": "2026-11-06",
+    "description": "Lunch near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 224.0,
+    "category": "other",
+    "currency": "CHF",
+    "date": "2026-11-05",
+    "description": "Swiss rail pass for travel between Alpenbank's Zurich and Basel offices",
+    "receipt": true
+   },
+   {
+    "amount": 30.38,
+    "category": "taxi",
+    "currency": "CHF",
+    "date": "2026-11-05",
+    "description": "Taxi to Alpenbank's site",
+    "receipt": true
+   },
+   {
+    "amount": 28.23,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "CHF",
+    "date": "2026-11-05",
+    "description": "Dinner near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 23.99,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "CHF",
+    "date": "2026-11-05",
+    "description": "Lunch near the client's office",
+    "receipt": true
+   },
+   {
+    "amount": 12.14,
+    "category": "other",
+    "currency": "CHF",
+    "date": "2026-11-04",
+    "description": "Printing of meeting documents for Alpenbank",
+    "receipt": false
+   },
+   {
+    "amount": 45.31,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "CHF",
+    "date": "2026-11-04",
+    "description": "Dinner near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 25.62,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "CHF",
+    "date": "2026-11-04",
+    "description": "Lunch near the client's office",
+    "receipt": true
+   },
+   {
+    "amount": 9.2,
+    "category": "other",
+    "currency": "CHF",
+    "date": "2026-11-04",
+    "description": "Metro rides to the client's office",
+    "receipt": false
+   },
+   {
+    "amount": 37.75,
+    "category": "taxi",
+    "currency": "CHF",
+    "date": "2026-11-03",
+    "description": "Taxi to Alpenbank's site",
+    "receipt": true
+   },
+   {
+    "amount": 107.78,
+    "attendees": 3,
+    "category": "meal",
+    "currency": "CHF",
+    "date": "2026-11-03",
+    "description": "Working dinner with Lukas Meier and Sara Huber (Alpenbank) on the next steps of the work",
+    "receipt": true
+   },
+   {
+    "amount": 33.56,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "CHF",
+    "date": "2026-11-03",
+    "description": "Lunch near the client's office",
+    "receipt": true
+   },
+   {
+    "amount": 28.11,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "CHF",
+    "date": "2026-11-02",
+    "description": "Dinner near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 19.49,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "CHF",
+    "date": "2026-11-02",
+    "description": "Lunch near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 796,
+    "category": "hotel",
+    "currency": "CHF",
+    "date": "2026-11-02",
+    "description": "Hotel Central, standard room, 4 nights",
+    "nights": 4,
+    "receipt": true
+   },
+   {
+    "amount": 37.01,
+    "category": "taxi",
+    "currency": "CHF",
+    "date": "2026-11-02",
+    "description": "Taxi from the airport to the hotel in Zurich",
+    "receipt": true
+   },
+   {
+    "amount": 189.4,
+    "category": "flight",
+    "currency": "EUR",
+    "date": "2026-11-02",
+    "description": "Valencia-Zurich flight, economy, outbound",
+    "receipt": true
+   },
+   {
+    "amount": 5.72,
+    "category": "mileage",
+    "currency": "EUR",
+    "date": "2026-11-02",
+    "description": "Drive to Valencia airport for the outbound flight",
+    "km": 22,
+    "receipt": false
+   }
+  ],
+  "employee_id": "E3112",
+  "approver_id": "E4002"
+ },
+ "p-t17": {
+  "trip": {
+   "start": "2026-11-16",
+   "end": "2026-11-20",
+   "destination": "London"
+  },
+  "submitted_on": "2026-12-02",
+  "purpose": "Broker-portal release planning with Kingsway Insurance",
+  "items": [
+   {
+    "amount": 45.0,
+    "category": "other",
+    "currency": "EUR",
+    "date": "2026-11-20",
+    "description": "Parking at Valencia airport, 5 days",
+    "receipt": true
+   },
+   {
+    "amount": 5.72,
+    "category": "mileage",
+    "currency": "EUR",
+    "date": "2026-11-20",
+    "description": "Drive back from Valencia airport after the return flight",
+    "km": 22,
+    "receipt": false
+   },
+   {
+    "amount": 151.8,
+    "category": "flight",
+    "currency": "EUR",
+    "date": "2026-11-20",
+    "description": "Valencia-London flight, economy, return",
+    "receipt": true
+   },
+   {
+    "amount": 31.13,
+    "category": "taxi",
+    "currency": "GBP",
+    "date": "2026-11-20",
+    "description": "Taxi from the hotel to the airport in London",
+    "receipt": true
+   },
+   {
+    "amount": 13.73,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "GBP",
+    "date": "2026-11-20",
+    "description": "Lunch near the hotel",
+    "receipt": false
+   },
+   {
+    "amount": 103.0,
+    "attendees": 2,
+    "category": "meal",
+    "currency": "GBP",
+    "date": "2026-11-19",
+    "description": "Dinner with Emma Clarke (Kingsway Insurance) on the release plan",
+    "receipt": true
+   },
+   {
+    "amount": 33.33,
+    "category": "taxi",
+    "currency": "GBP",
+    "date": "2026-11-19",
+    "description": "Taxi to Kingsway Insurance's site",
+    "receipt": true
+   },
+   {
+    "amount": 13.95,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "GBP",
+    "date": "2026-11-19",
+    "description": "Lunch near the client's office",
+    "receipt": true
+   },
+   {
+    "amount": 11.83,
+    "category": "other",
+    "currency": "GBP",
+    "date": "2026-11-18",
+    "description": "Printing of meeting documents for Kingsway Insurance",
+    "receipt": false
+   },
+   {
+    "amount": 23.91,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "GBP",
+    "date": "2026-11-18",
+    "description": "Dinner near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 16.31,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "GBP",
+    "date": "2026-11-18",
+    "description": "Lunch near the client's office",
+    "receipt": true
+   },
+   {
+    "amount": 5.8,
+    "category": "other",
+    "currency": "GBP",
+    "date": "2026-11-18",
+    "description": "Metro rides to the client's office",
+    "receipt": false
+   },
+   {
+    "amount": 20.77,
+    "category": "taxi",
+    "currency": "GBP",
+    "date": "2026-11-17",
+    "description": "Taxi to Kingsway Insurance's site",
+    "receipt": true
+   },
+   {
+    "amount": 129.44,
+    "attendees": 3,
+    "category": "meal",
+    "currency": "GBP",
+    "date": "2026-11-17",
+    "description": "Working dinner with Emma Clarke and Raj Singh (Kingsway Insurance) on the next steps of the work",
+    "receipt": true
+   },
+   {
+    "amount": 16.8,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "GBP",
+    "date": "2026-11-17",
+    "description": "Lunch near the client's office",
+    "receipt": true
+   },
+   {
+    "amount": 25.26,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "GBP",
+    "date": "2026-11-16",
+    "description": "Dinner near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 13.16,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "GBP",
+    "date": "2026-11-16",
+    "description": "Lunch near the hotel",
+    "receipt": false
+   },
+   {
+    "amount": 688,
+    "category": "hotel",
+    "currency": "GBP",
+    "date": "2026-11-16",
+    "description": "Hotel Central, standard room, 4 nights",
+    "nights": 4,
+    "receipt": true
+   },
+   {
+    "amount": 24.32,
+    "category": "taxi",
+    "currency": "GBP",
+    "date": "2026-11-16",
+    "description": "Taxi from the airport to the hotel in London",
+    "receipt": true
+   },
+   {
+    "amount": 151.8,
+    "category": "flight",
+    "currency": "EUR",
+    "date": "2026-11-16",
+    "description": "Valencia-London flight, economy, outbound",
+    "receipt": true
+   },
+   {
+    "amount": 5.72,
+    "category": "mileage",
+    "currency": "EUR",
+    "date": "2026-11-16",
+    "description": "Drive to Valencia airport for the outbound flight",
+    "km": 22,
+    "receipt": false
+   }
+  ],
+  "employee_id": "E3117",
+  "approver_id": "E4001"
+ },
+ "p-t19": {
+  "trip": {
+   "start": "2026-11-30",
+   "end": "2026-12-04",
+   "destination": "Paris"
+  },
+  "submitted_on": "2026-12-16",
+  "purpose": "Store-systems handover to Lumi\u00e8re Retail's IT operations",
+  "items": [
+   {
+    "amount": 45.0,
+    "category": "other",
+    "currency": "EUR",
+    "date": "2026-12-04",
+    "description": "Parking at Valencia airport, 5 days",
+    "receipt": true
+   },
+   {
+    "amount": 5.72,
+    "category": "mileage",
+    "currency": "EUR",
+    "date": "2026-12-04",
+    "description": "Drive back from Valencia airport after the return flight",
+    "km": 22,
+    "receipt": false
+   },
+   {
+    "amount": 168.5,
+    "category": "flight",
+    "currency": "EUR",
+    "date": "2026-12-04",
+    "description": "Valencia-Paris flight, economy, return",
+    "receipt": true
+   },
+   {
+    "amount": 21.51,
+    "category": "taxi",
+    "currency": "EUR",
+    "date": "2026-12-04",
+    "description": "Taxi from the hotel to the airport in Paris",
+    "receipt": true
+   },
+   {
+    "amount": 23.18,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "EUR",
+    "date": "2026-12-04",
+    "description": "Lunch near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 33.63,
+    "category": "taxi",
+    "currency": "EUR",
+    "date": "2026-12-03",
+    "description": "Taxi to Lumi\u00e8re Retail's site",
+    "receipt": true
+   },
+   {
+    "amount": 39.02,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "EUR",
+    "date": "2026-12-03",
+    "description": "Dinner near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 27.15,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "EUR",
+    "date": "2026-12-03",
+    "description": "Lunch near the client's office",
+    "receipt": true
+   },
+   {
+    "amount": 12.09,
+    "category": "other",
+    "currency": "EUR",
+    "date": "2026-12-02",
+    "description": "Printing of meeting documents for Lumi\u00e8re Retail",
+    "receipt": false
+   },
+   {
+    "amount": 23.99,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "EUR",
+    "date": "2026-12-02",
+    "description": "Dinner near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 18.59,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "EUR",
+    "date": "2026-12-02",
+    "description": "Lunch near the client's office",
+    "receipt": true
+   },
+   {
+    "amount": 4.2,
+    "category": "other",
+    "currency": "EUR",
+    "date": "2026-12-02",
+    "description": "Metro rides to the client's office",
+    "receipt": false
+   },
+   {
+    "amount": 30.49,
+    "category": "taxi",
+    "currency": "EUR",
+    "date": "2026-12-01",
+    "description": "Taxi to Lumi\u00e8re Retail's site",
+    "receipt": true
+   },
+   {
+    "amount": 30.49,
+    "category": "taxi",
+    "currency": "EUR",
+    "date": "2026-12-01",
+    "description": "Taxi to Lumi\u00e8re Retail's site",
+    "receipt": true
+   },
+   {
+    "amount": 119.98,
+    "attendees": 3,
+    "category": "meal",
+    "currency": "EUR",
+    "date": "2026-12-01",
+    "description": "Working dinner with Claire Dubois and Hugo Martin (Lumi\u00e8re Retail) on the next steps of the work",
+    "receipt": true
+   },
+   {
+    "amount": 23.34,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "EUR",
+    "date": "2026-12-01",
+    "description": "Lunch near the client's office",
+    "receipt": true
+   },
+   {
+    "amount": 31.68,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "EUR",
+    "date": "2026-11-30",
+    "description": "Dinner near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 25.47,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "EUR",
+    "date": "2026-11-30",
+    "description": "Lunch near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 636,
+    "category": "hotel",
+    "currency": "EUR",
+    "date": "2026-11-30",
+    "description": "Hotel Central, standard room, 4 nights",
+    "nights": 4,
+    "receipt": true
+   },
+   {
+    "amount": 21.56,
+    "category": "taxi",
+    "currency": "EUR",
+    "date": "2026-11-30",
+    "description": "Taxi from the airport to the hotel in Paris",
+    "receipt": true
+   },
+   {
+    "amount": 168.5,
+    "category": "flight",
+    "currency": "EUR",
+    "date": "2026-11-30",
+    "description": "Valencia-Paris flight, economy, outbound",
+    "receipt": true
+   },
+   {
+    "amount": 5.72,
+    "category": "mileage",
+    "currency": "EUR",
+    "date": "2026-11-30",
+    "description": "Drive to Valencia airport for the outbound flight",
+    "km": 22,
+    "receipt": false
+   }
+  ],
+  "employee_id": "E3119",
+  "approver_id": "E4001"
+ },
+ "p-t21": {
+  "trip": {
+   "start": "2026-11-23",
+   "end": "2026-11-26",
+   "destination": "London"
+  },
+  "submitted_on": "2026-12-08",
+  "purpose": "Claims-data migration sign-off at Thames Mutual",
+  "items": [
+   {
+    "amount": 13.4,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "EUR",
+    "date": "2026-11-27",
+    "description": "Lunch at Valencia airport after landing",
+    "receipt": false
+   },
+   {
+    "amount": 36.0,
+    "category": "other",
+    "currency": "EUR",
+    "date": "2026-11-26",
+    "description": "Parking at Valencia airport, 4 days",
+    "receipt": true
+   },
+   {
+    "amount": 5.72,
+    "category": "mileage",
+    "currency": "EUR",
+    "date": "2026-11-26",
+    "description": "Drive back from Valencia airport after the return flight",
+    "km": 22,
+    "receipt": false
+   },
+   {
+    "amount": 151.8,
+    "category": "flight",
+    "currency": "EUR",
+    "date": "2026-11-26",
+    "description": "Valencia-London flight, economy, return",
+    "receipt": true
+   },
+   {
+    "amount": 20.53,
+    "category": "taxi",
+    "currency": "GBP",
+    "date": "2026-11-26",
+    "description": "Taxi from the hotel to the airport in London",
+    "receipt": true
+   },
+   {
+    "amount": 13.12,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "GBP",
+    "date": "2026-11-26",
+    "description": "Lunch near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 70.0,
+    "category": "taxi",
+    "currency": "GBP",
+    "date": "2026-11-25",
+    "description": "Taxi to Thames Mutual's data centre in Slough",
+    "receipt": true
+   },
+   {
+    "amount": 24.17,
+    "category": "taxi",
+    "currency": "GBP",
+    "date": "2026-11-25",
+    "description": "Taxi to Thames Mutual's site",
+    "receipt": true
+   },
+   {
+    "amount": 32.83,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "GBP",
+    "date": "2026-11-25",
+    "description": "Dinner near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 19.97,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "GBP",
+    "date": "2026-11-25",
+    "description": "Lunch near the client's office",
+    "receipt": true
+   },
+   {
+    "amount": 23.64,
+    "category": "taxi",
+    "currency": "GBP",
+    "date": "2026-11-24",
+    "description": "Taxi to Thames Mutual's site",
+    "receipt": true
+   },
+   {
+    "amount": 120.08,
+    "attendees": 3,
+    "category": "meal",
+    "currency": "GBP",
+    "date": "2026-11-24",
+    "description": "Working dinner with Olivia Hart and Sam Patel (Thames Mutual) on the next steps of the work",
+    "receipt": true
+   },
+   {
+    "amount": 18.77,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "GBP",
+    "date": "2026-11-24",
+    "description": "Lunch near the client's office",
+    "receipt": false
+   },
+   {
+    "amount": 23.78,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "GBP",
+    "date": "2026-11-23",
+    "description": "Dinner near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 16.0,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "GBP",
+    "date": "2026-11-23",
+    "description": "Lunch near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 495,
+    "category": "hotel",
+    "currency": "GBP",
+    "date": "2026-11-23",
+    "description": "Hotel Central, standard room, 3 nights",
+    "nights": 3,
+    "receipt": true
+   },
+   {
+    "amount": 20.96,
+    "category": "taxi",
+    "currency": "GBP",
+    "date": "2026-11-23",
+    "description": "Taxi from the airport to the hotel in London",
+    "receipt": true
+   },
+   {
+    "amount": 151.8,
+    "category": "flight",
+    "currency": "EUR",
+    "date": "2026-11-23",
+    "description": "Valencia-London flight, economy, outbound",
+    "receipt": true
+   },
+   {
+    "amount": 5.72,
+    "category": "mileage",
+    "currency": "EUR",
+    "date": "2026-11-23",
+    "description": "Drive to Valencia airport for the outbound flight",
+    "km": 22,
+    "receipt": false
+   }
+  ],
+  "employee_id": "E3121",
+  "approver_id": "E4004"
+ },
+ "p-t26": {
+  "trip": {
+   "start": "2026-11-16",
+   "end": "2026-11-19",
+   "destination": "Zurich"
+  },
+  "submitted_on": "2026-12-01",
+  "purpose": "Stress-testing workshop with Alpenbank's treasury team",
+  "items": [
+   {
+    "amount": 36.0,
+    "category": "other",
+    "currency": "EUR",
+    "date": "2026-11-19",
+    "description": "Parking at Valencia airport, 4 days",
+    "receipt": true
+   },
+   {
+    "amount": 5.72,
+    "category": "mileage",
+    "currency": "EUR",
+    "date": "2026-11-19",
+    "description": "Drive back from Valencia airport after the return flight",
+    "km": 22,
+    "receipt": false
+   },
+   {
+    "amount": 189.4,
+    "category": "flight",
+    "currency": "EUR",
+    "date": "2026-11-19",
+    "description": "Valencia-Zurich flight, economy, return",
+    "receipt": true
+   },
+   {
+    "amount": 39.01,
+    "category": "taxi",
+    "currency": "CHF",
+    "date": "2026-11-19",
+    "description": "Taxi from the hotel to the airport in Zurich",
+    "receipt": true
+   },
+   {
+    "amount": 20.0,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "CHF",
+    "date": "2026-11-19",
+    "description": "Lunch near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 26.29,
+    "category": "taxi",
+    "currency": "CHF",
+    "date": "2026-11-18",
+    "description": "Taxi to Alpenbank's site",
+    "receipt": true
+   },
+   {
+    "amount": 37.04,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "CHF",
+    "date": "2026-11-18",
+    "description": "Dinner near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 23.9,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "CHF",
+    "date": "2026-11-18",
+    "description": "Lunch near the client's office",
+    "receipt": true
+   },
+   {
+    "amount": 37.46,
+    "category": "taxi",
+    "currency": "CHF",
+    "date": "2026-11-17",
+    "description": "Taxi to Alpenbank's site",
+    "receipt": true
+   },
+   {
+    "amount": 121.24,
+    "attendees": 3,
+    "category": "meal",
+    "currency": "CHF",
+    "date": "2026-11-17",
+    "description": "Working dinner with Lukas Meier and Anna Keller (Alpenbank) on the next steps of the work",
+    "receipt": true
+   },
+   {
+    "amount": 20.13,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "CHF",
+    "date": "2026-11-17",
+    "description": "Lunch near the client's office",
+    "receipt": true
+   },
+   {
+    "amount": 34.8,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "CHF",
+    "date": "2026-11-16",
+    "description": "Dinner near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 19.62,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "CHF",
+    "date": "2026-11-16",
+    "description": "Lunch near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 585,
+    "category": "hotel",
+    "currency": "CHF",
+    "date": "2026-11-16",
+    "description": "Hotel Central, standard room, 3 nights",
+    "nights": 3,
+    "receipt": true
+   },
+   {
+    "amount": 26.09,
+    "category": "taxi",
+    "currency": "CHF",
+    "date": "2026-11-16",
+    "description": "Taxi from the airport to the hotel in Zurich",
+    "receipt": true
+   },
+   {
+    "amount": 486.0,
+    "category": "flight",
+    "currency": "EUR",
+    "date": "2026-11-16",
+    "description": "Valencia-Zurich flight, business class, outbound",
+    "receipt": true
+   },
+   {
+    "amount": 5.72,
+    "category": "mileage",
+    "currency": "EUR",
+    "date": "2026-11-16",
+    "description": "Drive to Valencia airport for the outbound flight",
+    "km": 22,
+    "receipt": false
+   }
+  ],
+  "employee_id": "E3126",
+  "approver_id": "E4002"
+ },
+ "p-t30": {
+  "trip": {
+   "start": "2026-11-23",
+   "end": "2026-11-27",
+   "destination": "Barcelona"
+  },
+  "submitted_on": "2026-12-09",
+  "purpose": "Workshop on slotting rules with Port Logistics Barcelona's planners",
+  "items": [
+   {
+    "amount": 15.57,
+    "category": "taxi",
+    "currency": "EUR",
+    "date": "2026-11-27",
+    "description": "Taxi from Valencia Joaqu\u00edn Sorolla station after the return train",
+    "receipt": true
+   },
+   {
+    "amount": 58.9,
+    "category": "train",
+    "currency": "EUR",
+    "date": "2026-11-27",
+    "description": "Valencia-Barcelona train, return",
+    "receipt": true
+   },
+   {
+    "amount": 26.22,
+    "category": "taxi",
+    "currency": "EUR",
+    "date": "2026-11-27",
+    "description": "Taxi from the hotel to the station in Barcelona",
+    "receipt": true
+   },
+   {
+    "amount": 12.65,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "EUR",
+    "date": "2026-11-27",
+    "description": "Lunch near the hotel",
+    "receipt": false
+   },
+   {
+    "amount": 23.6,
+    "category": "taxi",
+    "currency": "EUR",
+    "date": "2026-11-26",
+    "description": "Taxi to Port Logistics Barcelona's site",
+    "receipt": true
+   },
+   {
+    "amount": 18.48,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "EUR",
+    "date": "2026-11-26",
+    "description": "Dinner near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 22.24,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "EUR",
+    "date": "2026-11-26",
+    "description": "Lunch near the client's office",
+    "receipt": true
+   },
+   {
+    "amount": 176.0,
+    "attendees": 4,
+    "category": "meal",
+    "currency": "EUR",
+    "date": "2026-11-25",
+    "description": "Dinner with Laura P\u00e9rez and two colleagues",
+    "receipt": true
+   },
+   {
+    "amount": 9.47,
+    "category": "other",
+    "currency": "EUR",
+    "date": "2026-11-25",
+    "description": "Printing of meeting documents for Port Logistics Barcelona",
+    "receipt": false
+   },
+   {
+    "amount": 13.45,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "EUR",
+    "date": "2026-11-25",
+    "description": "Lunch near the client's office",
+    "receipt": false
+   },
+   {
+    "amount": 4.8,
+    "category": "other",
+    "currency": "EUR",
+    "date": "2026-11-25",
+    "description": "Metro rides to the client's office",
+    "receipt": false
+   },
+   {
+    "amount": 27.36,
+    "category": "taxi",
+    "currency": "EUR",
+    "date": "2026-11-24",
+    "description": "Taxi to Port Logistics Barcelona's site",
+    "receipt": true
+   },
+   {
+    "amount": 29.41,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "EUR",
+    "date": "2026-11-24",
+    "description": "Dinner near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 16.04,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "EUR",
+    "date": "2026-11-24",
+    "description": "Lunch near the client's office",
+    "receipt": true
+   },
+   {
+    "amount": 29.11,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "EUR",
+    "date": "2026-11-23",
+    "description": "Dinner near the hotel",
+    "receipt": true
+   },
+   {
+    "amount": 16.82,
+    "attendees": 1,
+    "category": "meal",
+    "currency": "EUR",
+    "date": "2026-11-23",
+    "description": "Lunch near the hotel",
+    "receipt": false
+   },
+   {
+    "amount": 516,
+    "category": "hotel",
+    "currency": "EUR",
+    "date": "2026-11-23",
+    "description": "Hotel Central, standard room, 4 nights",
+    "nights": 4,
+    "receipt": true
+   },
+   {
+    "amount": 24.26,
+    "category": "taxi",
+    "currency": "EUR",
+    "date": "2026-11-23",
+    "description": "Taxi from the station to the hotel in Barcelona",
+    "receipt": true
+   },
+   {
+    "amount": 58.9,
+    "category": "train",
+    "currency": "EUR",
+    "date": "2026-11-23",
+    "description": "Valencia-Barcelona train, outbound",
+    "receipt": true
+   },
+   {
+    "amount": 15.76,
+    "category": "taxi",
+    "currency": "EUR",
+    "date": "2026-11-23",
+    "description": "Taxi to Valencia Joaqu\u00edn Sorolla station for the outbound train",
+    "receipt": true
+   }
+  ],
+  "employee_id": "E3130",
+  "approver_id": "E4004"
+ }
+}

@@ -1,0 +1,45 @@
+{
+ "d01": {
+  "design": "solo dinner of 51.28 GBP, 59.9976 EUR, 60.00 after rounding",
+  "breaks": []
+ },
+ "d02": {
+  "design": "24.00 CHF without a receipt is 25.20 EUR",
+  "breaks": [
+   "H1"
+  ]
+ },
+ "d03": {
+  "design": "mileage of 150 km claimed at 40.00, due 39.00",
+  "breaks": [
+   "H6"
+  ]
+ },
+ "d04": {
+  "design": "two hotels adding 6 nights on a 5-night trip",
+  "breaks": [
+   "H12"
+  ]
+ },
+ "d05": {
+  "design": "a business-class flight with no reason given",
+  "breaks": []
+ },
+ "d06": {
+  "design": "a meal with friends, names nobody, not plausible for the purpose",
+  "breaks": []
+ },
+ "d07": {
+  "design": "euro total above 2000 in USD without a preapproval",
+  "breaks": [
+   "H9"
+  ]
+ },
+ "d08": {
+  "design": "a taxi of 78.00 CHF, 81.90 EUR; and a lunch entered twice",
+  "breaks": [
+   "H5",
+   "H11"
+  ]
+ }
+}

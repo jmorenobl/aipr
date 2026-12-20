@@ -1,0 +1,29 @@
+{
+ "_note": "J labels by the bench author; null = not judged (a hard rule fails).",
+ "d01": {
+  "J1": true,
+  "J2": true,
+  "J3": true,
+  "J4": true,
+  "J5": true
+ },
+ "d02": null,
+ "d03": null,
+ "d04": null,
+ "d05": {
+  "J1": true,
+  "J2": true,
+  "J3": false,
+  "J4": true,
+  "J5": true
+ },
+ "d06": {
+  "J1": true,
+  "J2": false,
+  "J3": true,
+  "J4": true,
+  "J5": false
+ },
+ "d07": null,
+ "d08": null
+}

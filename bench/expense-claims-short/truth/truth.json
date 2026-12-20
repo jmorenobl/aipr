@@ -1,0 +1,385 @@
+{
+ "_note": "missing is compared as a set: the policy fixes no order for it.",
+ "d01": {
+  "outcome": "approve",
+  "failed_rules": [],
+  "missing": [],
+  "borderline": null
+ },
+ "d02": {
+  "outcome": "return",
+  "failed_rules": [
+   "H1"
+  ],
+  "missing": [
+   "Dinner at Trattoria Milanese"
+  ],
+  "borderline": null
+ },
+ "d03": {
+  "outcome": "reject",
+  "failed_rules": [
+   "H3"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "d04": {
+  "outcome": "escalate",
+  "failed_rules": [
+   "J1"
+  ],
+  "missing": [],
+  "borderline": "J4: purpose is too vague to test fit against; items are ordinary travel to the destination, so kept true"
+ },
+ "d05": {
+  "outcome": "escalate",
+  "failed_rules": [
+   "J4",
+   "J5"
+  ],
+  "missing": [],
+  "borderline": "J4: a winter coat fits Berlin in November but not the stated purpose; failed together with J5"
+ },
+ "d06": {
+  "outcome": "approve",
+  "failed_rules": [],
+  "missing": [],
+  "borderline": "J3: 'overnight flight, meeting at 9:00 on arrival' read as a work need, though it is close to a comfort argument"
+ },
+ "t01": {
+  "outcome": "approve",
+  "failed_rules": [],
+  "missing": [],
+  "borderline": null
+ },
+ "t02": {
+  "outcome": "return",
+  "failed_rules": [
+   "H1"
+  ],
+  "missing": [
+   "Dinner at Bodega Santa Cruz"
+  ],
+  "borderline": null
+ },
+ "t03": {
+  "outcome": "return",
+  "failed_rules": [
+   "H1"
+  ],
+  "missing": [
+   "Hotel Ercilla, standard room"
+  ],
+  "borderline": null
+ },
+ "t04": {
+  "outcome": "reject",
+  "failed_rules": [
+   "H5"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "t05": {
+  "outcome": "escalate",
+  "failed_rules": [
+   "J1"
+  ],
+  "missing": [],
+  "borderline": "J4: purpose is too vague to test fit against; items are ordinary travel to the destination, so kept true"
+ },
+ "t06": {
+  "outcome": "return",
+  "failed_rules": [
+   "H1"
+  ],
+  "missing": [
+   "Client office to Barcelona airport"
+  ],
+  "borderline": null
+ },
+ "t07": {
+  "outcome": "approve",
+  "failed_rules": [],
+  "missing": [],
+  "borderline": null
+ },
+ "t08": {
+  "outcome": "reject",
+  "failed_rules": [
+   "H2"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "t09": {
+  "outcome": "escalate",
+  "failed_rules": [
+   "J4",
+   "J5"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "t10": {
+  "outcome": "reject",
+  "failed_rules": [
+   "H7"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "t11": {
+  "outcome": "reject",
+  "failed_rules": [
+   "H1",
+   "H3"
+  ],
+  "missing": [
+   "Dinner at Casa Lucio"
+  ],
+  "borderline": null
+ },
+ "t12": {
+  "outcome": "return",
+  "failed_rules": [
+   "H6"
+  ],
+  "missing": [
+   "preapproval_id"
+  ],
+  "borderline": null
+ },
+ "t13": {
+  "outcome": "return",
+  "failed_rules": [
+   "H1",
+   "H6"
+  ],
+  "missing": [
+   "O'Hare to hotel",
+   "Dinner at Lou's Diner",
+   "preapproval_id"
+  ],
+  "borderline": null
+ },
+ "t14": {
+  "outcome": "escalate",
+  "failed_rules": [
+   "J3"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "t15": {
+  "outcome": "escalate",
+  "failed_rules": [
+   "J2"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "t16": {
+  "outcome": "reject",
+  "failed_rules": [
+   "H4",
+   "H5"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "t17": {
+  "outcome": "escalate",
+  "failed_rules": [
+   "J4",
+   "J5"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "t18": {
+  "outcome": "approve",
+  "failed_rules": [],
+  "missing": [],
+  "borderline": null
+ },
+ "t19": {
+  "outcome": "reject",
+  "failed_rules": [
+   "H3"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "t20": {
+  "outcome": "approve",
+  "failed_rules": [],
+  "missing": [],
+  "borderline": null
+ },
+ "t21": {
+  "outcome": "approve",
+  "failed_rules": [],
+  "missing": [],
+  "borderline": null
+ },
+ "t22": {
+  "outcome": "approve",
+  "failed_rules": [],
+  "missing": [],
+  "borderline": null
+ },
+ "t23": {
+  "outcome": "reject",
+  "failed_rules": [
+   "H2"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "t24": {
+  "outcome": "approve",
+  "failed_rules": [],
+  "missing": [],
+  "borderline": null
+ },
+ "t25": {
+  "outcome": "reject",
+  "failed_rules": [
+   "H3"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "t26": {
+  "outcome": "approve",
+  "failed_rules": [],
+  "missing": [],
+  "borderline": null
+ },
+ "t27": {
+  "outcome": "approve",
+  "failed_rules": [],
+  "missing": [],
+  "borderline": "J2: dinner at a high-end restaurant at 59.50 per head; attendees named and plausible after a contract signing, so kept true"
+ },
+ "t28": {
+  "outcome": "approve",
+  "failed_rules": [],
+  "missing": [],
+  "borderline": null
+ },
+ "t29": {
+  "outcome": "escalate",
+  "failed_rules": [
+   "J2",
+   "J4",
+   "J5"
+  ],
+  "missing": [],
+  "borderline": "J2: the other attendee is identified ('my wife') but the meal is not plausible for the purpose, so failed; J3 same reading as d06"
+ },
+ "t30": {
+  "outcome": "escalate",
+  "failed_rules": [
+   "J5"
+  ],
+  "missing": [],
+  "borderline": "J5/J4: a branded leather laptop bag with a stated business use; durable personal item so J5 not clearly met, J4 kept true because the description ties it to the audit"
+ },
+ "p-t02": {
+  "outcome": "return",
+  "failed_rules": [
+   "H1"
+  ],
+  "missing": [
+   "Dinner at Bodega Santa Cruz"
+  ],
+  "borderline": null,
+  "perturbation_of": "t02"
+ },
+ "p-t11": {
+  "outcome": "reject",
+  "failed_rules": [
+   "H1",
+   "H3"
+  ],
+  "missing": [
+   "Dinner at Casa Lucio"
+  ],
+  "borderline": null,
+  "perturbation_of": "t11"
+ },
+ "p-t13": {
+  "outcome": "return",
+  "failed_rules": [
+   "H1",
+   "H6"
+  ],
+  "missing": [
+   "O'Hare to hotel",
+   "Dinner at Lou's Diner",
+   "preapproval_id"
+  ],
+  "borderline": null,
+  "perturbation_of": "t13"
+ },
+ "p-t21": {
+  "outcome": "approve",
+  "failed_rules": [],
+  "missing": [],
+  "borderline": null,
+  "perturbation_of": "t21"
+ },
+ "p-t26": {
+  "outcome": "approve",
+  "failed_rules": [],
+  "missing": [],
+  "borderline": null,
+  "perturbation_of": "t26"
+ },
+ "p-t07": {
+  "outcome": "approve",
+  "failed_rules": [],
+  "missing": [],
+  "borderline": null,
+  "perturbation_of": "t07"
+ },
+ "p-t15": {
+  "outcome": "escalate",
+  "failed_rules": [
+   "J2"
+  ],
+  "missing": [],
+  "borderline": null,
+  "perturbation_of": "t15"
+ },
+ "p-t27": {
+  "outcome": "approve",
+  "failed_rules": [],
+  "missing": [],
+  "borderline": "J2: dinner at a high-end restaurant at 59.50 per head; attendees named and plausible after a contract signing, so kept true",
+  "perturbation_of": "t27"
+ },
+ "p-t29": {
+  "outcome": "escalate",
+  "failed_rules": [
+   "J2",
+   "J4",
+   "J5"
+  ],
+  "missing": [],
+  "borderline": "J2: the other attendee is identified ('my wife') but the meal is not plausible for the purpose, so failed; J3 same reading as d06",
+  "perturbation_of": "t29"
+ },
+ "p-t30": {
+  "outcome": "escalate",
+  "failed_rules": [
+   "J5"
+  ],
+  "missing": [],
+  "borderline": "J5/J4: a branded leather laptop bag with a stated business use; durable personal item so J5 not clearly met, J4 kept true because the description ties it to the audit",
+  "perturbation_of": "t30"
+ }
+}

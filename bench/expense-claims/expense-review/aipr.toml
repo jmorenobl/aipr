@@ -1,0 +1,5 @@
+decision_model = {url = "http://127.0.0.1:11501/v1/systemone", model = "nemotron-decision-b4k"}
+
+[steps.write_messages]
+checks = ["scripts/check_messages.py"]
+max_attempts = 3

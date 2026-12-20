@@ -1,0 +1,122 @@
+# expense-review/procedure.aip
+#
+# Review one travel expense claim against a written policy. Scripts check the hard rules, a
+# decision model judges each judgment rule, scripts decide the outcome, and the agent only writes
+# the two messages.
+
+Procedure expense_review
+  "Review one expense claim against the travel and expense policy and decide its outcome."
+
+  Use_When
+    "An employee submits an expense claim that has to be approved, returned, rejected or escalated."
+
+  Requires python 3.10
+
+meets_rule = """
+Does this expense claim meet the rule below? Judge only this rule, as written.
+
+{rule}
+"""
+
+Start "The claim, the policy text and the judgment rules, one string each, starting with its id." {
+  claim: object        "The expense claim."
+  policy: string       "The policy the claim is reviewed against."
+  judgment_rules: list "The judgment rules, each a string such as \"J1: ...\"."
+  Next_Step check_hard
+}
+
+Execute check_hard "Check the hard rules H1 to H7 against every item." {
+  Read claim
+  Run_Script scripts/check_hard.py
+  Produce hard_checks: object                         "Each hard rule's verdict, figure and failing items."
+          status: choice [ok, incomplete, violation]  "violation if H2, H3, H4, H5 or H7 fails; else incomplete if H1 or H6 fails; else ok."
+          failed_hard: list                           "The ids of the hard rules that fail."
+          missing: list                               "What H1 and H6 lack."
+          claim_summary: string                       "The claim in a few lines, for the decision model."
+  Next_Step by_status
+}
+
+Route by_status "Hard failures end the review; a clean claim goes on to the judgment rules." {
+  Read status
+  ok         -> judge_each
+  incomplete -> return_claim
+  violation  -> reject_claim
+}
+
+For judge_each Over judgment_rules As rule, At_Most 20, Collect verdict Into verdicts {
+  Decide judge_rule "Judge one judgment rule; the rule is written into the question." {
+    Read claim_summary
+    Answer_Questions {
+      holds: true_or_false meets_rule
+        true: "The claim clearly meets the rule."
+        false: "The claim breaks the rule, or does not clearly meet it."
+    }
+    Produce verdict
+    Continue
+  }
+
+  Next_Step combine
+}
+
+Aggregate combine "Every judgment rule holds, and the model was sure of each." {
+  Read verdicts
+  Aggregations {
+    all_hold: All verdicts.holds With Probability_Above 0.75
+  }
+  Produce judgment
+  Next_Step by_judgment
+}
+
+Route by_judgment "Clear claims are approved; any doubt goes to a person." {
+  Read judgment.all_hold
+  true  -> approve_claim
+  false -> escalate_claim
+}
+
+Execute approve_claim "Approve the claim." {
+  Read failed_hard
+  Run_Script scripts/outcome.py
+  Command "python scripts/outcome.py approve"
+  Produce outcome: string
+          failed_rules: list
+  Next_Step write_messages
+}
+
+Execute escalate_claim "Escalate the claim, naming the judgment rules that were not clearly met." {
+  Read verdicts, judgment_rules
+  Run_Script scripts/outcome.py
+  Command "python scripts/outcome.py escalate"
+  Produce outcome: string
+          failed_rules: list
+  Next_Step write_messages
+}
+
+Execute return_claim "Return the claim for what it lacks." {
+  Read failed_hard
+  Run_Script scripts/outcome.py
+  Command "python scripts/outcome.py return"
+  Produce outcome: string
+          failed_rules: list
+  Next_Step write_messages
+}
+
+Execute reject_claim "Reject the claim for the hard rules it breaks." {
+  Read failed_hard
+  Run_Script scripts/outcome.py
+  Command "python scripts/outcome.py reject"
+  Produce outcome: string
+          failed_rules: list
+  Next_Step write_messages
+}
+
+Task_Agent write_messages "Write the message to the employee and the note to the approver." {
+  Read claim, outcome, failed_rules, missing
+  Prompt assets/messages.md
+  Produce employee_message: string "To the employee, at most 120 words, citing every id in failed_rules."
+          approver_note: string    "To the approver, at most 120 words, citing every id in failed_rules."
+  Next_Step end
+}
+
+End "The outcome, the rules that failed, what is missing and the two messages." {
+  Read outcome, failed_rules, missing, employee_message, approver_note
+}

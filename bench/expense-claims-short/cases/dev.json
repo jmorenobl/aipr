@@ -1,0 +1,66 @@
+{
+  "d01": {
+    "submitted_on": "2026-12-01", "employee_id": "E1042", "approver_id": "E2001",
+    "trip": {"destination": "Lisbon", "start": "2026-11-17", "end": "2026-11-19"},
+    "purpose": "Quarterly review of the warehouse software rollout with Lusofarma's operations team",
+    "items": [
+      {"category": "flight", "amount": 214.30, "date": "2026-11-17", "receipt": true, "description": "Madrid-Lisbon return, economy"},
+      {"category": "hotel", "amount": 268.00, "date": "2026-11-17", "receipt": true, "nights": 2, "description": "Hotel Avenida, standard room"},
+      {"category": "taxi", "amount": 23.50, "date": "2026-11-17", "receipt": false, "description": "Airport to hotel"},
+      {"category": "meal", "amount": 96.00, "date": "2026-11-18", "receipt": true, "attendees": 2, "description": "Working lunch with Rui Matos (Lusofarma ops lead) on rollout issues"}
+    ]
+  },
+  "d02": {
+    "submitted_on": "2026-12-03", "employee_id": "E1107", "approver_id": "E2001",
+    "trip": {"destination": "Milan", "start": "2026-11-24", "end": "2026-11-26"},
+    "purpose": "Booth staffing at the SPS Italia automation fair",
+    "items": [
+      {"category": "flight", "amount": 189.00, "date": "2026-11-24", "receipt": true, "description": "Barcelona-Milan return"},
+      {"category": "hotel", "amount": 290.00, "date": "2026-11-24", "receipt": true, "nights": 2, "description": "Hotel near Fiera Milano"},
+      {"category": "meal", "amount": 41.20, "date": "2026-11-25", "receipt": false, "attendees": 1, "description": "Dinner at Trattoria Milanese"},
+      {"category": "taxi", "amount": 38.00, "date": "2026-11-26", "receipt": true, "description": "Fair to airport"}
+    ]
+  },
+  "d03": {
+    "submitted_on": "2026-11-28", "employee_id": "E1310", "approver_id": "E2044",
+    "trip": {"destination": "Paris", "start": "2026-11-09", "end": "2026-11-11"},
+    "purpose": "Contract negotiation with Brevalis SA for the 2027 maintenance renewal",
+    "items": [
+      {"category": "flight", "amount": 245.60, "date": "2026-11-09", "receipt": true, "description": "Madrid-Paris return"},
+      {"category": "hotel", "amount": 298.00, "date": "2026-11-09", "receipt": true, "nights": 2, "description": "Hotel Lafayette, standard room"},
+      {"category": "taxi", "amount": 94.00, "date": "2026-11-11", "receipt": true, "description": "Brevalis office to CDG airport at rush hour"}
+    ]
+  },
+  "d04": {
+    "submitted_on": "2026-12-02", "employee_id": "E1188", "approver_id": "E2001",
+    "trip": {"destination": "Porto", "start": "2026-11-20", "end": "2026-11-21"},
+    "purpose": "Meetings",
+    "items": [
+      {"category": "flight", "amount": 132.00, "date": "2026-11-20", "receipt": true, "description": "Madrid-Porto return"},
+      {"category": "hotel", "amount": 119.00, "date": "2026-11-20", "receipt": true, "nights": 1, "description": "Hotel Ribeira"},
+      {"category": "meal", "amount": 22.00, "date": "2026-11-21", "receipt": false, "attendees": 1, "description": "Lunch"}
+    ]
+  },
+  "d05": {
+    "submitted_on": "2026-12-05", "employee_id": "E1221", "approver_id": "E2044",
+    "trip": {"destination": "Berlin", "start": "2026-11-23", "end": "2026-11-26"},
+    "purpose": "On-site integration testing of the billing API with Kontor GmbH",
+    "items": [
+      {"category": "flight", "amount": 276.40, "date": "2026-11-23", "receipt": true, "description": "Madrid-Berlin return"},
+      {"category": "hotel", "amount": 417.00, "date": "2026-11-23", "receipt": true, "nights": 3, "description": "Hotel Mitte, standard room"},
+      {"category": "other", "amount": 189.90, "date": "2026-11-25", "receipt": true, "description": "Winter coat bought at KaDeWe"},
+      {"category": "taxi", "amount": 31.00, "date": "2026-11-26", "receipt": true, "description": "Kontor office to BER airport"}
+    ]
+  },
+  "d06": {
+    "submitted_on": "2026-12-04", "employee_id": "E1350", "approver_id": "E2001",
+    "trip": {"destination": "New York", "start": "2026-11-15", "end": "2026-11-18"},
+    "purpose": "Signing of the master services agreement with Halden Capital",
+    "preapproval_id": "PA-2026-0917",
+    "items": [
+      {"category": "flight", "amount": 1840.00, "date": "2026-11-15", "receipt": true, "description": "Madrid-New York return, business class: overnight flight, client meeting at 9:00 on arrival"},
+      {"category": "hotel", "amount": 435.00, "date": "2026-11-15", "receipt": true, "nights": 3, "description": "Hotel near Halden's Midtown office, standard room"},
+      {"category": "meal", "amount": 168.00, "date": "2026-11-17", "receipt": true, "attendees": 3, "description": "Dinner after the signing with Laura Chen and Tom Reyes of Halden Capital"}
+    ]
+  }
+}

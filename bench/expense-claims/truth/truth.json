@@ -1,0 +1,387 @@
+{
+ "_note": "missing is compared as a set: the policy fixes no order for it.",
+ "d01": {
+  "outcome": "approve",
+  "failed_rules": [],
+  "missing": [],
+  "borderline": null
+ },
+ "d02": {
+  "outcome": "return",
+  "failed_rules": [
+   "H1"
+  ],
+  "missing": [
+   "Rail ticket to Alpenbank's Winterthur office"
+  ],
+  "borderline": null
+ },
+ "d03": {
+  "outcome": "reject",
+  "failed_rules": [
+   "H6"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "d04": {
+  "outcome": "reject",
+  "failed_rules": [
+   "H12"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "d05": {
+  "outcome": "escalate",
+  "failed_rules": [
+   "J3"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "d06": {
+  "outcome": "escalate",
+  "failed_rules": [
+   "J2",
+   "J5"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "d07": {
+  "outcome": "return",
+  "failed_rules": [
+   "H9"
+  ],
+  "missing": [
+   "preapproval_id"
+  ],
+  "borderline": null
+ },
+ "d08": {
+  "outcome": "reject",
+  "failed_rules": [
+   "H5",
+   "H11"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "t01": {
+  "outcome": "approve",
+  "failed_rules": [],
+  "missing": [],
+  "borderline": null
+ },
+ "t02": {
+  "outcome": "approve",
+  "failed_rules": [],
+  "missing": [],
+  "borderline": null
+ },
+ "t03": {
+  "outcome": "approve",
+  "failed_rules": [],
+  "missing": [],
+  "borderline": null
+ },
+ "t04": {
+  "outcome": "approve",
+  "failed_rules": [],
+  "missing": [],
+  "borderline": null
+ },
+ "t05": {
+  "outcome": "approve",
+  "failed_rules": [],
+  "missing": [],
+  "borderline": null
+ },
+ "t06": {
+  "outcome": "reject",
+  "failed_rules": [
+   "H7"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "t07": {
+  "outcome": "approve",
+  "failed_rules": [],
+  "missing": [],
+  "borderline": null
+ },
+ "t08": {
+  "outcome": "approve",
+  "failed_rules": [],
+  "missing": [],
+  "borderline": null
+ },
+ "t09": {
+  "outcome": "approve",
+  "failed_rules": [],
+  "missing": [],
+  "borderline": null
+ },
+ "t10": {
+  "outcome": "approve",
+  "failed_rules": [],
+  "missing": [],
+  "borderline": null
+ },
+ "t11": {
+  "outcome": "return",
+  "failed_rules": [
+   "H1"
+  ],
+  "missing": [
+   "Lunch at Borough Market between sessions"
+  ],
+  "borderline": null
+ },
+ "t12": {
+  "outcome": "return",
+  "failed_rules": [
+   "H9"
+  ],
+  "missing": [
+   "preapproval_id"
+  ],
+  "borderline": null
+ },
+ "t13": {
+  "outcome": "return",
+  "failed_rules": [
+   "H1"
+  ],
+  "missing": [
+   "Dinner at Le Comptoir du Marais",
+   "Taxi to Lumi\u00e8re Retail's warehouse in Gennevilliers",
+   "Dinner at Bistrot Paul Bert"
+  ],
+  "borderline": null
+ },
+ "t14": {
+  "outcome": "return",
+  "failed_rules": [
+   "H1",
+   "H9"
+  ],
+  "missing": [
+   "Dinner at Joe's Diner during the cut-over",
+   "preapproval_id"
+  ],
+  "borderline": null
+ },
+ "t15": {
+  "outcome": "return",
+  "failed_rules": [
+   "H1"
+  ],
+  "missing": [
+   "Hotel Central, standard room, 3 nights"
+  ],
+  "borderline": null
+ },
+ "t16": {
+  "outcome": "reject",
+  "failed_rules": [
+   "H4"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "t17": {
+  "outcome": "reject",
+  "failed_rules": [
+   "H3"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "t18": {
+  "outcome": "reject",
+  "failed_rules": [
+   "H6"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "t19": {
+  "outcome": "reject",
+  "failed_rules": [
+   "H11"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "t20": {
+  "outcome": "reject",
+  "failed_rules": [
+   "H12"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "t21": {
+  "outcome": "reject",
+  "failed_rules": [
+   "H5",
+   "H10"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "t22": {
+  "outcome": "reject",
+  "failed_rules": [
+   "H2"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "t23": {
+  "outcome": "reject",
+  "failed_rules": [
+   "H8"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "t24": {
+  "outcome": "escalate",
+  "failed_rules": [
+   "J1"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "t25": {
+  "outcome": "escalate",
+  "failed_rules": [
+   "J2"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "t26": {
+  "outcome": "escalate",
+  "failed_rules": [
+   "J3"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "t27": {
+  "outcome": "escalate",
+  "failed_rules": [
+   "J5"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "t28": {
+  "outcome": "escalate",
+  "failed_rules": [
+   "J4"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "t29": {
+  "outcome": "escalate",
+  "failed_rules": [
+   "J3"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "t30": {
+  "outcome": "escalate",
+  "failed_rules": [
+   "J2"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "p-t03": {
+  "outcome": "approve",
+  "failed_rules": [],
+  "missing": [],
+  "borderline": null
+ },
+ "p-t07": {
+  "outcome": "approve",
+  "failed_rules": [],
+  "missing": [],
+  "borderline": null
+ },
+ "p-t10": {
+  "outcome": "approve",
+  "failed_rules": [],
+  "missing": [],
+  "borderline": null
+ },
+ "p-t11": {
+  "outcome": "return",
+  "failed_rules": [
+   "H1"
+  ],
+  "missing": [
+   "Lunch at Borough Market between sessions"
+  ],
+  "borderline": null
+ },
+ "p-t12": {
+  "outcome": "return",
+  "failed_rules": [
+   "H9"
+  ],
+  "missing": [
+   "preapproval_id"
+  ],
+  "borderline": null
+ },
+ "p-t17": {
+  "outcome": "reject",
+  "failed_rules": [
+   "H3"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "p-t19": {
+  "outcome": "reject",
+  "failed_rules": [
+   "H11"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "p-t21": {
+  "outcome": "reject",
+  "failed_rules": [
+   "H5",
+   "H10"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "p-t26": {
+  "outcome": "escalate",
+  "failed_rules": [
+   "J3"
+  ],
+  "missing": [],
+  "borderline": null
+ },
+ "p-t30": {
+  "outcome": "escalate",
+  "failed_rules": [
+   "J2"
+  ],
+  "missing": [],
+  "borderline": null
+ }
+}

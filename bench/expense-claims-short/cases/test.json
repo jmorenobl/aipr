@@ -1,0 +1,1043 @@
+{
+ "t01": {
+  "submitted_on": "2026-12-02",
+  "employee_id": "E1401",
+  "approver_id": "E2001",
+  "trip": {
+   "destination": "Valencia",
+   "start": "2026-11-24",
+   "end": "2026-11-25"
+  },
+  "purpose": "Kick-off of the payroll migration project with Grupo Albufera's HR team",
+  "items": [
+   {
+    "category": "flight",
+    "amount": 98.4,
+    "date": "2026-11-24",
+    "receipt": true,
+    "description": "Madrid-Valencia train, return"
+   },
+   {
+    "category": "hotel",
+    "amount": 112.0,
+    "date": "2026-11-24",
+    "receipt": true,
+    "nights": 1,
+    "description": "Hotel Turia, standard room"
+   },
+   {
+    "category": "meal",
+    "amount": 18.5,
+    "date": "2026-11-25",
+    "receipt": false,
+    "attendees": 1,
+    "description": "Lunch near the client's office"
+   }
+  ]
+ },
+ "t02": {
+  "submitted_on": "2026-12-04",
+  "employee_id": "E1402",
+  "approver_id": "E2001",
+  "trip": {
+   "destination": "Seville",
+   "start": "2026-11-26",
+   "end": "2026-11-27"
+  },
+  "purpose": "Training session for Hispalis Seguros' claims team on the new portal",
+  "items": [
+   {
+    "category": "flight",
+    "amount": 156.0,
+    "date": "2026-11-26",
+    "receipt": true,
+    "description": "Madrid-Seville train, return"
+   },
+   {
+    "category": "hotel",
+    "amount": 128.0,
+    "date": "2026-11-26",
+    "receipt": true,
+    "nights": 1,
+    "description": "Hotel Giralda, standard room"
+   },
+   {
+    "category": "meal",
+    "amount": 34.8,
+    "date": "2026-11-26",
+    "receipt": false,
+    "attendees": 1,
+    "description": "Dinner at Bodega Santa Cruz"
+   }
+  ]
+ },
+ "t03": {
+  "submitted_on": "2026-12-01",
+  "employee_id": "E1403",
+  "approver_id": "E2044",
+  "trip": {
+   "destination": "Bilbao",
+   "start": "2026-11-19",
+   "end": "2026-11-20"
+  },
+  "purpose": "Steering committee of the Nervion Logistics tracking project",
+  "items": [
+   {
+    "category": "flight",
+    "amount": 142.0,
+    "date": "2026-11-19",
+    "receipt": true,
+    "description": "Madrid-Bilbao return"
+   },
+   {
+    "category": "hotel",
+    "amount": 135.0,
+    "date": "2026-11-19",
+    "receipt": false,
+    "nights": 1,
+    "description": "Hotel Ercilla, standard room"
+   },
+   {
+    "category": "meal",
+    "amount": 14.0,
+    "date": "2026-11-20",
+    "receipt": false,
+    "attendees": 1,
+    "description": "Breakfast at the station"
+   }
+  ]
+ },
+ "t04": {
+  "submitted_on": "2026-12-03",
+  "employee_id": "E2044",
+  "approver_id": "E2044",
+  "trip": {
+   "destination": "Zaragoza",
+   "start": "2026-11-25",
+   "end": "2026-11-25"
+  },
+  "purpose": "Audit of the Ebro Foods plant scheduling system",
+  "items": [
+   {
+    "category": "flight",
+    "amount": 64.2,
+    "date": "2026-11-25",
+    "receipt": true,
+    "description": "Madrid-Zaragoza train, return"
+   },
+   {
+    "category": "meal",
+    "amount": 16.0,
+    "date": "2026-11-25",
+    "receipt": false,
+    "attendees": 1,
+    "description": "Lunch at the plant canteen"
+   }
+  ]
+ },
+ "t05": {
+  "submitted_on": "2026-12-05",
+  "employee_id": "E1405",
+  "approver_id": "E2001",
+  "trip": {
+   "destination": "Malaga",
+   "start": "2026-11-27",
+   "end": "2026-11-28"
+  },
+  "purpose": "Business",
+  "items": [
+   {
+    "category": "flight",
+    "amount": 118.0,
+    "date": "2026-11-27",
+    "receipt": true,
+    "description": "Madrid-Malaga return"
+   },
+   {
+    "category": "hotel",
+    "amount": 104.0,
+    "date": "2026-11-27",
+    "receipt": true,
+    "nights": 1,
+    "description": "Hotel Larios, standard room"
+   }
+  ]
+ },
+ "t06": {
+  "submitted_on": "2026-11-30",
+  "employee_id": "E1406",
+  "approver_id": "E2044",
+  "trip": {
+   "destination": "Barcelona",
+   "start": "2026-11-16",
+   "end": "2026-11-18"
+  },
+  "purpose": "Release planning for the Catalunya Energia customer app",
+  "items": [
+   {
+    "category": "flight",
+    "amount": 132.0,
+    "date": "2026-11-16",
+    "receipt": true,
+    "description": "Madrid-Barcelona train, return"
+   },
+   {
+    "category": "hotel",
+    "amount": 286.0,
+    "date": "2026-11-16",
+    "receipt": true,
+    "nights": 2,
+    "description": "Hotel Diagonal, standard room"
+   },
+   {
+    "category": "taxi",
+    "amount": 72.0,
+    "date": "2026-11-18",
+    "receipt": false,
+    "description": "Client office to Barcelona airport"
+   }
+  ]
+ },
+ "t07": {
+  "submitted_on": "2026-12-06",
+  "employee_id": "E1407",
+  "approver_id": "E2001",
+  "trip": {
+   "destination": "Lyon",
+   "start": "2026-11-23",
+   "end": "2026-11-25"
+  },
+  "purpose": "Acceptance testing of the dispatch module with Rhone Transports",
+  "items": [
+   {
+    "category": "flight",
+    "amount": 231.0,
+    "date": "2026-11-23",
+    "receipt": true,
+    "description": "Madrid-Lyon return, economy"
+   },
+   {
+    "category": "hotel",
+    "amount": 276.0,
+    "date": "2026-11-23",
+    "receipt": true,
+    "nights": 2,
+    "description": "Hotel Bellecour, standard room"
+   },
+   {
+    "category": "meal",
+    "amount": 165.0,
+    "date": "2026-11-24",
+    "receipt": true,
+    "attendees": 3,
+    "description": "Dinner with Claire Dubois and Marc Petit (Rhone Transports) after the test day"
+   }
+  ]
+ },
+ "t08": {
+  "submitted_on": "2026-12-10",
+  "employee_id": "E1408",
+  "approver_id": "E2044",
+  "trip": {
+   "destination": "Granada",
+   "start": "2026-09-25",
+   "end": "2026-09-26"
+  },
+  "purpose": "Demo of the tourism booking platform to Alhambra Viajes",
+  "items": [
+   {
+    "category": "flight",
+    "amount": 122.0,
+    "date": "2026-09-25",
+    "receipt": true,
+    "description": "Madrid-Granada train, return"
+   },
+   {
+    "category": "hotel",
+    "amount": 98.0,
+    "date": "2026-09-25",
+    "receipt": true,
+    "nights": 1,
+    "description": "Hotel Albaicin, standard room"
+   }
+  ]
+ },
+ "t09": {
+  "submitted_on": "2026-12-02",
+  "employee_id": "E1409",
+  "approver_id": "E2001",
+  "trip": {
+   "destination": "Munich",
+   "start": "2026-11-17",
+   "end": "2026-11-20"
+  },
+  "purpose": "Integration workshop with Isar Maschinenbau on the sensor data pipeline",
+  "items": [
+   {
+    "category": "flight",
+    "amount": 288.0,
+    "date": "2026-11-17",
+    "receipt": true,
+    "description": "Madrid-Munich return, economy"
+   },
+   {
+    "category": "hotel",
+    "amount": 432.0,
+    "date": "2026-11-17",
+    "receipt": true,
+    "nights": 3,
+    "description": "Hotel Marienplatz, standard room"
+   },
+   {
+    "category": "other",
+    "amount": 79.0,
+    "date": "2026-11-18",
+    "receipt": true,
+    "description": "Monthly membership, FitOne gym Munich"
+   }
+  ]
+ },
+ "t10": {
+  "submitted_on": "2026-12-01",
+  "employee_id": "E1410",
+  "approver_id": "E2044",
+  "trip": {
+   "destination": "Lisbon",
+   "start": "2026-11-18",
+   "end": "2026-11-19"
+  },
+  "purpose": "Data migration rehearsal with Banco Tejo's core banking team",
+  "items": [
+   {
+    "category": "flight",
+    "amount": 208.0,
+    "date": "2026-11-18",
+    "receipt": true,
+    "description": "Madrid-Lisbon return"
+   },
+   {
+    "category": "hotel",
+    "amount": 139.0,
+    "date": "2026-11-18",
+    "receipt": true,
+    "nights": 1,
+    "description": "Hotel Chiado, standard room"
+   },
+   {
+    "category": "taxi",
+    "amount": 26.0,
+    "date": "2026-11-21",
+    "receipt": true,
+    "description": "Taxi to Banco Tejo office"
+   }
+  ]
+ },
+ "t11": {
+  "submitted_on": "2026-12-03",
+  "employee_id": "E1411",
+  "approver_id": "E2001",
+  "trip": {
+   "destination": "Madrid",
+   "start": "2026-11-24",
+   "end": "2026-11-26"
+  },
+  "purpose": "Quarterly business review with Castellana Retail's e-commerce team",
+  "items": [
+   {
+    "category": "flight",
+    "amount": 176.0,
+    "date": "2026-11-24",
+    "receipt": true,
+    "description": "Barcelona-Madrid train, return"
+   },
+   {
+    "category": "hotel",
+    "amount": 330.0,
+    "date": "2026-11-24",
+    "receipt": true,
+    "nights": 2,
+    "description": "Hotel Gran Via, standard room"
+   },
+   {
+    "category": "meal",
+    "amount": 52.0,
+    "date": "2026-11-25",
+    "receipt": false,
+    "attendees": 1,
+    "description": "Dinner at Casa Lucio"
+   }
+  ]
+ },
+ "t12": {
+  "submitted_on": "2026-12-05",
+  "employee_id": "E1412",
+  "approver_id": "E2044",
+  "trip": {
+   "destination": "Boston",
+   "start": "2026-11-16",
+   "end": "2026-11-19"
+  },
+  "purpose": "Vendor due diligence visit to Charles River Analytics' data platform team",
+  "items": [
+   {
+    "category": "flight",
+    "amount": 1560.0,
+    "date": "2026-11-16",
+    "receipt": true,
+    "description": "Madrid-Boston return, economy"
+   },
+   {
+    "category": "hotel",
+    "amount": 444.0,
+    "date": "2026-11-16",
+    "receipt": true,
+    "nights": 3,
+    "description": "Hotel near Kendall Square, standard room"
+   },
+   {
+    "category": "meal",
+    "amount": 44.0,
+    "date": "2026-11-18",
+    "receipt": true,
+    "attendees": 1,
+    "description": "Dinner at the hotel"
+   }
+  ]
+ },
+ "t13": {
+  "submitted_on": "2026-12-07",
+  "employee_id": "E1413",
+  "approver_id": "E2001",
+  "trip": {
+   "destination": "Chicago",
+   "start": "2026-11-22",
+   "end": "2026-11-25"
+  },
+  "purpose": "Contract renewal negotiation with Lakeshore Insurance's procurement office",
+  "items": [
+   {
+    "category": "flight",
+    "amount": 1495.0,
+    "date": "2026-11-22",
+    "receipt": true,
+    "description": "Madrid-Chicago return, economy"
+   },
+   {
+    "category": "hotel",
+    "amount": 438.0,
+    "date": "2026-11-22",
+    "receipt": true,
+    "nights": 3,
+    "description": "Hotel Loop, standard room"
+   },
+   {
+    "category": "taxi",
+    "amount": 58.0,
+    "date": "2026-11-23",
+    "receipt": false,
+    "description": "O'Hare to hotel"
+   },
+   {
+    "category": "meal",
+    "amount": 39.5,
+    "date": "2026-11-24",
+    "receipt": false,
+    "attendees": 1,
+    "description": "Dinner at Lou's Diner"
+   }
+  ]
+ },
+ "t14": {
+  "submitted_on": "2026-12-04",
+  "employee_id": "E1414",
+  "approver_id": "E2044",
+  "trip": {
+   "destination": "Frankfurt",
+   "start": "2026-11-25",
+   "end": "2026-11-26"
+  },
+  "purpose": "Security review of the payments gateway with Main Bank AG",
+  "items": [
+   {
+    "category": "flight",
+    "amount": 742.0,
+    "date": "2026-11-25",
+    "receipt": true,
+    "description": "Madrid-Frankfurt return, business class"
+   },
+   {
+    "category": "hotel",
+    "amount": 148.0,
+    "date": "2026-11-25",
+    "receipt": true,
+    "nights": 1,
+    "description": "Hotel Romer, standard room"
+   }
+  ]
+ },
+ "t15": {
+  "submitted_on": "2026-12-02",
+  "employee_id": "E1415",
+  "approver_id": "E2001",
+  "trip": {
+   "destination": "Valencia",
+   "start": "2026-11-20",
+   "end": "2026-11-21"
+  },
+  "purpose": "Go-live support for Levante Farma's warehouse system",
+  "items": [
+   {
+    "category": "flight",
+    "amount": 98.4,
+    "date": "2026-11-20",
+    "receipt": true,
+    "description": "Madrid-Valencia train, return"
+   },
+   {
+    "category": "hotel",
+    "amount": 118.0,
+    "date": "2026-11-20",
+    "receipt": true,
+    "nights": 1,
+    "description": "Hotel Colon, standard room"
+   },
+   {
+    "category": "meal",
+    "amount": 176.0,
+    "date": "2026-11-20",
+    "receipt": true,
+    "attendees": 4,
+    "description": "Team dinner"
+   }
+  ]
+ },
+ "t16": {
+  "submitted_on": "2026-12-01",
+  "employee_id": "E1416",
+  "approver_id": "E1416",
+  "trip": {
+   "destination": "Porto",
+   "start": "2026-11-23",
+   "end": "2026-11-24"
+  },
+  "purpose": "Port wine distributor visit for the Douro Vinhos order system",
+  "items": [
+   {
+    "category": "flight",
+    "amount": 136.0,
+    "date": "2026-11-23",
+    "receipt": true,
+    "description": "Madrid-Porto return"
+   },
+   {
+    "category": "hotel",
+    "amount": 122.0,
+    "date": "2026-11-23",
+    "receipt": true,
+    "nights": 1,
+    "description": "Hotel Ribeira, standard room"
+   },
+   {
+    "category": "alcohol",
+    "amount": 64.0,
+    "date": "2026-11-24",
+    "receipt": true,
+    "description": "Tasting bottles for the office"
+   }
+  ]
+ },
+ "t17": {
+  "submitted_on": "2026-12-03",
+  "employee_id": "E1417",
+  "approver_id": "E2044",
+  "trip": {
+   "destination": "Vienna",
+   "start": "2026-11-18",
+   "end": "2026-11-20"
+  },
+  "purpose": "Requirements workshop with Donau Versicherung on the claims app",
+  "items": [
+   {
+    "category": "flight",
+    "amount": 264.0,
+    "date": "2026-11-18",
+    "receipt": true,
+    "description": "Madrid-Vienna return, economy"
+   },
+   {
+    "category": "hotel",
+    "amount": 292.0,
+    "date": "2026-11-18",
+    "receipt": true,
+    "nights": 2,
+    "description": "Hotel Stephansplatz, standard room"
+   },
+   {
+    "category": "other",
+    "amount": 140.0,
+    "date": "2026-11-19",
+    "receipt": true,
+    "description": "Two tickets, Vienna Philharmonic evening concert"
+   }
+  ]
+ },
+ "t18": {
+  "submitted_on": "2026-12-08",
+  "employee_id": "E1418",
+  "approver_id": "E2001",
+  "trip": {
+   "destination": "Toronto",
+   "start": "2026-11-23",
+   "end": "2026-11-27"
+  },
+  "purpose": "Onboarding of Maple Freight's operations team onto the routing platform",
+  "preapproval_id": "PA-2026-1022",
+  "items": [
+   {
+    "category": "flight",
+    "amount": 1520.0,
+    "date": "2026-11-23",
+    "receipt": true,
+    "description": "Madrid-Toronto return, economy"
+   },
+   {
+    "category": "hotel",
+    "amount": 592.0,
+    "date": "2026-11-23",
+    "receipt": true,
+    "nights": 4,
+    "description": "Hotel near Union Station, standard room"
+   },
+   {
+    "category": "meal",
+    "amount": 110.0,
+    "date": "2026-11-25",
+    "receipt": true,
+    "attendees": 2,
+    "description": "Dinner with Priya Nair (Maple Freight ops manager) to plan the cutover"
+   }
+  ]
+ },
+ "t19": {
+  "submitted_on": "2026-12-02",
+  "employee_id": "E1419",
+  "approver_id": "E2044",
+  "trip": {
+   "destination": "Paris",
+   "start": "2026-11-24",
+   "end": "2026-11-25"
+  },
+  "purpose": "Pricing proposal presentation to Seine Mobilite's board",
+  "items": [
+   {
+    "category": "flight",
+    "amount": 238.0,
+    "date": "2026-11-24",
+    "receipt": true,
+    "description": "Madrid-Paris return"
+   },
+   {
+    "category": "hotel",
+    "amount": 149.0,
+    "date": "2026-11-24",
+    "receipt": true,
+    "nights": 1,
+    "description": "Hotel Opera, standard room"
+   },
+   {
+    "category": "meal",
+    "amount": 198.0,
+    "date": "2026-11-24",
+    "receipt": true,
+    "attendees": 3,
+    "description": "Dinner with Julie Martin and Paul Leroy of Seine Mobilite"
+   }
+  ]
+ },
+ "t20": {
+  "submitted_on": "2026-12-04",
+  "employee_id": "E1420",
+  "approver_id": "E2001",
+  "trip": {
+   "destination": "Brussels",
+   "start": "2026-11-25",
+   "end": "2026-11-26"
+  },
+  "purpose": "Training of Flandre Logistique's planners on the new scheduling tool",
+  "items": [
+   {
+    "category": "flight",
+    "amount": 196.0,
+    "date": "2026-11-25",
+    "receipt": true,
+    "description": "Madrid-Brussels return, economy"
+   },
+   {
+    "category": "hotel",
+    "amount": 149.0,
+    "date": "2026-11-25",
+    "receipt": true,
+    "nights": 1,
+    "description": "Junior suite, used as the training room for 5 Flandre Logistique planners"
+   },
+   {
+    "category": "meal",
+    "amount": 22.0,
+    "date": "2026-11-26",
+    "receipt": false,
+    "attendees": 1,
+    "description": "Sandwich at the station"
+   }
+  ]
+ },
+ "t21": {
+  "submitted_on": "2026-12-02",
+  "employee_id": "E1421",
+  "approver_id": "E2044",
+  "trip": {
+   "destination": "Alicante",
+   "start": "2026-11-24",
+   "end": "2026-11-25"
+  },
+  "purpose": "Site survey for the Costa Blanca Hoteles Wi-Fi upgrade",
+  "items": [
+   {
+    "category": "flight",
+    "amount": 104.0,
+    "date": "2026-11-24",
+    "receipt": true,
+    "description": "Madrid-Alicante train, return"
+   },
+   {
+    "category": "hotel",
+    "amount": 96.0,
+    "date": "2026-11-24",
+    "receipt": true,
+    "nights": 1,
+    "description": "Hotel Explanada, standard room"
+   },
+   {
+    "category": "meal",
+    "amount": 25.0,
+    "date": "2026-11-25",
+    "receipt": false,
+    "attendees": 1,
+    "description": "Lunch at the hotel bar"
+   }
+  ]
+ },
+ "t22": {
+  "submitted_on": "2026-12-01",
+  "employee_id": "E1422",
+  "approver_id": "E2001",
+  "trip": {
+   "destination": "Seville",
+   "start": "2026-10-02",
+   "end": "2026-10-03"
+  },
+  "purpose": "Annual license renewal meeting with Guadalquivir Aguas' IT director",
+  "items": [
+   {
+    "category": "flight",
+    "amount": 148.0,
+    "date": "2026-10-02",
+    "receipt": true,
+    "description": "Madrid-Seville train, return"
+   },
+   {
+    "category": "hotel",
+    "amount": 126.0,
+    "date": "2026-10-02",
+    "receipt": true,
+    "nights": 1,
+    "description": "Hotel Triana, standard room"
+   }
+  ]
+ },
+ "t23": {
+  "submitted_on": "2026-12-02",
+  "employee_id": "E1423",
+  "approver_id": "E2044",
+  "trip": {
+   "destination": "Seville",
+   "start": "2026-10-02",
+   "end": "2026-10-03"
+  },
+  "purpose": "Annual license renewal meeting with Guadalquivir Aguas' IT director",
+  "items": [
+   {
+    "category": "flight",
+    "amount": 148.0,
+    "date": "2026-10-02",
+    "receipt": true,
+    "description": "Madrid-Seville train, return"
+   },
+   {
+    "category": "hotel",
+    "amount": 126.0,
+    "date": "2026-10-03",
+    "receipt": true,
+    "nights": 1,
+    "description": "Hotel Triana, standard room"
+   }
+  ]
+ },
+ "t24": {
+  "submitted_on": "2026-12-03",
+  "employee_id": "E1424",
+  "approver_id": "E2001",
+  "trip": {
+   "destination": "Bilbao",
+   "start": "2026-11-25",
+   "end": "2026-11-26"
+  },
+  "purpose": "Design review of the Cantabrico Port container tracking system",
+  "items": [
+   {
+    "category": "flight",
+    "amount": 140.0,
+    "date": "2026-11-25",
+    "receipt": true,
+    "description": "Madrid-Bilbao return"
+   },
+   {
+    "category": "hotel",
+    "amount": 132.0,
+    "date": "2026-11-25",
+    "receipt": true,
+    "nights": 1,
+    "description": "Hotel Abando, standard room"
+   },
+   {
+    "category": "meal",
+    "amount": 180.0,
+    "date": "2026-11-25",
+    "receipt": true,
+    "attendees": 3,
+    "description": "Dinner with Ane Etxeberria and Jon Ugarte (Cantabrico Port) on the review findings"
+   }
+  ]
+ },
+ "t25": {
+  "submitted_on": "2026-12-03",
+  "employee_id": "E1425",
+  "approver_id": "E2044",
+  "trip": {
+   "destination": "Barcelona",
+   "start": "2026-11-23",
+   "end": "2026-11-25"
+  },
+  "purpose": "Penetration test debrief with Llobregat Telecom's security team",
+  "items": [
+   {
+    "category": "flight",
+    "amount": 128.0,
+    "date": "2026-11-23",
+    "receipt": true,
+    "description": "Madrid-Barcelona train, return"
+   },
+   {
+    "category": "hotel",
+    "amount": 300.02,
+    "date": "2026-11-23",
+    "receipt": true,
+    "nights": 2,
+    "description": "Hotel Eixample, standard room"
+   }
+  ]
+ },
+ "t26": {
+  "submitted_on": "2026-12-06",
+  "employee_id": "E1426",
+  "approver_id": "E2001",
+  "trip": {
+   "destination": "New York",
+   "start": "2026-11-17",
+   "end": "2026-11-19"
+  },
+  "purpose": "Final acceptance of the trading dashboard with Hudson Securities",
+  "items": [
+   {
+    "category": "flight",
+    "amount": 1420.0,
+    "date": "2026-11-17",
+    "receipt": true,
+    "description": "Madrid-New York return, economy"
+   },
+   {
+    "category": "hotel",
+    "amount": 300.0,
+    "date": "2026-11-17",
+    "receipt": true,
+    "nights": 2,
+    "description": "Hotel near Hudson's Financial District office, standard room"
+   },
+   {
+    "category": "meal",
+    "amount": 140.0,
+    "date": "2026-11-18",
+    "receipt": true,
+    "attendees": 3,
+    "description": "Dinner with Ava Brooks and Sam Ortiz (Hudson Securities) after acceptance"
+   },
+   {
+    "category": "taxi",
+    "amount": 70.0,
+    "date": "2026-11-19",
+    "receipt": true,
+    "description": "Office to JFK"
+   },
+   {
+    "category": "meal",
+    "amount": 70.0,
+    "date": "2026-11-19",
+    "receipt": true,
+    "attendees": 2,
+    "description": "Lunch with Ava Brooks (Hudson Securities) to agree next phase"
+   }
+  ]
+ },
+ "t27": {
+  "submitted_on": "2026-12-04",
+  "employee_id": "E1427",
+  "approver_id": "E2044",
+  "trip": {
+   "destination": "Milan",
+   "start": "2026-11-26",
+   "end": "2026-11-27"
+  },
+  "purpose": "Closing of the 2027 support contract with Lombarda Assicurazioni",
+  "items": [
+   {
+    "category": "flight",
+    "amount": 186.0,
+    "date": "2026-11-26",
+    "receipt": true,
+    "description": "Madrid-Milan return, economy"
+   },
+   {
+    "category": "hotel",
+    "amount": 150.0,
+    "date": "2026-11-26",
+    "receipt": true,
+    "nights": 1,
+    "description": "Hotel Duomo, standard room"
+   },
+   {
+    "category": "meal",
+    "amount": 238.0,
+    "date": "2026-11-26",
+    "receipt": true,
+    "attendees": 4,
+    "description": "Dinner at Ristorante Cracco with Giulia Bianchi, Luca Ferri and Marco Neri of Lombarda after signing"
+   }
+  ]
+ },
+ "t28": {
+  "submitted_on": "2026-12-02",
+  "employee_id": "E1428",
+  "approver_id": "E2001",
+  "trip": {
+   "destination": "Cadiz",
+   "start": "2026-11-21",
+   "end": "2026-11-22"
+  },
+  "purpose": "Weekend shutdown inspection of Bahia Astilleros' shipyard cranes, scheduled when the yard is idle",
+  "items": [
+   {
+    "category": "flight",
+    "amount": 132.0,
+    "date": "2026-11-21",
+    "receipt": true,
+    "description": "Madrid-Cadiz train, return"
+   },
+   {
+    "category": "hotel",
+    "amount": 110.0,
+    "date": "2026-11-21",
+    "receipt": true,
+    "nights": 1,
+    "description": "Hotel Playa, standard room"
+   },
+   {
+    "category": "other",
+    "amount": 19.9,
+    "date": "2026-11-21",
+    "receipt": false,
+    "description": "Safety gloves and ear protection required for the crane inspection"
+   }
+  ]
+ },
+ "t29": {
+  "submitted_on": "2026-12-05",
+  "employee_id": "E1429",
+  "approver_id": "E2044",
+  "trip": {
+   "destination": "Sao Paulo",
+   "start": "2026-11-16",
+   "end": "2026-11-19"
+  },
+  "purpose": "Implementation planning with Paulista Varejo's IT leadership",
+  "preapproval_id": "PA-2026-0988",
+  "items": [
+   {
+    "category": "flight",
+    "amount": 1980.0,
+    "date": "2026-11-16",
+    "receipt": true,
+    "description": "Madrid-Sao Paulo return, business class: overnight flight, workshop at 8:30 on arrival"
+   },
+   {
+    "category": "hotel",
+    "amount": 438.0,
+    "date": "2026-11-16",
+    "receipt": true,
+    "nights": 3,
+    "description": "Hotel near Avenida Paulista, standard room"
+   },
+   {
+    "category": "meal",
+    "amount": 96.0,
+    "date": "2026-11-18",
+    "receipt": true,
+    "attendees": 2,
+    "description": "Dinner with my wife on our last night"
+   }
+  ]
+ },
+ "t30": {
+  "submitted_on": "2026-12-03",
+  "employee_id": "E1430",
+  "approver_id": "E2001",
+  "trip": {
+   "destination": "Dublin",
+   "start": "2026-11-24",
+   "end": "2026-11-26"
+  },
+  "purpose": "Data-protection audit of Liffey Health's patient portal",
+  "items": [
+   {
+    "category": "flight",
+    "amount": 212.0,
+    "date": "2026-11-24",
+    "receipt": true,
+    "description": "Madrid-Dublin return, economy"
+   },
+   {
+    "category": "hotel",
+    "amount": 288.0,
+    "date": "2026-11-24",
+    "receipt": true,
+    "nights": 2,
+    "description": "Hotel Temple Bar, standard room"
+   },
+   {
+    "category": "other",
+    "amount": 129.0,
+    "date": "2026-11-25",
+    "receipt": true,
+    "description": "Leather laptop bag, brand Bellroy, to carry audit equipment"
+   }
+  ]
+ }
+}
