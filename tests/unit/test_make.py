@@ -83,3 +83,8 @@ def test_write_files_creates_nested_folders(tmp_path: Path) -> None:
 
 def test_invalid_folder_reports_diagnostics() -> None:
     assert validate_in_temp_dir({"procedure.aip": "garbage"}) is not None
+
+
+def test_files_that_cannot_be_written_are_a_rejection_not_a_crash() -> None:
+    files = {"assets/a": "x", "assets/a/b": "y"}
+    assert (validate_in_temp_dir(files) or "").startswith("the files cannot be written: ")

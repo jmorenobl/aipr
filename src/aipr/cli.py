@@ -196,7 +196,10 @@ def _make(args: argparse.Namespace) -> int:
         validate_in_temp_dir,
         args.max_attempts,
     )
-    write_files(out, result.files)
+    try:
+        write_files(out, result.files)
+    except OSError as error:
+        raise MakeFailedError(f"cannot write {out}: {error}") from error
     for line in result.log:
         print(line)
     for relative in result.files:

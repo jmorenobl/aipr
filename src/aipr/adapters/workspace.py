@@ -43,7 +43,10 @@ def relative_files(folder: Path) -> list[str]:
 def validate_in_temp_dir(files: Mapping[str, str]) -> str | None:
     """Write `files` to a temporary folder and return the diagnostics, or None when valid."""
     with tempfile.TemporaryDirectory() as temp:
-        write_files(Path(temp), files)
+        try:
+            write_files(Path(temp), files)
+        except (OSError, ValueError) as error:
+            return f"the files cannot be written: {error}"
         try:
             load_folder(Path(temp))
         except AiprError as error:
