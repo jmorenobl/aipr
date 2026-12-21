@@ -191,3 +191,10 @@ def test_script_keeps_an_object_that_has_a_value_key() -> None:
     printed = '{"measure": {"value": 3, "unit": "kg"}}'
     outcome = ScriptExecutor(FakeScripts(ScriptResult(True, printed)))(step, {})
     assert outcome.updates == {"measure": {"value": 3, "unit": "kg"}}
+
+
+def test_script_output_shaped_like_an_agent_envelope_is_the_object_it_printed() -> None:
+    step = replace(SCRIPT, produces=(Field("type", "string"), Field("result", "string")))
+    printed = '{"type": "result", "result": "done"}'
+    outcome = ScriptExecutor(FakeScripts(ScriptResult(True, printed)))(step, {})
+    assert outcome.updates == {"type": "result", "result": "done"}

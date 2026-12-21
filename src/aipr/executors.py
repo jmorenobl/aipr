@@ -15,7 +15,7 @@ from aipr.gates import (
     script_shape_gates,
     shape_gates,
 )
-from aipr.jsonio import answer_value, as_number, parse_agent_answer
+from aipr.jsonio import answer_value, as_number, parse_agent_answer, parse_object
 from aipr.model import (
     ANSWER_TYPES,
     Config,
@@ -364,7 +364,7 @@ class ScriptExecutor:
         result = self.scripts.run(step.script, payload, step.command[2:])
         if result.timed_out is not None:
             raise _timed_out(step, result.timed_out)
-        printed = parse_agent_answer(result.output) if result.ok else None
+        printed = parse_object(result.output) if result.ok else None
         if printed is None:
             raise _ran_and_failed(
                 step,
