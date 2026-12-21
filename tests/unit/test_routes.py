@@ -5,7 +5,7 @@ import pytest
 from aipr.errors import ProcedureError
 from aipr.model import Aggregation, Field, Loop, Procedure, Question, Step
 from aipr.routes import answer_values, validate_route_branches, validate_route_reads
-from aipr.validator import validate_confidence_checks
+from aipr.validation.aggregations import validate_confidence_checks
 
 _TONE = Field("tone", "choice", labels=("calm", "angry"))
 

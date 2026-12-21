@@ -4,7 +4,7 @@ import pytest
 
 from aipr.errors import ProcedureError
 from aipr.parser import parse_procedure
-from aipr.validator import validate_aggregation_bars
+from aipr.validation.aggregations import validate_aggregation_bars
 
 SOURCE = """Procedure claims "Rate each claim of a draft, then sum up each rating."
 
