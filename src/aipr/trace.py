@@ -4,6 +4,7 @@ import json
 
 from aipr.errors import UsageError
 from aipr.model import JsonObject, JsonValue
+from aipr.run_entries import pass_marks
 
 
 def trace_entries(record: JsonObject, step: str | None) -> list[JsonObject]:
@@ -18,21 +19,21 @@ def trace_entries(record: JsonObject, step: str | None) -> list[JsonObject]:
     return selected
 
 
+_VERSION_KEYS: tuple[tuple[str, str], ...] = (("bundle_id", "bundle"), ("config_id", "config"))
+
+
 def version_fields(record: JsonObject) -> JsonObject:
     """The bundle_id and config_id the run file has, as it has them; none for an older run file."""
-    return {key: record[key] for key in ("bundle_id", "config_id") if key in record}
+    return {key: record[key] for key, _ in _VERSION_KEYS if key in record}
 
 
 def version_lines(record: JsonObject) -> list[str]:
     """'bundle <id>' when the run file names its bundle, then 'config <id>' when it has a config."""
-    lines: list[str] = []
-    bundle = record.get("bundle_id")
-    if isinstance(bundle, str):
-        lines.append(f"bundle {bundle}")
-    config = record.get("config_id")
-    if isinstance(config, str):
-        lines.append(f"config {config}")
-    return lines
+    return [
+        f"{label} {value}"
+        for key, label in _VERSION_KEYS
+        if isinstance(value := record.get(key), str)
+    ]
 
 
 def format_entry(entry: JsonObject, detailed: bool = False) -> str:
@@ -51,14 +52,6 @@ def format_entry(entry: JsonObject, detailed: bool = False) -> str:
             if isinstance(attempt, dict):
                 lines.append(_format_attempt(number, attempt))
     return "\n".join(lines)
-
-
-def pass_marks(entry: JsonObject) -> list[tuple[JsonValue, JsonValue]]:
-    """(loop, pass) of every loop around a trace entry, outermost first; absent parts are None."""
-    listed = entry.get("passes")
-    if not isinstance(listed, list):
-        return []
-    return [(each.get("loop"), each.get("pass")) for each in listed if isinstance(each, dict)]
 
 
 def _pass_mark(entry: JsonObject) -> str:

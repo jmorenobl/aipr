@@ -172,9 +172,9 @@ def _require_cap(draft: LoopDraft, form: _Form) -> None:
     if form.name == "times":
         message = "a Loop needs at least one pass"
     elif draft.at_most is None:
-        message = f"a {loop_word(form.name)} needs At_Most to bound it"
+        message = f"a {draft.noun} needs At_Most to bound it"
     else:
-        message = f"{loop_word(form.name)} {draft.name} has At_Most 0, and a cap is at least 1"
+        message = f"{draft.noun} {draft.name} has At_Most 0, and a cap is at least 1"
     raise diagnostic(draft.header_line, f"missing_cap: {message}")
 
 

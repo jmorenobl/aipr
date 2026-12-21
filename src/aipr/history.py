@@ -4,7 +4,7 @@ from collections.abc import Sequence
 
 from aipr.model import JsonObject, JsonValue, LoopPass, Procedure
 from aipr.record import HistoryReader
-from aipr.trace import pass_marks
+from aipr.run_entries import pass_marks
 
 
 def _hidden(entry: JsonObject, passes: Sequence[LoopPass]) -> bool:

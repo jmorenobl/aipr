@@ -57,10 +57,16 @@ class FakeStore:
         self.saved.append(record)
 
 
-def _run(agent: FakeAgent, scripts: FakeScripts, store: FakeStore, attempts: int = 3) -> RunResult:
+def _run(
+    agent: FakeAgent,
+    scripts: FakeScripts,
+    store: FakeStore,
+    attempts: int = 3,
+    identity: RunIdentity = IDENTITY,
+) -> RunResult:
     config = Config((("summarise", StepConfig(checks=("short.py",))),))
     registry = registry_for(agent, scripts, config, attempts)
-    return run_procedure(PROCEDURE, {"text": "hi"}, registry, store, IDENTITY)
+    return run_procedure(PROCEDURE, {"text": "hi"}, registry, store, identity)
 
 
 def test_run_ends_with_the_keys_the_end_step_reads() -> None:
@@ -95,9 +101,8 @@ def test_every_save_of_a_failed_run_names_its_bundle_and_config() -> None:
 
 def test_run_file_keeps_a_missing_config_as_null() -> None:
     store = FakeStore()
-    registry = registry_for(FakeAgent('{"summary": "ok"}'), FakeScripts(), Config(()), 3)
     identity = RunIdentity("r1", RunVersion("a" * 64, None))
-    run_procedure(PROCEDURE, {"text": "hi"}, registry, store, identity)
+    _run(FakeAgent('{"summary": "ok"}'), FakeScripts(), store, identity=identity)
     assert _versions(store)[0] == ("a" * 64, None)
 
 

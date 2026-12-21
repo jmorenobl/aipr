@@ -8,7 +8,7 @@ from pathlib import PurePosixPath
 
 from aipr.model import ANSWER_TYPES, KIND_NAMES, JsonObject, JsonValue, Procedure
 from aipr.resources import RESOURCE_DIRECTORIES
-from aipr.trace import pass_marks
+from aipr.run_entries import pass_marks
 
 _IDENTITY: JsonObject = {"agent": "aipr", "session": None, "user": None}
 

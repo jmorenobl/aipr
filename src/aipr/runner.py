@@ -87,9 +87,8 @@ class _Run:
     procedure: Procedure
     executors: Mapping[str, Executor]
     store: RunStore
-    run_id: str
+    identity: RunIdentity
     state: JsonObject
-    version: RunVersion
     trace: list[JsonValue] = field(default_factory=list)
     exited: dict[str, int] = field(default_factory=dict)
     """The passes each loop behind ran, in the order the loops exited."""
@@ -115,9 +114,9 @@ class _Run:
             if isinstance(outcome, RunResult):
                 return outcome
             if outcome.result is not None:
-                return RunResult(self.run_id, True, outcome.result)
+                return RunResult(self.identity.run_id, True, outcome.result)
             name = outcome.next_step
-        return RunResult(self.run_id, False, {})
+        return RunResult(self.identity.run_id, False, {})
 
     def _visible(self, step: Step) -> tuple[Step, JsonObject]:
         """The step and state as the step sees them, loop keys included."""
@@ -194,9 +193,9 @@ class _Run:
     ) -> None:
         """Write the run file as the run stands now."""
         record: JsonObject = {
-            "run_id": self.run_id,
-            "bundle_id": self.version.bundle_id,
-            "config_id": self.version.config_id,
+            "run_id": self.identity.run_id,
+            "bundle_id": self.identity.version.bundle_id,
+            "config_id": self.identity.version.config_id,
             "status": status,
             "done": status == "done",
             "result": result,
@@ -205,12 +204,12 @@ class _Run:
         }
         if failure is not None:
             record["failure"] = failure
-        self.store.save(self.run_id, record)
+        self.store.save(self.identity.run_id, record)
 
     def _failed(self, name: str, failure: JsonObject) -> RunResult:
         """The result of a run stopped at `name`, told by the failure its run file keeps."""
         reason, code = str(failure["message"]), str(failure["code"])
-        return RunResult(self.run_id, False, {}, name, reason, code)
+        return RunResult(self.identity.run_id, False, {}, name, reason, code)
 
     def _step(self, step: Step) -> StepOutcome | RunResult:
         visible, state = self._visible(step)
@@ -426,7 +425,4 @@ def run_procedure(
     clocks: Clocks = Clocks(),
 ) -> RunResult:
     """Walk the procedure from Start to End; a failed step ends the run with its reason."""
-    run = _Run(
-        procedure, executors, store, identity.run_id, dict(inputs), identity.version, clocks=clocks
-    )
-    return run.execute()
+    return _Run(procedure, executors, store, identity, dict(inputs), clocks=clocks).execute()
