@@ -63,3 +63,21 @@ def test_asr_010() -> None: ...
     "An aggregation over the one answer a step reads is resolved from that answer",
 )
 def test_asr_011() -> None: ...
+
+
+@scenario(FEATURE, "A whole list of decisions is resolved once per element and question")
+def test_asr_012() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "The run file names each answer of a whole list of decisions by its position and its question",
+)
+def test_asr_013() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "An Aggregate in a loop over a list of decisions resolves the questions of each item",
+)
+def test_asr_014() -> None: ...

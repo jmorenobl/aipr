@@ -350,3 +350,26 @@ def test_ags_046() -> None: ...
     "but true or false is unknown_label",
 )
 def test_ags_047() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "A whole list of decisions compared with a label is unknown_label on its "
+    "true_or_false question",
+)
+def test_ags_048() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "A whole list of decisions compared with true is unknown_label on its choice question",
+)
+def test_ags_049() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "A whole list of decisions with a choice question, aggregated without a comparison, "
+    "is comparison_required",
+)
+def test_ags_050() -> None: ...
