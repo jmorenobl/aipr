@@ -1287,6 +1287,23 @@ def validate_aggregation_decision_questions(procedure: Procedure) -> None:
                 )
 
 
+def validate_aggregation_aggregate_fields(procedure: Procedure) -> None:
+    """Refuse an aggregation over an aggregation its Aggregate key does not have."""
+    aggregate_keys = _keys_produced_by_kind(procedure, "aggregate")
+    for step in procedure.steps:
+        for aggregation in step.aggregations:
+            base, _, member = aggregation.source.partition(".")
+            named = member.partition(".")[0]
+            if (
+                base in aggregate_keys
+                and named
+                and named not in _aggregation_names(procedure, base)
+            ):
+                raise diagnostic(
+                    aggregation.line, f"unknown_field: {base} has no aggregation {named}"
+                )
+
+
 def validate_aggregation_plain_sources(procedure: Procedure) -> None:
     """Refuse an aggregation over a value that is not an answer."""
     plain = _plain_keys(procedure)

@@ -13,6 +13,7 @@ from aipr.routes import validate_route_branches, validate_route_reads
 from aipr.structure import validate_structure
 from aipr.text import decode_text, not_text_reason
 from aipr.validator import (
+    validate_aggregation_aggregate_fields,
     validate_aggregation_bars,
     validate_aggregation_decision_questions,
     validate_aggregation_plain_sources,
@@ -64,6 +65,7 @@ PROCEDURE_CHECKS: tuple[Callable[[Procedure], None], ...] = (
     validate_aggregation_sources_read,
     validate_aggregation_plain_sources,
     validate_aggregation_decision_questions,
+    validate_aggregation_aggregate_fields,
     validate_aggregation_bars,
     validate_confidence_checks,
     validate_choice_comparisons,

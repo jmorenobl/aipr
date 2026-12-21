@@ -7,6 +7,7 @@ from aipr.model import Aggregation, Config, Field, Loop, Procedure, Question, St
 from aipr.parser import parse_procedure
 from aipr.validator import (
     procedure_warnings,
+    validate_aggregation_aggregate_fields,
     validate_aggregation_bars,
     validate_aggregation_decision_questions,
     validate_aggregation_plain_sources,
@@ -452,6 +453,37 @@ def test_aggregation_over_a_missing_question_is_unknown_field() -> None:
         match=r"procedure\.aip:22: error unknown_field: classification has no question urgent",
     ):
         validate_aggregation_decision_questions(Procedure("p", (decide, aggregate)))
+
+
+def _summary_then_recheck(source: str) -> Procedure:
+    summarize = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("ok", "all", "approved"),),
+        produces=(Field("summary", ""),),
+    )
+    recheck = Step(
+        "recheck",
+        "aggregate",
+        aggregations=(Aggregation("every", "all", source, line=22),),
+    )
+    return Procedure("p", (summarize, recheck))
+
+
+def test_aggregation_over_an_aggregation_the_key_lacks_is_unknown_field() -> None:
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:22: error unknown_field: summary has no aggregation nope",
+    ):
+        validate_aggregation_aggregate_fields(_summary_then_recheck("summary.nope"))
+
+
+def test_aggregation_over_an_existing_aggregation_is_accepted() -> None:
+    validate_aggregation_aggregate_fields(_summary_then_recheck("summary.ok"))
+
+
+def test_aggregation_over_a_whole_aggregate_key_is_accepted() -> None:
+    validate_aggregation_aggregate_fields(_summary_then_recheck("summary"))
 
 
 def test_aggregation_over_an_existing_question_is_accepted() -> None:
