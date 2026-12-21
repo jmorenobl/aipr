@@ -241,3 +241,33 @@ Feature: Every run says which version of the procedure it ran
     When I run "aipr validate billing-support-agent"
     Then the exit code is 1
     And the output contains the line "aipr.toml: error missing_file: aipr.toml is not a file"
+
+  @VER-017
+  Scenario: Files in resource folders that are links enter the bundle id of the run
+    Given the folder "billing-support-agent/assets" is moved to "shared/assets" and linked from its old place
+    And the folder "billing-support-agent/references" is moved to "shared/references" and linked from its old place
+    And the folder "billing-support-agent/scripts" is moved to "shared/scripts" and linked from its old place
+    And a file "shared/assets/.notes" with:
+      """
+      Internal notes.
+      """
+    And I have run the procedure "billing-support-agent" with inputs:
+      """
+      {"message": "I was charged twice"}
+      """
+    When I get the JSON trace of that run
+    Then the output is a JSON object whose "bundle_id" is "c3f9f25c681779d662f58c0c2169d162e1abfa3c85f81b1f36c922f49025cbd6"
+
+  @VER-018
+  Scenario: A folder linked inside a resource folder does not change the bundle id of the run
+    Given a file "shared/notes.md" with:
+      """
+      Internal notes.
+      """
+    And a link "billing-support-agent/assets/shared" to the folder "shared"
+    And I have run the procedure "billing-support-agent" with inputs:
+      """
+      {"message": "I was charged twice"}
+      """
+    When I get the JSON trace of that run
+    Then the output is a JSON object whose "bundle_id" is "fcca9bba6ccd3255e27cebce21937c3f12231375e2c4d25ceacaeab3f56c2cdd"
