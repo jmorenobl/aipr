@@ -6,7 +6,7 @@ from aipr.declarations import declaration_problems, disputed_names
 from aipr.errors import ProcedureError
 from aipr.model import Aggregation, Field, Procedure, Question, Step
 from aipr.routes import validate_route_branches
-from aipr.validator import validate_declared_types
+from aipr.validation.reads import validate_declared_types
 
 
 def _agent(name: str, *fields: Field) -> Step:

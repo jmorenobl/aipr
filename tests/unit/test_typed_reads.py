@@ -6,7 +6,7 @@ from aipr.declarations import type_of, with_article
 from aipr.errors import ProcedureError
 from aipr.model import Aggregation, Field, Loop, Procedure, Question, Step
 from aipr.parser import parse_procedure
-from aipr.validator import validate_typed_reads
+from aipr.validation.reads import validate_typed_reads
 
 
 def _for(name: str, items: str, item: str, collect: str, into: str) -> Loop:

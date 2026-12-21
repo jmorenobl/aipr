@@ -13,6 +13,7 @@ from aipr.validation.flow import (
     validate_unique_names,
 )
 from aipr.validation.producers import validate_duplicate_producers
+from aipr.validation.reads import validate_reads, validate_reads_available, validate_reserved_keys
 from aipr.validator import (
     procedure_warnings,
     validate_aggregation_bars,
@@ -25,9 +26,6 @@ from aipr.validator import (
     validate_config,
     validate_loop_until,
     validate_question_labels,
-    validate_reads,
-    validate_reads_available,
-    validate_reserved_keys,
     validate_safe_checks,
     validate_unique_aggregations,
 )

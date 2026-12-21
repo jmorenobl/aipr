@@ -5,7 +5,7 @@ import pytest
 from aipr.errors import ProcedureError
 from aipr.model import Field, JsonObject, Procedure, Question, Step
 from aipr.templates import fill_paths, interpolated_paths
-from aipr.validator import validate_reads, validate_reads_available
+from aipr.validation.reads import validate_reads, validate_reads_available
 
 
 @pytest.mark.parametrize(

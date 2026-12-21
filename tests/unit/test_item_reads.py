@@ -4,7 +4,7 @@ import pytest
 
 from aipr.errors import ProcedureError
 from aipr.model import Aggregation, Field, Loop, Procedure, Question, Step
-from aipr.validator import validate_reads, validate_reads_available
+from aipr.validation.reads import validate_reads, validate_reads_available
 
 
 def _for(name: str, body: str, exit_to: str = "") -> Loop:

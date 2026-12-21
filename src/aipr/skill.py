@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from aipr.gates import mistyped, value_only_gate
 from aipr.jsonio import parse_agent_answer
 from aipr.model import Field, JsonObject, JsonValue, Procedure
-from aipr.validator import required_end_keys
+from aipr.validation.reads import required_end_keys
 
 _OBJECT_KINDS = ("decide", "aggregate")
 

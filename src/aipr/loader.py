@@ -20,6 +20,14 @@ from aipr.validation.flow import (
     validate_unique_names,
 )
 from aipr.validation.producers import validate_duplicate_producers
+from aipr.validation.reads import (
+    validate_collect,
+    validate_declared_types,
+    validate_reads,
+    validate_reads_available,
+    validate_reserved_keys,
+    validate_typed_reads,
+)
 from aipr.validator import (
     validate_aggregation_bars,
     validate_aggregation_plain_sources,
@@ -27,19 +35,13 @@ from aipr.validator import (
     validate_aggregation_sources_read,
     validate_aggregations_present,
     validate_choice_comparisons,
-    validate_collect,
     validate_comparison_labels,
     validate_confidence_checks,
     validate_config,
-    validate_declared_types,
     validate_loop_until,
     validate_question_labels,
-    validate_reads,
-    validate_reads_available,
     validate_requires_declared,
-    validate_reserved_keys,
     validate_safe_checks,
-    validate_typed_reads,
     validate_unique_aggregations,
 )
 

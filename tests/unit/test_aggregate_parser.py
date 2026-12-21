@@ -5,7 +5,7 @@ import pytest
 from aipr.errors import ProcedureError
 from aipr.model import Aggregation
 from aipr.parser import parse_procedure
-from aipr.validator import validate_reads, validate_reads_available
+from aipr.validation.reads import validate_reads, validate_reads_available
 
 AGGREGATE = """\
 Procedure p "d."
