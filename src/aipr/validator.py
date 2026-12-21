@@ -602,10 +602,7 @@ def _decision_read(procedure: Procedure, base: str, member: str) -> str:
         for ask in other.questions
     }
     if question in asked and "." in member:
-        return (
-            f"unknown_field: {base}.{question} is a {asked[question]} answer; "
-            "its fields are value and confidence"
-        )
+        return no_such_field(f"{base}.{question}", asked[question], member)
     return f"unknown_field: {base} has no question {question}"
 
 
@@ -831,9 +828,7 @@ def _refuse_field_of_answer(
         raise _plain_until_error(loop)
     if field and questions:
         raise diagnostic(
-            loop.line,
-            f"unknown_field: {loop.until_key}.{question} is a {questions[question]} answer; "
-            "its fields are value and confidence",
+            loop.line, no_such_field(f"{loop.until_key}.{question}", questions[question], field)
         )
 
 
