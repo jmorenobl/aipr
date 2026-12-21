@@ -6,11 +6,12 @@ from dataclasses import replace
 import pytest
 
 from aipr.errors import StepFailedError, UsageError
-from aipr.executors import build_prompt, build_registry, execute_end, execute_start
+from aipr.executors import build_prompt, execute_end, execute_start
 from aipr.jsonio import parse_agent_answer, parse_object
 from aipr.model import Config, Field, JsonObject, JsonValue, Procedure, Step, StepConfig
 from aipr.ports import ScriptResult
 from aipr.runner import RunResult, run_procedure
+from tests.unit.registries import registry_for
 
 START = Step("start", "start", produces=(Field("text", "string"),), next_step="summarise")
 SUMMARISE = Step(
@@ -57,7 +58,7 @@ class FakeStore:
 
 def _run(agent: FakeAgent, scripts: FakeScripts, store: FakeStore, attempts: int = 3) -> RunResult:
     config = Config((("summarise", StepConfig(checks=("short.py",))),))
-    registry = build_registry(agent, scripts, config, attempts)
+    registry = registry_for(agent, scripts, config, attempts)
     return run_procedure(PROCEDURE, {"text": "hi"}, registry, store, "r1")
 
 
@@ -74,7 +75,7 @@ def test_run_file_is_written_after_every_step() -> None:
 
 def _trace_with_stamp(stamp: Callable[[], str] | None) -> list[JsonValue]:
     store = FakeStore()
-    registry = build_registry(FakeAgent('{"summary": "ok"}'), FakeScripts(), Config(()), 3)
+    registry = registry_for(FakeAgent('{"summary": "ok"}'), FakeScripts(), Config(()), 3)
     run_procedure(PROCEDURE, {"text": "hi"}, registry, store, "r1", stamp)
     trace = store.saved[-1]["trace"]
     assert isinstance(trace, list)
@@ -137,7 +138,7 @@ def test_failed_script_step_is_traced_as_run_once() -> None:
     )
     procedure = Procedure("parcel", (replace(START, next_step="weigh"), weigh, END))
     scripts = FakeScripts(output='{"grams": "heavy"}')
-    registry = build_registry(FakeAgent(), scripts, Config(()), 3)
+    registry = registry_for(FakeAgent(), scripts, Config(()), 3)
     store = FakeStore()
     run_procedure(procedure, {"text": "hi"}, registry, store, "r1")
     trace = store.saved[-1]["trace"]
@@ -154,7 +155,7 @@ def test_answer_that_is_not_json_is_a_rejected_attempt() -> None:
 def test_step_config_attempts_override_the_default() -> None:
     config = Config((("summarise", StepConfig(max_attempts=1)),))
     agent = FakeAgent("no json")
-    registry = build_registry(agent, FakeScripts(), config, 5)
+    registry = registry_for(agent, FakeScripts(), config, 5)
     result = run_procedure(PROCEDURE, {"text": "hi"}, registry, FakeStore(), "r1")
     assert (result.done, len(agent.prompts)) == (False, 1)
 
@@ -197,7 +198,7 @@ def test_start_keeps_an_answer_input_as_an_answer_object(
 def _start_entry_of_a_run_with_an_answer_input() -> JsonValue:
     start = Step("start", "start", produces=(Field("ok", "true_or_false"),), next_step="end")
     store = FakeStore()
-    registry = build_registry(FakeAgent(), FakeScripts(), Config(()), 1)
+    registry = registry_for(FakeAgent(), FakeScripts(), Config(()), 1)
     procedure = Procedure("p", (start, Step("end", "end")))
     run_procedure(procedure, {"ok": True}, registry, store, "r1")
     trace = store.saved[-1]["trace"]
@@ -242,7 +243,7 @@ def test_step_reads_an_aggregation_under_its_own_name() -> None:
         branches=(("true", "end"), ("false", "end")),
     )
     end = Step("end", "end", reads=("summary",))
-    registry = build_registry(FakeAgent(), FakeScripts(), Config(()), 1)
+    registry = registry_for(FakeAgent(), FakeScripts(), Config(()), 1)
     result = run_procedure(
         Procedure("p", (first, pick, end)), {"summary": {"ok": True}}, registry, FakeStore(), "r1"
     )
@@ -252,7 +253,7 @@ def test_step_reads_an_aggregation_under_its_own_name() -> None:
 def test_end_reads_a_deep_path_under_its_last_word() -> None:
     first = Step("first", "start", produces=(Field("decision", "object"),), next_step="done")
     end = Step("done", "end", reads=("decision.tone.value",))
-    registry = build_registry(FakeAgent(), FakeScripts(), Config(()), 1)
+    registry = registry_for(FakeAgent(), FakeScripts(), Config(()), 1)
     state = {"decision": {"tone": {"value": "angry", "confidence": 0.9}}}
     result = run_procedure(Procedure("p", (first, end)), state, registry, FakeStore(), "r1")
     assert result.result == {"value": "angry"}

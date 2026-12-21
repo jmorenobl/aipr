@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 
-from aipr.executors import AgentExecutor, build_registry
+from aipr.executors import AgentExecutor, ScriptExecutor, build_registry
 from aipr.model import Config, Field, JsonObject, Procedure, Step
 from aipr.ports import ScriptResult
 from aipr.runner import Clocks, run_timed
@@ -57,7 +57,7 @@ def test_agent_step_seconds_exclude_the_wait_for_the_agent() -> None:
         ),
     )
     agent = AgentExecutor(SlowAgent(clock), NoScripts(), Config(()), 1, monotonic=clock)
-    registry = {**build_registry(agent.agent, agent.scripts, Config(()), 1), "agent": agent}
+    registry = build_registry(agent, ScriptExecutor(agent.scripts))
     store = Store()
     run_timed(procedure, {"text": "t"}, registry, store, "r", Clocks(None, clock))
     trace = store.last["trace"]

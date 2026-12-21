@@ -3,7 +3,6 @@
 import pytest
 
 from aipr.errors import ProcedureError
-from aipr.executors import build_registry
 from aipr.model import Config, JsonObject, Procedure
 from aipr.parser import parse_procedure
 from aipr.runner import run_procedure
@@ -12,6 +11,7 @@ from aipr.validator import (
     validate_comparison_labels,
     validate_loop_until,
 )
+from tests.unit.registries import registry_for
 from tests.unit.test_for_runner import FakeStore, NoScripts, ScriptedAgent
 
 SOURCE = """Procedure triage "Judge, then work."
@@ -159,7 +159,7 @@ def test_until_on_the_item_is_judged_as_the_collected_key(
 
 def test_until_on_the_item_looks_at_the_value_of_the_pass() -> None:
     agent = ScriptedAgent('{"flag": true}', '{"flag": false}', *['{"progress": "looked"}'] * 2)
-    registry = build_registry(agent, NoScripts(), Config(), 1)
+    registry = registry_for(agent, NoScripts(), Config(), 1)
     inputs: JsonObject = {"tickets": ["a closed one", "an open one"]}
     procedure = _procedure("one", FLAG, "flag")
     result = run_procedure(procedure, inputs, registry, FakeStore(), "r1")

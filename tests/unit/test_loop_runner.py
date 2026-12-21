@@ -6,11 +6,12 @@ from dataclasses import replace
 
 import pytest
 
-from aipr.executors import build_prompt, build_registry
+from aipr.executors import build_prompt
 from aipr.model import Config, Field, JsonObject, JsonValue, Loop, LoopPass, Procedure, Step
 from aipr.ports import ScriptResult
 from aipr.runner import RunResult, run_procedure
 from aipr.trace import format_entry
+from tests.unit.registries import registry_for
 
 CHECK = Step(
     "check",
@@ -87,7 +88,7 @@ def _run(
     store: FakeStore,
     passed: bool = False,
 ) -> RunResult:
-    registry = build_registry(agent, scripts, Config(), 1)
+    registry = registry_for(agent, scripts, Config(), 1)
     inputs: JsonObject = {"draft": "d0", "passed": passed}
     return run_procedure(procedure, inputs, registry, store, "r1")
 
@@ -110,7 +111,7 @@ def test_times_loop_runs_exactly_n_passes_without_an_until_key(
     scripts: PrintingScripts, store: FakeStore
 ) -> None:
     agent = ScriptedAgent('{"draft": "one"}', '{"draft": "two"}')
-    registry = build_registry(agent, scripts, Config(), 1)
+    registry = registry_for(agent, scripts, Config(), 1)
     result = run_procedure(_times_procedure(2), {"draft": "d0"}, registry, store, "r1")
     assert (result.done, len(agent.prompts), scripts.payloads[0]["state"]) == (
         True,
@@ -140,7 +141,7 @@ def _over_procedure(at_most: int) -> Procedure:
 def _run_over(
     procedure: Procedure, notes: JsonValue, agent: ScriptedAgent, store: FakeStore
 ) -> RunResult:
-    registry = build_registry(agent, PrintingScripts(), Config(), 1)
+    registry = registry_for(agent, PrintingScripts(), Config(), 1)
     inputs: JsonObject = {"draft": "d0", "notes": notes}
     return run_procedure(procedure, inputs, registry, store, "r1")
 
@@ -236,7 +237,7 @@ def test_body_step_reads_the_pass_bare_by_name_and_as_the_whole_loop(store: Fake
     start, body, *rest = procedure.steps
     reading = replace(body, reads=("index", "again"), instruction="Pass {again.index}.")
     agent = ScriptedAgent('{"draft": "one"}', '{"draft": "two"}')
-    registry = build_registry(agent, PrintingScripts(), Config(), 1)
+    registry = registry_for(agent, PrintingScripts(), Config(), 1)
     run_procedure(
         replace(procedure, steps=(start, reading, *rest)), {"draft": "d0"}, registry, store, "r1"
     )

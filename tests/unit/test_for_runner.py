@@ -5,7 +5,7 @@ from collections.abc import Sequence
 import pytest
 
 from aipr.errors import ProcedureError
-from aipr.executors import build_prompt, build_registry
+from aipr.executors import build_prompt
 from aipr.graph import loop_label, render_mermaid_graph, render_text_graph
 from aipr.model import Config, JsonObject, LoopPass, Procedure, Step
 from aipr.parser import parse_procedure
@@ -18,6 +18,7 @@ from aipr.validator import (
     validate_reads,
     validate_reads_available,
 )
+from tests.unit.registries import registry_for
 
 SOURCE = """Procedure batch "Reply."
 
@@ -82,7 +83,7 @@ def _validate(procedure: Procedure) -> None:
 
 
 def _run(procedure: Procedure, tickets: list[str], agent: ScriptedAgent) -> RunResult:
-    registry = build_registry(agent, NoScripts(), Config(), 1)
+    registry = registry_for(agent, NoScripts(), Config(), 1)
     return run_procedure(procedure, {"tickets": list(tickets)}, registry, FakeStore(), "r1")
 
 
@@ -164,7 +165,7 @@ def test_into_list_named_like_a_start_input_is_duplicate_producer_at_the_header(
 def test_for_collects_one_value_per_item_in_order_and_keeps_the_rest_out() -> None:
     agent = ScriptedAgent('{"reply": "ra"}', '{"reply": "rb"}', '{"summary": "s"}')
     store = FakeStore()
-    registry = build_registry(agent, NoScripts(), Config(), 1)
+    registry = registry_for(agent, NoScripts(), Config(), 1)
     procedure = parse_procedure(SOURCE)
     result = run_procedure(procedure, {"tickets": ["a", "b"]}, registry, store, "r1")
     assert result.done
@@ -202,7 +203,7 @@ End "Done." {
 
 def test_for_over_the_item_of_the_for_around_it_runs_one_pass_per_element() -> None:
     agent = ScriptedAgent('{"reply": "a"}', '{"reply": "b"}', '{"reply": "c"}')
-    registry = build_registry(agent, NoScripts(), Config(), 1)
+    registry = registry_for(agent, NoScripts(), Config(), 1)
     inputs: JsonObject = {"tickets": [["a", "b"], ["c"]]}
     result = run_procedure(parse_procedure(NESTED), inputs, registry, FakeStore(), "r1")
     assert result.done

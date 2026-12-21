@@ -258,12 +258,11 @@ def _registry(
         _monotonic,
         lambda path: (args.folder / path).as_posix(),
     )
-    return {
-        **build_registry(agent.agent, agent.scripts, config, args.max_attempts),
-        "agent": agent,
-        "script": ScriptExecutor(agent.scripts, requires),
-        "decide": DecideExecutor(decisions, config.decision_model, _monotonic),
-    }
+    return build_registry(
+        agent,
+        ScriptExecutor(agent.scripts, requires),
+        DecideExecutor(decisions, config.decision_model, _monotonic),
+    )
 
 
 def _monotonic() -> float:

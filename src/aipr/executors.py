@@ -396,17 +396,21 @@ def execute_aggregate(
 
 
 def build_registry(
-    agent: AgentPort,
-    scripts: ScriptPort,
-    config: Config,
-    default_attempts: int,
+    agent: Executor, script: Executor, decide: Executor | None = None
 ) -> Mapping[str, Executor]:
-    """The strategy table the runner dispatches on."""
-    return {
+    """The strategy table the runner dispatches on.
+
+    The executors that need collaborators come in already built, so the composition root
+    builds each one once, with everything it needs (judges, Requires, the clock).
+    """
+    registry: dict[str, Executor] = {
         "start": execute_start,
-        "agent": AgentExecutor(agent, scripts, config, default_attempts),
+        "agent": agent,
         "route": execute_route,
-        "script": ScriptExecutor(scripts),
+        "script": script,
         "aggregate": execute_aggregate,
         "end": execute_end,
     }
+    if decide is not None:
+        registry["decide"] = decide
+    return registry
