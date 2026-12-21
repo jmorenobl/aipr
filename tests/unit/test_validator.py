@@ -12,6 +12,7 @@ from aipr.validator import (
     validate_aggregation_bars,
     validate_aggregation_decision_questions,
     validate_aggregation_plain_sources,
+    validate_aggregation_scalar_fields,
     validate_aggregation_sources_read,
     validate_aggregations_present,
     validate_choice_comparisons,
@@ -638,6 +639,45 @@ def test_aggregation_over_an_answer_key_is_accepted_by_the_field_check() -> None
 
 def test_aggregation_over_a_value_field_is_left_to_the_plain_value_check() -> None:
     validate_aggregation_answer_fields(_aggregation_over_an_input("approved.value"))
+
+
+def _aggregation_over_a_plain_input(kind: str, source: str) -> Procedure:
+    start = Step("start", "start", produces=(Field("message", kind),))
+    summarize = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("ok", "all", source, line=12),),
+        produces=(Field("summary", ""),),
+    )
+    return Procedure("p", (start, summarize))
+
+
+def test_aggregation_over_a_field_of_a_string_is_unknown_field() -> None:
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:12: error unknown_field: message is a string and has no field value",
+    ):
+        validate_aggregation_scalar_fields(
+            _aggregation_over_a_plain_input("string", "message.value")
+        )
+
+
+def test_aggregation_over_a_field_of_an_integer_is_unknown_field() -> None:
+    with pytest.raises(
+        ProcedureError,
+        match=r"unknown_field: message is an integer and has no field value",
+    ):
+        validate_aggregation_scalar_fields(
+            _aggregation_over_a_plain_input("integer", "message.value")
+        )
+
+
+def test_aggregation_over_a_whole_string_is_left_to_the_plain_value_check() -> None:
+    validate_aggregation_scalar_fields(_aggregation_over_a_plain_input("string", "message"))
+
+
+def test_aggregation_over_a_field_of_a_list_is_left_to_the_plain_value_check() -> None:
+    validate_aggregation_scalar_fields(_aggregation_over_a_plain_input("list", "message.value"))
 
 
 def test_aggregation_over_an_existing_aggregation_is_accepted() -> None:

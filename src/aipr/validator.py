@@ -620,6 +620,10 @@ def _decision_read(procedure: Procedure, base: str, member: str) -> str:
     return f"unknown_field: {base} has no question {question}"
 
 
+SCALAR_TYPES = ("string", "integer", "number")
+"""The declared types whose values have no fields."""
+
+
 def _produced_types(procedure: Procedure) -> dict[str, str]:
     """The declared type of each key a step other than an Aggregate or a Decide produces."""
     return {
@@ -1329,6 +1333,20 @@ def validate_aggregation_answer_fields(procedure: Procedure) -> None:
             field = member.partition(".")[0]
             if base in answer_types and field and field not in ANSWER_FIELDS:
                 raise diagnostic(aggregation.line, no_such_field(base, answer_types[base], field))
+
+
+def validate_aggregation_scalar_fields(procedure: Procedure) -> None:
+    """Refuse an aggregation over a field of a string, an integer or a number: they have none."""
+    scalars = {
+        name: kind for name, kind in _produced_types(procedure).items() if kind in SCALAR_TYPES
+    }
+    for step in procedure.steps:
+        for aggregation in step.aggregations:
+            base, _, field = aggregation.source.partition(".")
+            if base in scalars and field:
+                raise diagnostic(
+                    aggregation.line, no_such_field(base, scalars[base], field.partition(".")[0])
+                )
 
 
 def _is_inside_answer(answers: Iterable[str], source: str) -> bool:
