@@ -477,6 +477,25 @@ def test_aggregation_over_a_missing_question_through_a_for_list_is_unknown_field
         validate_aggregation_source_paths(Procedure("p", (decide, aggregate), (loop,)))
 
 
+def test_read_of_a_field_through_a_list_collected_by_a_for_is_unknown_field() -> None:
+    source = (
+        'Procedure p "P."\n\n'
+        'Start "Input." {\n  items: list "Items."\n  Next_Step each\n}\n\n'
+        "For each Over items As item, At_Most 3, Collect reply Into replies {\n"
+        '  Task_Agent ask "Ask {item}" {\n'
+        '    Read item\n    Produce reply: string "Reply."\n    Continue\n  }\n\n'
+        "  Next_Step report\n}\n\n"
+        'Task_Agent report "Report." {\n  Read replies.length\n'
+        '  Produce text: string "T."\n  Next_Step end\n}\n\n'
+        'End "Done." {\n  Read text\n}\n'
+    )
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:19: error unknown_field: replies is a list and has no field length",
+    ):
+        validate_reads(parse_procedure(source))
+
+
 def _aggregation_over_an_item_of_collected_decisions(source: str) -> Procedure:
     decide = Step(
         "check",

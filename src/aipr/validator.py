@@ -583,18 +583,38 @@ def _unproduced_read(
     `stood` says what the read `key` is; the message names it as written.
     """
     base, _, member = stood.partition(".")
-    written = key.partition(".")[0]
-    if member and base in aggregate_keys:
+    if member:
+        problem = _member_problem(
+            procedure, key.partition(".")[0], base, member, aggregate_keys, decision_keys
+        )
+        if problem:
+            return problem
+    return f"unknown_key: {key} is read in {step.name} before any step produces it"
+
+
+def _member_problem(
+    procedure: Procedure,
+    written: str,
+    base: str,
+    member: str,
+    aggregate_keys: set[str],
+    decision_keys: set[str],
+) -> str:
+    """What is wrong with a read `<base>.<member>` whose base has no such member, else empty."""
+    # What a For collects into its list is a list: it has no fields to read.
+    if base in into_keys(procedure):
+        return no_such_field(written, "list", member)
+    if base in aggregate_keys:
         aggregation, _, field = member.partition(".")
         if field and aggregation in _aggregation_names(procedure, base):
             return no_such_field(f"{written}.{aggregation}", "true_or_false", field)
         return f"unknown_field: {written} has no aggregation {aggregation}"
-    if member and base in decision_keys:
+    if base in decision_keys:
         return _decision_read(procedure, written, member)
-    answer_type = _produced_types(procedure).get(base) if member else None
+    answer_type = _produced_types(procedure).get(base)
     if answer_type in ANSWER_TYPES:
         return no_such_field(written, answer_type, member)
-    return f"unknown_key: {key} is read in {step.name} before any step produces it"
+    return ""
 
 
 def _aggregation_names(procedure: Procedure, key: str) -> set[str]:
