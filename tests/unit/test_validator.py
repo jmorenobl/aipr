@@ -1823,3 +1823,24 @@ def test_until_on_an_aggregation_the_key_has_is_accepted() -> None:
 def test_reading_an_unproduced_key_is_refused_with_its_line() -> None:
     with pytest.raises(ProcedureError, match=r"procedure\.aip:9: error unknown_key: mood"):
         validate_reads(_flow(("name", "mood")))
+
+
+def _chain(length: int) -> tuple[Step, ...]:
+    """Steps s0 -> s1 -> ... -> s<length-1> -> end, one Next_Step each."""
+    names = [f"s{index}" for index in range(length)]
+    nexts = [*names[1:], "end"]
+    return tuple(
+        Step(name, "agent", next_step=target, next_line=index + 1)
+        for index, (name, target) in enumerate(zip(names, nexts, strict=True))
+    )
+
+
+def test_a_chain_longer_than_the_recursion_limit_is_accepted() -> None:
+    validate_no_cycle_without_loop(Procedure("p", (*_chain(5000), Step("end", "end"))))
+
+
+def test_a_chain_longer_than_the_recursion_limit_that_goes_back_is_a_cycle() -> None:
+    steps = _chain(5000)
+    last = replace(steps[-1], next_step="s0", next_line=9999)
+    with pytest.raises(ProcedureError, match=r"procedure\.aip:9999: error cycle_without_loop"):
+        validate_no_cycle_without_loop(Procedure("p", (*steps[:-1], last, Step("end", "end"))))

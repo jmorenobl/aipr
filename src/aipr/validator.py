@@ -395,26 +395,35 @@ def validate_no_cycle_without_loop(procedure: Procedure) -> None:
                 edges[step.name] = list(step.jumps)
         done: set[str] = set()
         for first in edges:
-            _walk(edges, first, [], done)
+            _walk(edges, first, done)
 
 
-def _walk(
-    edges: dict[str, list[tuple[str, int]]], name: str, path: list[str], done: set[str]
-) -> None:
-    """Depth-first walk that refuses the first edge leading back to a node on the path."""
-    if name in done:
+def _walk(edges: dict[str, list[tuple[str, int]]], first: str, done: set[str]) -> None:
+    """Depth-first walk that refuses the first edge leading back to a node on the path.
+
+    Iterative, with an explicit stack, so a long chain of steps does not exhaust Python's
+    recursion limit.
+    """
+    if first in done:
         return
-    path.append(name)
-    for target, line in edges[name]:
-        if target not in edges:
-            continue
-        if target in path:
-            raise diagnostic(
-                line, f"cycle_without_loop: {name} goes back to {target} and there is no Loop"
-            )
-        _walk(edges, target, path, done)
-    path.pop()
-    done.add(name)
+    on_path = {first}
+    stack = [(first, iter(edges[first]))]
+    while stack:
+        name, pending = stack[-1]
+        for target, line in pending:
+            if target not in edges or target in done:
+                continue
+            if target in on_path:
+                raise diagnostic(
+                    line, f"cycle_without_loop: {name} goes back to {target} and there is no Loop"
+                )
+            on_path.add(target)
+            stack.append((target, iter(edges[target])))
+            break
+        else:
+            stack.pop()
+            on_path.discard(name)
+            done.add(name)
 
 
 def validate_reachable(procedure: Procedure) -> None:
