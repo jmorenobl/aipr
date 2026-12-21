@@ -66,6 +66,13 @@ def test_a_read_of_a_missing_aggregation_is_unknown_field() -> None:
         validate_reads(procedure)
 
 
+def test_a_read_of_the_value_of_a_missing_aggregation_names_the_aggregation() -> None:
+    procedure = parse_procedure(AGGREGATE.replace("Read summary", "Read summary.nope.value"))
+
+    with pytest.raises(ProcedureError, match=r"unknown_field: summary has no aggregation nope$"):
+        validate_reads(procedure)
+
+
 def test_an_aggregation_line_that_does_not_parse_is_a_syntax_error() -> None:
     message = (
         r"procedure\.aip:11: error syntax_error: expected an aggregation or '\}', got 'all_pass'"

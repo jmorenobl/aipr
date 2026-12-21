@@ -586,7 +586,7 @@ def _unproduced_read(
         aggregation, _, field = member.partition(".")
         if field and aggregation in _aggregation_names(procedure, base):
             return no_such_field(f"{written}.{aggregation}", "true_or_false", field)
-        return f"unknown_field: {written} has no aggregation {member}"
+        return f"unknown_field: {written} has no aggregation {aggregation}"
     if member and base in decision_keys:
         return _decision_read(procedure, written, member)
     answer_type = _produced_types(procedure).get(base) if member else None
