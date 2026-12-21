@@ -84,7 +84,18 @@ def test_diagnostic_lines_count_one_error_each() -> None:
         make_procedure("d", [], agent, two_lines, 1)
 
 
-@pytest.mark.parametrize("path", ["/etc/x", "../x", "scripts/../../x"])
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/etc/x",
+        "../x",
+        "scripts/../../x",
+        "assets/..\\..\\x",
+        "C:\\x",
+        "C:x",
+        "\\\\server\\share\\x",
+    ],
+)
 def test_unsafe_paths_are_rejected(path: str) -> None:
     assert path_problem(path) is not None
 

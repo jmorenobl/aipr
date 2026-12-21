@@ -8,7 +8,7 @@ from aipr.errors import AgentUnavailableError, MakeFailedError
 from aipr.jsonio import parse_agent_answer
 from aipr.language_reference import LANGUAGE_REFERENCE
 from aipr.ports import AgentPort
-from aipr.resources import RESOURCE_DIRECTORIES
+from aipr.resources import RESOURCE_DIRECTORIES, is_unsafe
 
 ALLOWED_FILES = frozenset({"procedure.aip", "aipr.toml"})
 FolderValidator = Callable[[Mapping[str, str]], str | None]
@@ -25,7 +25,7 @@ class MakeResult:
 def path_problem(path: str) -> str | None:
     """Why `path` may not be written, or None when it may."""
     parts = PurePosixPath(path).parts
-    if path.startswith("/") or ".." in parts or not parts:
+    if not parts or is_unsafe(path):
         return f"{path}: path must be relative and stay inside the folder"
     if path in ALLOWED_FILES or (len(parts) > 1 and parts[0] in RESOURCE_DIRECTORIES):
         return None

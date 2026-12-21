@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 from dataclasses import dataclass
+from pathlib import PurePosixPath, PureWindowsPath
 
 from aipr.errors import diagnostic_text
 from aipr.model import Procedure, Step
@@ -54,6 +55,19 @@ def resources_of(procedure: Procedure) -> tuple[Resource, ...]:
     """Every resource by line; on one line: Run_Script, Prompt, then each Use as written."""
     found = (resource for step in procedure.steps for resource in _of_step(step))
     return tuple(sorted(found, key=lambda resource: resource.line))
+
+
+def is_unsafe(path: str) -> bool:
+    """Whether a path is absolute or climbs out with '..', read as POSIX and as Windows."""
+    posix = PurePosixPath(path)
+    windows = PureWindowsPath(path)
+    return (
+        posix.is_absolute()
+        or windows.is_absolute()
+        or bool(windows.drive)
+        or ".." in posix.parts
+        or ".." in windows.parts
+    )
 
 
 def is_inside(path: str) -> bool:

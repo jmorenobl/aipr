@@ -1,21 +1,8 @@
 """Cross-checks between procedure.aip and aipr.toml; pure, no I/O."""
 
-from pathlib import PurePosixPath, PureWindowsPath
-
 from aipr.errors import config_diagnostic, diagnostic, folder_diagnostic
 from aipr.model import Config, Procedure
-
-
-def _is_unsafe(path: str) -> bool:
-    posix = PurePosixPath(path)
-    windows = PureWindowsPath(path)
-    return (
-        posix.is_absolute()
-        or windows.is_absolute()
-        or bool(windows.drive)
-        or ".." in posix.parts
-        or ".." in windows.parts
-    )
+from aipr.resources import is_unsafe
 
 
 def validate_requires_declared(procedure: Procedure) -> None:
@@ -35,7 +22,7 @@ def validate_safe_checks(config: Config) -> None:
     """Refuse a check path that is absolute or climbs out with '..'."""
     for name, settings in config.steps:
         for check in settings.checks:
-            if _is_unsafe(check):
+            if is_unsafe(check):
                 raise config_diagnostic(
                     f"unsafe_path: {check} in {name} must be relative to the procedure folder"
                 )
