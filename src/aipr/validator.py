@@ -826,11 +826,23 @@ def _check_until_aggregation(loop: Loop, watched: Loop, procedure: Procedure) ->
     names = {aggregation.name for step in producers for aggregation in step.aggregations}
     questions = {ask.name: ask.type for step in producers for ask in step.questions}
     if names:
-        _refuse_missing_field(loop, watched.until_aggregation, names, "aggregation")
+        aggregation, _, field = watched.until_aggregation.partition(".")
+        _refuse_missing_field(loop, aggregation, names, "aggregation")
+        _refuse_field_of_aggregation(loop, aggregation, field)
         return
     question, _, field = watched.until_aggregation.partition(".")
     _refuse_missing_field(loop, question, set(questions), "question")
     _refuse_field_of_answer(loop, question, field, questions)
+
+
+def _refuse_field_of_aggregation(loop: Loop, aggregation: str, field: str) -> None:
+    """Refuse an Until on a field of an aggregation: the aggregation itself is what it can test."""
+    if field in ANSWER_FIELDS:
+        raise _plain_until_error(loop)
+    if field:
+        raise diagnostic(
+            loop.line, no_such_field(f"{loop.until_key}.{aggregation}", "true_or_false", field)
+        )
 
 
 def _refuse_field_of_answer(

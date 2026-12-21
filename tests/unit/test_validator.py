@@ -751,6 +751,66 @@ def test_loop_until_a_plain_value_is_rejected_at_the_loop_line() -> None:
         validate_loop_until(Procedure("p", (producer,), procedure.loops))
 
 
+_POLISH = """Procedure polish "Rewrite a draft until every check passes."
+
+Start "Input." {
+  draft: string "A draft."
+  Next_Step revise
+}
+
+Loop revise Until summary.all_pass%s, At_Most 3, Else_Fail {
+  Task_Agent check "Check the draft: {draft}" {
+    Read draft
+    Produce passed: true_or_false "Whether the draft passes."
+    Next_Step summarize
+  }
+
+  Aggregate summarize "Whether the draft passes." {
+    Read passed
+    Aggregations {
+      all_pass: All passed
+    }
+    Produce summary
+    Next_Step fix
+  }
+
+  Task_Agent fix "Fix the draft: {draft}" {
+    Read draft
+    Produce draft: string "The fixed draft."
+    Continue
+  }
+
+  Next_Step end
+}
+
+End "The draft." {
+  Read draft
+}
+"""
+
+
+def test_loop_until_the_value_of_an_aggregation_is_condition_on_plain_value() -> None:
+    procedure = parse_procedure(_POLISH % ".value")
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure.aip:8: error condition_on_plain_value: summary.all_pass.value "
+        r"is the Until of Loop revise but it is a plain value",
+    ):
+        validate_loop_until(procedure)
+
+
+def test_loop_until_an_unknown_field_of_an_aggregation_is_unknown_field() -> None:
+    procedure = parse_procedure(_POLISH % ".other")
+    with pytest.raises(
+        ProcedureError, match=r"procedure.aip:8: error unknown_field: summary.all_pass is a"
+    ):
+        validate_loop_until(procedure)
+
+
+def test_loop_until_an_aggregation_is_accepted() -> None:
+    validate_loop_until(parse_procedure(_POLISH % ""))
+
+
 def _over(items: str) -> Procedure:
     start = Step("s", "start", produces=(Field("notes", "list"),))
     body = Step("edit", "agent", loop="l")
