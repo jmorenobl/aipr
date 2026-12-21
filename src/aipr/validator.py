@@ -1293,14 +1293,18 @@ def validate_aggregation_aggregate_fields(procedure: Procedure) -> None:
     for step in procedure.steps:
         for aggregation in step.aggregations:
             base, _, member = aggregation.source.partition(".")
-            named = member.partition(".")[0]
-            if (
-                base in aggregate_keys
-                and named
-                and named not in _aggregation_names(procedure, base)
-            ):
+            named, _, rest = member.partition(".")
+            if base not in aggregate_keys or not named:
+                continue
+            if named not in _aggregation_names(procedure, base):
                 raise diagnostic(
                     aggregation.line, f"unknown_field: {base} has no aggregation {named}"
+                )
+            field = rest.partition(".")[0]
+            if field and field not in ANSWER_FIELDS:
+                raise diagnostic(
+                    aggregation.line,
+                    no_such_field(f"{base}.{named}", "true_or_false", field),
                 )
 
 

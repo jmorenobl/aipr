@@ -509,6 +509,19 @@ def test_aggregation_over_an_aggregation_the_key_lacks_is_unknown_field() -> Non
         validate_aggregation_aggregate_fields(_summary_then_recheck("summary.nope"))
 
 
+def test_aggregation_over_a_field_an_aggregation_lacks_is_unknown_field() -> None:
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:22: error unknown_field: summary\.ok is a true_or_false answer; "
+        r"its fields are value and confidence",
+    ):
+        validate_aggregation_aggregate_fields(_summary_then_recheck("summary.ok.checked"))
+
+
+def test_aggregation_over_a_field_an_aggregation_has_is_accepted() -> None:
+    validate_aggregation_aggregate_fields(_summary_then_recheck("summary.ok.value"))
+
+
 def test_aggregation_over_an_existing_aggregation_is_accepted() -> None:
     validate_aggregation_aggregate_fields(_summary_then_recheck("summary.ok"))
 
