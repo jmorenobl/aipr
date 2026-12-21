@@ -517,6 +517,21 @@ def test_aggregation_over_a_field_of_an_input_answer_is_condition_on_plain_value
         validate_aggregation_plain_sources(Procedure("p", (start, aggregate)))
 
 
+def test_aggregation_over_a_field_through_an_input_list_is_condition_on_plain_value() -> None:
+    start = Step("begin", "start", produces=(Field("policies", "list"),))
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("ready", "all", "policies.ready", line=26),),
+    )
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:26: error condition_on_plain_value: "
+        r"policies\.ready is not an answer and cannot be aggregated",
+    ):
+        validate_aggregation_plain_sources(Procedure("p", (start, aggregate)))
+
+
 def test_aggregation_over_the_value_of_a_decision_question_is_condition_on_plain_value() -> None:
     decide = Step(
         "classify",

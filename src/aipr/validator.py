@@ -1380,13 +1380,13 @@ def _answers_under(
 
 
 def validate_aggregation_plain_sources(procedure: Procedure) -> None:
-    """Refuse an aggregation over a value that is not an answer."""
+    """Refuse an aggregation over a value that is not an answer, or over a field of one."""
     plain = _plain_keys(procedure)
     answers = answer_values(procedure) | _answers_through_lists(procedure)
     for step in procedure.steps:
         for aggregation in step.aggregations:
             if (
-                aggregation.source in plain
+                aggregation.source.partition(".")[0] in plain
                 or is_loop_path(procedure, aggregation.source)
                 or _is_inside_answer(answers, aggregation.source)
             ):
