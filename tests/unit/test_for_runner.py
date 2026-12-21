@@ -11,9 +11,9 @@ from aipr.model import Config, JsonObject, LoopPass, Procedure, Step
 from aipr.parser import parse_procedure
 from aipr.ports import ScriptResult
 from aipr.runner import RunResult, run_procedure
+from aipr.validation.producers import validate_duplicate_producers
 from aipr.validator import (
     validate_collect,
-    validate_duplicate_producers,
     validate_loop_until,
     validate_reads,
     validate_reads_available,

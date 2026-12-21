@@ -4,7 +4,7 @@ import pytest
 
 from aipr.errors import ProcedureError
 from aipr.parser import parse_procedure
-from aipr.validator import validate_duplicate_producers
+from aipr.validation.producers import validate_duplicate_producers
 
 
 def _agent(name: str, produces: str, ending: str = "Continue") -> str:

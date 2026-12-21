@@ -19,6 +19,7 @@ from aipr.validation.flow import (
     validate_reachable,
     validate_unique_names,
 )
+from aipr.validation.producers import validate_duplicate_producers
 from aipr.validator import (
     validate_aggregation_bars,
     validate_aggregation_plain_sources,
@@ -31,7 +32,6 @@ from aipr.validator import (
     validate_confidence_checks,
     validate_config,
     validate_declared_types,
-    validate_duplicate_producers,
     validate_loop_until,
     validate_question_labels,
     validate_reads,
