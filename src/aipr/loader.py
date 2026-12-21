@@ -129,7 +129,7 @@ def _require_checks(folder: Path, config: Config) -> None:
     """Refuse a check script that is not in the procedure folder."""
     for _, settings in config.steps:
         for check in settings.checks:
-            if not (folder / check).is_file():
+            if not _is_file(folder / check):
                 raise ProcedureError(f"error missing_file: {check} is not in the procedure folder")
 
 

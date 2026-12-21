@@ -172,3 +172,11 @@ def test_a_path_too_long_to_look_up_is_a_missing_file_error(folder: Path) -> Non
     (folder / "procedure.aip").write_text(source, encoding="utf-8")
     with pytest.raises(ProcedureError, match="missing_file"):
         load_folder(folder)
+
+
+def test_a_check_name_too_long_to_look_up_is_a_missing_file_error(folder: Path) -> None:
+    (folder / "scripts").mkdir()
+    check = "scripts/" + "c" * 5000 + ".py"
+    (folder / "aipr.toml").write_text(f'[steps.ask]\nchecks = ["{check}"]\n', encoding="utf-8")
+    with pytest.raises(ProcedureError, match=r"error missing_file: scripts/c+\.py"):
+        load_folder(folder)
