@@ -964,7 +964,11 @@ def _barred_sources(procedure: Procedure) -> list[tuple[int, str, str]]:
     Each is (line, the name it asks about, the name as written).
     """
     barred = [
-        (aggregation.line, aggregation.source, aggregation.source)
+        (
+            aggregation.line,
+            standing_for(procedure, procedure.find_loop(step.loop), aggregation.source) or "",
+            aggregation.source,
+        )
         for step in procedure.steps
         if step.kind == "aggregate"
         for aggregation in step.aggregations
