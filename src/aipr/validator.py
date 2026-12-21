@@ -521,7 +521,8 @@ def _refuse_field_of_plain_key(
     base, _, field = stood.partition(".")
     if not field:
         return
-    kind = _produced_types(procedure).get(base)
+    # What a For collects into its list is a list, whatever it collects: it has no fields.
+    kind = "list" if base in into_keys(procedure) else _produced_types(procedure).get(base)
     if kind is None or kind in ANSWER_TYPES:
         return
     problem = no_such_field(key.partition(".")[0], kind, field)

@@ -496,6 +496,28 @@ def test_read_of_a_field_through_a_list_collected_by_a_for_is_unknown_field() ->
         validate_reads(parse_procedure(source))
 
 
+@pytest.mark.parametrize("field", ["value", "confidence"])
+def test_read_of_an_answer_field_through_a_list_collected_by_a_for_is_unknown_field(
+    field: str,
+) -> None:
+    source = (
+        'Procedure p "P."\n\n'
+        'Start "Input." {\n  items: list "Items."\n  Next_Step each\n}\n\n'
+        "For each Over items As item, At_Most 3, Collect rating Into ratings {\n"
+        '  Task_Agent ask "Ask {item}" {\n'
+        '    Read item\n    Produce rating: choice [strong, weak] "Rating."\n    Continue\n  }\n\n'
+        "  Next_Step report\n}\n\n"
+        f'Task_Agent report "Report." {{\n  Read ratings.{field}\n'
+        '  Produce text: string "T."\n  Next_Step end\n}\n\n'
+        'End "Done." {\n  Read text\n}\n'
+    )
+    expected = (
+        rf"procedure\.aip:19: error unknown_field: ratings is a list and has no field {field}"
+    )
+    with pytest.raises(ProcedureError, match=expected):
+        validate_reads(parse_procedure(source))
+
+
 def _aggregation_over_an_item_of_collected_decisions(source: str) -> Procedure:
     decide = Step(
         "check",
