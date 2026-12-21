@@ -18,6 +18,7 @@ from aipr.adapters.store import FileRunStore
 from aipr.adapters.workspace import (
     copy_procedure,
     relative_files,
+    require_free_folder,
     validate_in_temp_dir,
     write_files,
 )
@@ -197,10 +198,7 @@ def _validate(args: argparse.Namespace) -> int:
 
 def _make(args: argparse.Namespace) -> int:
     out: Path = args.out
-    if out.is_file():
-        raise UsageError(f"{out} already exists and is not a directory")
-    if out.exists() and any(out.iterdir()):
-        raise UsageError(f"{out} already exists and is not empty")
+    require_free_folder(out)
     context = [_read_context(path) for path in args.context]
     try:
         result = make_procedure(
