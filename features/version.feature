@@ -215,3 +215,29 @@ Feature: Every run says which version of the procedure it ran
     And the output is a JSON object whose "status" is "done"
     And the output is a JSON object without the key "bundle_id"
     And the output is a JSON object without the key "config_id"
+
+  @VER-014
+  Scenario: An aipr.toml that is a directory is refused by validate
+    Given a directory "billing-support-agent/aipr.toml"
+    When I run "aipr validate billing-support-agent"
+    Then the exit code is 1
+    And the output contains the line "aipr.toml: error missing_file: aipr.toml is not a file"
+
+  @VER-015
+  Scenario: An aipr.toml that is a directory stops the run before any step
+    Given a directory "billing-support-agent/aipr.toml"
+    When I run the procedure "billing-support-agent" with inputs:
+      """
+      {"message": "I was charged twice"}
+      """
+    Then the exit code is 1
+    And the output contains the line "aipr.toml: error missing_file: aipr.toml is not a file"
+    And the test agent was never called
+    And the runs folder holds 0 run files
+
+  @VER-016
+  Scenario: An aipr.toml that is a link to nothing is refused too
+    Given a link "billing-support-agent/aipr.toml" to "billing-support-agent/moved.toml", which does not exist
+    When I run "aipr validate billing-support-agent"
+    Then the exit code is 1
+    And the output contains the line "aipr.toml: error missing_file: aipr.toml is not a file"
