@@ -69,10 +69,18 @@ def _noul_answer(raw: JsonObject) -> JsonObject | None:
     }
 
 
+def _is_chance(value: JsonValue) -> bool:
+    number = as_number(value)
+    return number is not None and 0 <= number <= 1
+
+
 def _choice_answer(raw: JsonObject) -> JsonObject | None:
     if raw.get("type") != "choice" or not isinstance(raw.get("choice"), str):
         return None
-    if as_number(raw.get("confidence")) is None or not isinstance(raw.get("probabilities"), dict):
+    probabilities = raw.get("probabilities")
+    if not _is_chance(raw.get("confidence")) or not isinstance(probabilities, dict):
+        return None
+    if not all(_is_chance(chance) for chance in probabilities.values()):
         return None
     return {
         "value": raw["choice"],
@@ -136,6 +144,13 @@ def _read_answer(question: Question, answers: JsonObject) -> JsonObject:
     return kept
 
 
+def _reject_unasked(step: Step, answers: JsonObject) -> None:
+    asked = {item.name for item in step.questions}
+    for name in answers:
+        if name not in asked:
+            raise ValueError(f"{name} is not a question of {step.name}")
+
+
 @dataclass(frozen=True)
 class DecideExecutor:
     """Asks the decision model once and writes its answers as one key."""
@@ -163,8 +178,9 @@ class DecideExecutor:
         answers, answered = _read_reply(model, step, reply.status, reply.text)
         try:
             stored = {item.name: _read_answer(item, answers) for item in step.questions}
+            _reject_unasked(step, answers)
         except ValueError as error:
-            raise StepFailedError(step.name, str(error), code="decision_model_failed") from error
+            raise StepFailedError(step.name, str(error), code="invalid_output") from error
         answered_by: JsonObject = {
             "model": answered if isinstance(answered, str) else model.model,
             "endpoint": model.url,
