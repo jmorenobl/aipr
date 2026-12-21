@@ -9,10 +9,13 @@ _CODE_BLOCK = re.compile(r"```[A-Za-z0-9_-]*[ \t]*\n(.*?)\n?```", re.DOTALL)
 
 
 def as_number(value: JsonValue) -> float | None:
-    """A JSON number as a float; None for anything else, booleans included."""
+    """A JSON number as a float; None for anything else, booleans and huge integers included."""
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None
-    return float(value)
+    try:
+        return float(value)
+    except OverflowError:
+        return None
 
 
 def answer_value(value: JsonValue) -> JsonValue:
