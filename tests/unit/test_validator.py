@@ -7,12 +7,9 @@ from aipr.model import Aggregation, Config, Field, Loop, Procedure, Question, St
 from aipr.parser import parse_procedure
 from aipr.validator import (
     procedure_warnings,
-    validate_aggregation_aggregate_fields,
-    validate_aggregation_answer_fields,
     validate_aggregation_bars,
-    validate_aggregation_decision_questions,
     validate_aggregation_plain_sources,
-    validate_aggregation_scalar_fields,
+    validate_aggregation_source_paths,
     validate_aggregation_sources_read,
     validate_aggregations_present,
     validate_choice_comparisons,
@@ -393,7 +390,7 @@ def test_aggregation_over_a_missing_question_through_a_for_list_is_unknown_field
         ProcedureError,
         match=r"procedure\.aip:26: error unknown_field: verdicts has no question met",
     ):
-        validate_aggregation_decision_questions(Procedure("p", (decide, aggregate), (loop,)))
+        validate_aggregation_source_paths(Procedure("p", (decide, aggregate), (loop,)))
 
 
 def _aggregate_over_collected_decisions(source: str) -> Procedure:
@@ -597,7 +594,7 @@ def test_aggregation_over_a_missing_question_is_unknown_field() -> None:
         ProcedureError,
         match=r"procedure\.aip:22: error unknown_field: classification has no question urgent",
     ):
-        validate_aggregation_decision_questions(Procedure("p", (decide, aggregate)))
+        validate_aggregation_source_paths(Procedure("p", (decide, aggregate)))
 
 
 def test_unknown_field_names_the_question_not_the_path_below_it() -> None:
@@ -617,7 +614,7 @@ def test_unknown_field_names_the_question_not_the_path_below_it() -> None:
         ProcedureError,
         match=r"procedure\.aip:23: error unknown_field: classification has no question nope$",
     ):
-        validate_aggregation_decision_questions(Procedure("p", (decide, aggregate)))
+        validate_aggregation_source_paths(Procedure("p", (decide, aggregate)))
 
 
 def _summary_then_recheck(source: str) -> Procedure:
@@ -640,7 +637,7 @@ def test_aggregation_over_an_aggregation_the_key_lacks_is_unknown_field() -> Non
         ProcedureError,
         match=r"procedure\.aip:22: error unknown_field: summary has no aggregation nope",
     ):
-        validate_aggregation_aggregate_fields(_summary_then_recheck("summary.nope"))
+        validate_aggregation_source_paths(_summary_then_recheck("summary.nope"))
 
 
 def test_aggregation_over_a_field_an_aggregation_lacks_is_unknown_field() -> None:
@@ -649,11 +646,11 @@ def test_aggregation_over_a_field_an_aggregation_lacks_is_unknown_field() -> Non
         match=r"procedure\.aip:22: error unknown_field: summary\.ok is a true_or_false answer; "
         r"its fields are value and confidence",
     ):
-        validate_aggregation_aggregate_fields(_summary_then_recheck("summary.ok.checked"))
+        validate_aggregation_source_paths(_summary_then_recheck("summary.ok.checked"))
 
 
 def test_aggregation_over_a_field_an_aggregation_has_is_accepted() -> None:
-    validate_aggregation_aggregate_fields(_summary_then_recheck("summary.ok.value"))
+    validate_aggregation_source_paths(_summary_then_recheck("summary.ok.value"))
 
 
 def _aggregation_over_an_input(source: str) -> Procedure:
@@ -673,15 +670,15 @@ def test_aggregation_over_a_field_an_answer_lacks_is_unknown_field() -> None:
         match=r"procedure\.aip:12: error unknown_field: approved is a true_or_false answer; "
         r"its fields are value and confidence",
     ):
-        validate_aggregation_answer_fields(_aggregation_over_an_input("approved.checked"))
+        validate_aggregation_source_paths(_aggregation_over_an_input("approved.checked"))
 
 
 def test_aggregation_over_an_answer_key_is_accepted_by_the_field_check() -> None:
-    validate_aggregation_answer_fields(_aggregation_over_an_input("approved"))
+    validate_aggregation_source_paths(_aggregation_over_an_input("approved"))
 
 
 def test_aggregation_over_a_value_field_is_left_to_the_plain_value_check() -> None:
-    validate_aggregation_answer_fields(_aggregation_over_an_input("approved.value"))
+    validate_aggregation_source_paths(_aggregation_over_an_input("approved.value"))
 
 
 def _aggregation_over_collected_ratings(source: str) -> Procedure:
@@ -704,11 +701,11 @@ def test_aggregation_over_a_field_a_collected_answer_lacks_is_unknown_field() ->
         match=r"procedure\.aip:21: error unknown_field: ratings is a choice answer; "
         r"its fields are value and confidence",
     ):
-        validate_aggregation_answer_fields(_aggregation_over_collected_ratings("ratings.nope"))
+        validate_aggregation_source_paths(_aggregation_over_collected_ratings("ratings.nope"))
 
 
 def test_aggregation_over_a_collected_answer_list_is_accepted_by_the_field_check() -> None:
-    validate_aggregation_answer_fields(_aggregation_over_collected_ratings("ratings"))
+    validate_aggregation_source_paths(_aggregation_over_collected_ratings("ratings"))
 
 
 def _aggregation_over_a_plain_input(kind: str, source: str) -> Procedure:
@@ -727,7 +724,7 @@ def test_aggregation_over_a_field_of_a_string_is_unknown_field() -> None:
         ProcedureError,
         match=r"procedure\.aip:12: error unknown_field: message is a string and has no field value",
     ):
-        validate_aggregation_scalar_fields(
+        validate_aggregation_source_paths(
             _aggregation_over_a_plain_input("string", "message.value")
         )
 
@@ -737,25 +734,37 @@ def test_aggregation_over_a_field_of_an_integer_is_unknown_field() -> None:
         ProcedureError,
         match=r"unknown_field: message is an integer and has no field value",
     ):
-        validate_aggregation_scalar_fields(
+        validate_aggregation_source_paths(
             _aggregation_over_a_plain_input("integer", "message.value")
         )
 
 
+@pytest.mark.parametrize(
+    ("kind", "words"), [("boolean", "a boolean"), ("float", "a float"), ("object", "an object")]
+)
+def test_aggregation_over_a_field_of_any_other_plain_key_is_unknown_field(
+    kind: str, words: str
+) -> None:
+    with pytest.raises(
+        ProcedureError, match=rf"unknown_field: message is {words} and has no field x$"
+    ):
+        validate_aggregation_source_paths(_aggregation_over_a_plain_input(kind, "message.x"))
+
+
 def test_aggregation_over_a_whole_string_is_left_to_the_plain_value_check() -> None:
-    validate_aggregation_scalar_fields(_aggregation_over_a_plain_input("string", "message"))
+    validate_aggregation_source_paths(_aggregation_over_a_plain_input("string", "message"))
 
 
 def test_aggregation_over_a_field_of_a_list_is_left_to_the_plain_value_check() -> None:
-    validate_aggregation_scalar_fields(_aggregation_over_a_plain_input("list", "message.value"))
+    validate_aggregation_source_paths(_aggregation_over_a_plain_input("list", "message.value"))
 
 
 def test_aggregation_over_an_existing_aggregation_is_accepted() -> None:
-    validate_aggregation_aggregate_fields(_summary_then_recheck("summary.ok"))
+    validate_aggregation_source_paths(_summary_then_recheck("summary.ok"))
 
 
 def test_aggregation_over_a_whole_aggregate_key_is_accepted() -> None:
-    validate_aggregation_aggregate_fields(_summary_then_recheck("summary"))
+    validate_aggregation_source_paths(_summary_then_recheck("summary"))
 
 
 def _aggregation_over_a_tone_question(source: str) -> Procedure:
@@ -780,13 +789,13 @@ def test_aggregation_over_a_field_a_question_lacks_is_unknown_field() -> None:
         match=r"procedure\.aip:22: error unknown_field: classification\.tone is a choice answer; "
         r"its fields are value and confidence",
     ):
-        validate_aggregation_decision_questions(
+        validate_aggregation_source_paths(
             _aggregation_over_a_tone_question("classification.tone.checked")
         )
 
 
 def test_aggregation_over_a_field_a_question_has_is_accepted_by_the_question_check() -> None:
-    validate_aggregation_decision_questions(
+    validate_aggregation_source_paths(
         _aggregation_over_a_tone_question("classification.tone.confidence")
     )
 
@@ -804,7 +813,7 @@ def test_aggregation_over_an_existing_question_is_accepted() -> None:
         "aggregate",
         aggregations=(Aggregation("a", "any", "classification.tone", "==", "angry"),),
     )
-    validate_aggregation_decision_questions(Procedure("p", (decide, aggregate)))
+    validate_aggregation_source_paths(Procedure("p", (decide, aggregate)))
 
 
 def test_reading_an_aggregation_the_key_lacks_is_unknown_field() -> None:

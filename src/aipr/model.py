@@ -10,6 +10,8 @@ type JsonObject = dict[str, JsonValue]
 
 ANSWER_TYPES = ("true_or_false", "choice", "score")
 """The types whose values are answer objects."""
+LIST_TYPES = frozenset({"list", "array"})
+"""The types whose values are lists."""
 LABELED_TYPES = ("choice", "score")
 """The answer types whose values are one of a list of labels."""
 

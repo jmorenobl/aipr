@@ -45,6 +45,7 @@ from aipr.model import (
     CONTINUE_TARGET,
     KIND_NAMES,
     LABELED_TYPES,
+    LIST_TYPES,
     Aggregation,
     Config,
     Field,
@@ -618,10 +619,6 @@ def _decision_read(procedure: Procedure, base: str, member: str) -> str:
     if question in asked and "." in member:
         return no_such_field(f"{base}.{question}", asked[question], member)
     return f"unknown_field: {base} has no question {question}"
-
-
-SCALAR_TYPES = ("string", "integer", "number")
-"""The declared types whose values have no fields."""
 
 
 def _produced_types(procedure: Procedure) -> dict[str, str]:
@@ -1266,103 +1263,68 @@ def _plain_keys(procedure: Procedure) -> set[str]:
     return plain | collected
 
 
-def _questions_by_key(procedure: Procedure) -> dict[str, dict[str, str]]:
-    """The type of each question of each key a decision produces, also under a For's Into list."""
-    questions = {
-        field.name: {ask.name: ask.type for ask in step.questions}
-        for step in procedure.steps
-        if step.kind == "decide"
-        for field in step.produces
-    }
+def _members_by_key(procedure: Procedure) -> dict[str, tuple[str, dict[str, str]]]:
+    """What a source may name after each decision or Aggregate key: the noun and each member's type.
+
+    A decision's questions, also under a For's Into list; an Aggregate's aggregations, each a
+    true_or_false answer (spec 2.5).
+    """
+    members: dict[str, tuple[str, dict[str, str]]] = {}
+    for step in procedure.steps:
+        for field in step.produces:
+            if step.kind == "decide":
+                members[field.name] = ("question", {ask.name: ask.type for ask in step.questions})
+            elif step.kind == "aggregate":
+                names = {each.name: "true_or_false" for each in step.aggregations}
+                members[field.name] = ("aggregation", names)
     for loop in procedure.loops:
-        if loop.into and loop.collect in questions:
-            questions[loop.into] = questions[loop.collect]
-    return questions
+        if loop.into and members.get(loop.collect, ("",))[0] == "question":
+            members[loop.into] = members[loop.collect]
+    return members
 
 
-def validate_aggregation_decision_questions(procedure: Procedure) -> None:
-    """Refuse an aggregation over a question its decision lacks, or a field its answer lacks."""
-    questions = _questions_by_key(procedure)
-    for step in procedure.steps:
-        for aggregation in step.aggregations:
-            base, _, rest = aggregation.source.partition(".")
-            member, _, field = rest.partition(".")
-            if not member or base not in questions:
-                continue
-            if member not in questions[base]:
-                raise diagnostic(
-                    aggregation.line, f"unknown_field: {base} has no question {member}"
-                )
-            field = field.partition(".")[0]
-            if field and field not in ANSWER_FIELDS:
-                written = f"{base}.{member}"
-                raise diagnostic(
-                    aggregation.line, no_such_field(written, questions[base][member], field)
-                )
-
-
-def validate_aggregation_aggregate_fields(procedure: Procedure) -> None:
-    """Refuse an aggregation over an aggregation its Aggregate key does not have."""
-    aggregate_keys = _keys_produced_by_kind(procedure, "aggregate")
-    for step in procedure.steps:
-        for aggregation in step.aggregations:
-            base, _, member = aggregation.source.partition(".")
-            named, _, rest = member.partition(".")
-            if base not in aggregate_keys or not named:
-                continue
-            if named not in _aggregation_names(procedure, base):
-                raise diagnostic(
-                    aggregation.line, f"unknown_field: {base} has no aggregation {named}"
-                )
-            field = rest.partition(".")[0]
-            if field and field not in ANSWER_FIELDS:
-                raise diagnostic(
-                    aggregation.line,
-                    no_such_field(f"{base}.{named}", "true_or_false", field),
-                )
-
-
-def _key_types_among(procedure: Procedure, wanted: tuple[str, ...]) -> dict[str, str]:
-    """The keys whose type is one of `wanted`, also a For's Into list when it collects an answer."""
+def _key_types(procedure: Procedure) -> dict[str, str]:
+    """The declared type of each other key, also a For's Into list when it collects an answer."""
     produced = _produced_types(procedure)
-    key_types = {name: kind for name, kind in produced.items() if kind in wanted}
-    key_types |= {
+    collected = {
         loop.into: produced[loop.collect]
         for loop in procedure.loops
-        if loop.into
-        and produced.get(loop.collect) in ANSWER_TYPES
-        and produced[loop.collect] in wanted
+        if loop.into and produced.get(loop.collect) in ANSWER_TYPES
     }
-    return key_types
+    return produced | collected
 
 
-def _fields_taken_from_keys(
-    procedure: Procedure, kinds: Iterable[str]
-) -> Iterator[tuple[Aggregation, str, str, str]]:
-    """Each aggregation source that takes a field of a key of one of `kinds`.
+def _source_path_problem(
+    source: str, members: dict[str, tuple[str, dict[str, str]]], key_types: dict[str, str]
+) -> str:
+    """What a source names that its key does not have, in the words of a Read; "" if nothing.
 
-    Yields the aggregation, the key, the key's type and the field's name.
+    A field through a list is left to `validate_aggregation_plain_sources`.
     """
-    key_types = _key_types_among(procedure, tuple(kinds))
+    base, _, rest = source.partition(".")
+    if base in members and rest:
+        noun, types = members[base]
+        member, _, rest = rest.partition(".")
+        if member not in types:
+            return f"unknown_field: {base} has no {noun} {member}"
+        base, kind = f"{base}.{member}", types[member]
+    else:
+        kind = key_types.get(base, "")
+    field = rest.partition(".")[0]
+    if not field or not kind or kind in LIST_TYPES:
+        return ""
+    if kind in ANSWER_TYPES and field in ANSWER_FIELDS:
+        return ""
+    return no_such_field(base, kind, field)
+
+
+def validate_aggregation_source_paths(procedure: Procedure) -> None:
+    """Refuse an aggregation over a question, an aggregation or a field its key does not have."""
+    members, key_types = _members_by_key(procedure), _key_types(procedure)
     for step in procedure.steps:
         for aggregation in step.aggregations:
-            base, _, member = aggregation.source.partition(".")
-            field = member.partition(".")[0]
-            if base in key_types and field:
-                yield aggregation, base, key_types[base], field
-
-
-def validate_aggregation_answer_fields(procedure: Procedure) -> None:
-    """Refuse an aggregation over a field its answer key does not have."""
-    for aggregation, base, kind, field in _fields_taken_from_keys(procedure, ANSWER_TYPES):
-        if field not in ANSWER_FIELDS:
-            raise diagnostic(aggregation.line, no_such_field(base, kind, field))
-
-
-def validate_aggregation_scalar_fields(procedure: Procedure) -> None:
-    """Refuse an aggregation over a field of a string, an integer or a number: they have none."""
-    for aggregation, base, kind, field in _fields_taken_from_keys(procedure, SCALAR_TYPES):
-        raise diagnostic(aggregation.line, no_such_field(base, kind, field))
+            if problem := _source_path_problem(aggregation.source, members, key_types):
+                raise diagnostic(aggregation.line, problem)
 
 
 def _is_inside_answer(answers: Iterable[str], source: str) -> bool:

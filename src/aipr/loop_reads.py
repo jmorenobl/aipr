@@ -5,10 +5,9 @@ Each problem is "<code>: <message>", or empty when there is none.
 
 from aipr.declarations import no_such_field, standing_for
 from aipr.loop_keys import is_loop_path
-from aipr.model import ANSWER_TYPES, Loop, Procedure
+from aipr.model import ANSWER_TYPES, LIST_TYPES, Loop, Procedure
 from aipr.routes import answer_values
 
-_LIST_TYPES = frozenset({"list", "array"})
 ANSWER_FIELDS = ("value", "confidence")
 
 
@@ -32,7 +31,7 @@ def _list_type_problem(procedure: Procedure, key: str) -> str:
     types = {field.type for step in procedure.steps for field in step.produces if field.name == key}
     if not types:
         return "unknown_key: nothing produces it"
-    return "" if types & _LIST_TYPES else "type_mismatch: it is not a list"
+    return "" if types & LIST_TYPES else "type_mismatch: it is not a list"
 
 
 def _list_key_problem(procedure: Procedure, loop: Loop) -> str:
@@ -80,7 +79,7 @@ def until_field_problem(loop: Loop, watched: Loop, kind: str) -> str:
     `watched` is `loop` on the name its Until stands for.
     """
     field = watched.until_aggregation
-    if kind in _LIST_TYPES or (kind in ANSWER_TYPES and field in ANSWER_FIELDS):
+    if kind in LIST_TYPES or (kind in ANSWER_TYPES and field in ANSWER_FIELDS):
         return plain_until_problem(loop)
     return no_such_field(loop.until_key, kind, field)
 
