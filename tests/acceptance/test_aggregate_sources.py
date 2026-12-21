@@ -119,3 +119,139 @@ def test_ags_016() -> None: ...
     "A Read of one answer does not cover an aggregation over another answer of the decision",
 )
 def test_ags_017() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "An aggregation over an aggregation the Aggregate's key does not have is unknown_field",
+)
+def test_ags_018() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "An aggregation over the value of an aggregation the Aggregate's key does not have "
+    "is unknown_field on the aggregation",
+)
+def test_ags_019() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "An aggregation over the value of an aggregation is condition_on_plain_value",
+)
+def test_ags_020() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "An aggregation over the confidence of an aggregation is condition_on_plain_value",
+)
+def test_ags_021() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "An aggregation over a field an aggregation does not have is unknown_field: "
+    "its fields are value and confidence",
+)
+def test_ags_022() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "An aggregation over the value of an answer is condition_on_plain_value",
+)
+def test_ags_023() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "An aggregation over a field an answer does not have is unknown_field: "
+    "its fields are value and confidence",
+)
+def test_ags_024() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "An aggregation over the value of a question of a decision is condition_on_plain_value",
+)
+def test_ags_025() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "An aggregation over the value of a question the decision does not have "
+    "is unknown_field on the question",
+)
+def test_ags_026() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "An aggregation over a field a choice question of a decision does not have "
+    "is unknown_field: its fields are value and confidence",
+)
+def test_ags_027() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "An aggregation over the value of a question through a list of decisions "
+    "is condition_on_plain_value",
+)
+def test_ags_028() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "An aggregation over the value of a question the decisions of a list do not have "
+    "is unknown_field on the question",
+)
+def test_ags_029() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "An aggregation over a field of a string is unknown_field: a string has no fields",
+)
+def test_ags_030() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "An aggregation over a field through a list is condition_on_plain_value",
+)
+def test_ags_031() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "An aggregation over a field through a list of collected plain values "
+    "is condition_on_plain_value",
+)
+def test_ags_032() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "An aggregation over the value through a list of collected answers is condition_on_plain_value",
+)
+def test_ags_033() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "An aggregation over another field through a list of collected answers "
+    "is unknown_field: its fields are value and confidence",
+)
+def test_ags_034() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "An aggregation over the value of the whole key of an Aggregate "
+    "is unknown_field on the aggregation",
+)
+def test_ags_035() -> None: ...
