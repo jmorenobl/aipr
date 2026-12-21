@@ -73,9 +73,18 @@ def _is_decision(found: JsonValue) -> bool:
 
 
 def _list_answers(key: str, field: str, items: list[JsonValue]) -> list[tuple[str, JsonValue]]:
-    """One answer per element, or per element's `field` when the source names one."""
+    """One answer per element, or per element's `field` when the source names one.
+
+    Without a field, an element that is a whole decision gives one answer per question.
+    """
     if not field:
-        return [(f"{key}[{index}]", item) for index, item in enumerate(items)]
+        answers: list[tuple[str, JsonValue]] = []
+        for index, item in enumerate(items):
+            if isinstance(item, dict) and _is_decision(item):
+                answers.extend((f"{key}[{index}].{name}", answer) for name, answer in item.items())
+            else:
+                answers.append((f"{key}[{index}]", item))
+        return answers
     return [
         (f"{key}[{index}].{field}", item.get(field) if isinstance(item, dict) else None)
         for index, item in enumerate(items)
