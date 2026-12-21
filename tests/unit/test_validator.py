@@ -435,6 +435,37 @@ def test_aggregation_over_a_list_collected_from_a_plain_key_is_condition_on_plai
         validate_aggregation_plain_sources(Procedure("p", (annotate, aggregate), (loop,)))
 
 
+def _aggregate_then_recheck(source: str) -> Procedure:
+    first = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("ok", "all", "approved", line=3),),
+        produces=(Field("summary", ""),),
+    )
+    second = Step(
+        "recheck",
+        "aggregate",
+        aggregations=(Aggregation("every", "all", source, line=22),),
+    )
+    return Procedure("p", (first, second))
+
+
+def test_aggregation_over_the_value_of_an_aggregation_is_condition_on_plain_value() -> None:
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:22: error condition_on_plain_value: "
+        r"summary\.ok\.value is not an answer and cannot be aggregated",
+    ):
+        validate_aggregation_plain_sources(_aggregate_then_recheck("summary.ok.value"))
+
+
+@pytest.mark.parametrize(
+    "source", ["summary.ok", "summary", "summary.missing.value", "summary.ok.checked"]
+)
+def test_aggregation_over_an_aggregation_answer_is_not_plain(source: str) -> None:
+    validate_aggregation_plain_sources(_aggregate_then_recheck(source))
+
+
 def test_aggregation_over_a_missing_question_is_unknown_field() -> None:
     question = Question("tone", "choice", ("angry", "calm"), "How?")
     decide = Step(
