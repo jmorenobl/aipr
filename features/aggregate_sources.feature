@@ -644,3 +644,729 @@ Feature: Validate the sources of an Aggregate beyond a single answer
     When I run "aipr validate triage"
     Then the exit code is 1
     And the output contains the line "procedure.aip:21: error source_not_read: the source classification.tone is not in Read"
+
+  @AGS-018
+  Scenario: An aggregation over an aggregation the Aggregate's key does not have is unknown_field
+    Given a procedure folder "review" with procedure.aip:
+      """
+      Procedure review "Sum up two inputs, then sum up the summary."
+
+      Start "Input." {
+        approved: true_or_false "Whether a person approved the draft."
+        flagged: true_or_false "Whether someone flagged the draft."
+        Next_Step summarize
+      }
+
+      Aggregate summarize "What the inputs say." {
+        Read approved, flagged
+        Aggregations {
+          ok:    All approved
+          clean: None flagged
+        }
+        Produce summary
+        Next_Step recheck
+      }
+
+      Aggregate recheck "Whether the whole summary holds." {
+        Read summary
+        Aggregations {
+          every: All summary.nope
+          some_failed: Any summary == false
+        }
+        Produce again
+        Next_Step end
+      }
+
+      End "The verdict." {
+        Read again
+      }
+      """
+    When I run "aipr validate review"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:22: error unknown_field: summary has no aggregation nope"
+
+  @AGS-019
+  Scenario: An aggregation over the value of an aggregation the Aggregate's key does not have is unknown_field on the aggregation
+    Given a procedure folder "review" with procedure.aip:
+      """
+      Procedure review "Sum up two inputs, then sum up the summary."
+
+      Start "Input." {
+        approved: true_or_false "Whether a person approved the draft."
+        flagged: true_or_false "Whether someone flagged the draft."
+        Next_Step summarize
+      }
+
+      Aggregate summarize "What the inputs say." {
+        Read approved, flagged
+        Aggregations {
+          ok:    All approved
+          clean: None flagged
+        }
+        Produce summary
+        Next_Step recheck
+      }
+
+      Aggregate recheck "Whether the whole summary holds." {
+        Read summary
+        Aggregations {
+          every: All summary.nope.value
+          some_failed: Any summary == false
+        }
+        Produce again
+        Next_Step end
+      }
+
+      End "The verdict." {
+        Read again
+      }
+      """
+    When I run "aipr validate review"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:22: error unknown_field: summary has no aggregation nope"
+
+  @AGS-020
+  Scenario: An aggregation over the value of an aggregation is condition_on_plain_value
+    Given a procedure folder "review" with procedure.aip:
+      """
+      Procedure review "Sum up two inputs, then sum up the summary."
+
+      Start "Input." {
+        approved: true_or_false "Whether a person approved the draft."
+        flagged: true_or_false "Whether someone flagged the draft."
+        Next_Step summarize
+      }
+
+      Aggregate summarize "What the inputs say." {
+        Read approved, flagged
+        Aggregations {
+          ok:    All approved
+          clean: None flagged
+        }
+        Produce summary
+        Next_Step recheck
+      }
+
+      Aggregate recheck "Whether the whole summary holds." {
+        Read summary
+        Aggregations {
+          every: All summary.ok.value
+          some_failed: Any summary == false
+        }
+        Produce again
+        Next_Step end
+      }
+
+      End "The verdict." {
+        Read again
+      }
+      """
+    When I run "aipr validate review"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:22: error condition_on_plain_value: summary.ok.value is not an answer and cannot be aggregated"
+
+  @AGS-021
+  Scenario: An aggregation over the confidence of an aggregation is condition_on_plain_value
+    Given a procedure folder "review" with procedure.aip:
+      """
+      Procedure review "Sum up two inputs, then sum up the summary."
+
+      Start "Input." {
+        approved: true_or_false "Whether a person approved the draft."
+        flagged: true_or_false "Whether someone flagged the draft."
+        Next_Step summarize
+      }
+
+      Aggregate summarize "What the inputs say." {
+        Read approved, flagged
+        Aggregations {
+          ok:    All approved
+          clean: None flagged
+        }
+        Produce summary
+        Next_Step recheck
+      }
+
+      Aggregate recheck "Whether the whole summary holds." {
+        Read summary
+        Aggregations {
+          every: All summary.ok.confidence
+          some_failed: Any summary == false
+        }
+        Produce again
+        Next_Step end
+      }
+
+      End "The verdict." {
+        Read again
+      }
+      """
+    When I run "aipr validate review"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:22: error condition_on_plain_value: summary.ok.confidence is not an answer and cannot be aggregated"
+
+  @AGS-022
+  Scenario: An aggregation over a field an aggregation does not have is unknown_field: its fields are value and confidence
+    Given a procedure folder "review" with procedure.aip:
+      """
+      Procedure review "Sum up two inputs, then sum up the summary."
+
+      Start "Input." {
+        approved: true_or_false "Whether a person approved the draft."
+        flagged: true_or_false "Whether someone flagged the draft."
+        Next_Step summarize
+      }
+
+      Aggregate summarize "What the inputs say." {
+        Read approved, flagged
+        Aggregations {
+          ok:    All approved
+          clean: None flagged
+        }
+        Produce summary
+        Next_Step recheck
+      }
+
+      Aggregate recheck "Whether the whole summary holds." {
+        Read summary
+        Aggregations {
+          every: All summary.ok.checked
+          some_failed: Any summary == false
+        }
+        Produce again
+        Next_Step end
+      }
+
+      End "The verdict." {
+        Read again
+      }
+      """
+    When I run "aipr validate review"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:22: error unknown_field: summary.ok is a true_or_false answer; its fields are value and confidence"
+
+  @AGS-023
+  Scenario: An aggregation over the value of an answer is condition_on_plain_value
+    Given a procedure folder "review" with procedure.aip:
+      """
+      Procedure review "Sum up two inputs, then sum up the summary."
+
+      Start "Input." {
+        approved: true_or_false "Whether a person approved the draft."
+        flagged: true_or_false "Whether someone flagged the draft."
+        Next_Step summarize
+      }
+
+      Aggregate summarize "What the inputs say." {
+        Read approved, flagged
+        Aggregations {
+          ok:    All approved.value
+          clean: None flagged
+        }
+        Produce summary
+        Next_Step recheck
+      }
+
+      Aggregate recheck "Whether the whole summary holds." {
+        Read summary
+        Aggregations {
+          every: All summary
+          some_failed: Any summary == false
+        }
+        Produce again
+        Next_Step end
+      }
+
+      End "The verdict." {
+        Read again
+      }
+      """
+    When I run "aipr validate review"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:12: error condition_on_plain_value: approved.value is not an answer and cannot be aggregated"
+
+  @AGS-024
+  Scenario: An aggregation over a field an answer does not have is unknown_field: its fields are value and confidence
+    Given a procedure folder "review" with procedure.aip:
+      """
+      Procedure review "Sum up two inputs, then sum up the summary."
+
+      Start "Input." {
+        approved: true_or_false "Whether a person approved the draft."
+        flagged: true_or_false "Whether someone flagged the draft."
+        Next_Step summarize
+      }
+
+      Aggregate summarize "What the inputs say." {
+        Read approved, flagged
+        Aggregations {
+          ok:    All approved.checked
+          clean: None flagged
+        }
+        Produce summary
+        Next_Step recheck
+      }
+
+      Aggregate recheck "Whether the whole summary holds." {
+        Read summary
+        Aggregations {
+          every: All summary
+          some_failed: Any summary == false
+        }
+        Produce again
+        Next_Step end
+      }
+
+      End "The verdict." {
+        Read again
+      }
+      """
+    When I run "aipr validate review"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:12: error unknown_field: approved is a true_or_false answer; its fields are value and confidence"
+
+  @AGS-025
+  Scenario: An aggregation over the value of a question of a decision is condition_on_plain_value
+    Given a procedure folder "triage" with procedure.aip:
+      """
+      Procedure triage "Classify a message and sum up what the model said."
+
+      Start "Input." {
+        message: string "The customer's message."
+        Next_Step classify
+      }
+
+      Decide classify "Classify the message." {
+        Read message
+        Answer_Questions {
+          billing: true_or_false "Is it about a charge?"
+          refund: true_or_false "Does the customer ask for money back?"
+          tone: choice [angry, calm] "How does the customer sound?"
+        }
+        Produce classification
+        Next_Step summarize
+      }
+
+      Aggregate summarize "What the model said." {
+        Read classification
+        Aggregations {
+          angry_sure: Any classification.tone == angry With Probability_Above 0.6
+          billing:    All classification.billing.value
+        }
+        Produce summary
+        Next_Step end
+      }
+
+      End "The summary." {
+        Read summary
+      }
+      """
+    When I run "aipr validate triage"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:23: error condition_on_plain_value: classification.billing.value is not an answer and cannot be aggregated"
+
+  @AGS-026
+  Scenario: An aggregation over the value of a question the decision does not have is unknown_field on the question
+    Given a procedure folder "triage" with procedure.aip:
+      """
+      Procedure triage "Classify a message and sum up what the model said."
+
+      Start "Input." {
+        message: string "The customer's message."
+        Next_Step classify
+      }
+
+      Decide classify "Classify the message." {
+        Read message
+        Answer_Questions {
+          billing: true_or_false "Is it about a charge?"
+          refund: true_or_false "Does the customer ask for money back?"
+          tone: choice [angry, calm] "How does the customer sound?"
+        }
+        Produce classification
+        Next_Step summarize
+      }
+
+      Aggregate summarize "What the model said." {
+        Read classification
+        Aggregations {
+          angry_sure: Any classification.tone == angry With Probability_Above 0.6
+          billing:    All classification.nope.value
+        }
+        Produce summary
+        Next_Step end
+      }
+
+      End "The summary." {
+        Read summary
+      }
+      """
+    When I run "aipr validate triage"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:23: error unknown_field: classification has no question nope"
+
+  @AGS-027
+  Scenario: An aggregation over a field a choice question of a decision does not have is unknown_field: its fields are value and confidence
+    Given a procedure folder "triage" with procedure.aip:
+      """
+      Procedure triage "Classify a message and sum up what the model said."
+
+      Start "Input." {
+        message: string "The customer's message."
+        Next_Step classify
+      }
+
+      Decide classify "Classify the message." {
+        Read message
+        Answer_Questions {
+          billing: true_or_false "Is it about a charge?"
+          refund: true_or_false "Does the customer ask for money back?"
+          tone: choice [angry, calm] "How does the customer sound?"
+        }
+        Produce classification
+        Next_Step summarize
+      }
+
+      Aggregate summarize "What the model said." {
+        Read classification
+        Aggregations {
+          angry_sure: Any classification.tone.checked == angry
+          billing:    All classification.billing With Probability_Above 0.7
+        }
+        Produce summary
+        Next_Step end
+      }
+
+      End "The summary." {
+        Read summary
+      }
+      """
+    When I run "aipr validate triage"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:22: error unknown_field: classification.tone is a choice answer; its fields are value and confidence"
+
+  @AGS-028
+  Scenario: An aggregation over the value of a question through a list of decisions is condition_on_plain_value
+    Given a procedure folder "policies" with procedure.aip:
+      """
+      Procedure policies "Check the work against each policy, then sum up."
+
+      Start "Input." {
+        work: string "The work to check."
+        policies: list "The policies, one string each."
+        Next_Step review
+      }
+
+      For review Over policies As policy, At_Most 5, Collect verdict Into verdicts {
+        Decide check "Does the work follow this one policy?" {
+          Read work
+          Answer_Questions {
+            follows: true_or_false "Does the work follow this policy? {policy}"
+            fit: choice [good, poor] "How well does the work fit this policy? {policy}"
+          }
+          Produce verdict
+          Continue
+        }
+
+        Next_Step summarize
+      }
+
+      Aggregate summarize "Whether every policy holds." {
+        Read verdicts
+        Aggregations {
+          all_follow: All verdicts.follows.value
+          any_poor:   Any verdicts.fit == poor
+        }
+        Produce summary
+        Next_Step end
+      }
+
+      End "The summary." {
+        Read summary
+      }
+      """
+    When I run "aipr validate policies"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:26: error condition_on_plain_value: verdicts.follows.value is not an answer and cannot be aggregated"
+
+  @AGS-029
+  Scenario: An aggregation over the value of a question the decisions of a list do not have is unknown_field on the question
+    Given a procedure folder "policies" with procedure.aip:
+      """
+      Procedure policies "Check the work against each policy, then sum up."
+
+      Start "Input." {
+        work: string "The work to check."
+        policies: list "The policies, one string each."
+        Next_Step review
+      }
+
+      For review Over policies As policy, At_Most 5, Collect verdict Into verdicts {
+        Decide check "Does the work follow this one policy?" {
+          Read work
+          Answer_Questions {
+            follows: true_or_false "Does the work follow this policy? {policy}"
+            fit: choice [good, poor] "How well does the work fit this policy? {policy}"
+          }
+          Produce verdict
+          Continue
+        }
+
+        Next_Step summarize
+      }
+
+      Aggregate summarize "Whether every policy holds." {
+        Read verdicts
+        Aggregations {
+          all_follow: All verdicts.nope.value
+          any_poor:   Any verdicts.fit == poor
+        }
+        Produce summary
+        Next_Step end
+      }
+
+      End "The summary." {
+        Read summary
+      }
+      """
+    When I run "aipr validate policies"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:26: error unknown_field: verdicts has no question nope"
+
+  @AGS-030
+  Scenario: An aggregation over a field of a string is unknown_field: a string has no fields
+    Given a procedure folder "triage" with procedure.aip:
+      """
+      Procedure triage "Classify a message and sum up what the model said."
+
+      Start "Input." {
+        message: string "The customer's message."
+        Next_Step classify
+      }
+
+      Decide classify "Classify the message." {
+        Read message
+        Answer_Questions {
+          billing: true_or_false "Is it about a charge?"
+          refund: true_or_false "Does the customer ask for money back?"
+          tone: choice [angry, calm] "How does the customer sound?"
+        }
+        Produce classification
+        Next_Step summarize
+      }
+
+      Aggregate summarize "What the model said." {
+        Read classification, message
+        Aggregations {
+          angry_sure: Any classification.tone == angry With Probability_Above 0.6
+          billing:    All message.value
+        }
+        Produce summary
+        Next_Step end
+      }
+
+      End "The summary." {
+        Read summary
+      }
+      """
+    When I run "aipr validate triage"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:23: error unknown_field: message is a string and has no field value"
+
+  @AGS-031
+  Scenario: An aggregation over a field through a list is condition_on_plain_value
+    Given a procedure folder "policies" with procedure.aip:
+      """
+      Procedure policies "Check the work against each policy, then sum up."
+
+      Start "Input." {
+        work: string "The work to check."
+        policies: list "The policies, one string each."
+        Next_Step review
+      }
+
+      For review Over policies As policy, At_Most 5, Collect verdict Into verdicts {
+        Decide check "Does the work follow this one policy?" {
+          Read work
+          Answer_Questions {
+            follows: true_or_false "Does the work follow this policy? {policy}"
+            fit: choice [good, poor] "How well does the work fit this policy? {policy}"
+          }
+          Produce verdict
+          Continue
+        }
+
+        Next_Step summarize
+      }
+
+      Aggregate summarize "Whether every policy holds." {
+        Read verdicts, policies
+        Aggregations {
+          all_follow: All policies.ready
+          any_poor:   Any verdicts.fit == poor
+        }
+        Produce summary
+        Next_Step end
+      }
+
+      End "The summary." {
+        Read summary
+      }
+      """
+    When I run "aipr validate policies"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:26: error condition_on_plain_value: policies.ready is not an answer and cannot be aggregated"
+
+  @AGS-032
+  Scenario: An aggregation over a field through a list of collected plain values is condition_on_plain_value
+    Given a procedure folder "claims" with procedure.aip:
+      """
+      Procedure claims "Note each claim of a draft, then sum up the notes."
+
+      Start "Input." {
+        claims: list "The claims in the draft."
+        Next_Step each
+      }
+
+      For each Over claims As claim, At_Most 3, Collect note Into notes {
+        Task_Agent annotate "Write a note about this claim: {claim}" {
+          Read claim
+          Produce note: string "A note about the claim."
+          Continue
+        }
+
+        Next_Step summarize
+      }
+
+      Aggregate summarize "Whether any note holds." {
+        Read notes
+        Aggregations {
+          any_note: Any notes.ready
+        }
+        Produce summary
+        Next_Step end
+      }
+
+      End "The summary." {
+        Read summary
+      }
+      """
+    When I run "aipr validate claims"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:21: error condition_on_plain_value: notes.ready is not an answer and cannot be aggregated"
+
+  @AGS-033
+  Scenario: An aggregation over the value through a list of collected answers is condition_on_plain_value
+    Given a procedure folder "claims" with procedure.aip:
+      """
+      Procedure claims "Rate each claim of a draft, then sum up."
+
+      Start "Input." {
+        claims: list "The claims in the draft."
+        Next_Step each
+      }
+
+      For each Over claims As claim, At_Most 3, Collect rating Into ratings {
+        Task_Agent rate "How well supported is this claim? {claim}" {
+          Read claim
+          Produce rating: choice [strong, weak] "How well supported the claim is."
+          Continue
+        }
+
+        Next_Step summarize
+      }
+
+      Aggregate summarize "Whether any claim is weak." {
+        Read ratings
+        Aggregations {
+          any_weak: Any ratings.value == weak
+        }
+        Produce summary
+        Next_Step end
+      }
+
+      End "The summary." {
+        Read summary
+      }
+      """
+    When I run "aipr validate claims"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:21: error condition_on_plain_value: ratings.value is not an answer and cannot be aggregated"
+
+  @AGS-034
+  Scenario: An aggregation over another field through a list of collected answers is unknown_field: its fields are value and confidence
+    Given a procedure folder "claims" with procedure.aip:
+      """
+      Procedure claims "Rate each claim of a draft, then sum up."
+
+      Start "Input." {
+        claims: list "The claims in the draft."
+        Next_Step each
+      }
+
+      For each Over claims As claim, At_Most 3, Collect rating Into ratings {
+        Task_Agent rate "How well supported is this claim? {claim}" {
+          Read claim
+          Produce rating: choice [strong, weak] "How well supported the claim is."
+          Continue
+        }
+
+        Next_Step summarize
+      }
+
+      Aggregate summarize "Whether any claim is weak." {
+        Read ratings
+        Aggregations {
+          any_weak: Any ratings.nope == weak
+        }
+        Produce summary
+        Next_Step end
+      }
+
+      End "The summary." {
+        Read summary
+      }
+      """
+    When I run "aipr validate claims"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:21: error unknown_field: ratings is a choice answer; its fields are value and confidence"
+
+  @AGS-035
+  Scenario: An aggregation over the value of the whole key of an Aggregate is unknown_field on the aggregation
+    Given a procedure folder "review" with procedure.aip:
+      """
+      Procedure review "Sum up two inputs, then sum up the summary."
+
+      Start "Input." {
+        approved: true_or_false "Whether a person approved the draft."
+        flagged: true_or_false "Whether someone flagged the draft."
+        Next_Step summarize
+      }
+
+      Aggregate summarize "What the inputs say." {
+        Read approved, flagged
+        Aggregations {
+          ok:    All approved
+          clean: None flagged
+        }
+        Produce summary
+        Next_Step recheck
+      }
+
+      Aggregate recheck "Whether the whole summary holds." {
+        Read summary
+        Aggregations {
+          every: All summary.value
+          some_failed: Any summary == false
+        }
+        Produce again
+        Next_Step end
+      }
+
+      End "The verdict." {
+        Read again
+      }
+      """
+    When I run "aipr validate review"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:22: error unknown_field: summary has no aggregation value"
