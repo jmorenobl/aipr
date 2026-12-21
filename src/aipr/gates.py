@@ -3,6 +3,7 @@
 import json
 from collections.abc import Callable, Sequence
 
+from aipr.errors import AgentUnavailableError
 from aipr.jsonio import as_number, parse_agent_answer
 from aipr.model import LABELED_TYPES, Field, JsonObject, JsonValue
 from aipr.ports import AgentPort, ScriptPort
@@ -133,7 +134,11 @@ def judge_gate(judge: AgentPort, criteria: str) -> Gate:
                 'Reply with one JSON object: {"pass": true or false, "reason": "..."}',
             ]
         )
-        verdict = parse_agent_answer(judge.ask(prompt))
+        try:
+            reply = judge.ask(prompt)
+        except AgentUnavailableError as error:
+            raise AgentUnavailableError("judge", error.cause) from error
+        verdict = parse_agent_answer(reply)
         if verdict is None:
             return "the judge answer is not a JSON object"
         if verdict.get("pass") is True:

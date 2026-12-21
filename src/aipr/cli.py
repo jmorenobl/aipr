@@ -23,7 +23,14 @@ from aipr.adapters.workspace import (
 )
 from aipr.bench import ArmExecutor, ArmRun, Check, check_reason, run_bench
 from aipr.decide import DecideExecutor
-from aipr.errors import AiprError, MakeFailedError, ProcedureError, StepFailedError, UsageError
+from aipr.errors import (
+    AgentUnavailableError,
+    AiprError,
+    MakeFailedError,
+    ProcedureError,
+    StepFailedError,
+    UsageError,
+)
 from aipr.executors import (
     AgentExecutor,
     Executor,
@@ -203,8 +210,8 @@ def _make(args: argparse.Namespace) -> int:
             validate_in_temp_dir,
             args.max_attempts,
         )
-    except StepFailedError as error:
-        raise MakeFailedError(error.reason) from error
+    except AgentUnavailableError as error:
+        raise MakeFailedError(str(error)) from error
     try:
         write_files(out, result.files)
     except OSError as error:
@@ -349,8 +356,8 @@ def _skill_arm(args: argparse.Namespace, procedure: Procedure, inputs: JsonObjec
             prompt = build_skill_prompt(procedure, source, relative_files(copy), inputs)
             try:
                 raw = agent.ask(prompt)
-            except StepFailedError as error:
-                return ArmRun(False, error.reason, None, tuple(log.outputs), answer="")
+            except AgentUnavailableError as error:
+                return ArmRun(False, str(error), None, tuple(log.outputs), answer="")
         answer = read_skill_answer(procedure, raw)
         return ArmRun(
             answer.result is not None, answer.reason, answer.result, tuple(log.outputs), answer=raw

@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from aipr.adapters.workspace import validate_in_temp_dir, write_files
-from aipr.errors import MakeFailedError
+from aipr.errors import AgentUnavailableError, MakeFailedError
 from aipr.make import build_prompt, make_procedure, path_problem
 
 
@@ -51,6 +51,16 @@ def test_rejection_goes_back_in_the_next_prompt() -> None:
 def test_answer_without_files_is_rejected() -> None:
     with pytest.raises(MakeFailedError, match="not a JSON object"):
         make_procedure("d", [], FakeAgent(["nope"]), _accept, 1)
+
+
+def test_an_agent_that_does_not_run_fails_make_with_the_attempts_made() -> None:
+    class Unavailable:
+        def ask(self, _prompt: str) -> str:
+            raise AgentUnavailableError("agent", "no such file")
+
+    with pytest.raises(MakeFailedError) as failure:
+        make_procedure("d", [], Unavailable(), _accept, 3)
+    assert str(failure.value) == "attempt 1: the agent command did not run: no such file"
 
 
 def test_path_outside_the_allowed_ones_is_rejected() -> None:

@@ -11,7 +11,7 @@ from aipr.adapters import processes
 from aipr.adapters.processes import SubprocessAgent, SubprocessScripts
 from aipr.adapters.store import FileRunStore
 from aipr.cli import main
-from aipr.errors import StepFailedError
+from aipr.errors import AgentUnavailableError
 from aipr.parser import parse_procedure
 
 AIP = """Procedure p "x"
@@ -53,7 +53,7 @@ def test_agent_adapter_returns_stdout(tmp_path: Path) -> None:
 
 
 def test_agent_adapter_reports_a_command_that_does_not_run() -> None:
-    with pytest.raises(StepFailedError):
+    with pytest.raises(AgentUnavailableError, match="the agent command did not run: "):
         SubprocessAgent("/nonexistent/command").ask("hi")
 
 

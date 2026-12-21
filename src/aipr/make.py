@@ -4,7 +4,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
-from aipr.errors import MakeFailedError
+from aipr.errors import AgentUnavailableError, MakeFailedError
 from aipr.jsonio import parse_agent_answer
 from aipr.language_reference import LANGUAGE_REFERENCE
 from aipr.ports import AgentPort
@@ -76,9 +76,12 @@ def make_procedure(
     log: list[str] = []
     feedback: str | None = None
     for attempt in range(1, max_attempts + 1):
-        files, feedback = _problem(
-            agent.ask(build_prompt(description, context, feedback)), validate
-        )
+        try:
+            reply = agent.ask(build_prompt(description, context, feedback))
+        except AgentUnavailableError as error:
+            log.append(f"attempt {attempt}: {error}")
+            raise MakeFailedError("\n".join(log)) from error
+        files, feedback = _problem(reply, validate)
         if feedback is None:
             log.append(f"attempt {attempt}: ok")
             return MakeResult(files, tuple(log))
