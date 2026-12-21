@@ -1906,3 +1906,135 @@ Feature: Validate the sources of an Aggregate beyond a single answer
     When I run "aipr validate policies"
     Then the exit code is 1
     And the output contains the line "procedure.aip:27: error unknown_label: verdicts.follows is true_or_false and compares with true or false, not maybe"
+
+  @AGS-048
+  Scenario: A whole list of decisions compared with a label is unknown_label on its true_or_false question
+    Given a procedure folder "policies" with procedure.aip:
+      """
+      Procedure policies "Check the work against each policy, then sum up."
+
+      Start "Input." {
+        work: string "The work to check."
+        policies: list "The policies, one string each."
+        Next_Step review
+      }
+
+      For review Over policies As policy, At_Most 5, Collect verdict Into verdicts {
+        Decide check "Does the work follow this one policy?" {
+          Read work
+          Answer_Questions {
+            follows: true_or_false "Does the work follow this policy? {policy}"
+            fit: choice [good, poor] "How well does the work fit this policy? {policy}"
+          }
+          Produce verdict
+          Continue
+        }
+
+        Next_Step summarize
+      }
+
+      Aggregate summarize "Whether every policy holds." {
+        Read verdicts
+        Aggregations {
+          all_follow: All verdicts.follows With Probability_Above 0.7
+          any_good:   Any verdicts == good
+        }
+        Produce summary
+        Next_Step end
+      }
+
+      End "The summary." {
+        Read summary
+      }
+      """
+    When I run "aipr validate policies"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:27: error unknown_label: verdicts.follows is true_or_false and compares with true or false, not good"
+
+  @AGS-049
+  Scenario: A whole list of decisions compared with true is unknown_label on its choice question
+    Given a procedure folder "policies" with procedure.aip:
+      """
+      Procedure policies "Check the work against each policy, then sum up."
+
+      Start "Input." {
+        work: string "The work to check."
+        policies: list "The policies, one string each."
+        Next_Step review
+      }
+
+      For review Over policies As policy, At_Most 5, Collect verdict Into verdicts {
+        Decide check "Does the work follow this one policy?" {
+          Read work
+          Answer_Questions {
+            follows: true_or_false "Does the work follow this policy? {policy}"
+            fit: choice [good, poor] "How well does the work fit this policy? {policy}"
+          }
+          Produce verdict
+          Continue
+        }
+
+        Next_Step summarize
+      }
+
+      Aggregate summarize "Whether every policy holds." {
+        Read verdicts
+        Aggregations {
+          all_follow: All verdicts.follows With Probability_Above 0.7
+          any_true:   Any verdicts == true
+        }
+        Produce summary
+        Next_Step end
+      }
+
+      End "The summary." {
+        Read summary
+      }
+      """
+    When I run "aipr validate policies"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:27: error unknown_label: true is not a label of verdicts.fit (good, poor)"
+
+  @AGS-050
+  Scenario: A whole list of decisions with a choice question, aggregated without a comparison, is comparison_required
+    Given a procedure folder "policies" with procedure.aip:
+      """
+      Procedure policies "Check the work against each policy, then sum up."
+
+      Start "Input." {
+        work: string "The work to check."
+        policies: list "The policies, one string each."
+        Next_Step review
+      }
+
+      For review Over policies As policy, At_Most 5, Collect verdict Into verdicts {
+        Decide check "Does the work follow this one policy?" {
+          Read work
+          Answer_Questions {
+            follows: true_or_false "Does the work follow this policy? {policy}"
+            fit: choice [good, poor] "How well does the work fit this policy? {policy}"
+          }
+          Produce verdict
+          Continue
+        }
+
+        Next_Step summarize
+      }
+
+      Aggregate summarize "Whether every policy holds." {
+        Read verdicts
+        Aggregations {
+          all_follow: All verdicts.follows With Probability_Above 0.7
+          all_hold:   All verdicts
+        }
+        Produce summary
+        Next_Step end
+      }
+
+      End "The summary." {
+        Read summary
+      }
+      """
+    When I run "aipr validate policies"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:27: error comparison_required: verdicts.fit is a choice and needs == or != with a label"

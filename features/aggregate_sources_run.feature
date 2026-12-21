@@ -1,7 +1,8 @@
 Feature: Run Aggregate steps over decisions and over other aggregations
   A source that names more than one answer is resolved answer by answer, as a
   single answer is: a whole decision gives one answer per question, a question
-  through a list of decisions one per element, and the whole key of an Aggregate
+  through a list of decisions one per element, a whole list of decisions one
+  per element and question, and the whole key of an Aggregate
   one per aggregation. The run file names each answer by its path.
 
   Background:
@@ -439,4 +440,205 @@ Feature: Run Aggregate steps over decisions and over other aggregations
     And its "result" is:
       """
       {"summary": {"billing": {"value": true}}}
+      """
+
+  @ASR-012
+  Scenario: A whole list of decisions is resolved once per element and question
+    Given a procedure folder "rules" with procedure.aip:
+      """
+      Procedure rules "Check the work against each policy, then sum up."
+
+      Start "Input." {
+        work: string "The work to check."
+        policies: list "The policies, one string each."
+        Next_Step review
+      }
+
+      For review Over policies As policy, At_Most 5, Collect verdict Into verdicts {
+        Decide check "Does the work follow this one policy?" {
+          Read work
+          Answer_Questions {
+            follows: true_or_false "Does the work follow this policy? {policy}"
+            clear: true_or_false "Is the policy clear? {policy}"
+          }
+          Produce verdict
+          Continue
+        }
+
+        Next_Step summarize
+      }
+
+      Aggregate summarize "Whether every policy holds." {
+        Read verdicts
+        Aggregations {
+          all_hold: All verdicts With Probability_Above 0.7
+          any_false: Any verdicts == false
+        }
+        Produce summary
+        Next_Step end
+      }
+
+      End "The summary." {
+        Read summary
+      }
+      """
+    And the procedure "rules" has aipr.toml:
+      """
+      decision_model = {url = "TEST_MODEL_URL", model = "d3"}
+      """
+    And a test decision model that answers in order:
+      """
+      [
+        {"model": "d3", "answers": {"follows": {"type": "noul", "noul": 0.9}, "clear": {"type": "noul", "noul": 0.8}}},
+        {"model": "d3", "answers": {"follows": {"type": "noul", "noul": 0.95}, "clear": {"type": "noul", "noul": 0.3}}}
+      ]
+      """
+    When I run the procedure "rules" with inputs:
+      """
+      {"work": "Refunds take 5 days.", "policies": ["No superlatives.", "No pressure."]}
+      """
+    Then the exit code is 0
+    And its "result" is:
+      """
+      {"summary": {"all_hold": {"value": false}, "any_false": {"value": true}}}
+      """
+
+  @ASR-013
+  Scenario: The run file names each answer of a whole list of decisions by its position and its question
+    Given a procedure folder "rules" with procedure.aip:
+      """
+      Procedure rules "Check the work against each policy, then sum up."
+
+      Start "Input." {
+        work: string "The work to check."
+        policies: list "The policies, one string each."
+        Next_Step review
+      }
+
+      For review Over policies As policy, At_Most 5, Collect verdict Into verdicts {
+        Decide check "Does the work follow this one policy?" {
+          Read work
+          Answer_Questions {
+            follows: true_or_false "Does the work follow this policy? {policy}"
+            clear: true_or_false "Is the policy clear? {policy}"
+          }
+          Produce verdict
+          Continue
+        }
+
+        Next_Step summarize
+      }
+
+      Aggregate summarize "Whether every policy holds." {
+        Read verdicts
+        Aggregations {
+          all_hold: All verdicts With Probability_Above 0.7
+          any_false: Any verdicts == false
+        }
+        Produce summary
+        Next_Step end
+      }
+
+      End "The summary." {
+        Read summary
+      }
+      """
+    And the procedure "rules" has aipr.toml:
+      """
+      decision_model = {url = "TEST_MODEL_URL", model = "d3"}
+      """
+    And a test decision model that answers in order:
+      """
+      [
+        {"model": "d3", "answers": {"follows": {"type": "noul", "noul": 0.9}, "clear": {"type": "noul", "noul": 0.8}}},
+        {"model": "d3", "answers": {"follows": {"type": "noul", "noul": 0.95}, "clear": {"type": "noul", "noul": 0.3}}}
+      ]
+      """
+    And I have run the procedure "rules" with inputs:
+      """
+      {"work": "Refunds take 5 days.", "policies": ["No superlatives.", "No pressure."]}
+      """
+    When I get the JSON trace of that run
+    Then the exit code is 0
+    And the trace entry of step "summarize" has "resolutions":
+      """
+      {
+        "all_hold": [
+          {"source": "verdicts[0].follows", "value": true, "holds": true, "probability": 0.9, "barred": false},
+          {"source": "verdicts[0].clear", "value": true, "holds": true, "probability": 0.8, "barred": false},
+          {"source": "verdicts[1].follows", "value": true, "holds": true, "probability": 0.95, "barred": false},
+          {"source": "verdicts[1].clear", "value": false, "holds": false, "probability": 0.3, "barred": true}
+        ],
+        "any_false": [
+          {"source": "verdicts[0].follows", "value": true, "holds": false, "probability": 0.1, "barred": false},
+          {"source": "verdicts[0].clear", "value": true, "holds": false, "probability": 0.2, "barred": false},
+          {"source": "verdicts[1].follows", "value": true, "holds": false, "probability": 0.05, "barred": false},
+          {"source": "verdicts[1].clear", "value": false, "holds": true, "probability": 0.7, "barred": false}
+        ]
+      }
+      """
+
+  @ASR-014
+  Scenario: An Aggregate in a loop over a list of decisions resolves the questions of each item
+    Given a procedure folder "weighing" with procedure.aip:
+      """
+      Procedure weighing "Check the work against each policy, then sum up."
+
+      Start "Input." {
+        work: string "The work to check."
+        policies: list "The policies, one string each."
+        Next_Step review
+      }
+
+      For review Over policies As policy, At_Most 5, Collect verdict Into verdicts {
+        Decide check "Does the work follow this one policy?" {
+          Read work
+          Answer_Questions {
+            follows: true_or_false "Does the work follow this policy? {policy}"
+            fit: choice [good, poor] "How well does the work fit this policy? {policy}"
+          }
+          Produce verdict
+          Continue
+        }
+
+        Next_Step again
+      }
+
+      For again Over verdicts As one, At_Most 5, Collect weighed Into weighs {
+        Aggregate weigh "Whether the work follows this policy and fits it well." {
+          Read one
+          Aggregations {
+            followed: All one.follows With Probability_Above 0.7
+            good:     Any one.fit == good
+          }
+          Produce weighed
+          Continue
+        }
+
+        Next_Step end
+      }
+
+      End "The summary." {
+        Read weighs
+      }
+      """
+    And the procedure "weighing" has aipr.toml:
+      """
+      decision_model = {url = "TEST_MODEL_URL", model = "d3"}
+      """
+    And a test decision model that answers in order:
+      """
+      [
+        {"model": "d3", "answers": {"follows": {"type": "noul", "noul": 0.9}, "fit": {"type": "choice", "choice": "good", "probabilities": {"good": 0.8, "poor": 0.2}, "confidence": 0.6}}},
+        {"model": "d3", "answers": {"follows": {"type": "noul", "noul": 0.65}, "fit": {"type": "choice", "choice": "poor", "probabilities": {"good": 0.3, "poor": 0.7}, "confidence": 0.4}}}
+      ]
+      """
+    When I run the procedure "weighing" with inputs:
+      """
+      {"work": "Refunds take 5 days.", "policies": ["No superlatives.", "No pressure."]}
+      """
+    Then the exit code is 0
+    And its "result" is:
+      """
+      {"weighs": [{"followed": {"value": true}, "good": {"value": true}}, {"followed": {"value": false}, "good": {"value": false}}]}
       """
