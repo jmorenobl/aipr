@@ -40,3 +40,13 @@ def test_read_bundle_takes_only_resource_files(tmp_path: Path) -> None:
 def test_read_bundle_fails_without_source(tmp_path: Path) -> None:
     with pytest.raises(UsageError, match="cannot read"):
         read_bundle(tmp_path)
+
+
+def test_read_bundle_does_not_follow_a_resource_folder_that_is_a_link(tmp_path: Path) -> None:
+    folder, elsewhere = tmp_path / "procedure", tmp_path / "elsewhere"
+    folder.mkdir()
+    elsewhere.mkdir()
+    (folder / "procedure.aip").write_bytes(b"src")
+    (elsewhere / "e.md").write_bytes(b"e")
+    (folder / "references").symlink_to(elsewhere, target_is_directory=True)
+    assert read_bundle(folder) == (b"src", {})

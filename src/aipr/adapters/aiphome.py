@@ -32,6 +32,8 @@ def read_bundle(folder: Path) -> tuple[bytes, dict[str, bytes]]:
     files: dict[str, bytes] = {}
     try:
         for directory in RESOURCE_DIRECTORIES:
+            if (folder / directory).is_symlink():
+                continue
             for path in (folder / directory).rglob("*"):
                 relative = PurePosixPath(path.relative_to(folder).as_posix())
                 if path.is_file() and is_bundled(relative):
