@@ -1322,31 +1322,34 @@ def validate_aggregation_aggregate_fields(procedure: Procedure) -> None:
                 )
 
 
-def validate_aggregation_answer_fields(procedure: Procedure) -> None:
-    """Refuse an aggregation over a field its answer key does not have."""
-    answer_types = {
-        name: kind for name, kind in _produced_types(procedure).items() if kind in ANSWER_TYPES
-    }
+def _fields_taken_from_keys(
+    procedure: Procedure, kinds: Iterable[str]
+) -> Iterator[tuple[Aggregation, str, str, str]]:
+    """Each aggregation source that takes a field of a key of one of `kinds`.
+
+    Yields the aggregation, the key, the key's type and the field's name.
+    """
+    wanted = tuple(kinds)
+    key_types = {name: kind for name, kind in _produced_types(procedure).items() if kind in wanted}
     for step in procedure.steps:
         for aggregation in step.aggregations:
             base, _, member = aggregation.source.partition(".")
             field = member.partition(".")[0]
-            if base in answer_types and field and field not in ANSWER_FIELDS:
-                raise diagnostic(aggregation.line, no_such_field(base, answer_types[base], field))
+            if base in key_types and field:
+                yield aggregation, base, key_types[base], field
+
+
+def validate_aggregation_answer_fields(procedure: Procedure) -> None:
+    """Refuse an aggregation over a field its answer key does not have."""
+    for aggregation, base, kind, field in _fields_taken_from_keys(procedure, ANSWER_TYPES):
+        if field not in ANSWER_FIELDS:
+            raise diagnostic(aggregation.line, no_such_field(base, kind, field))
 
 
 def validate_aggregation_scalar_fields(procedure: Procedure) -> None:
     """Refuse an aggregation over a field of a string, an integer or a number: they have none."""
-    scalars = {
-        name: kind for name, kind in _produced_types(procedure).items() if kind in SCALAR_TYPES
-    }
-    for step in procedure.steps:
-        for aggregation in step.aggregations:
-            base, _, field = aggregation.source.partition(".")
-            if base in scalars and field:
-                raise diagnostic(
-                    aggregation.line, no_such_field(base, scalars[base], field.partition(".")[0])
-                )
+    for aggregation, base, kind, field in _fields_taken_from_keys(procedure, SCALAR_TYPES):
+        raise diagnostic(aggregation.line, no_such_field(base, kind, field))
 
 
 def _is_inside_answer(answers: Iterable[str], source: str) -> bool:
