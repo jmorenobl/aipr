@@ -1322,14 +1322,8 @@ def validate_aggregation_aggregate_fields(procedure: Procedure) -> None:
                 )
 
 
-def _fields_taken_from_keys(
-    procedure: Procedure, kinds: Iterable[str]
-) -> Iterator[tuple[Aggregation, str, str, str]]:
-    """Each aggregation source that takes a field of a key of one of `kinds`.
-
-    Yields the aggregation, the key, the key's type and the field's name.
-    """
-    wanted = tuple(kinds)
+def _key_types_among(procedure: Procedure, wanted: tuple[str, ...]) -> dict[str, str]:
+    """The keys whose type is one of `wanted`, also a For's Into list when it collects an answer."""
     produced = _produced_types(procedure)
     key_types = {name: kind for name, kind in produced.items() if kind in wanted}
     key_types |= {
@@ -1339,6 +1333,17 @@ def _fields_taken_from_keys(
         and produced.get(loop.collect) in ANSWER_TYPES
         and produced[loop.collect] in wanted
     }
+    return key_types
+
+
+def _fields_taken_from_keys(
+    procedure: Procedure, kinds: Iterable[str]
+) -> Iterator[tuple[Aggregation, str, str, str]]:
+    """Each aggregation source that takes a field of a key of one of `kinds`.
+
+    Yields the aggregation, the key, the key's type and the field's name.
+    """
+    key_types = _key_types_among(procedure, tuple(kinds))
     for step in procedure.steps:
         for aggregation in step.aggregations:
             base, _, member = aggregation.source.partition(".")
