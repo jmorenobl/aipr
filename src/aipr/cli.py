@@ -40,6 +40,7 @@ from aipr.ports import AgentPort, DecisionPort
 from aipr.record import RecordMeta, build_record, bundle_id, format_instant
 from aipr.runner import Clocks, RunResult, run_procedure, run_timed
 from aipr.skill import build_skill_prompt, read_skill_answer
+from aipr.text import decode_text, not_text_reason
 from aipr.trace import format_entry, trace_entries
 from aipr.validator import procedure_warnings
 
@@ -221,9 +222,9 @@ def _read_context(path: Path) -> str:
     except OSError as error:
         raise UsageError(f"cannot read context file {path}") from error
     try:
-        text = data.decode("utf-8")
+        text = decode_text(data)
     except UnicodeDecodeError as error:
-        reason = f"expected UTF-8 text, got the byte 0x{data[error.start]:02x}"
+        reason = not_text_reason(data, error)
         raise UsageError(f"cannot read context file {path}: {reason}") from error
     return f"Context {path}:\n{text}"
 

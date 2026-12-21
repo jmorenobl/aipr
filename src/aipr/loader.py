@@ -11,6 +11,7 @@ from aipr.parser import config_syntax_error, parse_config, parse_procedure
 from aipr.resources import ABSENT, NOT_TEXT, OUTSIDE, is_asset, is_inside, resources_of
 from aipr.routes import validate_route_branches, validate_route_reads
 from aipr.structure import validate_structure
+from aipr.text import decode_text, not_text_reason
 from aipr.validator import (
     validate_aggregation_bars,
     validate_aggregation_decision_questions,
@@ -78,20 +79,14 @@ def _read_bytes(path: Path) -> bytes:
         raise ProcedureError(f"error missing_file: {path}") from error
 
 
-def _decode(data: bytes) -> str:
-    """UTF-8 text with universal newlines, as `Path.read_text` gives it."""
-    return data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
-
-
 def _read_source(path: Path, refuse: Callable[[int, str], ProcedureError]) -> str:
     """The text of procedure.aip or aipr.toml; `refuse` gets the line of a byte that is not text."""
     data = _read_bytes(path)
     try:
-        return _decode(data)
+        return decode_text(data)
     except UnicodeDecodeError as error:
-        line = _decode(data[: error.start]).count("\n") + 1
-        reason = f"expected UTF-8 text, got the byte 0x{data[error.start]:02x}"
-        raise refuse(line, reason) from error
+        line = decode_text(data[: error.start]).count("\n") + 1
+        raise refuse(line, not_text_reason(data, error)) from error
 
 
 def _read_resources(folder: Path, procedure: Procedure) -> dict[str, str]:
@@ -100,7 +95,7 @@ def _read_resources(folder: Path, procedure: Procedure) -> dict[str, str]:
     for resource in resources_of(procedure):
         if resource.is_read_as_text and resource.path not in texts:
             try:
-                texts[resource.path] = _decode(_read_bytes(folder / resource.path))
+                texts[resource.path] = decode_text(_read_bytes(folder / resource.path))
             except UnicodeDecodeError as error:
                 diagnostic = resource.diagnostic(NOT_TEXT, code="unsupported")
                 raise ProcedureError(diagnostic) from error
