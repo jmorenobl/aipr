@@ -19,7 +19,10 @@ def make_runs_folder(folder: Path) -> None:
 
 def write_json_atomically(path: Path, record: JsonObject) -> None:
     """Replace `path` with `record` in one step, so a failed write never leaves half a file."""
-    text = json.dumps(record, indent=2)
+    try:
+        text = json.dumps(record, indent=2, allow_nan=False)
+    except ValueError as error:
+        raise StoreError(f"cannot write run file {path}: {error}") from error
     temporary: Path | None = None
     try:
         with tempfile.NamedTemporaryFile(

@@ -68,3 +68,10 @@ def test_the_aip_home_store_writes_through_the_same_atomic_write(tmp_path: Path)
     home.save("r1", {"done": True})
 
     assert [path.name for path in home.runs.iterdir()] == ["r1.json"]
+
+
+def test_a_record_with_nan_is_refused_and_leaves_no_file(store: FileRunStore) -> None:
+    with pytest.raises(StoreError, match="cannot write run file"):
+        store.save("r1", {"bad": float("nan")})
+
+    assert list(store.directory.iterdir()) == []
