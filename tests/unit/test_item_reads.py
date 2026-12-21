@@ -109,6 +109,12 @@ def test_a_prompt_may_name_a_question_of_the_item() -> None:
             "unknown_field: one is a string and has no field ready",
             id="a field of a plain value",
         ),
+        pytest.param(
+            _collected(),
+            "one.subject.text",
+            "unknown_field: one is a string and has no field subject.text",
+            id="a deep field of a plain value",
+        ),
     ],
 )
 def test_a_wrong_read_of_the_item_names_it_as_written(
