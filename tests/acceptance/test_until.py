@@ -121,3 +121,27 @@ def test_unt_021() -> None: ...
     "its fields are value and confidence",
 )
 def test_unt_022() -> None: ...
+
+
+@scenario(FEATURE, "An Until on the value of an aggregation is condition_on_plain_value")
+def test_unt_023() -> None: ...
+
+
+@scenario(FEATURE, "An Until on the confidence of an aggregation is condition_on_plain_value")
+def test_unt_024() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "An Until on the value of an aggregation the key does not have "
+    "is unknown_field on the aggregation",
+)
+def test_unt_025() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "An Until on a field an aggregation does not have is unknown_field: "
+    "its fields are value and confidence",
+)
+def test_unt_026() -> None: ...

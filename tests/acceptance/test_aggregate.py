@@ -102,3 +102,19 @@ def test_agg_020() -> None: ...
     "An aggregation over a list that was not collected from answers is condition_on_plain_value",
 )
 def test_agg_021() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "A read of a field an aggregation does not have is unknown_field: "
+    "its fields are value and confidence",
+)
+def test_agg_022() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "A read of the value of an aggregation the key does not have "
+    "is unknown_field on the aggregation",
+)
+def test_agg_023() -> None: ...
