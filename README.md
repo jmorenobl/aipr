@@ -128,6 +128,7 @@ declare; AIPR rejected it, sent the reason back, and the second answer went thro
 
 ```console
 $ aipr trace ac4c16d6ce1e
+bundle f7f40f218441220360a4fbf847f95b3044a760185590e16797c2cd53955f2038
 start start ok attempts=1
 triage agent ok attempts=2
 by_tone route ok attempts=1
@@ -135,6 +136,7 @@ escalate script ok attempts=1
 end end ok attempts=1
 
 $ aipr trace ac4c16d6ce1e --step triage
+bundle f7f40f218441220360a4fbf847f95b3044a760185590e16797c2cd53955f2038
 triage agent ok attempts=2
   attempt 1: {"billing": true, "tone": "furious"} rejected: tone: 'furious' is not one of the labels ['angry', 'calm']
   attempt 2: {"billing": true, "tone": "angry"} accepted
@@ -164,7 +166,9 @@ flowchart LR
 3. **Gates run in order:** the answer's shape (keys, types, labels), then your deterministic
    checks, then an LLM judge only if every check passed. Deterministic checks first, judgment last.
 4. **Every step is written to a run file**, so `aipr trace` shows what each attempt answered and
-   why it was accepted or rejected.
+   why it was accepted or rejected. The run file also names the version it ran: `bundle_id`, the
+   id the AIP reference compiler gives the procedure folder, and `config_id`, the hash of
+   `aipr.toml` (null without one), which `aipr trace` prints first.
 
 ---
 
@@ -482,7 +486,8 @@ gates: do not trust the agent to follow instructions; make the harness enforce t
 6. ~~A real-agent validation and the robustness it called for.~~ Done.
 7. ~~A benchmark against a prose SOP and the AIP reference runtime, in the regime Neo4j
    measures.~~ Done.
-8. A hash of the procedure in AIPR's own run file, so every run says which version it ran.
+8. ~~A hash of the procedure in AIPR's own run file, so every run says which version it ran.~~
+   Done: `bundle_id` and `config_id`.
 9. Resume a failed run: the failed step runs again from the state before it, as `runtime.md`
    says (`loop_cap` is not resumable), and only on the procedure the run started with.
 10. Pauses: a run that stops to wait for answers and goes on with `aipr resume`, the answers
