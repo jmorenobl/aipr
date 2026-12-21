@@ -40,14 +40,25 @@ def _answer_files(text: str) -> Mapping[str, str] | str:
     return {path: content for path, content in files.items() if isinstance(content, str)}
 
 
-def _problem(text: str, validate: FolderValidator) -> tuple[Mapping[str, str], str | None]:
+@dataclass(frozen=True)
+class Rejection:
+    """Why an attempt was refused: the number of problems and the text sent back."""
+
+    count: int
+    text: str
+
+
+def _rejection(text: str, validate: FolderValidator) -> tuple[Mapping[str, str], Rejection | None]:
     files = _answer_files(text)
     if isinstance(files, str):
-        return {}, files
+        return {}, Rejection(1, files)
     bad = [problem for path in files if (problem := path_problem(path))]
     if bad:
-        return {}, "; ".join(bad)
-    return files, validate(files)
+        return {}, Rejection(len(bad), "; ".join(bad))
+    diagnostics = validate(files)
+    if diagnostics is None:
+        return files, None
+    return files, Rejection(len(diagnostics.splitlines()), diagnostics)
 
 
 def build_prompt(description: str, context: Sequence[str], feedback: str | None) -> str:
@@ -81,11 +92,11 @@ def make_procedure(
         except AgentUnavailableError as error:
             log.append(f"attempt {attempt}: {error}")
             raise MakeFailedError("\n".join(log)) from error
-        files, feedback = _problem(reply, validate)
-        if feedback is None:
+        files, rejection = _rejection(reply, validate)
+        if rejection is None:
             log.append(f"attempt {attempt}: ok")
             return MakeResult(files, tuple(log))
-        count = len(feedback.splitlines())
-        noun = "error" if count == 1 else "errors"
-        log.append(f"attempt {attempt}: {count} {noun}: {feedback}")
+        feedback = rejection.text
+        noun = "error" if rejection.count == 1 else "errors"
+        log.append(f"attempt {attempt}: {rejection.count} {noun}: {feedback}")
     raise MakeFailedError("\n".join(log))

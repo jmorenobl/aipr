@@ -69,6 +69,21 @@ def test_path_outside_the_allowed_ones_is_rejected() -> None:
         make_procedure("d", [], agent, _accept, 1)
 
 
+def test_every_path_that_is_not_allowed_counts_as_one_error() -> None:
+    agent = FakeAgent([_answer({"../a": "x", "/b": "x", "c; d.txt": "x"})])
+    with pytest.raises(MakeFailedError, match="attempt 1: 3 errors: "):
+        make_procedure("d", [], agent, _accept, 1)
+
+
+def test_diagnostic_lines_count_one_error_each() -> None:
+    def two_lines(files: Mapping[str, str]) -> str | None:
+        return "one\ntwo"
+
+    agent = FakeAgent([_answer({"procedure.aip": "x"})])
+    with pytest.raises(MakeFailedError, match="attempt 1: 2 errors: one\ntwo"):
+        make_procedure("d", [], agent, two_lines, 1)
+
+
 @pytest.mark.parametrize("path", ["/etc/x", "../x", "scripts/../../x"])
 def test_unsafe_paths_are_rejected(path: str) -> None:
     assert path_problem(path) is not None
