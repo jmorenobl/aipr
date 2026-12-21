@@ -1306,12 +1306,8 @@ def _members_by_key(procedure: Procedure) -> dict[str, tuple[str, dict[str, str]
             elif step.kind == "aggregate":
                 names = {each.name: "true_or_false" for each in step.aggregations}
                 members[field.name] = ("aggregation", names)
-    # Not _through_into_lists: this chains, so a For that collects an inner For's Into list
-    # reaches its questions too.
-    for loop in procedure.loops:
-        if loop.into and members.get(loop.collect, ("",))[0] == "question":
-            members[loop.into] = members[loop.collect]
-    return members
+    questions = {key: member for key, member in members.items() if member[0] == "question"}
+    return members | _through_into_lists(procedure, questions)
 
 
 def _key_types(procedure: Procedure) -> dict[str, str]:
