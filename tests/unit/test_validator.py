@@ -267,6 +267,64 @@ def test_collected_decision_list_choice_question_is_comparison_required() -> Non
         validate_choice_comparisons(procedure)
 
 
+_ITEM_OF_COLLECTED_DECISIONS = """Procedure policies "P."
+
+Start "Input." {
+  work: string "W."
+  policies: list "P."
+  Next_Step review
+}
+
+For review Over policies As policy, At_Most 5, Collect verdict Into verdicts {
+  Decide check "C." {
+    Read work
+    Answer_Questions {
+      fit: choice [good, poor] "How well? {policy}"
+    }
+    Produce verdict
+    Continue
+  }
+
+  Next_Step again
+}
+
+For again Over verdicts As one, At_Most 5, Collect summary Into summaries {
+  Aggregate summarize "S." {
+    Read one
+    Aggregations {
+      poor: Any one.fit%s
+    }
+    Produce summary
+    Continue
+  }
+
+  Next_Step end
+}
+
+End "E." {
+  Read summaries
+}
+"""
+
+
+def test_choice_question_of_the_item_of_collected_decisions_is_comparison_required() -> None:
+    procedure = parse_procedure(_ITEM_OF_COLLECTED_DECISIONS % "")
+    with pytest.raises(
+        ProcedureError, match=r"procedure\.aip:26: error comparison_required: one\.fit is a choice"
+    ):
+        validate_choice_comparisons(procedure)
+
+
+def test_whole_item_of_collected_decisions_names_its_choice_question_as_the_item() -> None:
+    source = _ITEM_OF_COLLECTED_DECISIONS.replace("Any one.fit%s", "Any one")
+    with pytest.raises(ProcedureError, match=r"comparison_required: one\.fit is a choice"):
+        validate_choice_comparisons(parse_procedure(source))
+
+
+def test_compared_choice_question_of_the_item_of_collected_decisions_is_accepted() -> None:
+    validate_choice_comparisons(parse_procedure(_ITEM_OF_COLLECTED_DECISIONS % " == poor"))
+
+
 def test_list_collected_from_a_choice_is_comparison_required() -> None:
     producer = Step("rate", "agent", produces=(Field("rating", "choice", labels=("a", "b")),))
     aggregate = Step(
@@ -364,6 +422,32 @@ def test_aggregation_compared_with_other_value_is_unknown_label() -> None:
         validate_comparison_labels(Procedure("p", (first, second)))
 
 
+def _decisions_collected_into_verdicts(value: str) -> Procedure:
+    ask = Question("fit", "choice", labels=("good", "poor"), line=5)
+    decide = Step("check", "decide", produces=(Field("verdict", ""),), questions=(ask,))
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("any_poor", "any", "verdicts.fit", "==", value, line=27),),
+    )
+    loop = Loop("review", "", 5, False, ("check",), "summarize", 9, 7, form="for", items="policies")
+    loop = replace(loop, item="policy", collect="verdict", into="verdicts")
+    return Procedure("p", (decide, aggregate), loops=(loop,))
+
+
+def test_question_through_list_of_decisions_compared_with_missing_label_is_unknown_label() -> None:
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:27: error unknown_label: "
+        r"maybe is not a label of verdicts\.fit \(good, poor\)",
+    ):
+        validate_comparison_labels(_decisions_collected_into_verdicts("maybe"))
+
+
+def test_question_through_list_of_decisions_compared_with_its_label_is_accepted() -> None:
+    validate_comparison_labels(_decisions_collected_into_verdicts("poor"))
+
+
 def test_true_or_false_compared_with_true_is_accepted() -> None:
     validate_comparison_labels(_compared(Field("ok", "true_or_false"), "true"))
 
@@ -391,6 +475,124 @@ def test_aggregation_over_a_missing_question_through_a_for_list_is_unknown_field
         match=r"procedure\.aip:26: error unknown_field: verdicts has no question met",
     ):
         validate_aggregation_source_paths(Procedure("p", (decide, aggregate), (loop,)))
+
+
+def test_read_of_a_field_through_a_list_collected_by_a_for_is_unknown_field() -> None:
+    source = (
+        'Procedure p "P."\n\n'
+        'Start "Input." {\n  items: list "Items."\n  Next_Step each\n}\n\n'
+        "For each Over items As item, At_Most 3, Collect reply Into replies {\n"
+        '  Task_Agent ask "Ask {item}" {\n'
+        '    Read item\n    Produce reply: string "Reply."\n    Continue\n  }\n\n'
+        "  Next_Step report\n}\n\n"
+        'Task_Agent report "Report." {\n  Read replies.length\n'
+        '  Produce text: string "T."\n  Next_Step end\n}\n\n'
+        'End "Done." {\n  Read text\n}\n'
+    )
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:19: error unknown_field: replies is a list and has no field length",
+    ):
+        validate_reads(parse_procedure(source))
+
+
+@pytest.mark.parametrize("field", ["value", "confidence"])
+def test_read_of_an_answer_field_through_a_list_collected_by_a_for_is_unknown_field(
+    field: str,
+) -> None:
+    source = (
+        'Procedure p "P."\n\n'
+        'Start "Input." {\n  items: list "Items."\n  Next_Step each\n}\n\n'
+        "For each Over items As item, At_Most 3, Collect rating Into ratings {\n"
+        '  Task_Agent ask "Ask {item}" {\n'
+        '    Read item\n    Produce rating: choice [strong, weak] "Rating."\n    Continue\n  }\n\n'
+        "  Next_Step report\n}\n\n"
+        f'Task_Agent report "Report." {{\n  Read ratings.{field}\n'
+        '  Produce text: string "T."\n  Next_Step end\n}\n\n'
+        'End "Done." {\n  Read text\n}\n'
+    )
+    expected = (
+        rf"procedure\.aip:19: error unknown_field: ratings is a list and has no field {field}"
+    )
+    with pytest.raises(ProcedureError, match=expected):
+        validate_reads(parse_procedure(source))
+
+
+def _aggregation_over_an_item_of_collected_decisions(source: str) -> Procedure:
+    decide = Step(
+        "check",
+        "decide",
+        questions=(Question("follows", "true_or_false", (), "Ok?"),),
+        produces=(Field("verdict", "decision"),),
+    )
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("a", "all", source, line=28),),
+        loop="again",
+    )
+    first = Loop(
+        "review",
+        "",
+        5,
+        False,
+        ("check",),
+        "again",
+        20,
+        8,
+        form="for",
+        items="policies",
+        item="policy",
+        collect="verdict",
+        into="verdicts",
+    )
+    second = Loop(
+        "again",
+        "",
+        5,
+        False,
+        ("summarize",),
+        "end",
+        30,
+        9,
+        form="over",
+        items="verdicts",
+        item="one",
+    )
+    return Procedure("p", (decide, aggregate), (first, second))
+
+
+def test_aggregation_over_a_missing_question_of_an_item_names_the_item() -> None:
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:28: error unknown_field: one has no question nope$",
+    ):
+        validate_aggregation_source_paths(
+            _aggregation_over_an_item_of_collected_decisions("one.nope")
+        )
+
+
+def test_aggregation_over_a_question_of_an_item_is_accepted() -> None:
+    validate_aggregation_source_paths(
+        _aggregation_over_an_item_of_collected_decisions("one.follows")
+    )
+
+
+def test_aggregation_over_the_value_of_a_question_of_an_item_is_plain() -> None:
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:28: error condition_on_plain_value: "
+        r"one\.follows\.value is not an answer and cannot be aggregated$",
+    ):
+        validate_aggregation_plain_sources(
+            _aggregation_over_an_item_of_collected_decisions("one.follows.value")
+        )
+
+
+def test_aggregation_over_a_question_of_an_item_is_not_plain() -> None:
+    validate_aggregation_plain_sources(
+        _aggregation_over_an_item_of_collected_decisions("one.follows")
+    )
 
 
 def _aggregate_over_collected_decisions(source: str) -> Procedure:
@@ -463,6 +665,28 @@ def test_aggregation_over_a_list_collected_from_a_plain_key_is_condition_on_plai
         ProcedureError, match=r"procedure\.aip:21: error condition_on_plain_value: notes"
     ):
         validate_aggregation_plain_sources(Procedure("p", (annotate, aggregate), (loop,)))
+
+
+def test_aggregation_over_the_item_of_a_list_nothing_collected_is_condition_on_plain_value() -> (
+    None
+):
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("holds", "all", "claim", line=18),),
+        loop="each",
+    )
+    loop = replace(
+        Loop("each", "", 3, False, ("summarize",), "end", 8, 8, form="for"),
+        items="claims",
+        item="claim",
+    )
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:18: error condition_on_plain_value: "
+        r"claim is not an answer and cannot be aggregated",
+    ):
+        validate_aggregation_plain_sources(Procedure("p", (aggregate,), (loop,)))
 
 
 def _aggregate_over_collected_ratings(source: str) -> Procedure:
