@@ -86,3 +86,27 @@ def test_lls_013() -> None: ...
     "a Loop keeps what its last pass wrote",
 )
 def test_lls_014() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "A Read of a question through a list of collected decisions is unknown_field: "
+    "a list has no fields",
+)
+def test_lls_015() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "A prompt that names a question through a list of collected decisions is unknown_field: "
+    "a list has no fields",
+)
+def test_lls_016() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "A Read of the value through a list of collected answers is unknown_field: "
+    "a list has no fields",
+)
+def test_lls_017() -> None: ...

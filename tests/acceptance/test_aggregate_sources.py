@@ -255,3 +255,98 @@ def test_ags_034() -> None: ...
     "is unknown_field on the aggregation",
 )
 def test_ags_035() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "A choice question of the item of a list of collected decisions, aggregated without "
+    "a comparison, is comparison_required",
+)
+def test_ags_036() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "A question the item of a list of collected decisions does not have is unknown_field, "
+    "named as it is written",
+)
+def test_ags_037() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "An aggregation over the value of a question of the item of a list of collected decisions "
+    "is condition_on_plain_value",
+)
+def test_ags_038() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "A question of the item of a list of collected decisions compared with a label "
+    "it does not have is unknown_label",
+)
+def test_ags_039() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "An aggregation over a field a question of the item does not have is unknown_field: "
+    "its fields are value and confidence",
+)
+def test_ags_040() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "The item of a list collected from a choice, aggregated without a comparison, "
+    "is comparison_required",
+)
+def test_ags_041() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "A probability bar on the item of a list collected from an agent's answer "
+    "is confidence_on_agent_answer",
+)
+def test_ags_042() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "The item of a list nothing collected is condition_on_plain_value: "
+    "an item with no type is no answer",
+)
+def test_ags_043() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "A question through a list of decisions compared with a label it does not have "
+    "is unknown_label",
+)
+def test_ags_044() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "A list collected from a choice compared with a label it does not have is unknown_label",
+)
+def test_ags_045() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "The item of a list of collected decisions, aggregated whole without a comparison, "
+    "is comparison_required on its choice question",
+)
+def test_ags_046() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "A true_or_false question through a list of decisions compared with anything "
+    "but true or false is unknown_label",
+)
+def test_ags_047() -> None: ...
