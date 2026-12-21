@@ -1,6 +1,6 @@
 """Cross-checks between procedure.aip and aipr.toml; pure, no I/O."""
 
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import replace
 from functools import partial
 from pathlib import PurePosixPath, PureWindowsPath
@@ -54,6 +54,7 @@ from aipr.model import (
     Step,
 )
 from aipr.paths import last_word
+from aipr.routes import answer_values
 from aipr.templates import interpolated_paths
 
 
@@ -1308,29 +1309,22 @@ def validate_aggregation_aggregate_fields(procedure: Procedure) -> None:
                 )
 
 
-_ANSWER_FIELDS = frozenset({"value", "confidence"})
-
-
-def _is_inside_aggregation(procedure: Procedure, source: str) -> bool:
-    """Whether `source` goes past an aggregation of an Aggregate key, as in summary.ok.value."""
-    base, _, member = source.partition(".")
-    name, _, field = member.partition(".")
-    return (
-        field in _ANSWER_FIELDS
-        and base in _keys_produced_by_kind(procedure, "aggregate")
-        and name in _aggregation_names(procedure, base)
-    )
+def _is_inside_answer(answers: Iterable[str], source: str) -> bool:
+    """Whether `source` goes past an answer into its value or confidence, as in ok.value."""
+    base, _, field = source.rpartition(".")
+    return field in ANSWER_FIELDS and base in answers
 
 
 def validate_aggregation_plain_sources(procedure: Procedure) -> None:
     """Refuse an aggregation over a value that is not an answer."""
     plain = _plain_keys(procedure)
+    answers = answer_values(procedure)
     for step in procedure.steps:
         for aggregation in step.aggregations:
             if (
                 aggregation.source in plain
                 or is_loop_path(procedure, aggregation.source)
-                or _is_inside_aggregation(procedure, aggregation.source)
+                or _is_inside_answer(answers, aggregation.source)
             ):
                 raise diagnostic(
                     aggregation.line,

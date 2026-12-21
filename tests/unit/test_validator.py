@@ -466,6 +466,44 @@ def test_aggregation_over_an_aggregation_answer_is_not_plain(source: str) -> Non
     validate_aggregation_plain_sources(_aggregate_then_recheck(source))
 
 
+@pytest.mark.parametrize("field", ["value", "confidence"])
+def test_aggregation_over_a_field_of_an_input_answer_is_condition_on_plain_value(
+    field: str,
+) -> None:
+    start = Step("begin", "start", produces=(Field("approved", "true_or_false"),))
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("ok", "all", f"approved.{field}", line=12),),
+    )
+    with pytest.raises(
+        ProcedureError,
+        match=rf"procedure\.aip:12: error condition_on_plain_value: "
+        rf"approved\.{field} is not an answer and cannot be aggregated",
+    ):
+        validate_aggregation_plain_sources(Procedure("p", (start, aggregate)))
+
+
+def test_aggregation_over_the_value_of_a_decision_question_is_condition_on_plain_value() -> None:
+    decide = Step(
+        "classify",
+        "decide",
+        questions=(Question("billing", "true_or_false", (), "Charge?"),),
+        produces=(Field("classification", "decision"),),
+    )
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("b", "all", "classification.billing.value", line=23),),
+    )
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:23: error condition_on_plain_value: "
+        r"classification\.billing\.value is not an answer",
+    ):
+        validate_aggregation_plain_sources(Procedure("p", (decide, aggregate)))
+
+
 def test_aggregation_over_a_missing_question_is_unknown_field() -> None:
     question = Question("tone", "choice", ("angry", "calm"), "How?")
     decide = Step(
