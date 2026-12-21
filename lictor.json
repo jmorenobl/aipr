@@ -299,6 +299,41 @@
         "features/make.feature"
       ],
       "text": "Tanda de calidad tras la revisión de código (GAT-013, GAT-014, RUN-023, MAK-013, MAK-014, MAK-015). Un comando de agente o de juez que no corre (no arranca o pasa el límite de 600 s) es un error propio, AgentUnavailableError(AiprError) en aipr.errors, con role (\"agent\" o \"judge\") y cause, y el mensaje \"the {role} command did not run: {cause}\"; el adaptador de procesos lo lanza sin inventar un nombre de paso. judge_gate lo relanza con role=\"judge\". AgentExecutor lo captura en el intento en curso, añade al log {\"answer\": <la respuesta que juzgaba el juez, o null si no corrió el agente>, \"rejection\": <motivo>} y lanza StepFailedError(step.name, motivo, log, code=\"server\"): sin reintento, el intento fallido cuenta y el trace conserva los anteriores (len(log) son los intentos hechos). make_procedure también lo captura y añade \"attempt N: <motivo>\" a su log antes de MakeFailedError. MAK-013: antes de llamar al agente, una --out bajo un fichero (NotADirectoryError) o que no se puede leer es un error de uso (exit 3) que nombra la ruta; la comprobación vive en aipr.adapters (require_free_folder) y conserva los mensajes actuales. MAK-014: cada ruta no permitida es un problema; el recuento \"N error(s)\" es el número de problemas, no de líneas, y el texto sigue unido con \"; \". Quien hoy captura StepFailedError del agente (make en cli._make, el brazo skill de bench en cli._skill_arm) pasa a capturar AgentUnavailableError; el motivo de bench sigue siendo \"the agent command did not run: …\"; ningún AgentUnavailableError llega a main sin capturar. \"No es un número finito\" incluye NaN, Infinity y un entero JSON tan grande que float() da OverflowError (as_number no debe propagarlo)."
+    },
+    {
+      "paths": [
+        "features/aliases.feature",
+        "features/aliases_run.feature",
+        "features/availability.feature",
+        "features/clauses.feature",
+        "features/command.feature",
+        "features/command_run.feature",
+        "features/declarations.feature",
+        "features/declarations_run.feature",
+        "features/flow.feature",
+        "features/loop_forms.feature",
+        "features/loop_headers.feature",
+        "features/loop_item_types.feature",
+        "features/loop_item_types_run.feature",
+        "features/loop_items.feature",
+        "features/loop_keys.feature",
+        "features/loop_keys_run.feature",
+        "features/loop_lists.feature",
+        "features/loop_lists_run.feature",
+        "features/names.feature",
+        "features/pass_writes.feature",
+        "features/references_run.feature",
+        "features/resources.feature",
+        "features/route.feature",
+        "features/structure.feature",
+        "features/structure_run.feature",
+        "features/templates.feature",
+        "features/templates_run.feature",
+        "features/type_mismatch.feature",
+        "features/until_head.feature",
+        "features/validate.feature"
+      ],
+      "text": "Validación: validator.py se partió en el paquete aipr.validation (graph y keys con los helpers compartidos; flow, producers, reads, until, aggregations, labels, config y warnings con las comprobaciones; PROCEDURE_CHECKS, en orden, en aipr.validation/__init__.py). Donde un hint antiguo diga validator.py, léelo como el módulo de aipr.validation de esa preocupación; una regla nueva va al módulo de su preocupación o a uno nuevo del paquete, y validator.py no se vuelve a crear."
     }
   ]
 }
