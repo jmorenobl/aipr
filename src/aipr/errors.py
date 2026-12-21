@@ -38,15 +38,19 @@ class UsageError(AiprError):
     """The command line or the inputs are not valid (exit code 3)."""
 
 
-class MakeFailedError(AiprError):
+class RunFailedError(AiprError):
+    """Base class of the errors that stop a run or a make that had started (exit code 2)."""
+
+
+class MakeFailedError(RunFailedError):
     """The agent never produced a valid procedure; the message holds every attempt."""
 
 
-class StoreError(AiprError):
-    """A run file could not be written; the run did not finish (exit code 2)."""
+class StoreError(RunFailedError):
+    """A run file could not be written; the run did not finish."""
 
 
-class AgentUnavailableError(AiprError):
+class AgentUnavailableError(RunFailedError):
     """An agent or judge command did not run: it did not start or ran past its time."""
 
     def __init__(self, role: str, cause: str) -> None:
@@ -55,8 +59,8 @@ class AgentUnavailableError(AiprError):
         self.cause = cause
 
 
-class StepFailedError(AiprError):
-    """A step ran out of attempts or crashed (exit code 2)."""
+class StepFailedError(RunFailedError):
+    """A step ran out of attempts or crashed."""
 
     def __init__(
         self,

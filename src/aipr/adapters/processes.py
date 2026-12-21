@@ -10,7 +10,7 @@ from pathlib import Path
 
 from aipr.errors import AgentUnavailableError
 from aipr.model import JsonObject
-from aipr.ports import ScriptResult
+from aipr.ports import ScriptResult, exit_reason
 from aipr.resources import is_inside
 
 AGENT_TIMEOUT_SECONDS = 600
@@ -44,10 +44,9 @@ class SubprocessAgent:
 def _answer_text(done: "subprocess.CompletedProcess[str]") -> str:
     """What the agent printed; when it failed silently, its last stderr line, so the attempt
     log shows why (the text is no JSON object, so the attempt is still rejected and retried)."""
-    last_line = done.stderr.strip().splitlines()[-1:]
-    if done.returncode == 0 or done.stdout.strip() or not last_line:
+    if done.returncode == 0 or done.stdout.strip() or not done.stderr.strip():
         return done.stdout
-    return f"the agent command exited with code {done.returncode}: {last_line[0].strip()}"
+    return exit_reason("the agent command", done.returncode, done.stderr)
 
 
 @dataclass(frozen=True)

@@ -10,7 +10,7 @@ from aipr.cursor import Cursor
 from aipr.errors import diagnostic
 from aipr.grammar import canonical
 from aipr.lexer import Token, syntax_error
-from aipr.model import Loop
+from aipr.model import Loop, loop_word
 
 DIGITS = re.compile(r"\d+")
 COUNT = "<count>"
@@ -41,7 +41,7 @@ class LoopDraft:
     @property
     def noun(self) -> str:
         """The word that opened the block, as diagnostics write it."""
-        return "For" if self.form == "for" else "Loop"
+        return loop_word(self.form)
 
     def freeze(self, steps: tuple[str, ...]) -> Loop:
         return Loop(
@@ -122,17 +122,16 @@ OPTIONS: dict[str, Callable[[Cursor, LoopDraft], None]] = {
 @dataclass(frozen=True)
 class _Form:
     name: str
-    noun: str
     read: Callable[[Cursor, LoopDraft], None]
     options: tuple[str, ...]
     """The options this form takes, in lower case."""
 
 
 FORMS = {
-    ("loop", "until"): _Form("until", "Loop", _read_until, ("at_most", *ELSE_OPTIONS)),
-    ("loop", "over"): _Form("over", "Loop", _read_over, ("at_most",)),
-    ("loop", COUNT): _Form("times", "Loop", _read_times, ("at_most",)),
-    ("for", "over"): _Form("for", "For", _read_over, ("at_most", "collect")),
+    ("loop", "until"): _Form("until", _read_until, ("at_most", *ELSE_OPTIONS)),
+    ("loop", "over"): _Form("over", _read_over, ("at_most",)),
+    ("loop", COUNT): _Form("times", _read_times, ("at_most",)),
+    ("for", "over"): _Form("for", _read_over, ("at_most", "collect")),
 }
 """The forms of a loop header, by the loop word and the word after its name."""
 
@@ -173,9 +172,9 @@ def _require_cap(draft: LoopDraft, form: _Form) -> None:
     if form.name == "times":
         message = "a Loop needs at least one pass"
     elif draft.at_most is None:
-        message = f"a {form.noun} needs At_Most to bound it"
+        message = f"a {loop_word(form.name)} needs At_Most to bound it"
     else:
-        message = f"{form.noun} {draft.name} has At_Most 0, and a cap is at least 1"
+        message = f"{loop_word(form.name)} {draft.name} has At_Most 0, and a cap is at least 1"
     raise diagnostic(draft.header_line, f"missing_cap: {message}")
 
 

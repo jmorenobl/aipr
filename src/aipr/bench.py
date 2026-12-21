@@ -4,7 +4,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from aipr.benchreport import ArmReport, BenchReport, RunReport, Usage
-from aipr.jsonio import parse_object
+from aipr.jsonio import as_number, parse_object
 from aipr.model import JsonObject
 from aipr.ports import ScriptResult
 
@@ -41,8 +41,7 @@ def measure(output: str | None) -> Usage | None:
     turns = envelope.get("num_turns")
     if (
         not isinstance(usage, dict)
-        or isinstance(cost, bool)
-        or not isinstance(cost, int | float)
+        or (price := as_number(cost)) is None
         or isinstance(turns, bool)
         or not isinstance(turns, int)
     ):
@@ -52,7 +51,7 @@ def measure(output: str | None) -> Usage | None:
         _whole(usage, "output_tokens"),
         _whole(usage, "cache_read_input_tokens"),
         _whole(usage, "cache_creation_input_tokens"),
-        float(cost),
+        price,
         turns,
     )
 

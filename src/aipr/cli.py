@@ -29,8 +29,7 @@ from aipr.errors import (
     AiprError,
     MakeFailedError,
     ProcedureError,
-    StepFailedError,
-    StoreError,
+    RunFailedError,
     UsageError,
 )
 from aipr.executors import (
@@ -47,7 +46,7 @@ from aipr.make import make_procedure
 from aipr.model import Config, JsonObject, JsonValue, Procedure
 from aipr.ports import AgentPort, DecisionPort
 from aipr.record import RecordMeta, build_record, bundle_id, format_instant
-from aipr.runner import Clocks, RunResult, run_procedure, run_timed
+from aipr.runner import Clocks, RunResult, run_procedure
 from aipr.skill import build_skill_prompt, read_skill_answer
 from aipr.text import decode_text, not_text_reason
 from aipr.trace import format_entry, trace_entries
@@ -294,13 +293,13 @@ def _run(args: argparse.Namespace) -> RunResult:
     store = _prepared_store(args)
     run_id = _new_run_id()
     if args.aip_home is None:
-        return run_timed(procedure, inputs, registry, store, run_id, Clocks(None, _monotonic))
+        return run_procedure(procedure, inputs, registry, store, run_id, Clocks(None, _monotonic))
     home = AipHomeStore(args.aip_home)
     home.prepare()
     source, files = read_bundle(args.folder)
     created = clock.now()
     clocks = Clocks(lambda: format_instant(clock.now()), _monotonic)
-    result = run_timed(procedure, inputs, registry, store, run_id, clocks)
+    result = run_procedure(procedure, inputs, registry, store, run_id, clocks)
     meta = RecordMeta(
         bundle_id(source, files),
         str(args.folder.resolve()),
@@ -403,7 +402,7 @@ def _report(result: RunResult) -> str:
 def _exit_code(error: AiprError) -> int:
     if isinstance(error, UsageError):
         return EXIT_USAGE
-    if isinstance(error, MakeFailedError | StepFailedError | StoreError | AgentUnavailableError):
+    if isinstance(error, RunFailedError):
         return EXIT_RUN_FAILED
     return EXIT_INVALID_PROCEDURE
 

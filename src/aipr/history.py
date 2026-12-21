@@ -31,12 +31,5 @@ def run_history(
     trace: Sequence[JsonValue], procedure: Procedure, passes: Sequence[LoopPass]
 ) -> tuple[JsonObject, ...]:
     """The finished steps the step running in `passes` may see, in trace order."""
-    kept: list[JsonObject] = []
-    reader = HistoryReader.of(procedure)
-    for entry in trace:
-        if not isinstance(entry, dict) or _hidden(entry, passes):
-            continue
-        keys = reader.keys(entry)
-        if keys is not None:
-            kept.append(keys)
-    return tuple(kept)
+    finished = HistoryReader.of(procedure).finished(trace)
+    return tuple(keys for entry, keys in finished if not _hidden(entry, passes))

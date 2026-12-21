@@ -7,10 +7,10 @@ from aipr.aggregate import resolve_answer
 from aipr.errors import StepFailedError
 from aipr.executors import Executor, StepOutcome, no_clock, read_state
 from aipr.history import run_history
+from aipr.jsonio import as_number
 from aipr.loop_keys import loop_view
 from aipr.model import (
     CONTINUE_TARGET,
-    Aggregation,
     JsonObject,
     JsonValue,
     Loop,
@@ -89,9 +89,7 @@ class _Run:
     """The passes running now, outermost loop first."""
     scope: JsonObject = field(default_factory=dict)
     """The Over item of the pass running now; it belongs to the loop, not to the state."""
-    stamp: Callable[[], str] | None = None
-    """Tells when a step finished, for the trace entry; none when no one records the run."""
-    monotonic: Callable[[], float] = no_clock
+    clocks: Clocks = Clocks()
 
     def execute(self) -> RunResult:
         name = self.procedure.steps[0].name
@@ -169,11 +167,10 @@ class _Run:
             entry["read"] = step.reads[0] if step.reads else None
         entry["input"] = step_input
         entry["result"] = _step_result(step, outcome)
-        waited = outcome.extra.get("waited_seconds", 0)
-        waited_seconds = float(waited) if isinstance(waited, int | float) else 0.0
-        entry["seconds"] = max(0.0, round(self.monotonic() - began - waited_seconds, 3))
-        if self.stamp is not None:
-            entry["at"] = self.stamp()
+        waited_seconds = as_number(outcome.extra.get("waited_seconds", 0)) or 0.0
+        entry["seconds"] = max(0.0, round(self.clocks.monotonic() - began - waited_seconds, 3))
+        if self.clocks.stamp is not None:
+            entry["at"] = self.clocks.stamp()
         if outcome.attempt_log:
             entry["log"] = outcome.attempt_log
         self.trace.append(entry)
@@ -210,7 +207,7 @@ class _Run:
             replace(self.passes[-1], enclosing=tuple(self.passes[:-1])) if self.passes else None
         )
         history = run_history(self.trace, self.procedure, self.passes) if step.history else None
-        began = self.monotonic()
+        began = self.clocks.monotonic()
         try:
             refuse_reads(step, visible, state)
             outcome = self.executors[step.kind](visible, state, StepContext(loop_pass, history))
@@ -236,16 +233,7 @@ class _Run:
         if watched is None:
             self.resolutions[loop.name] = None
             return False
-        condition = Aggregation(
-            name=loop.name,
-            mode="all",
-            source=loop.until,
-            operator=loop.until_operator,
-            value=loop.until_value,
-            bar=float(loop.until_bar) if loop.until_bar else None,
-            line=loop.line,
-        )
-        resolved = resolve_answer(condition, loop.until, watched)
+        resolved = resolve_answer(loop.until_check, loop.until, watched)
         self.resolutions[loop.name] = {
             "answer": loop.until,
             **{key: found for key, found in resolved.items() if key != "source"},
@@ -423,27 +411,7 @@ def run_procedure(
     executors: Mapping[str, Executor],
     store: RunStore,
     run_id: str,
-    stamp: Callable[[], str] | None = None,
+    clocks: Clocks = Clocks(),
 ) -> RunResult:
     """Walk the procedure from Start to End; a failed step ends the run with its reason."""
-    return run_timed(procedure, inputs, executors, store, run_id, Clocks(stamp))
-
-
-def run_timed(
-    procedure: Procedure,
-    inputs: JsonObject,
-    executors: Mapping[str, Executor],
-    store: RunStore,
-    run_id: str,
-    clocks: Clocks,
-) -> RunResult:
-    """Like run_procedure, with the clocks that time each step."""
-    return _Run(
-        procedure,
-        executors,
-        store,
-        run_id,
-        dict(inputs),
-        stamp=clocks.stamp,
-        monotonic=clocks.monotonic,
-    ).execute()
+    return _Run(procedure, executors, store, run_id, dict(inputs), clocks=clocks).execute()

@@ -5,7 +5,7 @@ from collections.abc import Iterable
 from aipr.declarations import no_such_field, standing_for
 from aipr.errors import diagnostic
 from aipr.loop_keys import is_loop_path
-from aipr.loop_reads import ANSWER_FIELDS, watched_by_until
+from aipr.loop_reads import ANSWER_FIELDS, answer_field_base, watched_by_until
 from aipr.model import ANSWER_TYPES, KIND_NAMES, LIST_TYPES, Procedure
 from aipr.routes import answer_values
 from aipr.validation.keys import (
@@ -142,13 +142,7 @@ def validate_aggregation_sources_read(procedure: Procedure) -> None:
 
 def _plain_keys(procedure: Procedure) -> set[str]:
     """Keys holding something other than an answer: plain values, lists, and so on."""
-    plain = {
-        field.name
-        for step in procedure.steps
-        if step.kind not in ("decide", "aggregate")
-        for field in step.produces
-        if field.type not in ANSWER_TYPES
-    }
+    plain = {key for key, kind in produced_types(procedure).items() if kind not in ANSWER_TYPES}
     return set(through_into_lists(procedure, dict.fromkeys(plain)))
 
 
@@ -217,8 +211,7 @@ def validate_aggregation_source_paths(procedure: Procedure) -> None:
 
 def _is_inside_answer(answers: Iterable[str], source: str) -> bool:
     """Whether `source` goes past an answer into its value or confidence, as in ok.value."""
-    base, _, field = source.rpartition(".")
-    return field in ANSWER_FIELDS and base in answers
+    return answer_field_base(source) in answers
 
 
 def validate_aggregation_plain_sources(procedure: Procedure) -> None:

@@ -11,16 +11,15 @@ from aipr.gates import (
     Gate,
     checks_gate,
     judge_gate,
-    out_of_range,
     run_gates,
-    type_gate,
-    unexpected_field,
-    value_only_gate,
+    script_shape_gates,
+    shape_gates,
 )
 from aipr.jsonio import answer_value, as_number, parse_agent_answer
 from aipr.model import (
     ANSWER_TYPES,
     Config,
+    Field,
     JsonObject,
     JsonValue,
     LoopPass,
@@ -28,7 +27,7 @@ from aipr.model import (
     StepConfig,
     StepContext,
 )
-from aipr.ports import AgentPort, ScriptPort, ScriptResult
+from aipr.ports import AgentPort, ScriptPort, ScriptResult, exit_reason
 from aipr.requirements import unmet
 from aipr.templates import fill_paths
 
@@ -78,8 +77,7 @@ def execute_start(
     declared = [item.name for item in step.produces]
     refuse_missing_inputs(step, state)
     _refuse_inputs_outside("unknown", state, declared)
-    gates = [type_gate(step.produces), value_only_gate(step.produces)]
-    rejection = run_gates(gates, {}, state)
+    rejection = run_gates(shape_gates(step.produces), {}, state)
     if rejection:
         raise UsageError(f"invalid input: {rejection}")
     answers = {
@@ -134,6 +132,12 @@ def _reference_lines(step: Step, locate: Callable[[str], str]) -> list[str]:
     ]
 
 
+def key_line(field: Field) -> str:
+    """How a prompt lists a key to answer: its name, its type and any labels."""
+    labels = f" one of {list(field.labels)}" if field.labels else ""
+    return f"- {field.name}: {field.type}{labels}"
+
+
 def build_prompt(
     step: Step,
     state: JsonObject,
@@ -148,9 +152,7 @@ def build_prompt(
     lines.append(f"State: {json.dumps(reads, sort_keys=True)}")
     lines.extend(_reference_lines(step, locate))
     lines.append("Answer with one JSON object with these keys:")
-    for item in step.produces:
-        labels = f" one of {list(item.labels)}" if item.labels else ""
-        lines.append(f"- {item.name}: {item.type}{labels} {item.description}".rstrip())
+    lines.extend(f"{key_line(item)} {item.description}".rstrip() for item in step.produces)
     if rejection:
         lines.append(f"Your previous answer was rejected: {rejection}")
     return "\n".join(lines)
@@ -181,7 +183,7 @@ class AgentExecutor:
     ) -> StepOutcome:
         loop_pass = context.loop_pass if context is not None else None
         settings = self.config.for_step(step.name)
-        shape_gates: list[Gate] = [type_gate(step.produces), value_only_gate(step.produces)]
+        answer_shape = shape_gates(step.produces)
         gates = self._answer_gates(settings)
         limit = self.default_attempts if settings.max_attempts is None else settings.max_attempts
         reads = read_state(step, state)
@@ -200,7 +202,7 @@ class AgentExecutor:
                     rejection = "the answer is not a JSON object"
                     log.append({"answer": raw_answer, "rejection": rejection})
                     continue
-                rejection = run_gates(shape_gates, reads, answer)
+                rejection = run_gates(answer_shape, reads, answer)
                 kept: JsonObject = {}
                 if rejection is None:
                     kept = _kept_answers(step, answer)
@@ -319,9 +321,7 @@ def _script_failed_reason(script: str, result: ScriptResult) -> str:
         return result.output
     if result.exit_code == 0:
         return f"{script} did not print a JSON object"
-    last_line = result.stderr.strip().splitlines()[-1:]
-    exited = f"{script} exited with code {result.exit_code}"
-    return ": ".join([exited, *(line.strip() for line in last_line)])
+    return exit_reason(script, result.exit_code, result.stderr)
 
 
 @dataclass(frozen=True)
@@ -347,11 +347,7 @@ class ScriptExecutor:
             reason = f"{step.script} did not produce: {', '.join(missing)}"
             raise _ran_and_failed(step, reason, "invalid_output")
         kept = _kept_answers(step, printed)
-        rejection = (
-            type_gate(step.produces)(state, kept)
-            or unexpected_field(step.produces, kept)
-            or out_of_range(step.produces, kept)
-        )
+        rejection = run_gates(script_shape_gates(step.produces), state, kept)
         if rejection:
             raise _ran_and_failed(step, rejection, "invalid_output")
         return kept

@@ -60,6 +60,16 @@ class Aggregation:
     line: int = 0
 
 
+def loop_word(form: str) -> str:
+    """`For` or `Loop`: the keyword that opens a loop of this form."""
+    return "For" if form == "for" else "Loop"
+
+
+def bar_number(written: str) -> float | None:
+    """A `With Probability_Above` bar as written, as a number; None when there is none."""
+    return float(written) if written else None
+
+
 @dataclass(frozen=True)
 class Question:
     """One question of a Decide: a typed answer, the instruction and a criterion per label."""
@@ -205,7 +215,7 @@ class Loop:
     @property
     def word(self) -> str:
         """`For` or `Loop`: the keyword that messages and labels name this loop by."""
-        return "For" if self.form == "for" else "Loop"
+        return loop_word(self.form)
 
     @property
     def until_condition(self) -> str:
@@ -216,6 +226,19 @@ class Loop:
         if self.until_bar:
             text += f" With Probability_Above {self.until_bar}"
         return text
+
+    @property
+    def until_check(self) -> Aggregation:
+        """The Until condition as the check that resolves the watched answer."""
+        return Aggregation(
+            name=self.name,
+            mode="all",
+            source=self.until,
+            operator=self.until_operator,
+            value=self.until_value,
+            bar=bar_number(self.until_bar),
+            line=self.line,
+        )
 
     @property
     def until_key(self) -> str:

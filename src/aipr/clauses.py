@@ -1,7 +1,7 @@
 """The clauses of a step block: one table, by kind of step and by clause."""
 
 from collections.abc import Callable, Collection, Mapping
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, field, fields, replace
 from typing import Any
 
 from aipr.card import Card, Once, series
@@ -11,15 +11,23 @@ from aipr.cursor import Cursor, describe
 from aipr.errors import ProcedureError, diagnostic
 from aipr.grammar import HEADER_WORDS, canonical
 from aipr.lexer import Token, syntax_error
-from aipr.model import CONTINUE_TARGET, KIND_NAMES, Aggregation, Field, Question, Step
+from aipr.model import (
+    ANSWER_TYPES,
+    CONTINUE_TARGET,
+    KIND_NAMES,
+    Aggregation,
+    Field,
+    Question,
+    Step,
+    bar_number,
+)
 
 UNTYPED_PRODUCERS = {"aggregate": "aggregate", "decide": "decision"}
 """The step kinds whose Produce names a key without a type, and the type the key gets."""
 AGGREGATION_MODES = ("all", "any", "none")
-QUESTION_TYPES = ("true_or_false", "choice", "score")
 LANGUAGE_TYPES = frozenset(
     {
-        *QUESTION_TYPES,
+        *ANSWER_TYPES,
         "decision",
         "aggregation",
         "string",
@@ -279,7 +287,7 @@ def _aggregation(cursor: Cursor) -> Aggregation:
         source=source.text,
         operator=condition.operator,
         value=condition.value,
-        bar=float(condition.bar) if condition.bar else None,
+        bar=bar_number(condition.bar),
         line=name.line,
     )
 
@@ -305,7 +313,7 @@ def _aggregations(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
 def _question(cursor: Cursor) -> Question:
     name = cursor.advance()
     cursor.advance()
-    kind = _read_type(cursor, QUESTION_TYPES, name.text, name.line)
+    kind = _read_type(cursor, ANSWER_TYPES, name.text, name.line)
     labels = read_labels(cursor, name.line) if cursor.at_sign("[") else ()
     instruction = cursor.description(name.line)
     return Question(name.text, kind, labels, instruction, line=name.line)
@@ -315,14 +323,10 @@ def _criterion(cursor: Cursor, question: Question) -> Question:
     label = cursor.advance()
     cursor.advance()
     text = cursor.description(label.line)
-    return Question(
-        question.name,
-        question.type,
-        question.labels,
-        question.instruction,
-        (*question.criteria, (label.text, text)),
-        question.line,
-        (*question.criteria_lines, label.line),
+    return replace(
+        question,
+        criteria=(*question.criteria, (label.text, text)),
+        criteria_lines=(*question.criteria_lines, label.line),
     )
 
 

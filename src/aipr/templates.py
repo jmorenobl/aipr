@@ -4,7 +4,7 @@ import json
 import re
 from collections.abc import Mapping
 
-from aipr.model import JsonObject
+from aipr.model import JsonObject, JsonValue
 from aipr.paths import resolve_path
 
 _IDENTIFIER = r"[a-z][a-z0-9_]*"
@@ -17,6 +17,11 @@ _HOLE = re.compile(
 def interpolated_paths(text: str) -> tuple[str, ...]:
     """The state paths a template reads, in the order written."""
     return tuple(hole["path"] for hole in _HOLE.finditer(text) if hole["path"])
+
+
+def as_text(value: JsonValue) -> str:
+    """A string as it is; any other value as JSON."""
+    return value if isinstance(value, str) else json.dumps(value)
 
 
 def fill_paths(text: str, state: JsonObject, assets: Mapping[str, str] | None = None) -> str:
@@ -32,6 +37,6 @@ def fill_paths(text: str, state: JsonObject, assets: Mapping[str, str] | None = 
         held, value = resolve_path(state, hole["path"])
         if not held:
             return hole[0]
-        return value if isinstance(value, str) else json.dumps(value)
+        return as_text(value)
 
     return _HOLE.sub(filled, text)

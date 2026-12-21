@@ -1,7 +1,7 @@
 """Converting an aipr run into the record the AIP reference runtime writes (pure, no I/O)."""
 
 import hashlib
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import PurePosixPath
@@ -81,11 +81,16 @@ def _producers(procedure: Procedure) -> dict[str, tuple[str, str]]:
     return found
 
 
+def _wrap_members(aggregate: JsonObject) -> JsonObject:
+    """Each aggregation of an Aggregate's key as an answer object."""
+    return {name: _answer_object(held) for name, held in aggregate.items()}
+
+
 def _wrap_key(producers: Mapping[str, tuple[str, str]], key: str, value: JsonValue) -> JsonValue:
     """The value of a whole key as the record writes it."""
     kind, declared = producers.get(key, ("", ""))
     if kind == "aggregate" and isinstance(value, dict):
-        return {name: _answer_object(held) for name, held in value.items()}
+        return _wrap_members(value)
     if kind in ("agent", "script") and declared in ANSWER_TYPES:
         return _answer_object(value)
     return value
@@ -127,7 +132,7 @@ def _wrap_result(
     written: JsonValue,
 ) -> JsonValue:
     if kind == "aggregate" and isinstance(written, dict):
-        return {name: _answer_object(held) for name, held in written.items()}
+        return _wrap_members(written)
     if kind in ("agent", "script"):
         return _wrap_object(producers, written)
     if kind == "end":
@@ -147,6 +152,12 @@ class HistoryReader:
     def of(cls, procedure: Procedure) -> "HistoryReader":
         reads = {step.name: () if step.kind == "start" else step.reads for step in procedure.steps}
         return cls(_producers(procedure), reads)
+
+    def finished(self, trace: Sequence[JsonValue]) -> Iterator[tuple[JsonObject, JsonObject]]:
+        """Each trace entry of a finished step, with its record keys, in trace order."""
+        for entry in trace:
+            if isinstance(entry, dict) and (keys := self.keys(entry)) is not None:
+                yield entry, keys
 
     def keys(self, entry: JsonObject) -> JsonObject | None:
         """The six keys a finished step has in the record; None for an entry that is not a step."""
@@ -168,26 +179,18 @@ class HistoryReader:
         }
 
 
-def _history(trace: list[JsonValue], procedure: Procedure) -> list[JsonValue]:
-    history: list[JsonValue] = []
-    reader = HistoryReader.of(procedure)
-    for entry in trace:
-        if not isinstance(entry, dict):
-            continue
-        keys = reader.keys(entry)
-        if keys is None:
-            continue
-        history.append(
-            {
-                **{key: keys[key] for key in ("step", "kind", "pass", "passes")},
-                "at": entry.get("at"),
-                "seconds": entry.get("seconds"),
-                "input": keys["input"],
-                "result": keys["result"],
-                **_kind_fields(str(keys["kind"]), entry),
-            }
-        )
-    return history
+def _history(trace: list[JsonValue], reader: HistoryReader) -> list[JsonValue]:
+    return [
+        {
+            **{key: keys[key] for key in ("step", "kind", "pass", "passes")},
+            "at": entry.get("at"),
+            "seconds": entry.get("seconds"),
+            "input": keys["input"],
+            "result": keys["result"],
+            **_kind_fields(str(keys["kind"]), entry),
+        }
+        for entry, keys in reader.finished(trace)
+    ]
 
 
 _KIND_FIELDS: dict[str, tuple[tuple[str, JsonValue], ...]] = {
@@ -248,8 +251,10 @@ def _requires_checked(trace: list[JsonValue], failure: JsonObject | None) -> boo
 def build_record(run: JsonObject, procedure: Procedure, meta: RecordMeta) -> JsonObject:
     """The reference runtime's record of a finished or failed aipr run."""
     failure = _failure(run)
-    trace = run.get("trace")
-    producers = _producers(procedure)
+    raw_trace = run.get("trace")
+    trace = raw_trace if isinstance(raw_trace, list) else []
+    reader = HistoryReader.of(procedure)
+    producers = reader.producers
     done_result = run.get("result")
     created = format_instant(meta.created)
     finished = format_instant(meta.finished)
@@ -274,15 +279,13 @@ def build_record(run: JsonObject, procedure: Procedure, meta: RecordMeta) -> Jso
             "position": _position(failure) if failure else None,
             "state": _wrap_object(producers, run.get("state")),
             "loops": {},
-            "history": _history(trace if isinstance(trace, list) else [], procedure),
+            "history": _history(trace, reader),
             "pause": None,
             "error": _error(failure) if failure else None,
             "frames": [],
             "passes": [],
             "result": None if failure else _wrap_object(producers, done_result),
-            "requires_checked": _requires_checked(
-                trace if isinstance(trace, list) else [], failure
-            ),
+            "requires_checked": _requires_checked(trace, failure),
             "batch": 1,
         },
     }

@@ -4,7 +4,7 @@ import json
 from collections.abc import Callable, Sequence
 
 from aipr.errors import AgentUnavailableError
-from aipr.jsonio import as_number, as_probability, parse_agent_answer
+from aipr.jsonio import answer_value, as_number, as_probability, parse_agent_answer
 from aipr.model import ANSWER_TYPES, LABELED_TYPES, Field, JsonObject, JsonValue
 from aipr.ports import AgentPort, ScriptPort
 
@@ -46,8 +46,8 @@ def mistyped(field: Field, value: JsonValue) -> str | None:
 
     A labelled field that carries no labels, as in a typed Read, has no labels to check.
     """
-    if field.type in ANSWER_TYPES and isinstance(value, dict) and "value" in value:
-        value = value["value"]
+    if field.type in ANSWER_TYPES:
+        value = answer_value(value)
     if field.type in LABELED_TYPES and field.labels and value not in field.labels:
         return f"{field.name}: {value!r} is not one of the labels {list(field.labels)}"
     accepts = _TYPES.get(field.type)
@@ -140,6 +140,20 @@ def type_gate(fields: Sequence[Field]) -> Gate:
         return next((reason for reason in reasons if reason), None)
 
     return gate
+
+
+def shape_gates(fields: Sequence[Field]) -> list[Gate]:
+    """The gates an answer given as input or by an agent passes: type, then value-only answers."""
+    return [type_gate(fields), value_only_gate(fields)]
+
+
+def script_shape_gates(fields: Sequence[Field]) -> list[Gate]:
+    """The gates a script's kept output passes: type, then answer fields, then their ranges."""
+    return [
+        type_gate(fields),
+        lambda _state, output: unexpected_field(fields, output),
+        lambda _state, output: out_of_range(fields, output),
+    ]
 
 
 def checks_gate(scripts: ScriptPort, checks: Sequence[str]) -> Gate:

@@ -10,7 +10,7 @@ from aipr.executors import build_prompt, execute_end, execute_start
 from aipr.jsonio import parse_agent_answer, parse_object
 from aipr.model import Config, Field, JsonObject, JsonValue, Procedure, Step, StepConfig
 from aipr.ports import ScriptResult
-from aipr.runner import RunResult, run_procedure
+from aipr.runner import Clocks, RunResult, run_procedure
 from tests.unit.registries import registry_for
 
 START = Step("start", "start", produces=(Field("text", "string"),), next_step="summarise")
@@ -76,7 +76,7 @@ def test_run_file_is_written_after_every_step() -> None:
 def _trace_with_stamp(stamp: Callable[[], str] | None) -> list[JsonValue]:
     store = FakeStore()
     registry = registry_for(FakeAgent('{"summary": "ok"}'), FakeScripts(), Config(()), 3)
-    run_procedure(PROCEDURE, {"text": "hi"}, registry, store, "r1", stamp)
+    run_procedure(PROCEDURE, {"text": "hi"}, registry, store, "r1", Clocks(stamp))
     trace = store.saved[-1]["trace"]
     assert isinstance(trace, list)
     return trace

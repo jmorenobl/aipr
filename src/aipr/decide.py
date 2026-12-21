@@ -1,6 +1,5 @@
 """The Decide executor: builds the decision model's request and reads its answers."""
 
-import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from http import HTTPStatus
@@ -10,7 +9,7 @@ from aipr.executors import StepOutcome, no_clock, read_state
 from aipr.jsonio import as_number, as_probability, parse_object
 from aipr.model import DecisionModelConfig, JsonObject, JsonValue, Question, Step, StepContext
 from aipr.ports import DecisionPort
-from aipr.templates import fill_paths
+from aipr.templates import as_text, fill_paths
 
 NOUL_TRUE_FROM = 0.5
 """A noul probability from here up answers true."""
@@ -18,10 +17,6 @@ NOUL_TRUE_FROM = 0.5
 
 _WIRE_TYPES = {"true_or_false": "noul", "choice": "choice", "score": "score"}
 """The type name each question type goes by on the wire."""
-
-
-def _render(value: JsonValue) -> str:
-    return value if isinstance(value, str) else json.dumps(value)
 
 
 def _question_body(question: Question, step: Step, state: JsonObject) -> JsonObject:
@@ -218,5 +213,5 @@ def _read_reply(
 def _error_text(text: str) -> str:
     body = parse_object(text)
     if body is not None and "error" in body:
-        return _render(body["error"])
+        return as_text(body["error"])
     return text

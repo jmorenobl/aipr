@@ -4,6 +4,7 @@ import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from aipr.executors import key_line
 from aipr.gates import mistyped, value_only_gate
 from aipr.jsonio import parse_agent_answer
 from aipr.model import Field, JsonObject, JsonValue, Procedure
@@ -38,11 +39,6 @@ def _end_reads(procedure: Procedure) -> tuple[str, ...]:
     return end.reads if end else ()
 
 
-def _key_line(field: Field) -> str:
-    labels = f" one of {list(field.labels)}" if field.labels else ""
-    return f"- {field.name}: {field.type}{labels}"
-
-
 def build_skill_prompt(
     procedure: Procedure, source: str, files: Sequence[str], inputs: JsonObject
 ) -> str:
@@ -63,7 +59,7 @@ def build_skill_prompt(
             f"Inputs: {json.dumps(inputs, sort_keys=True)}",
             "When you finish, print one JSON object with these keys "
             "(leave out any your path did not produce):",
-            *(_key_line(field) for field in keys),
+            *(key_line(field) for field in keys),
         ]
     )
 

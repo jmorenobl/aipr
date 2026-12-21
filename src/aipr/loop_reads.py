@@ -11,6 +11,12 @@ from aipr.routes import answer_values
 ANSWER_FIELDS = ("value", "confidence")
 
 
+def answer_field_base(name: str) -> str:
+    """The key an answer's `<key>.value` or `<key>.confidence` belongs to, else empty."""
+    base, _, field = name.rpartition(".")
+    return base if field in ANSWER_FIELDS else ""
+
+
 def outer_items(procedure: Procedure, loop: Loop) -> set[str]:
     """The items of the loops around `loop`: the pass that reaches it holds them."""
     items: set[str] = set()
@@ -93,8 +99,7 @@ def watched_by_until(procedure: Procedure, loop: Loop) -> str:
 
 
 def _is_answer_field(procedure: Procedure, name: str) -> bool:
-    base, _, field = name.rpartition(".")
-    return field in ANSWER_FIELDS and base in answer_values(procedure)
+    return answer_field_base(name) in answer_values(procedure)
 
 
 def until_value_problem(procedure: Procedure, loop: Loop) -> str:

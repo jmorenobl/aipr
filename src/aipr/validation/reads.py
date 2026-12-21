@@ -6,7 +6,7 @@ from aipr.availability import guaranteed_keys, into_keys, produced_names
 from aipr.declarations import declaration_problems, no_such_field, standing_for, typed_read_problems
 from aipr.errors import ProcedureError, diagnostic
 from aipr.loop_keys import body_keys, is_loop_path, name_problem, unavailable, unknown_field
-from aipr.loop_reads import collect_problem
+from aipr.loop_reads import answer_field_base, collect_problem
 from aipr.model import ANSWER_TYPES, CONTINUE_TARGET, Loop, Procedure, Step
 from aipr.paths import last_word
 from aipr.templates import interpolated_paths
@@ -112,8 +112,7 @@ def _refuse_ambiguous_reads(step: Step) -> None:
 
 def _answer_field_base(key: str) -> str:
     """The key an answer's `<key>.value` or `<key>.confidence` read belongs to, else the read."""
-    base, _, field = key.rpartition(".")
-    return base if field in ("value", "confidence") and base else key
+    return answer_field_base(key) or key
 
 
 def _templates_of(step: Step) -> list[tuple[str, int]]:

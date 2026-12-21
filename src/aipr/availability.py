@@ -123,10 +123,11 @@ def _answer_table(procedure: Procedure, loop: Loop) -> str:
 
 def _incoming(procedure: Procedure, flows: list[_Flow]) -> dict[str, list[_Flow]]:
     """The flows into each step; nothing flows into Start."""
-    return {
-        step.name: [flow for flow in flows if flow.target == step.name]
-        for step in procedure.steps[1:]
-    }
+    by_target: dict[str, list[_Flow]] = {step.name: [] for step in procedure.steps[1:]}
+    for flow in flows:
+        if flow.target in by_target:
+            by_target[flow.target].append(flow)
+    return by_target
 
 
 def _arriving(

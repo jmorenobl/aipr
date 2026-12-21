@@ -7,6 +7,7 @@ from aipr.adapters.store import make_runs_folder, write_json_atomically
 from aipr.errors import UsageError
 from aipr.model import JsonObject
 from aipr.record import is_bundled
+from aipr.resources import RESOURCE_DIRECTORIES
 
 
 @dataclass(frozen=True)
@@ -30,10 +31,11 @@ def read_bundle(folder: Path) -> tuple[bytes, dict[str, bytes]]:
     """The bytes of procedure.aip and of every bundled file, by relative POSIX path."""
     files: dict[str, bytes] = {}
     try:
-        for path in folder.rglob("*"):
-            relative = PurePosixPath(path.relative_to(folder).as_posix())
-            if path.is_file() and is_bundled(relative):
-                files[str(relative)] = path.read_bytes()
+        for directory in RESOURCE_DIRECTORIES:
+            for path in (folder / directory).rglob("*"):
+                relative = PurePosixPath(path.relative_to(folder).as_posix())
+                if path.is_file() and is_bundled(relative):
+                    files[str(relative)] = path.read_bytes()
         return (folder / "procedure.aip").read_bytes(), files
     except OSError as error:
         raise UsageError(f"cannot read {folder}") from error
