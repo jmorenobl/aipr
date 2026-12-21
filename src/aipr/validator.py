@@ -1359,14 +1359,23 @@ def _is_inside_answer(answers: Iterable[str], source: str) -> bool:
 
 
 def _answers_through_lists(procedure: Procedure) -> dict[str, tuple[str, ...]]:
-    """The answers of the decisions a For collects, named through its Into list."""
+    """The answers a For collects, named through its Into list.
+
+    A decision's questions come as `<list>.<question>`; a collected answer key is the list itself.
+    """
     answers = answer_values(procedure)
-    return {
+    through_lists = {
         f"{loop.into}.{name}": values
         for loop in procedure.loops
         if loop.into
         for name, values in _answers_under(answers, loop.collect)
     }
+    collected = {
+        loop.into: answers[loop.collect]
+        for loop in procedure.loops
+        if loop.into and loop.collect in answers
+    }
+    return through_lists | collected
 
 
 def _answers_under(

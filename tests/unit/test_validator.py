@@ -468,6 +468,34 @@ def test_aggregation_over_a_list_collected_from_a_plain_key_is_condition_on_plai
         validate_aggregation_plain_sources(Procedure("p", (annotate, aggregate), (loop,)))
 
 
+def _aggregate_over_collected_ratings(source: str) -> Procedure:
+    rate = Step("rate", "agent", produces=(Field("rating", "choice", labels=("strong", "weak")),))
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("any_weak", "any", source, "==", "weak", line=21),),
+    )
+    loop = replace(
+        Loop("each", "", 3, False, ("rate",), "summarize", 8, 8, form="for"),
+        collect="rating",
+        into="ratings",
+    )
+    return Procedure("p", (rate, aggregate), (loop,))
+
+
+def test_aggregation_over_the_value_through_a_list_of_collected_answers_is_plain() -> None:
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:21: error condition_on_plain_value: "
+        r"ratings\.value is not an answer and cannot be aggregated",
+    ):
+        validate_aggregation_plain_sources(_aggregate_over_collected_ratings("ratings.value"))
+
+
+def test_aggregation_over_a_list_of_collected_answers_is_not_plain() -> None:
+    validate_aggregation_plain_sources(_aggregate_over_collected_ratings("ratings"))
+
+
 def _aggregate_then_recheck(source: str) -> Procedure:
     first = Step(
         "summarize",
