@@ -532,3 +532,118 @@ Feature: What a loop header may name: the list of an Over, the answer of an Unti
     When I run "aipr validate queues"
     Then the exit code is 0
     And the output contains "ok queues: 3 steps"
+
+  @LLS-015
+  Scenario: A Read of a question through a list of collected decisions is unknown_field: a list has no fields
+    Given a procedure folder "policies" with procedure.aip:
+      """
+      Procedure policies "Check the work against each policy, then report on the verdicts."
+
+      Start "Input." {
+        work: string "The work to check."
+        policies: list "The policies, one string each."
+        Next_Step review
+      }
+
+      For review Over policies As policy, At_Most 5, Collect verdict Into verdicts {
+        Decide check "Does the work follow this one policy?" {
+          Read work
+          Answer_Questions {
+            follows: true_or_false "Does the work follow this policy? {policy}"
+            fit: choice [good, poor] "How well does the work fit this policy? {policy}"
+          }
+          Produce verdict
+          Continue
+        }
+
+        Next_Step report
+      }
+
+      Task_Agent report "Write a report on these verdicts: {verdicts}" {
+        Read verdicts.follows
+        Produce text: string "The report."
+        Next_Step end
+      }
+
+      End "The report." {
+        Read text
+      }
+      """
+    When I run "aipr validate policies"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:24: error unknown_field: verdicts is a list and has no field follows"
+
+  @LLS-016
+  Scenario: A prompt that names a question through a list of collected decisions is unknown_field: a list has no fields
+    Given a procedure folder "policies" with procedure.aip:
+      """
+      Procedure policies "Check the work against each policy, then report on the verdicts."
+
+      Start "Input." {
+        work: string "The work to check."
+        policies: list "The policies, one string each."
+        Next_Step review
+      }
+
+      For review Over policies As policy, At_Most 5, Collect verdict Into verdicts {
+        Decide check "Does the work follow this one policy?" {
+          Read work
+          Answer_Questions {
+            follows: true_or_false "Does the work follow this policy? {policy}"
+            fit: choice [good, poor] "How well does the work fit this policy? {policy}"
+          }
+          Produce verdict
+          Continue
+        }
+
+        Next_Step report
+      }
+
+      Task_Agent report "Write a report on these verdicts: {verdicts.follows}" {
+        Read verdicts
+        Produce text: string "The report."
+        Next_Step end
+      }
+
+      End "The report." {
+        Read text
+      }
+      """
+    When I run "aipr validate policies"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:23: error unknown_field: verdicts is a list and has no field follows"
+
+  @LLS-017
+  Scenario: A Read of the value through a list of collected answers is unknown_field: a list has no fields
+    Given a procedure folder "claims" with procedure.aip:
+      """
+      Procedure claims "Rate each claim of a draft, then report on the ratings."
+
+      Start "Input." {
+        claims: list "The claims in the draft."
+        Next_Step each
+      }
+
+      For each Over claims As claim, At_Most 3, Collect rating Into ratings {
+        Task_Agent rate "How well supported is this claim? {claim}" {
+          Read claim
+          Produce rating: choice [strong, weak] "How well supported the claim is."
+          Continue
+        }
+
+        Next_Step report
+      }
+
+      Task_Agent report "Write a report on these ratings: {ratings}" {
+        Read ratings.value
+        Produce text: string "The report."
+        Next_Step end
+      }
+
+      End "The report." {
+        Read text
+      }
+      """
+    When I run "aipr validate claims"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:19: error unknown_field: ratings is a list and has no field value"

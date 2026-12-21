@@ -1370,3 +1370,539 @@ Feature: Validate the sources of an Aggregate beyond a single answer
     When I run "aipr validate review"
     Then the exit code is 1
     And the output contains the line "procedure.aip:22: error unknown_field: summary has no aggregation value"
+
+  @AGS-036
+  Scenario: A choice question of the item of a list of collected decisions, aggregated without a comparison, is comparison_required
+    Given a procedure folder "policies" with procedure.aip:
+      """
+      Procedure policies "Check the work against each policy, then sum up each verdict."
+
+      Start "Input." {
+        work: string "The work to check."
+        policies: list "The policies, one string each."
+        Next_Step review
+      }
+
+      For review Over policies As policy, At_Most 5, Collect verdict Into verdicts {
+        Decide check "Does the work follow this one policy?" {
+          Read work
+          Answer_Questions {
+            follows: true_or_false "Does the work follow this policy? {policy}"
+            fit: choice [good, poor] "How well does the work fit this policy? {policy}"
+          }
+          Produce verdict
+          Continue
+        }
+
+        Next_Step again
+      }
+
+      For again Over verdicts As one, At_Most 5, Collect summary Into summaries {
+        Aggregate summarize "What this one verdict says." {
+          Read one
+          Aggregations {
+            holds: All one.follows With Probability_Above 0.7
+            poor:  Any one.fit
+          }
+          Produce summary
+          Continue
+        }
+
+        Next_Step end
+      }
+
+      End "The summaries." {
+        Read summaries
+      }
+      """
+    When I run "aipr validate policies"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:28: error comparison_required: one.fit is a choice and needs == or != with a label"
+
+  @AGS-037
+  Scenario: A question the item of a list of collected decisions does not have is unknown_field, named as it is written
+    Given a procedure folder "policies" with procedure.aip:
+      """
+      Procedure policies "Check the work against each policy, then sum up each verdict."
+
+      Start "Input." {
+        work: string "The work to check."
+        policies: list "The policies, one string each."
+        Next_Step review
+      }
+
+      For review Over policies As policy, At_Most 5, Collect verdict Into verdicts {
+        Decide check "Does the work follow this one policy?" {
+          Read work
+          Answer_Questions {
+            follows: true_or_false "Does the work follow this policy? {policy}"
+            fit: choice [good, poor] "How well does the work fit this policy? {policy}"
+          }
+          Produce verdict
+          Continue
+        }
+
+        Next_Step again
+      }
+
+      For again Over verdicts As one, At_Most 5, Collect summary Into summaries {
+        Aggregate summarize "What this one verdict says." {
+          Read one
+          Aggregations {
+            holds: All one.follows With Probability_Above 0.7
+            poor:  All one.nope
+          }
+          Produce summary
+          Continue
+        }
+
+        Next_Step end
+      }
+
+      End "The summaries." {
+        Read summaries
+      }
+      """
+    When I run "aipr validate policies"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:28: error unknown_field: one has no question nope"
+
+  @AGS-038
+  Scenario: An aggregation over the value of a question of the item of a list of collected decisions is condition_on_plain_value
+    Given a procedure folder "policies" with procedure.aip:
+      """
+      Procedure policies "Check the work against each policy, then sum up each verdict."
+
+      Start "Input." {
+        work: string "The work to check."
+        policies: list "The policies, one string each."
+        Next_Step review
+      }
+
+      For review Over policies As policy, At_Most 5, Collect verdict Into verdicts {
+        Decide check "Does the work follow this one policy?" {
+          Read work
+          Answer_Questions {
+            follows: true_or_false "Does the work follow this policy? {policy}"
+            fit: choice [good, poor] "How well does the work fit this policy? {policy}"
+          }
+          Produce verdict
+          Continue
+        }
+
+        Next_Step again
+      }
+
+      For again Over verdicts As one, At_Most 5, Collect summary Into summaries {
+        Aggregate summarize "What this one verdict says." {
+          Read one
+          Aggregations {
+            holds: All one.follows With Probability_Above 0.7
+            poor:  All one.follows.value
+          }
+          Produce summary
+          Continue
+        }
+
+        Next_Step end
+      }
+
+      End "The summaries." {
+        Read summaries
+      }
+      """
+    When I run "aipr validate policies"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:28: error condition_on_plain_value: one.follows.value is not an answer and cannot be aggregated"
+
+  @AGS-039
+  Scenario: A question of the item of a list of collected decisions compared with a label it does not have is unknown_label
+    Given a procedure folder "policies" with procedure.aip:
+      """
+      Procedure policies "Check the work against each policy, then sum up each verdict."
+
+      Start "Input." {
+        work: string "The work to check."
+        policies: list "The policies, one string each."
+        Next_Step review
+      }
+
+      For review Over policies As policy, At_Most 5, Collect verdict Into verdicts {
+        Decide check "Does the work follow this one policy?" {
+          Read work
+          Answer_Questions {
+            follows: true_or_false "Does the work follow this policy? {policy}"
+            fit: choice [good, poor] "How well does the work fit this policy? {policy}"
+          }
+          Produce verdict
+          Continue
+        }
+
+        Next_Step again
+      }
+
+      For again Over verdicts As one, At_Most 5, Collect summary Into summaries {
+        Aggregate summarize "What this one verdict says." {
+          Read one
+          Aggregations {
+            holds: All one.follows With Probability_Above 0.7
+            poor:  Any one.fit == maybe
+          }
+          Produce summary
+          Continue
+        }
+
+        Next_Step end
+      }
+
+      End "The summaries." {
+        Read summaries
+      }
+      """
+    When I run "aipr validate policies"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:28: error unknown_label: maybe is not a label of one.fit (good, poor)"
+
+  @AGS-040
+  Scenario: An aggregation over a field a question of the item does not have is unknown_field: its fields are value and confidence
+    Given a procedure folder "policies" with procedure.aip:
+      """
+      Procedure policies "Check the work against each policy, then sum up each verdict."
+
+      Start "Input." {
+        work: string "The work to check."
+        policies: list "The policies, one string each."
+        Next_Step review
+      }
+
+      For review Over policies As policy, At_Most 5, Collect verdict Into verdicts {
+        Decide check "Does the work follow this one policy?" {
+          Read work
+          Answer_Questions {
+            follows: true_or_false "Does the work follow this policy? {policy}"
+            fit: choice [good, poor] "How well does the work fit this policy? {policy}"
+          }
+          Produce verdict
+          Continue
+        }
+
+        Next_Step again
+      }
+
+      For again Over verdicts As one, At_Most 5, Collect summary Into summaries {
+        Aggregate summarize "What this one verdict says." {
+          Read one
+          Aggregations {
+            holds: All one.follows With Probability_Above 0.7
+            poor:  All one.follows.bogus
+          }
+          Produce summary
+          Continue
+        }
+
+        Next_Step end
+      }
+
+      End "The summaries." {
+        Read summaries
+      }
+      """
+    When I run "aipr validate policies"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:28: error unknown_field: one.follows is a true_or_false answer; its fields are value and confidence"
+
+  @AGS-041
+  Scenario: The item of a list collected from a choice, aggregated without a comparison, is comparison_required
+    Given a procedure folder "claims" with procedure.aip:
+      """
+      Procedure claims "Rate each claim of a draft, then sum up each rating."
+
+      Start "Input." {
+        claims: list "The claims in the draft."
+        Next_Step each
+      }
+
+      For each Over claims As claim, At_Most 3, Collect rating Into ratings {
+        Task_Agent rate "How well supported is this claim? {claim}" {
+          Read claim
+          Produce rating: choice [strong, weak] "How well supported the claim is."
+          Continue
+        }
+
+        Next_Step again
+      }
+
+      For again Over ratings As one, At_Most 3, Collect summary Into summaries {
+        Aggregate summarize "Whether this one claim is weak." {
+          Read one
+          Aggregations {
+            weak: Any one
+          }
+          Produce summary
+          Continue
+        }
+
+        Next_Step end
+      }
+
+      End "The summaries." {
+        Read summaries
+      }
+      """
+    When I run "aipr validate claims"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:22: error comparison_required: one is a choice and needs == or != with a label"
+
+  @AGS-042
+  Scenario: A probability bar on the item of a list collected from an agent's answer is confidence_on_agent_answer
+    Given a procedure folder "claims" with procedure.aip:
+      """
+      Procedure claims "Rate each claim of a draft, then sum up each rating."
+
+      Start "Input." {
+        claims: list "The claims in the draft."
+        Next_Step each
+      }
+
+      For each Over claims As claim, At_Most 3, Collect rating Into ratings {
+        Task_Agent rate "How well supported is this claim? {claim}" {
+          Read claim
+          Produce rating: choice [strong, weak] "How well supported the claim is."
+          Continue
+        }
+
+        Next_Step again
+      }
+
+      For again Over ratings As one, At_Most 3, Collect summary Into summaries {
+        Aggregate summarize "Whether this one claim is weak." {
+          Read one
+          Aggregations {
+            weak: Any one == weak With Probability_Above 0.5
+          }
+          Produce summary
+          Continue
+        }
+
+        Next_Step end
+      }
+
+      End "The summaries." {
+        Read summaries
+      }
+      """
+    When I run "aipr validate claims"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:22: error confidence_on_agent_answer: one is an agent's answer and has no probability to bar"
+
+  @AGS-043
+  Scenario: The item of a list nothing collected is condition_on_plain_value: an item with no type is no answer
+    Given a procedure folder "claims" with procedure.aip:
+      """
+      Procedure claims "Check each claim of a draft, then sum up each check."
+
+      Start "Input." {
+        claims: list "The claims in the draft."
+        Next_Step each
+      }
+
+      For each Over claims As claim, At_Most 3, Collect summary Into summaries {
+        Task_Agent check "Is this claim supported? {claim}" {
+          Read claim
+          Produce supported: true_or_false "Whether the claim is supported."
+          Next_Step summarize
+        }
+
+        Aggregate summarize "Whether this one claim holds." {
+          Read claim, supported
+          Aggregations {
+            holds: All claim
+          }
+          Produce summary
+          Continue
+        }
+
+        Next_Step end
+      }
+
+      End "The summaries." {
+        Read summaries
+      }
+      """
+    When I run "aipr validate claims"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:18: error condition_on_plain_value: claim is not an answer and cannot be aggregated"
+
+  @AGS-044
+  Scenario: A question through a list of decisions compared with a label it does not have is unknown_label
+    Given a procedure folder "policies" with procedure.aip:
+      """
+      Procedure policies "Check the work against each policy, then sum up."
+
+      Start "Input." {
+        work: string "The work to check."
+        policies: list "The policies, one string each."
+        Next_Step review
+      }
+
+      For review Over policies As policy, At_Most 5, Collect verdict Into verdicts {
+        Decide check "Does the work follow this one policy?" {
+          Read work
+          Answer_Questions {
+            follows: true_or_false "Does the work follow this policy? {policy}"
+            fit: choice [good, poor] "How well does the work fit this policy? {policy}"
+          }
+          Produce verdict
+          Continue
+        }
+
+        Next_Step summarize
+      }
+
+      Aggregate summarize "Whether every policy holds." {
+        Read verdicts
+        Aggregations {
+          all_follow: All verdicts.follows With Probability_Above 0.7
+          any_poor:   Any verdicts.fit == maybe
+        }
+        Produce summary
+        Next_Step end
+      }
+
+      End "The summary." {
+        Read summary
+      }
+      """
+    When I run "aipr validate policies"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:27: error unknown_label: maybe is not a label of verdicts.fit (good, poor)"
+
+  @AGS-045
+  Scenario: A list collected from a choice compared with a label it does not have is unknown_label
+    Given a procedure folder "claims" with procedure.aip:
+      """
+      Procedure claims "Rate each claim of a draft, then sum up."
+
+      Start "Input." {
+        claims: list "The claims in the draft."
+        Next_Step each
+      }
+
+      For each Over claims As claim, At_Most 3, Collect rating Into ratings {
+        Task_Agent rate "How well supported is this claim? {claim}" {
+          Read claim
+          Produce rating: choice [strong, weak] "How well supported the claim is."
+          Continue
+        }
+
+        Next_Step summarize
+      }
+
+      Aggregate summarize "Whether any claim is weak." {
+        Read ratings
+        Aggregations {
+          any_weak: Any ratings == maybe
+        }
+        Produce summary
+        Next_Step end
+      }
+
+      End "The summary." {
+        Read summary
+      }
+      """
+    When I run "aipr validate claims"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:21: error unknown_label: maybe is not a label of ratings (strong, weak)"
+
+  @AGS-046
+  Scenario: The item of a list of collected decisions, aggregated whole without a comparison, is comparison_required on its choice question
+    Given a procedure folder "policies" with procedure.aip:
+      """
+      Procedure policies "Check the work against each policy, then sum up each verdict."
+
+      Start "Input." {
+        work: string "The work to check."
+        policies: list "The policies, one string each."
+        Next_Step review
+      }
+
+      For review Over policies As policy, At_Most 5, Collect verdict Into verdicts {
+        Decide check "Does the work follow this one policy?" {
+          Read work
+          Answer_Questions {
+            follows: true_or_false "Does the work follow this policy? {policy}"
+            fit: choice [good, poor] "How well does the work fit this policy? {policy}"
+          }
+          Produce verdict
+          Continue
+        }
+
+        Next_Step again
+      }
+
+      For again Over verdicts As one, At_Most 5, Collect summary Into summaries {
+        Aggregate summarize "What this one verdict says." {
+          Read one
+          Aggregations {
+            holds: All one.follows With Probability_Above 0.7
+            poor:  Any one
+          }
+          Produce summary
+          Continue
+        }
+
+        Next_Step end
+      }
+
+      End "The summaries." {
+        Read summaries
+      }
+      """
+    When I run "aipr validate policies"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:28: error comparison_required: one.fit is a choice and needs == or != with a label"
+
+  @AGS-047
+  Scenario: A true_or_false question through a list of decisions compared with anything but true or false is unknown_label
+    Given a procedure folder "policies" with procedure.aip:
+      """
+      Procedure policies "Check the work against each policy, then sum up."
+
+      Start "Input." {
+        work: string "The work to check."
+        policies: list "The policies, one string each."
+        Next_Step review
+      }
+
+      For review Over policies As policy, At_Most 5, Collect verdict Into verdicts {
+        Decide check "Does the work follow this one policy?" {
+          Read work
+          Answer_Questions {
+            follows: true_or_false "Does the work follow this policy? {policy}"
+            fit: choice [good, poor] "How well does the work fit this policy? {policy}"
+          }
+          Produce verdict
+          Continue
+        }
+
+        Next_Step summarize
+      }
+
+      Aggregate summarize "Whether every policy holds." {
+        Read verdicts
+        Aggregations {
+          all_follow: All verdicts.follows With Probability_Above 0.7
+          any_poor:   Any verdicts.follows == maybe
+        }
+        Produce summary
+        Next_Step end
+      }
+
+      End "The summary." {
+        Read summary
+      }
+      """
+    When I run "aipr validate policies"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:27: error unknown_label: verdicts.follows is true_or_false and compares with true or false, not maybe"
