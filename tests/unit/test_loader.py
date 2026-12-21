@@ -180,3 +180,20 @@ def test_a_check_name_too_long_to_look_up_is_a_missing_file_error(folder: Path) 
     (folder / "aipr.toml").write_text(f'[steps.ask]\nchecks = ["{check}"]\n', encoding="utf-8")
     with pytest.raises(ProcedureError, match=r"error missing_file: scripts/c+\.py"):
         load_folder(folder)
+
+
+def test_an_aipr_toml_that_cannot_be_read_is_refused_by_name(
+    folder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (folder / "aipr.toml").write_text("", encoding="utf-8")
+    read_bytes = Path.read_bytes
+
+    def refuse_config(path: Path) -> bytes:
+        if path.name == "aipr.toml":
+            raise PermissionError
+        return read_bytes(path)
+
+    monkeypatch.setattr(Path, "read_bytes", refuse_config)
+    with pytest.raises(ProcedureError) as caught:
+        load_folder(folder)
+    assert str(caught.value) == "aipr.toml: error missing_file: aipr.toml cannot be read"

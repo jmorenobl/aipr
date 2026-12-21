@@ -4,7 +4,7 @@ from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 
-from aipr.errors import ProcedureError, UsageError, folder_diagnostic
+from aipr.errors import ProcedureError, UsageError, config_diagnostic, folder_diagnostic
 from aipr.lexer import syntax_error
 from aipr.model import Config, Procedure, Step
 from aipr.parser import config_syntax_error, parse_config, parse_procedure
@@ -43,6 +43,13 @@ def _read_bytes(path: Path) -> bytes:
         return path.read_bytes()
     except OSError as error:
         raise folder_diagnostic(f"missing_file: {path}") from error
+
+
+def _read_config_bytes(path: Path) -> bytes:
+    try:
+        return path.read_bytes()
+    except OSError as error:
+        raise config_diagnostic("missing_file: aipr.toml cannot be read") from error
 
 
 def _source_text(data: bytes, refuse: Callable[[int, str], ProcedureError]) -> str:
@@ -116,7 +123,7 @@ def read_folder(folder: Path) -> LoadedFolder:
     config = Config()
     config_source: bytes | None = None
     if toml_path.is_file():
-        config_source = _read_bytes(toml_path)
+        config_source = _read_config_bytes(toml_path)
         config = parse_config(
             _source_text(config_source, lambda _line, reason: config_syntax_error(reason))
         )
