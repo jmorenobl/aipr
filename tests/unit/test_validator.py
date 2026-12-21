@@ -5,6 +5,13 @@ import pytest
 from aipr.errors import ProcedureError
 from aipr.model import Aggregation, Config, Field, Loop, Procedure, Question, Step, StepConfig
 from aipr.parser import parse_procedure
+from aipr.validation.flow import (
+    validate_loop_entry,
+    validate_loop_flow,
+    validate_no_cycle_without_loop,
+    validate_reachable,
+    validate_unique_names,
+)
 from aipr.validator import (
     procedure_warnings,
     validate_aggregation_bars,
@@ -16,18 +23,13 @@ from aipr.validator import (
     validate_comparison_labels,
     validate_config,
     validate_duplicate_producers,
-    validate_loop_entry,
-    validate_loop_flow,
     validate_loop_until,
-    validate_no_cycle_without_loop,
     validate_question_labels,
-    validate_reachable,
     validate_reads,
     validate_reads_available,
     validate_reserved_keys,
     validate_safe_checks,
     validate_unique_aggregations,
-    validate_unique_names,
 )
 
 

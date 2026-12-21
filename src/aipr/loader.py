@@ -12,6 +12,13 @@ from aipr.resources import ABSENT, NOT_TEXT, OUTSIDE, is_asset, is_inside, resou
 from aipr.routes import validate_route_branches, validate_route_reads
 from aipr.structure import validate_structure
 from aipr.text import decode_text, not_text_reason
+from aipr.validation.flow import (
+    validate_loop_entry,
+    validate_loop_flow,
+    validate_no_cycle_without_loop,
+    validate_reachable,
+    validate_unique_names,
+)
 from aipr.validator import (
     validate_aggregation_bars,
     validate_aggregation_plain_sources,
@@ -25,12 +32,8 @@ from aipr.validator import (
     validate_config,
     validate_declared_types,
     validate_duplicate_producers,
-    validate_loop_entry,
-    validate_loop_flow,
     validate_loop_until,
-    validate_no_cycle_without_loop,
     validate_question_labels,
-    validate_reachable,
     validate_reads,
     validate_reads_available,
     validate_requires_declared,
@@ -38,7 +41,6 @@ from aipr.validator import (
     validate_safe_checks,
     validate_typed_reads,
     validate_unique_aggregations,
-    validate_unique_names,
 )
 
 PROCEDURE_CHECKS: tuple[Callable[[Procedure], None], ...] = (
