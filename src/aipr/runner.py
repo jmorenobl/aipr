@@ -22,6 +22,7 @@ from aipr.model import (
 from aipr.paths import last_word, resolve_path
 from aipr.ports import RunStore
 from aipr.reads import refuse_reads
+from aipr.version import RunVersion
 
 
 @dataclass(frozen=True)
@@ -42,6 +43,14 @@ class Clocks:
 
     stamp: Callable[[], str] | None = None
     monotonic: Callable[[], float] = no_clock
+
+
+@dataclass(frozen=True)
+class RunIdentity:
+    """What names a run: its id and the version of the procedure it runs."""
+
+    run_id: str
+    version: RunVersion
 
 
 def _entry(step: str, kind: str, status: str, attempts: int) -> JsonObject:
@@ -80,6 +89,7 @@ class _Run:
     store: RunStore
     run_id: str
     state: JsonObject
+    version: RunVersion
     trace: list[JsonValue] = field(default_factory=list)
     exited: dict[str, int] = field(default_factory=dict)
     """The passes each loop behind ran, in the order the loops exited."""
@@ -185,6 +195,8 @@ class _Run:
         """Write the run file as the run stands now."""
         record: JsonObject = {
             "run_id": self.run_id,
+            "bundle_id": self.version.bundle_id,
+            "config_id": self.version.config_id,
             "status": status,
             "done": status == "done",
             "result": result,
@@ -410,8 +422,11 @@ def run_procedure(
     inputs: JsonObject,
     executors: Mapping[str, Executor],
     store: RunStore,
-    run_id: str,
+    identity: RunIdentity,
     clocks: Clocks = Clocks(),
 ) -> RunResult:
     """Walk the procedure from Start to End; a failed step ends the run with its reason."""
-    return _Run(procedure, executors, store, run_id, dict(inputs), clocks=clocks).execute()
+    run = _Run(
+        procedure, executors, store, identity.run_id, dict(inputs), identity.version, clocks=clocks
+    )
+    return run.execute()

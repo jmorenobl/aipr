@@ -10,7 +10,7 @@ from pathlib import Path, PurePosixPath
 from typing import NoReturn
 
 from aipr.adapters import clock
-from aipr.adapters.aiphome import AipHomeStore, read_bundle
+from aipr.adapters.aiphome import AipHomeStore, read_bundle, read_config_bytes
 from aipr.adapters.counting import CallLog, CountingAgent, CountingDecisions
 from aipr.adapters.http import UrllibDecisionClient
 from aipr.adapters.processes import SubprocessAgent, SubprocessScripts
@@ -45,12 +45,13 @@ from aipr.loader import load_folder
 from aipr.make import make_procedure
 from aipr.model import Config, JsonObject, JsonValue, Procedure
 from aipr.ports import AgentPort, DecisionPort
-from aipr.record import RecordMeta, build_record, bundle_id, format_instant
-from aipr.runner import Clocks, RunResult, run_procedure
+from aipr.record import RecordMeta, build_record, format_instant
+from aipr.runner import Clocks, RunIdentity, RunResult, run_procedure
 from aipr.skill import build_skill_prompt, read_skill_answer
 from aipr.text import decode_text, not_text_reason
-from aipr.trace import format_entry, trace_entries
+from aipr.trace import format_entry, trace_entries, version_fields, version_lines
 from aipr.validation.warnings import procedure_warnings
+from aipr.version import RunVersion, run_version
 
 EXIT_OK = 0
 EXIT_INVALID_PROCEDURE = 1
@@ -141,6 +142,7 @@ def _trace(args: argparse.Namespace) -> int:
     if args.json:
         report: JsonObject = {
             "run_id": args.run_id,
+            **version_fields(record),
             "status": record.get("status"),
             "result": record.get("result"),
             "state": record.get("state"),
@@ -150,6 +152,8 @@ def _trace(args: argparse.Namespace) -> int:
             report["failure"] = record["failure"]
         print(json.dumps(report))
     else:
+        for line in version_lines(record):
+            print(line)
         for entry in entries:
             print(format_entry(entry, detailed=args.step is not None))
     return EXIT_OK
@@ -286,22 +290,30 @@ def _prepared_store(args: argparse.Namespace) -> FileRunStore:
     return store
 
 
+def _read_version(folder: Path) -> RunVersion:
+    """Read the folder once and name the version of a run: its bundle and its aipr.toml."""
+    source, files = read_bundle(folder)
+    return run_version(source, files, read_config_bytes(folder))
+
+
 def _run(args: argparse.Namespace) -> RunResult:
     inputs = _inputs(args)
     procedure, config = load_folder(args.folder)
+    version = _read_version(args.folder)
     registry = _registry(args, config, SubprocessAgent, UrllibDecisionClient(), procedure.requires)
     store = _prepared_store(args)
     run_id = _new_run_id()
+    identity = RunIdentity(run_id, version)
     if args.aip_home is None:
-        return run_procedure(procedure, inputs, registry, store, run_id, Clocks(None, _monotonic))
+        clocks = Clocks(None, _monotonic)
+        return run_procedure(procedure, inputs, registry, store, identity, clocks)
     home = AipHomeStore(args.aip_home)
     home.prepare()
-    source, files = read_bundle(args.folder)
     created = clock.now()
     clocks = Clocks(lambda: format_instant(clock.now()), _monotonic)
-    result = run_procedure(procedure, inputs, registry, store, run_id, clocks)
+    result = run_procedure(procedure, inputs, registry, store, identity, clocks)
     meta = RecordMeta(
-        bundle_id(source, files),
+        version.bundle_id,
         str(args.folder.resolve()),
         str(Path.cwd().resolve()),
         created,
@@ -312,7 +324,11 @@ def _run(args: argparse.Namespace) -> RunResult:
 
 
 def _aipr_arm(
-    args: argparse.Namespace, procedure: Procedure, config: Config, inputs: JsonObject
+    args: argparse.Namespace,
+    procedure: Procedure,
+    config: Config,
+    inputs: JsonObject,
+    version: RunVersion,
 ) -> ArmExecutor:
     store = _prepared_store(args)
     has_decide = any(step.kind == "decide" for step in procedure.steps)
@@ -326,7 +342,8 @@ def _aipr_arm(
             CountingDecisions(UrllibDecisionClient(), log),
             procedure.requires,
         )
-        run = run_procedure(procedure, inputs, registry, store, _new_run_id())
+        identity = RunIdentity(_new_run_id(), version)
+        run = run_procedure(procedure, inputs, registry, store, identity)
         return ArmRun(
             run.done,
             run.reason,
@@ -378,11 +395,15 @@ def _bench(args: argparse.Namespace) -> int:
     procedure, config = load_folder(args.folder)
     refuse_missing_inputs(procedure.steps[0], inputs)
     check = _check(args.check, inputs)
+    version = _read_version(args.folder)
     report = run_bench(
         procedure.name,
         args.repeat,
         args.check,
-        (_aipr_arm(args, procedure, config, inputs), _skill_arm(args, procedure, inputs)),
+        (
+            _aipr_arm(args, procedure, config, inputs, version),
+            _skill_arm(args, procedure, inputs),
+        ),
         clock.monotonic,
         check,
     )

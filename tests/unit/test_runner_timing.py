@@ -6,6 +6,7 @@ from aipr.executors import AgentExecutor, ScriptExecutor, build_registry
 from aipr.model import Config, Field, JsonObject, Procedure, Step
 from aipr.ports import ScriptResult
 from aipr.runner import Clocks, run_procedure
+from tests.unit.registries import IDENTITY
 
 
 class Clock:
@@ -59,7 +60,7 @@ def test_agent_step_seconds_exclude_the_wait_for_the_agent() -> None:
     agent = AgentExecutor(SlowAgent(clock), NoScripts(), Config(()), 1, monotonic=clock)
     registry = build_registry(agent, ScriptExecutor(agent.scripts))
     store = Store()
-    run_procedure(procedure, {"text": "t"}, registry, store, "r", Clocks(None, clock))
+    run_procedure(procedure, {"text": "t"}, registry, store, IDENTITY, Clocks(None, clock))
     trace = store.last["trace"]
     assert isinstance(trace, list)
     entry = trace[1]

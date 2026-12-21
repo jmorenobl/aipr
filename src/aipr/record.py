@@ -34,15 +34,15 @@ def is_bundled(path: PurePosixPath) -> bool:
     )
 
 
-def _sha256(data: bytes) -> str:
+def sha256_hex(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
 def bundle_id(source: bytes, files: Mapping[str, bytes]) -> str:
     """The sha256 of the manifest: the source hash, then each bundled file by sorted path."""
-    lines = ["aip bundle 1", f"source {_sha256(source)}"]
-    lines += [f"file {path} {_sha256(files[path])}" for path in sorted(files)]
-    return _sha256(("".join(f"{line}\n" for line in lines)).encode("utf-8"))
+    lines = ["aip bundle 1", f"source {sha256_hex(source)}"]
+    lines += [f"file {path} {sha256_hex(files[path])}" for path in sorted(files)]
+    return sha256_hex(("".join(f"{line}\n" for line in lines)).encode("utf-8"))
 
 
 def format_instant(instant: datetime) -> str:

@@ -18,6 +18,23 @@ def trace_entries(record: JsonObject, step: str | None) -> list[JsonObject]:
     return selected
 
 
+def version_fields(record: JsonObject) -> JsonObject:
+    """The bundle_id and config_id the run file has, as it has them; none for an older run file."""
+    return {key: record[key] for key in ("bundle_id", "config_id") if key in record}
+
+
+def version_lines(record: JsonObject) -> list[str]:
+    """'bundle <id>' when the run file names its bundle, then 'config <id>' when it has a config."""
+    lines: list[str] = []
+    bundle = record.get("bundle_id")
+    if bundle is not None:
+        lines.append(f"bundle {bundle}")
+    config = record.get("config_id")
+    if isinstance(config, str):
+        lines.append(f"config {config}")
+    return lines
+
+
 def format_entry(entry: JsonObject, detailed: bool = False) -> str:
     """One trace line: '<step> <kind> <status> attempts=<n>', plus one line per attempt."""
     values: list[JsonValue] = [entry.get("step"), entry.get("kind"), entry.get("status")]

@@ -27,6 +27,17 @@ class AipHomeStore:
         write_json_atomically(self.runs / f"{run_id}.json", record)
 
 
+def read_config_bytes(folder: Path) -> bytes | None:
+    """The bytes of aipr.toml as they are on disk, or None when the folder has none."""
+    path = folder / "aipr.toml"
+    if not path.exists():
+        return None
+    try:
+        return path.read_bytes()
+    except OSError as error:
+        raise UsageError(f"cannot read {path}") from error
+
+
 def read_bundle(folder: Path) -> tuple[bytes, dict[str, bytes]]:
     """The bytes of procedure.aip and of every bundled file, by relative POSIX path."""
     files: dict[str, bytes] = {}

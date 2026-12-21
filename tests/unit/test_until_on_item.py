@@ -9,7 +9,7 @@ from aipr.runner import run_procedure
 from aipr.validation.aggregations import validate_aggregation_bars
 from aipr.validation.labels import validate_comparison_labels
 from aipr.validation.until import validate_loop_until
-from tests.unit.registries import registry_for
+from tests.unit.registries import IDENTITY, registry_for
 from tests.unit.test_for_runner import FakeStore, NoScripts, ScriptedAgent
 
 SOURCE = """Procedure triage "Judge, then work."
@@ -160,6 +160,6 @@ def test_until_on_the_item_looks_at_the_value_of_the_pass() -> None:
     registry = registry_for(agent, NoScripts(), Config(), 1)
     inputs: JsonObject = {"tickets": ["a closed one", "an open one"]}
     procedure = _procedure("one", FLAG, "flag")
-    result = run_procedure(procedure, inputs, registry, FakeStore(), "r1")
+    result = run_procedure(procedure, inputs, registry, FakeStore(), IDENTITY)
     assert result.done
     assert [prompt.splitlines()[0] for prompt in agent.prompts].count("Step: work") == 2

@@ -14,7 +14,7 @@ from aipr.runner import RunResult, run_procedure
 from aipr.validation.producers import validate_duplicate_producers
 from aipr.validation.reads import validate_collect, validate_reads, validate_reads_available
 from aipr.validation.until import validate_loop_until
-from tests.unit.registries import registry_for
+from tests.unit.registries import IDENTITY, registry_for
 
 SOURCE = """Procedure batch "Reply."
 
@@ -80,7 +80,7 @@ def _validate(procedure: Procedure) -> None:
 
 def _run(procedure: Procedure, tickets: list[str], agent: ScriptedAgent) -> RunResult:
     registry = registry_for(agent, NoScripts(), Config(), 1)
-    return run_procedure(procedure, {"tickets": list(tickets)}, registry, FakeStore(), "r1")
+    return run_procedure(procedure, {"tickets": list(tickets)}, registry, FakeStore(), IDENTITY)
 
 
 def test_for_header_is_parsed_with_collect_and_at_most_in_any_order() -> None:
@@ -163,7 +163,7 @@ def test_for_collects_one_value_per_item_in_order_and_keeps_the_rest_out() -> No
     store = FakeStore()
     registry = registry_for(agent, NoScripts(), Config(), 1)
     procedure = parse_procedure(SOURCE)
-    result = run_procedure(procedure, {"tickets": ["a", "b"]}, registry, store, "r1")
+    result = run_procedure(procedure, {"tickets": ["a", "b"]}, registry, store, IDENTITY)
     assert result.done
     assert result.result == {"summary": "s", "replies": ["ra", "rb"]}
     state = store.saved[-1]["state"]
@@ -201,7 +201,7 @@ def test_for_over_the_item_of_the_for_around_it_runs_one_pass_per_element() -> N
     agent = ScriptedAgent('{"reply": "a"}', '{"reply": "b"}', '{"reply": "c"}')
     registry = registry_for(agent, NoScripts(), Config(), 1)
     inputs: JsonObject = {"tickets": [["a", "b"], ["c"]]}
-    result = run_procedure(parse_procedure(NESTED), inputs, registry, FakeStore(), "r1")
+    result = run_procedure(parse_procedure(NESTED), inputs, registry, FakeStore(), IDENTITY)
     assert result.done
     assert len(agent.prompts) == 3
 

@@ -10,8 +10,9 @@ from aipr.executors import build_prompt, execute_end, execute_start
 from aipr.jsonio import parse_agent_answer, parse_object
 from aipr.model import Config, Field, JsonObject, JsonValue, Procedure, Step, StepConfig
 from aipr.ports import ScriptResult
-from aipr.runner import Clocks, RunResult, run_procedure
-from tests.unit.registries import registry_for
+from aipr.runner import Clocks, RunIdentity, RunResult, run_procedure
+from aipr.version import RunVersion
+from tests.unit.registries import IDENTITY, VERSION, registry_for
 
 START = Step("start", "start", produces=(Field("text", "string"),), next_step="summarise")
 SUMMARISE = Step(
@@ -59,7 +60,7 @@ class FakeStore:
 def _run(agent: FakeAgent, scripts: FakeScripts, store: FakeStore, attempts: int = 3) -> RunResult:
     config = Config((("summarise", StepConfig(checks=("short.py",))),))
     registry = registry_for(agent, scripts, config, attempts)
-    return run_procedure(PROCEDURE, {"text": "hi"}, registry, store, "r1")
+    return run_procedure(PROCEDURE, {"text": "hi"}, registry, store, IDENTITY)
 
 
 def test_run_ends_with_the_keys_the_end_step_reads() -> None:
@@ -73,10 +74,43 @@ def test_run_file_is_written_after_every_step() -> None:
     assert (len(store.saved), set(store.ids)) == (3, {"r1"})
 
 
+def _versions(store: FakeStore) -> list[tuple[JsonValue, JsonValue]]:
+    return [(saved["bundle_id"], saved["config_id"]) for saved in store.saved]
+
+
+def test_every_save_of_a_run_names_its_bundle_and_config() -> None:
+    store = FakeStore()
+    _run(FakeAgent('{"summary": "ok"}'), FakeScripts(), store)
+    assert _versions(store) == [(VERSION.bundle_id, VERSION.config_id)] * 3
+
+
+def test_every_save_of_a_failed_run_names_its_bundle_and_config() -> None:
+    store = FakeStore()
+    _run(FakeAgent('{"summary": "long"}'), FakeScripts(ok=False, output="too long"), store)
+    assert (store.saved[-1]["status"], set(_versions(store))) == (
+        "failed",
+        {(VERSION.bundle_id, VERSION.config_id)},
+    )
+
+
+def test_run_file_keeps_a_missing_config_as_null() -> None:
+    store = FakeStore()
+    registry = registry_for(FakeAgent('{"summary": "ok"}'), FakeScripts(), Config(()), 3)
+    identity = RunIdentity("r1", RunVersion("a" * 64, None))
+    run_procedure(PROCEDURE, {"text": "hi"}, registry, store, identity)
+    assert _versions(store)[0] == ("a" * 64, None)
+
+
+def test_bundle_and_config_come_right_after_the_run_id() -> None:
+    store = FakeStore()
+    _run(FakeAgent('{"summary": "ok"}'), FakeScripts(), store)
+    assert list(store.saved[0])[:3] == ["run_id", "bundle_id", "config_id"]
+
+
 def _trace_with_stamp(stamp: Callable[[], str] | None) -> list[JsonValue]:
     store = FakeStore()
     registry = registry_for(FakeAgent('{"summary": "ok"}'), FakeScripts(), Config(()), 3)
-    run_procedure(PROCEDURE, {"text": "hi"}, registry, store, "r1", Clocks(stamp))
+    run_procedure(PROCEDURE, {"text": "hi"}, registry, store, IDENTITY, Clocks(stamp))
     trace = store.saved[-1]["trace"]
     assert isinstance(trace, list)
     return trace
@@ -140,7 +174,7 @@ def test_failed_script_step_is_traced_as_run_once() -> None:
     scripts = FakeScripts(output='{"grams": "heavy"}')
     registry = registry_for(FakeAgent(), scripts, Config(()), 3)
     store = FakeStore()
-    run_procedure(procedure, {"text": "hi"}, registry, store, "r1")
+    run_procedure(procedure, {"text": "hi"}, registry, store, IDENTITY)
     trace = store.saved[-1]["trace"]
     assert isinstance(trace, list)
     assert trace[-1] == {"step": "weigh", "kind": "script", "status": "failed", "attempts": 1}
@@ -156,7 +190,7 @@ def test_step_config_attempts_override_the_default() -> None:
     config = Config((("summarise", StepConfig(max_attempts=1)),))
     agent = FakeAgent("no json")
     registry = registry_for(agent, FakeScripts(), config, 5)
-    result = run_procedure(PROCEDURE, {"text": "hi"}, registry, FakeStore(), "r1")
+    result = run_procedure(PROCEDURE, {"text": "hi"}, registry, FakeStore(), IDENTITY)
     assert (result.done, len(agent.prompts)) == (False, 1)
 
 
@@ -200,7 +234,7 @@ def _start_entry_of_a_run_with_an_answer_input() -> JsonValue:
     store = FakeStore()
     registry = registry_for(FakeAgent(), FakeScripts(), Config(()), 1)
     procedure = Procedure("p", (start, Step("end", "end")))
-    run_procedure(procedure, {"ok": True}, registry, store, "r1")
+    run_procedure(procedure, {"ok": True}, registry, store, IDENTITY)
     trace = store.saved[-1]["trace"]
     assert isinstance(trace, list)
     return trace[0]
@@ -245,7 +279,11 @@ def test_step_reads_an_aggregation_under_its_own_name() -> None:
     end = Step("end", "end", reads=("summary",))
     registry = registry_for(FakeAgent(), FakeScripts(), Config(()), 1)
     result = run_procedure(
-        Procedure("p", (first, pick, end)), {"summary": {"ok": True}}, registry, FakeStore(), "r1"
+        Procedure("p", (first, pick, end)),
+        {"summary": {"ok": True}},
+        registry,
+        FakeStore(),
+        IDENTITY,
     )
     assert (result.done, result.result) == (True, {"summary": {"ok": True}})
 
@@ -255,7 +293,7 @@ def test_end_reads_a_deep_path_under_its_last_word() -> None:
     end = Step("done", "end", reads=("decision.tone.value",))
     registry = registry_for(FakeAgent(), FakeScripts(), Config(()), 1)
     state = {"decision": {"tone": {"value": "angry", "confidence": 0.9}}}
-    result = run_procedure(Procedure("p", (first, end)), state, registry, FakeStore(), "r1")
+    result = run_procedure(Procedure("p", (first, end)), state, registry, FakeStore(), IDENTITY)
     assert result.result == {"value": "angry"}
 
 

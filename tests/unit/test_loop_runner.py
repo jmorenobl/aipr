@@ -11,7 +11,7 @@ from aipr.model import Config, Field, JsonObject, JsonValue, Loop, LoopPass, Pro
 from aipr.ports import ScriptResult
 from aipr.runner import RunResult, run_procedure
 from aipr.trace import format_entry
-from tests.unit.registries import registry_for
+from tests.unit.registries import IDENTITY, registry_for
 
 CHECK = Step(
     "check",
@@ -90,7 +90,7 @@ def _run(
 ) -> RunResult:
     registry = registry_for(agent, scripts, Config(), 1)
     inputs: JsonObject = {"draft": "d0", "passed": passed}
-    return run_procedure(procedure, inputs, registry, store, "r1")
+    return run_procedure(procedure, inputs, registry, store, IDENTITY)
 
 
 def _trace(store: FakeStore) -> list[str]:
@@ -112,7 +112,7 @@ def test_times_loop_runs_exactly_n_passes_without_an_until_key(
 ) -> None:
     agent = ScriptedAgent('{"draft": "one"}', '{"draft": "two"}')
     registry = registry_for(agent, scripts, Config(), 1)
-    result = run_procedure(_times_procedure(2), {"draft": "d0"}, registry, store, "r1")
+    result = run_procedure(_times_procedure(2), {"draft": "d0"}, registry, store, IDENTITY)
     assert (result.done, len(agent.prompts), scripts.payloads[0]["state"]) == (
         True,
         2,
@@ -143,7 +143,7 @@ def _run_over(
 ) -> RunResult:
     registry = registry_for(agent, PrintingScripts(), Config(), 1)
     inputs: JsonObject = {"draft": "d0", "notes": notes}
-    return run_procedure(procedure, inputs, registry, store, "r1")
+    return run_procedure(procedure, inputs, registry, store, IDENTITY)
 
 
 def test_over_loop_runs_one_pass_per_item_and_keeps_the_item_out_of_the_state(
@@ -239,7 +239,11 @@ def test_body_step_reads_the_pass_bare_by_name_and_as_the_whole_loop(store: Fake
     agent = ScriptedAgent('{"draft": "one"}', '{"draft": "two"}')
     registry = registry_for(agent, PrintingScripts(), Config(), 1)
     run_procedure(
-        replace(procedure, steps=(start, reading, *rest)), {"draft": "d0"}, registry, store, "r1"
+        replace(procedure, steps=(start, reading, *rest)),
+        {"draft": "d0"},
+        registry,
+        store,
+        IDENTITY,
     )
     assert agent.prompts[1].splitlines()[3:5] == [
         "Pass 1.",

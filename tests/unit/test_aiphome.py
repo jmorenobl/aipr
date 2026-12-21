@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from aipr.adapters.aiphome import AipHomeStore, read_bundle
+from aipr.adapters.aiphome import AipHomeStore, read_bundle, read_config_bytes
 from aipr.errors import UsageError
 
 
@@ -50,3 +50,18 @@ def test_read_bundle_does_not_follow_a_resource_folder_that_is_a_link(tmp_path: 
     (elsewhere / "e.md").write_bytes(b"e")
     (folder / "references").symlink_to(elsewhere, target_is_directory=True)
     assert read_bundle(folder) == (b"src", {})
+
+
+def test_config_bytes_are_read_as_they_are_on_disk(tmp_path: Path) -> None:
+    (tmp_path / "aipr.toml").write_bytes(b"[steps.a]\r\nmax_attempts = 2\r\n")
+    assert read_config_bytes(tmp_path) == b"[steps.a]\r\nmax_attempts = 2\r\n"
+
+
+def test_config_bytes_are_none_without_aipr_toml(tmp_path: Path) -> None:
+    assert read_config_bytes(tmp_path) is None
+
+
+def test_unreadable_config_is_a_usage_error(tmp_path: Path) -> None:
+    (tmp_path / "aipr.toml").mkdir()
+    with pytest.raises(UsageError, match="cannot read"):
+        read_config_bytes(tmp_path)
