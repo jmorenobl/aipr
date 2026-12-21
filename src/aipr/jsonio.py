@@ -1,6 +1,7 @@
 """Reading JSON objects out of text produced by agents, scripts and the user."""
 
 import json
+import math
 import re
 
 from aipr.model import JsonObject, JsonValue
@@ -13,9 +14,10 @@ def as_number(value: JsonValue) -> float | None:
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None
     try:
-        return float(value)
+        number = float(value)
     except OverflowError:
         return None
+    return number if math.isfinite(number) else None
 
 
 def answer_value(value: JsonValue) -> JsonValue:
@@ -23,10 +25,23 @@ def answer_value(value: JsonValue) -> JsonValue:
     return value["value"] if isinstance(value, dict) and "value" in value else value
 
 
+def _reject_constant(name: str) -> JsonValue:
+    raise ValueError(f"{name} is not JSON")
+
+
+def _finite_float(text: str) -> float:
+    number = float(text)
+    if not math.isfinite(number):
+        raise ValueError(f"{text} does not fit a float")
+    return number
+
+
 def _load_object(text: str) -> JsonObject | None:
     try:
-        value: JsonValue = json.loads(text)
-    except json.JSONDecodeError:
+        value: JsonValue = json.loads(
+            text, parse_constant=_reject_constant, parse_float=_finite_float
+        )
+    except ValueError:
         return None
     return value if isinstance(value, dict) else None
 

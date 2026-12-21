@@ -158,10 +158,16 @@ def test_unknown_label_fails() -> None:
     )
 
 
-@pytest.mark.parametrize("noul", [1.7, -0.1, float("inf")])
+@pytest.mark.parametrize("noul", [1.7, -0.1])
 def test_noul_outside_zero_to_one_is_not_a_noul_answer(noul: float) -> None:
     answers = {"billing": {"type": "noul", "noul": noul}, "tone": {}}
     assert failure(ok({"answers": answers})) == "billing: not a noul answer"
+
+
+@pytest.mark.parametrize("constant", ["NaN", "Infinity", "-Infinity", "1e400"])
+def test_reply_with_a_non_json_number_is_not_a_json_object(constant: str) -> None:
+    text = '{"answers": {"billing": {"type": "noul", "noul": ' + constant + "}}}"
+    assert failure(HttpReply(200, text)).endswith("the reply is not a JSON object")
 
 
 @pytest.mark.parametrize("noul", [0, 1])
@@ -175,6 +181,40 @@ def test_noul_at_the_ends_of_zero_to_one_is_an_answer(noul: int) -> None:
         "billing": {"value": bool(noul), "confidence": 1.0, "noul": noul},
         "tone": {"value": "calm", "confidence": 1, "probabilities": {}},
     }
+
+
+def test_answers_that_do_not_fit_fail_with_invalid_output() -> None:
+    answers = {"billing": {"type": "noul", "noul": 1.7}, "tone": {}}
+    with pytest.raises(StepFailedError) as caught:
+        run(ok({"answers": answers}))
+    assert caught.value.code == "invalid_output"
+
+
+@pytest.mark.parametrize(
+    ("confidence", "probabilities"),
+    [(1.8, {"angry": 0.9}), (0.8, {"angry": 1.5})],
+)
+def test_choice_outside_zero_to_one_is_not_a_choice_answer(
+    confidence: float, probabilities: dict[str, float]
+) -> None:
+    tone = {
+        "type": "choice",
+        "choice": "angry",
+        "probabilities": probabilities,
+        "confidence": confidence,
+    }
+    answers = {"billing": {"type": "noul", "noul": 0.1}, "tone": tone}
+    assert failure(ok({"answers": answers})) == "tone: not a choice answer"
+
+
+def test_answer_to_a_question_the_step_does_not_ask_fails() -> None:
+    tone = {"type": "choice", "choice": "calm", "probabilities": {}, "confidence": 1}
+    answers = {
+        "billing": {"type": "noul", "noul": 0.1},
+        "tone": tone,
+        "urgency": {"type": "noul", "noul": 0.7},
+    }
+    assert failure(ok({"answers": answers})) == "urgency is not a question of classify"
 
 
 def test_wrong_answer_type_fails() -> None:

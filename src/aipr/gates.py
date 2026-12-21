@@ -93,6 +93,36 @@ def unexpected_field(fields: Sequence[Field], output: JsonObject) -> str | None:
     return _extra_field(fields, output, _ANSWER_FIELDS)
 
 
+def _is_probability(value: JsonValue) -> bool:
+    number = as_number(value)
+    return number is not None and 0 <= number <= 1
+
+
+def _range_rejection(name: str, answer: JsonObject) -> str | None:
+    """Why a field of the answer object is not a number from 0 to 1, or None."""
+    for field in ("confidence", "noul"):
+        if field in answer and not _is_probability(answer[field]):
+            return f"{name}: the {field} {answer[field]!r} is not a number from 0 to 1"
+    probabilities = answer.get("probabilities")
+    if "probabilities" in answer and not (
+        isinstance(probabilities, dict) and all(_is_probability(p) for p in probabilities.values())
+    ):
+        return f"{name}: the probabilities are not numbers from 0 to 1"
+    return None
+
+
+def out_of_range(fields: Sequence[Field], output: JsonObject) -> str | None:
+    """The rejection for the first answer object whose confidence, noul or probabilities
+    are not numbers from 0 to 1."""
+    for field in fields:
+        value = output.get(field.name)
+        if field.type in ANSWER_TYPES and isinstance(value, dict):
+            reason = _range_rejection(field.name, value)
+            if reason:
+                return reason
+    return None
+
+
 def value_only_gate(fields: Sequence[Field]) -> Gate:
     """An agent's answer object carries only its value."""
 

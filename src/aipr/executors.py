@@ -11,6 +11,7 @@ from aipr.gates import (
     Gate,
     checks_gate,
     judge_gate,
+    out_of_range,
     run_gates,
     type_gate,
     unexpected_field,
@@ -346,7 +347,11 @@ class ScriptExecutor:
             reason = f"{step.script} did not produce: {', '.join(missing)}"
             raise _ran_and_failed(step, reason, "invalid_output")
         kept = _kept_answers(step, printed)
-        rejection = type_gate(step.produces)(state, kept) or unexpected_field(step.produces, kept)
+        rejection = (
+            type_gate(step.produces)(state, kept)
+            or unexpected_field(step.produces, kept)
+            or out_of_range(step.produces, kept)
+        )
         if rejection:
             raise _ran_and_failed(step, rejection, "invalid_output")
         return kept

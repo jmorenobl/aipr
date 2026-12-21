@@ -108,3 +108,29 @@ def test_der_019() -> None: ...
 
 @scenario(FEATURE, "A noul outside 0 to 1 is not a noul answer and fails the step")
 def test_der_020() -> None: ...
+
+
+@scenario(FEATURE, "A reply with NaN is not a JSON object and fails the run")
+def test_der_021() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "A choice whose confidence is outside 0 to 1 is not a choice answer and fails the step",
+)
+def test_der_022() -> None: ...
+
+
+@scenario(FEATURE, "A reply with a label the question does not have fails with invalid_output")
+def test_der_023() -> None: ...
+
+
+@scenario(FEATURE, "A reply that leaves a question unanswered fails with invalid_output")
+def test_der_024() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "A reply with an answer to a question the step does not ask fails with invalid_output",
+)
+def test_der_025() -> None: ...

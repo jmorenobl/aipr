@@ -37,3 +37,11 @@ def test_rfr_005() -> None: ...
 
 @scenario(FEATURE, "A step with no reference gets no References line, and a script is handed none")
 def test_rfr_006() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "Of two assets of one step with the same name without extension, "
+    "the last one written is the one handed",
+)
+def test_rfr_007() -> None: ...
