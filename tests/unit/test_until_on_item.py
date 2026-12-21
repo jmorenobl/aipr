@@ -7,8 +7,8 @@ from aipr.model import Config, JsonObject, Procedure
 from aipr.parser import parse_procedure
 from aipr.runner import run_procedure
 from aipr.validation.aggregations import validate_aggregation_bars
+from aipr.validation.labels import validate_comparison_labels
 from aipr.validation.until import validate_loop_until
-from aipr.validator import validate_comparison_labels
 from tests.unit.registries import registry_for
 from tests.unit.test_for_runner import FakeStore, NoScripts, ScriptedAgent
 

@@ -2,7 +2,7 @@ import pytest
 
 from aipr.errors import ProcedureError
 from aipr.model import Field, Procedure, Question, Step
-from aipr.validator import validate_question_labels
+from aipr.validation.labels import validate_question_labels
 
 
 def _procedure(question: Question) -> Procedure:

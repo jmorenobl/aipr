@@ -4,7 +4,7 @@ import pytest
 
 from aipr.errors import ProcedureError
 from aipr.parser import parse_procedure
-from aipr.validator import validate_comparison_labels
+from aipr.validation.labels import validate_comparison_labels
 
 SOURCE = """Procedure policies "Check each policy."
 

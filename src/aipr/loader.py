@@ -28,6 +28,11 @@ from aipr.validation.flow import (
     validate_reachable,
     validate_unique_names,
 )
+from aipr.validation.labels import (
+    validate_choice_comparisons,
+    validate_comparison_labels,
+    validate_question_labels,
+)
 from aipr.validation.producers import validate_duplicate_producers
 from aipr.validation.reads import (
     validate_collect,
@@ -38,14 +43,7 @@ from aipr.validation.reads import (
     validate_typed_reads,
 )
 from aipr.validation.until import validate_loop_until
-from aipr.validator import (
-    validate_choice_comparisons,
-    validate_comparison_labels,
-    validate_config,
-    validate_question_labels,
-    validate_requires_declared,
-    validate_safe_checks,
-)
+from aipr.validator import validate_config, validate_requires_declared, validate_safe_checks
 
 PROCEDURE_CHECKS: tuple[Callable[[Procedure], None], ...] = (
     validate_requires_declared,
