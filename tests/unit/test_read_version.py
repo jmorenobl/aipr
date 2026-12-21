@@ -74,10 +74,10 @@ def test_a_skipped_file_is_not_in_the_bundle(folder: Path) -> None:
     assert _version(folder) == before
 
 
-def test_a_resource_folder_that_is_a_link_is_not_in_the_bundle(folder: Path) -> None:
+def test_a_resource_folder_that_is_a_link_is_in_the_bundle(folder: Path) -> None:
     (folder / "assets").rename(folder.parent / "elsewhere")
     (folder / "assets").symlink_to(folder.parent / "elsewhere", target_is_directory=True)
-    assert _version(folder) == run_version(SOURCE, {}, None)
+    assert _version(folder) == run_version(SOURCE, {"assets/ask.md": PROMPT}, None)
 
 
 def test_a_bundled_file_that_cannot_be_read_is_a_usage_error(

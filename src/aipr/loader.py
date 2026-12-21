@@ -143,10 +143,8 @@ def load_folder(folder: Path) -> tuple[Procedure, Config]:
 
 
 def _bundled_paths(folder: Path) -> Iterator[tuple[str, Path]]:
-    """Every file of the bundle, by relative POSIX path; a linked resource folder is left out."""
+    """Every file of the bundle, by relative POSIX path."""
     for directory in RESOURCE_DIRECTORIES:
-        if (folder / directory).is_symlink():
-            continue
         for path in (folder / directory).rglob("*"):
             relative = PurePosixPath(path.relative_to(folder).as_posix())
             if path.is_file() and is_bundled(relative):
