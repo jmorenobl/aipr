@@ -94,12 +94,16 @@ def unexpected_field(fields: Sequence[Field], output: JsonObject) -> str | None:
 
 
 def _range_rejection(name: str, answer: JsonObject) -> str | None:
-    """Why a field of the answer object is not a number from 0 to 1, or None."""
+    """Why a field of the answer object is not a number from 0 to 1, or None.
+
+    A field that is null counts as absent, as in the reference's `conforms`.
+    """
     for field in ("confidence", "noul"):
-        if field in answer and as_probability(answer[field]) is None:
-            return f"{name}: the {field} {answer[field]!r} is not a number from 0 to 1"
+        value = answer.get(field)
+        if value is not None and as_probability(value) is None:
+            return f"{name}: the {field} {value!r} is not a number from 0 to 1"
     probabilities = answer.get("probabilities")
-    if "probabilities" in answer and not (
+    if probabilities is not None and not (
         isinstance(probabilities, dict)
         and all(as_probability(p) is not None for p in probabilities.values())
     ):

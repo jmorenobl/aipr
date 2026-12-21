@@ -74,8 +74,17 @@ def test_out_of_range_accepts_values_inside_the_range() -> None:
     assert out_of_range([TONE], answer) is None
 
 
-def test_out_of_range_ignores_plain_values() -> None:
+def test_out_of_range_accepts_an_answer_object_with_only_its_value() -> None:
     assert out_of_range([TONE], {"tone": {"value": "calm"}}) is None
+
+
+def test_out_of_range_ignores_a_plain_value() -> None:
+    assert out_of_range([TONE], {"tone": "calm"}) is None
+
+
+@pytest.mark.parametrize("field", ["confidence", "noul", "probabilities"])
+def test_out_of_range_takes_a_null_field_as_absent(field: str) -> None:
+    assert out_of_range([TONE], {"tone": {"value": "calm", field: None}}) is None
 
 
 def test_type_gate_accepts_an_answer_object_by_its_value() -> None:
