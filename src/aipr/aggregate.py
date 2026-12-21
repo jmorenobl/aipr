@@ -72,19 +72,24 @@ def _is_decision(found: JsonValue) -> bool:
     )
 
 
+def _whole_answers(name: str, found: JsonValue) -> list[tuple[str, JsonValue]]:
+    """One answer per member of a whole decision or Aggregate key, else the value as one answer."""
+    if isinstance(found, dict) and (_is_flag_object(found) or _is_decision(found)):
+        return [(f"{name}.{member}", answer) for member, answer in found.items()]
+    return [(name, found)]
+
+
 def _list_answers(key: str, field: str, items: list[JsonValue]) -> list[tuple[str, JsonValue]]:
     """One answer per element, or per element's `field` when the source names one.
 
     Without a field, an element that is a whole decision gives one answer per question.
     """
     if not field:
-        answers: list[tuple[str, JsonValue]] = []
-        for index, item in enumerate(items):
-            if isinstance(item, dict) and _is_decision(item):
-                answers.extend((f"{key}[{index}].{name}", answer) for name, answer in item.items())
-            else:
-                answers.append((f"{key}[{index}]", item))
-        return answers
+        return [
+            answer
+            for index, item in enumerate(items)
+            for answer in _whole_answers(f"{key}[{index}]", item)
+        ]
     return [
         (f"{key}[{index}].{field}", item.get(field) if isinstance(item, dict) else None)
         for index, item in enumerate(items)
@@ -99,13 +104,9 @@ def _answers(source: str, state: JsonObject) -> list[tuple[str, JsonValue]]:
     found = state[key]
     if isinstance(found, list):
         return _list_answers(key, aggregation, found)
-    if not isinstance(found, dict):
-        return [(source, found)]
-    if aggregation:
+    if isinstance(found, dict) and aggregation:
         return [(source, found.get(aggregation))]
-    if _is_flag_object(found) or _is_decision(found):
-        return [(f"{key}.{name}", answer) for name, answer in found.items()]
-    return [(source, found)]
+    return _whole_answers(source, found)
 
 
 def resolve(aggregation: Aggregation, state: JsonObject) -> list[JsonObject]:

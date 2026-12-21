@@ -1149,10 +1149,8 @@ def _answers_by_decision(procedure: Procedure) -> dict[str, list[str]]:
         if step.kind == "decide"
         for field in step.produces
     }
-    for loop in procedure.loops:
-        if loop.into and loop.collect in questions:
-            questions[loop.into] = questions[loop.collect]
-    return {key: [f"{key}.{name}" for name in names] for key, names in questions.items()}
+    through = _through_into_lists(procedure, questions)
+    return {key: [f"{key}.{name}" for name in names] for key, names in through.items()}
 
 
 def _label_comparisons(procedure: Procedure) -> Iterator[tuple[int, str, str, str]]:
