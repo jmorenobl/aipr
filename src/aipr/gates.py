@@ -5,7 +5,7 @@ from collections.abc import Callable, Sequence
 
 from aipr.errors import AgentUnavailableError
 from aipr.jsonio import as_number, parse_agent_answer
-from aipr.model import LABELED_TYPES, Field, JsonObject, JsonValue
+from aipr.model import ANSWER_TYPES, LABELED_TYPES, Field, JsonObject, JsonValue
 from aipr.ports import AgentPort, ScriptPort
 
 type Gate = Callable[[JsonObject, JsonObject], str | None]
@@ -46,7 +46,7 @@ def mistyped(field: Field, value: JsonValue) -> str | None:
 
     A labelled field that carries no labels, as in a typed Read, has no labels to check.
     """
-    if field.type in _ANSWER_FIELDS and isinstance(value, dict) and "value" in value:
+    if field.type in ANSWER_TYPES and isinstance(value, dict) and "value" in value:
         value = value["value"]
     if field.type in LABELED_TYPES and field.labels and value not in field.labels:
         return f"{field.name}: {value!r} is not one of the labels {list(field.labels)}"
@@ -67,32 +67,37 @@ _ANSWER_FIELDS: dict[str, tuple[str, ...]] = {
     "choice": ("value", "confidence", "probabilities"),
     "score": ("value", "confidence", "score", "probabilities"),
 }
+"""The fields an answer object of each type may carry where a script or the runtime writes it."""
+
+_VALUE_ONLY: dict[str, tuple[str, ...]] = dict.fromkeys(ANSWER_TYPES, ("value",))
+"""An agent's answer object carries only its value."""
+
+
+def _extra_field(
+    fields: Sequence[Field], output: JsonObject, allowed: dict[str, tuple[str, ...]]
+) -> str | None:
+    """The rejection for the first answer-object field that `allowed` does not list for its type."""
+    for field in fields:
+        value = output.get(field.name)
+        names = allowed.get(field.type)
+        if names is None or not isinstance(value, dict):
+            continue
+        extra = next((name for name in value if name not in names), None)
+        if extra is not None:
+            return f"{field.name}: unexpected field {extra!r}"
+    return None
 
 
 def unexpected_field(fields: Sequence[Field], output: JsonObject) -> str | None:
     """The rejection for the first answer-object field its type does not have."""
-    for field in fields:
-        value = output.get(field.name)
-        allowed = _ANSWER_FIELDS.get(field.type)
-        if allowed is None or not isinstance(value, dict):
-            continue
-        for name in value:
-            if name not in allowed:
-                return f"{field.name}: unexpected field {name!r}"
-    return None
+    return _extra_field(fields, output, _ANSWER_FIELDS)
 
 
 def value_only_gate(fields: Sequence[Field]) -> Gate:
     """An agent's answer object carries only its value."""
 
     def gate(_state: JsonObject, output: JsonObject) -> str | None:
-        for field in fields:
-            value = output.get(field.name)
-            if field.type in _ANSWER_FIELDS and isinstance(value, dict):
-                extra = next((name for name in value if name != "value"), None)
-                if extra is not None:
-                    return f"{field.name}: unexpected field {extra!r}"
-        return None
+        return _extra_field(fields, output, _VALUE_ONLY)
 
     return gate
 
