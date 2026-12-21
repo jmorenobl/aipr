@@ -480,6 +480,22 @@ def test_reading_an_aggregation_the_key_lacks_is_unknown_field() -> None:
         validate_reads(Procedure("p", (aggregate, route)))
 
 
+def test_reading_a_field_an_aggregation_lacks_is_unknown_field() -> None:
+    aggregate = Step(
+        "sum",
+        "aggregate",
+        produces=(Field("summary", ""),),
+        aggregations=(Aggregation("shipped", "all", "approved", line=3),),
+    )
+    end = Step("finish", "end", reads=("summary.shipped.checked",), reads_line=24)
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:24: error unknown_field: summary\.shipped is a true_or_false "
+        r"answer; its fields are value and confidence",
+    ):
+        validate_reads(Procedure("p", (aggregate, end)))
+
+
 def test_reading_a_field_a_decision_answer_lacks_is_unknown_field() -> None:
     decide = Step(
         "classify",

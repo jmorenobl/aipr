@@ -583,6 +583,9 @@ def _unproduced_read(
     base, _, member = stood.partition(".")
     written = key.partition(".")[0]
     if member and base in aggregate_keys:
+        aggregation, _, field = member.partition(".")
+        if field and aggregation in _aggregation_names(procedure, base):
+            return no_such_field(f"{written}.{aggregation}", "true_or_false", field)
         return f"unknown_field: {written} has no aggregation {member}"
     if member and base in decision_keys:
         return _decision_read(procedure, written, member)
@@ -590,6 +593,16 @@ def _unproduced_read(
     if answer_type in ANSWER_TYPES:
         return no_such_field(written, answer_type, member)
     return f"unknown_key: {key} is read in {step.name} before any step produces it"
+
+
+def _aggregation_names(procedure: Procedure, key: str) -> set[str]:
+    """The names of the aggregations of the Aggregate steps that produce `key`."""
+    return {
+        each.name
+        for step in procedure.steps
+        if step.kind == "aggregate" and any(field.name == key for field in step.produces)
+        for each in step.aggregations
+    }
 
 
 def _decision_read(procedure: Procedure, base: str, member: str) -> str:
