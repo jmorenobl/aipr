@@ -430,6 +430,27 @@ def _dangling_link(world: World, path: str, target: str) -> None:
     link.symlink_to(world.root / target)
 
 
+@given(
+    parsers.re(
+        r'^the folder "(?P<path>[^"]+)" is moved to "(?P<target>[^"]+)" '
+        r"and linked from its old place$"
+    ),
+)
+def _folder_moved_and_linked(world: World, path: str, target: str) -> None:
+    destination = world.root / target
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    origin = world.root / path
+    origin.rename(destination)
+    origin.symlink_to(destination, target_is_directory=True)
+
+
+@given(parsers.re(r'^a link "(?P<path>[^"]+)" to the folder "(?P<target>[^"]+)"$'))
+def _folder_link(world: World, path: str, target: str) -> None:
+    link = world.root / path
+    link.parent.mkdir(parents=True, exist_ok=True)
+    link.symlink_to(world.root / target, target_is_directory=True)
+
+
 @given(parsers.re(r'^a file "(?P<path>[^"]+)" encoded in Latin-1 with:$'))
 def _latin_1_file(world: World, path: str, docstring: str) -> None:
     target = world.root / path

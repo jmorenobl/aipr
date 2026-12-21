@@ -80,3 +80,14 @@ def test_ver_015() -> None: ...
 
 @scenario(FEATURE, "An aipr.toml that is a link to nothing is refused too")
 def test_ver_016() -> None: ...
+
+
+@scenario(FEATURE, "Files in resource folders that are links enter the bundle id of the run")
+def test_ver_017() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "A folder linked inside a resource folder does not change the bundle id of the run",
+)
+def test_ver_018() -> None: ...
