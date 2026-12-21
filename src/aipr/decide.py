@@ -7,7 +7,7 @@ from http import HTTPStatus
 
 from aipr.errors import StepFailedError
 from aipr.executors import StepOutcome, no_clock, read_state
-from aipr.jsonio import as_number, parse_object
+from aipr.jsonio import as_number, as_probability, parse_object
 from aipr.model import DecisionModelConfig, JsonObject, JsonValue, Question, Step, StepContext
 from aipr.ports import DecisionPort
 from aipr.templates import fill_paths
@@ -57,10 +57,8 @@ def build_request(
 
 
 def _noul_answer(raw: JsonObject) -> JsonObject | None:
-    probability = as_number(raw.get("noul"))
+    probability = as_probability(raw.get("noul"))
     if raw.get("type") != "noul" or probability is None:
-        return None
-    if not 0 <= probability <= 1:
         return None
     return {
         "value": probability >= NOUL_TRUE_FROM,
@@ -69,18 +67,13 @@ def _noul_answer(raw: JsonObject) -> JsonObject | None:
     }
 
 
-def _is_chance(value: JsonValue) -> bool:
-    number = as_number(value)
-    return number is not None and 0 <= number <= 1
-
-
 def _choice_answer(raw: JsonObject) -> JsonObject | None:
     if raw.get("type") != "choice" or not isinstance(raw.get("choice"), str):
         return None
     probabilities = raw.get("probabilities")
-    if not _is_chance(raw.get("confidence")) or not isinstance(probabilities, dict):
+    if as_probability(raw.get("confidence")) is None or not isinstance(probabilities, dict):
         return None
-    if not all(_is_chance(chance) for chance in probabilities.values()):
+    if any(as_probability(chance) is None for chance in probabilities.values()):
         return None
     return {
         "value": raw["choice"],
@@ -90,11 +83,11 @@ def _choice_answer(raw: JsonObject) -> JsonObject | None:
 
 
 def _level_chances(raw: JsonObject, count: int) -> tuple[JsonObject, list[float]] | None:
-    """The probabilities of levels "0" to "count-1", when each one is a number."""
+    """The probabilities of levels "0" to "count-1", when each one is a number from 0 to 1."""
     levels = raw.get("probabilities")
     if not isinstance(levels, dict) or set(levels) != {str(n) for n in range(count)}:
         return None
-    chances = [as_number(levels[str(n)]) for n in range(count)]
+    chances = [as_probability(levels[str(n)]) for n in range(count)]
     numbers = [chance for chance in chances if chance is not None]
     return (levels, numbers) if len(numbers) == count else None
 
@@ -103,7 +96,7 @@ def _score_answer(raw: JsonObject, labels: tuple[str, ...]) -> JsonObject | None
     """A score answer: levels are numbered from 0 and the likeliest label is the value."""
     if raw.get("type") != "score":
         return None
-    if as_number(raw.get("score")) is None or as_number(raw.get("confidence")) is None:
+    if as_number(raw.get("score")) is None or as_probability(raw.get("confidence")) is None:
         return None
     found = _level_chances(raw, len(labels))
     if found is None:

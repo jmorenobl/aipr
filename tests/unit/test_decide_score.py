@@ -91,3 +91,34 @@ def test_malformed_score_answer_fails_the_step(raw: JsonObject) -> None:
     with pytest.raises(StepFailedError) as caught:
         ask(raw)
     assert caught.value.reason == "urgency: not a score answer"
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        answer(confidence=1.2),
+        answer(confidence=-0.1),
+        answer(probabilities={"0": 0.1, "1": 1.4, "2": 0.8}),
+        answer(probabilities={"0": -0.2, "1": 0.1, "2": 0.8}),
+    ],
+)
+def test_score_answer_outside_zero_to_one_is_not_a_score_answer(raw: JsonObject) -> None:
+    with pytest.raises(StepFailedError) as caught:
+        ask(raw)
+    assert (caught.value.reason, caught.value.code) == (
+        "urgency: not a score answer",
+        "invalid_output",
+    )
+
+
+def test_score_field_itself_is_not_range_checked() -> None:
+    assert ask(answer(score=7)) == {
+        "rating": {
+            "urgency": {
+                "value": "high",
+                "confidence": 0.85,
+                "score": 7,
+                "probabilities": {"low": 0.1, "medium": 0.1, "high": 0.8},
+            }
+        }
+    }

@@ -20,6 +20,12 @@ def as_number(value: JsonValue) -> float | None:
     return number if math.isfinite(number) else None
 
 
+def as_probability(value: JsonValue) -> float | None:
+    """A JSON number from 0 to 1 as a float; None for anything else."""
+    number = as_number(value)
+    return number if number is not None and 0 <= number <= 1 else None
+
+
 def answer_value(value: JsonValue) -> JsonValue:
     """The value of an answer object, or the plain value itself."""
     return value["value"] if isinstance(value, dict) and "value" in value else value

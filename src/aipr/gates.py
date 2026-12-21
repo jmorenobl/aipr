@@ -4,7 +4,7 @@ import json
 from collections.abc import Callable, Sequence
 
 from aipr.errors import AgentUnavailableError
-from aipr.jsonio import as_number, parse_agent_answer
+from aipr.jsonio import as_number, as_probability, parse_agent_answer
 from aipr.model import ANSWER_TYPES, LABELED_TYPES, Field, JsonObject, JsonValue
 from aipr.ports import AgentPort, ScriptPort
 
@@ -93,19 +93,15 @@ def unexpected_field(fields: Sequence[Field], output: JsonObject) -> str | None:
     return _extra_field(fields, output, _ANSWER_FIELDS)
 
 
-def _is_probability(value: JsonValue) -> bool:
-    number = as_number(value)
-    return number is not None and 0 <= number <= 1
-
-
 def _range_rejection(name: str, answer: JsonObject) -> str | None:
     """Why a field of the answer object is not a number from 0 to 1, or None."""
     for field in ("confidence", "noul"):
-        if field in answer and not _is_probability(answer[field]):
+        if field in answer and as_probability(answer[field]) is None:
             return f"{name}: the {field} {answer[field]!r} is not a number from 0 to 1"
     probabilities = answer.get("probabilities")
     if "probabilities" in answer and not (
-        isinstance(probabilities, dict) and all(_is_probability(p) for p in probabilities.values())
+        isinstance(probabilities, dict)
+        and all(as_probability(p) is not None for p in probabilities.values())
     ):
         return f"{name}: the probabilities are not numbers from 0 to 1"
     return None
