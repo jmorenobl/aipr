@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 
-from aipr.errors import ProcedureError
+from aipr.errors import folder_diagnostic
 
 type JsonValue = str | int | float | bool | list[JsonValue] | dict[str, JsonValue] | None
 type JsonObject = dict[str, JsonValue]
@@ -248,7 +248,7 @@ class Procedure:
         for candidate in self.steps:
             if candidate.name == name:
                 return candidate
-        raise ProcedureError(f"error unknown_step: {name}")
+        raise folder_diagnostic(f"unknown_step: {name}")
 
     def find_loop(self, name: str) -> Loop | None:
         """The Loop node called `name`, if there is one."""

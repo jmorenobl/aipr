@@ -3,6 +3,7 @@
 from collections.abc import Iterator
 from dataclasses import dataclass
 
+from aipr.errors import diagnostic_text
 from aipr.model import Procedure, Step
 
 RESOURCE_DIRECTORIES = ("assets", "references", "scripts")
@@ -35,9 +36,8 @@ class Resource:
         return self.role == _PROMPT_ROLE or (self.role == _USE_ROLE and is_asset(self.path))
 
     def diagnostic(self, reason: str, code: str = "missing_file") -> str:
-        return (
-            f"procedure.aip:{self.line}: error {code}: "
-            f"{self.path} {self.role} {self.step} but {reason}"
+        return diagnostic_text(
+            self.line, f"{code}: {self.path} {self.role} {self.step} but {reason}"
         )
 
 

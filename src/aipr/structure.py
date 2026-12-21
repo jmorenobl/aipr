@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 
-from aipr.errors import ProcedureError, diagnostic
+from aipr.errors import diagnostic, folder_diagnostic
 from aipr.model import KIND_NAMES, Procedure, Step
 
 type StepCheck = Callable[[Step], None]
@@ -75,7 +75,7 @@ _STEP_CHECKS: dict[str, tuple[StepCheck, ...]] = {
 def validate_structure(procedure: Procedure) -> None:
     """Refuse a procedure with no Start step or with a step of the wrong shape."""
     if all(step.kind != "start" for step in procedure.steps):
-        raise ProcedureError("error missing_start: the procedure has no Start")
+        raise folder_diagnostic("missing_start: the procedure has no Start")
     for step in procedure.steps:
         for check in _STEP_CHECKS.get(step.kind, ()):
             check(step)

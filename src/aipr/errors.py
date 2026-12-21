@@ -14,9 +14,24 @@ class ProcedureError(AiprError):
     """The procedure folder is not valid (exit code 1)."""
 
 
+def diagnostic_text(line: int, problem: str) -> str:
+    """The text of an error at a line of procedure.aip; `problem` is `<code>: <message>`."""
+    return f"procedure.aip:{line}: error {problem}"
+
+
 def diagnostic(line: int, problem: str) -> ProcedureError:
     """A ProcedureError at a line of procedure.aip; `problem` is `<code>: <message>`."""
-    return ProcedureError(f"procedure.aip:{line}: error {problem}")
+    return ProcedureError(diagnostic_text(line, problem))
+
+
+def folder_diagnostic(problem: str) -> ProcedureError:
+    """A ProcedureError about the procedure folder as a whole, with no line to point at."""
+    return ProcedureError(f"error {problem}")
+
+
+def config_diagnostic(problem: str) -> ProcedureError:
+    """A ProcedureError about aipr.toml; `problem` is `<code>: <message>`."""
+    return ProcedureError(f"aipr.toml: error {problem}")
 
 
 class UsageError(AiprError):

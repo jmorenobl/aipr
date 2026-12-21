@@ -19,7 +19,7 @@ from aipr.declarations import (
     standing_for,
     typed_read_problems,
 )
-from aipr.errors import ProcedureError, diagnostic
+from aipr.errors import ProcedureError, config_diagnostic, diagnostic, folder_diagnostic
 from aipr.loop_keys import (
     body_keys,
     exited_keys,
@@ -1419,9 +1419,8 @@ def validate_safe_checks(config: Config) -> None:
     for name, settings in config.steps:
         for check in settings.checks:
             if _is_unsafe(check):
-                raise ProcedureError(
-                    f"aipr.toml: error unsafe_path: {check} in {name} "
-                    "must be relative to the procedure folder"
+                raise config_diagnostic(
+                    f"unsafe_path: {check} in {name} must be relative to the procedure folder"
                 )
 
 
@@ -1451,4 +1450,4 @@ def validate_config(procedure: Procedure, config: Config) -> None:
     agents = {step.name for step in procedure.steps if step.kind == "agent"}
     for name, _ in config.steps:
         if name not in agents:
-            raise ProcedureError(f"error unknown_step: aipr.toml: {name} is not a Task_Agent step")
+            raise folder_diagnostic(f"unknown_step: aipr.toml: {name} is not a Task_Agent step")

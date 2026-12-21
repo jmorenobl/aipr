@@ -18,7 +18,7 @@ from aipr.clauses import (
     clause_of,
 )
 from aipr.cursor import Cursor
-from aipr.errors import ProcedureError, diagnostic
+from aipr.errors import ProcedureError, config_diagnostic, diagnostic, folder_diagnostic
 from aipr.grammar import ALIASES, HEADER_WORDS, LOOP_WORDS, OPENERS, STEP_KINDS, canonical
 from aipr.lexer import Token, TokenKind, syntax_error, tokenize
 from aipr.loops import LoopDraft, read_loop_header
@@ -111,7 +111,7 @@ class _Reader:
             self._named_string()
         keyword = cursor.peek()
         if keyword is None or canonical(keyword.text) != "procedure" or not cursor.at_word():
-            raise ProcedureError("error syntax_error: no Procedure header")
+            raise folder_diagnostic("syntax_error: no Procedure header")
         cursor.advance()
         name = cursor.expect_word("a name after 'Procedure'", keyword.line)
         cursor.description(keyword.line)
@@ -334,7 +334,7 @@ _LOOP_BODY: Mapping[str, Callable[[_Reader, Token], None]] = {
 def _check_graph(steps: list[Step], loops: list[Loop]) -> None:
     known = {step.name for step in steps} | {loop.name for loop in loops} | {"end"}
     if not any(step.kind == "end" for step in steps):
-        raise ProcedureError("error missing_end: the procedure has no End")
+        raise folder_diagnostic("missing_end: the procedure has no End")
     starts = {step.name for step in steps if step.kind == "start"}
     for target, line in _named_targets(steps, loops):
         _check_target(target, line, known, starts)
@@ -371,11 +371,11 @@ def parse_procedure(text: str) -> Procedure:
 
 def _invalid_config(reason: str) -> ProcedureError:
     """A value in aipr.toml with the wrong type or shape."""
-    return ProcedureError(f"aipr.toml: error invalid_config: {reason}")
+    return config_diagnostic(f"invalid_config: {reason}")
 
 
 def config_syntax_error(reason: str) -> ProcedureError:
-    return ProcedureError(f"aipr.toml: error syntax_error: {reason}")
+    return config_diagnostic(f"syntax_error: {reason}")
 
 
 def parse_config(text: str) -> Config:
