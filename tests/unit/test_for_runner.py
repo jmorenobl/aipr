@@ -13,7 +13,7 @@ from aipr.ports import ScriptResult
 from aipr.runner import RunResult, run_procedure
 from aipr.validation.producers import validate_duplicate_producers
 from aipr.validation.reads import validate_collect, validate_reads, validate_reads_available
-from aipr.validator import validate_loop_until
+from aipr.validation.until import validate_loop_until
 from tests.unit.registries import registry_for
 
 SOURCE = """Procedure batch "Reply."

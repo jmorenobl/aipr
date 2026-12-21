@@ -14,6 +14,7 @@ from aipr.validation.flow import (
 )
 from aipr.validation.producers import validate_duplicate_producers
 from aipr.validation.reads import validate_reads, validate_reads_available, validate_reserved_keys
+from aipr.validation.until import validate_loop_until
 from aipr.validator import (
     procedure_warnings,
     validate_aggregation_bars,
@@ -24,7 +25,6 @@ from aipr.validator import (
     validate_choice_comparisons,
     validate_comparison_labels,
     validate_config,
-    validate_loop_until,
     validate_question_labels,
     validate_safe_checks,
     validate_unique_aggregations,

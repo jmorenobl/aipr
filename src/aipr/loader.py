@@ -28,6 +28,7 @@ from aipr.validation.reads import (
     validate_reserved_keys,
     validate_typed_reads,
 )
+from aipr.validation.until import validate_loop_until
 from aipr.validator import (
     validate_aggregation_bars,
     validate_aggregation_plain_sources,
@@ -38,7 +39,6 @@ from aipr.validator import (
     validate_comparison_labels,
     validate_confidence_checks,
     validate_config,
-    validate_loop_until,
     validate_question_labels,
     validate_requires_declared,
     validate_safe_checks,

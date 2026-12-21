@@ -9,7 +9,7 @@ from aipr.errors import ProcedureError
 from aipr.loop_keys import body_keys, exit_marks, keys_behind, loop_view, name_problem
 from aipr.model import Field, JsonObject, Loop, LoopPass, Procedure, Question, Step
 from aipr.validation.reads import validate_reads, validate_reads_available
-from aipr.validator import validate_loop_until
+from aipr.validation.until import validate_loop_until
 
 INNER_STEP = Step("improve", "agent", loop="inner")
 OUTER_STEP = Step("note", "agent", loop="outer")

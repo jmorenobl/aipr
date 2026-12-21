@@ -4,7 +4,7 @@ import pytest
 
 from aipr.errors import ProcedureError
 from aipr.parser import parse_procedure
-from aipr.validator import validate_loop_until
+from aipr.validation.until import validate_loop_until
 
 SOURCE = """Procedure queue "Work on a ticket."
 
