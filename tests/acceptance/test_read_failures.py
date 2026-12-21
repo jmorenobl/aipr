@@ -127,3 +127,10 @@ def test_rdf_023() -> None: ...
 
 @scenario(FEATURE, "A number with a fraction given as an integer input is refused")
 def test_rdf_024() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "Inputs with NaN are not a JSON object and are refused before any step runs",
+)
+def test_rdf_025() -> None: ...

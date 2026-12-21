@@ -24,6 +24,7 @@ FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 RESPONDER_SOURCE = """import json
 import re
 import sys
+import time
 from pathlib import Path
 
 base = Path(sys.argv[1])
@@ -45,6 +46,9 @@ prompts = base / "prompts"
 prompts.mkdir(parents=True, exist_ok=True)
 index = len(list(prompts.glob(key + ".*.txt")))
 (prompts / f"{key}.{index}.txt").write_text(prompt, encoding="utf-8")
+pauses = base / "pauses.json"
+if pauses.is_file():
+    time.sleep(json.loads(pauses.read_text(encoding="utf-8")).get(key, 0))
 config = json.loads((base / "config.json").read_text(encoding="utf-8"))
 responses = config.get(key, [])
 if not responses:
@@ -84,6 +88,7 @@ class Responder:
         self.mode = mode
         self.responses: dict[str, list[str]] = {}
         self.delay = 0
+        self.pauses: dict[str, int] = {}
 
     def _key(self, step: str) -> str:
         return "judge" if self.mode == "judge" else step
@@ -103,6 +108,12 @@ class Responder:
         (self.base / "config.json").write_text(json.dumps(self.responses), encoding="utf-8")
         if self.delay:
             (self.base / "delay.txt").write_text(str(self.delay), encoding="utf-8")
+        if self.pauses:
+            (self.base / "pauses.json").write_text(json.dumps(self.pauses), encoding="utf-8")
+
+    def set_pause(self, step: str, seconds: int) -> None:
+        self.pauses[self._key(step)] = seconds
+        self._save()
 
     def set_delay(self, seconds: int) -> None:
         self.delay = seconds
@@ -418,6 +429,24 @@ def _latin_1_file(world: World, path: str, docstring: str) -> None:
 )
 def _script_time(world: World, seconds: float) -> None:
     world.monkeypatch.setattr("aipr.adapters.processes.SCRIPT_TIMEOUT_SECONDS", seconds)
+
+
+@given(
+    parsers.re(r"^an agent may run for (?P<seconds>\d+(?:\.\d+)?) seconds$"),
+    converters={"seconds": float},
+)
+def _agent_time(world: World, seconds: float) -> None:
+    world.monkeypatch.setattr("aipr.adapters.processes.AGENT_TIMEOUT_SECONDS", seconds)
+
+
+@given(
+    parsers.re(
+        r'^a test agent that takes (?P<seconds>\d+) seconds to answer step "(?P<step>[^"]+)"$'
+    ),
+    converters={"seconds": int},
+)
+def _agent_slow(world: World, seconds: int, step: str) -> None:
+    world.agent.set_pause(step, seconds)
 
 
 @given(
