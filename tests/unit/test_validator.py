@@ -511,6 +511,23 @@ def test_aggregation_over_a_question_of_an_item_is_accepted() -> None:
     )
 
 
+def test_aggregation_over_the_value_of_a_question_of_an_item_is_plain() -> None:
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:28: error condition_on_plain_value: "
+        r"one\.follows\.value is not an answer and cannot be aggregated$",
+    ):
+        validate_aggregation_plain_sources(
+            _aggregation_over_an_item_of_collected_decisions("one.follows.value")
+        )
+
+
+def test_aggregation_over_a_question_of_an_item_is_not_plain() -> None:
+    validate_aggregation_plain_sources(
+        _aggregation_over_an_item_of_collected_decisions("one.follows")
+    )
+
+
 def _aggregate_over_collected_decisions(source: str) -> Procedure:
     decide = Step(
         "check",
