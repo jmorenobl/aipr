@@ -1393,11 +1393,11 @@ def validate_aggregation_plain_sources(procedure: Procedure) -> None:
     plain = _plain_keys(procedure)
     answers = answer_values(procedure) | _answers_through_lists(procedure)
     for aggregation, stood in _standing_sources(procedure):
+        # An item is judged as the key it holds: an item that holds none is no answer.
         if (
             stood is None
-            or aggregation.source.partition(".")[0] in plain
-            or is_loop_path(procedure, aggregation.source)
-            or _is_inside_answer(answers, aggregation.source)
+            or stood.partition(".")[0] in plain
+            or is_loop_path(procedure, stood)
             or _is_inside_answer(answers, stood)
         ):
             raise diagnostic(
