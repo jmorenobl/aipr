@@ -945,8 +945,7 @@ def _answer_keys_of(procedure: Procedure, kind: str) -> set[str]:
 
 def _agent_answer_keys(procedure: Procedure) -> set[str]:
     keys = _answer_keys_of(procedure, "agent")
-    keys |= {loop.into for loop in procedure.loops if loop.into and loop.collect in keys}
-    return keys
+    return set(_through_into_lists(procedure, dict.fromkeys(keys)))
 
 
 def _aggregation_sources(procedure: Procedure) -> set[str]:
@@ -1279,8 +1278,7 @@ def _plain_keys(procedure: Procedure) -> set[str]:
         for field in step.produces
         if field.type not in ANSWER_TYPES
     }
-    collected = {loop.into for loop in procedure.loops if loop.into and loop.collect in plain}
-    return plain | collected
+    return set(_through_into_lists(procedure, dict.fromkeys(plain)))
 
 
 def _members_by_key(procedure: Procedure) -> dict[str, tuple[str, dict[str, str]]]:
@@ -1297,6 +1295,8 @@ def _members_by_key(procedure: Procedure) -> dict[str, tuple[str, dict[str, str]
             elif step.kind == "aggregate":
                 names = {each.name: "true_or_false" for each in step.aggregations}
                 members[field.name] = ("aggregation", names)
+    # Not _through_into_lists: this chains, so a For that collects an inner For's Into list
+    # reaches its questions too.
     for loop in procedure.loops:
         if loop.into and members.get(loop.collect, ("",))[0] == "question":
             members[loop.into] = members[loop.collect]
@@ -1306,12 +1306,8 @@ def _members_by_key(procedure: Procedure) -> dict[str, tuple[str, dict[str, str]
 def _key_types(procedure: Procedure) -> dict[str, str]:
     """The declared type of each other key, also a For's Into list when it collects an answer."""
     produced = _produced_types(procedure)
-    collected = {
-        loop.into: produced[loop.collect]
-        for loop in procedure.loops
-        if loop.into and produced.get(loop.collect) in ANSWER_TYPES
-    }
-    return produced | collected
+    answers = {key: kind for key, kind in produced.items() if kind in ANSWER_TYPES}
+    return produced | _through_into_lists(procedure, answers)
 
 
 def _source_path_problem(
@@ -1358,40 +1354,10 @@ def _is_inside_answer(answers: Iterable[str], source: str) -> bool:
     return field in ANSWER_FIELDS and base in answers
 
 
-def _answers_through_lists(procedure: Procedure) -> dict[str, tuple[str, ...]]:
-    """The answers a For collects, named through its Into list.
-
-    A decision's questions come as `<list>.<question>`; a collected answer key is the list itself.
-    """
-    answers = answer_values(procedure)
-    through_lists = {
-        f"{loop.into}.{name}": values
-        for loop in procedure.loops
-        if loop.into
-        for name, values in _answers_under(answers, loop.collect)
-    }
-    collected = {
-        loop.into: answers[loop.collect]
-        for loop in procedure.loops
-        if loop.into and loop.collect in answers
-    }
-    return through_lists | collected
-
-
-def _answers_under(
-    answers: dict[str, tuple[str, ...]], key: str
-) -> Iterator[tuple[str, tuple[str, ...]]]:
-    """The answers `<key>.<question>` of a key, each with the question alone as its name."""
-    prefix = f"{key}."
-    for name, values in answers.items():
-        if name.startswith(prefix):
-            yield name.removeprefix(prefix), values
-
-
 def validate_aggregation_plain_sources(procedure: Procedure) -> None:
     """Refuse an aggregation over a value that is not an answer, or over a field of one."""
     plain = _plain_keys(procedure)
-    answers = answer_values(procedure) | _answers_through_lists(procedure)
+    answers = _through_into_lists(procedure, answer_values(procedure))
     for aggregation, stood in _standing_sources(procedure):
         # An item is judged as the key it holds: an item that holds none is no answer.
         if (
