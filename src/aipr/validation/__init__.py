@@ -65,4 +65,3 @@ PROCEDURE_CHECKS: tuple[Callable[[Procedure], None], ...] = (
     validate_choice_comparisons,
     validate_comparison_labels,
 )
-"""The checks of a parsed procedure, in the order its diagnostics are reported."""

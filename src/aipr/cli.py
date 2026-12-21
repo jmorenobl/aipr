@@ -403,7 +403,7 @@ def _report(result: RunResult) -> str:
 def _exit_code(error: AiprError) -> int:
     if isinstance(error, UsageError):
         return EXIT_USAGE
-    if isinstance(error, MakeFailedError | StepFailedError | StoreError):
+    if isinstance(error, MakeFailedError | StepFailedError | StoreError | AgentUnavailableError):
         return EXIT_RUN_FAILED
     return EXIT_INVALID_PROCEDURE
 
