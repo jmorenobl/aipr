@@ -1123,6 +1123,11 @@ def _answer_label_maps(procedure: Procedure) -> tuple[dict[str, tuple[str, ...]]
             boolean_keys.add(answer)
         else:
             labels[answer] = answer_labels
+    for loop in procedure.loops:
+        if loop.into and loop.collect in labels:
+            labels[loop.into] = labels[loop.collect]
+        if loop.into and loop.collect in boolean_keys:
+            boolean_keys.add(loop.into)
     return labels, boolean_keys
 
 
