@@ -110,20 +110,23 @@ def _score_answer(raw: JsonObject, labels: tuple[str, ...]) -> JsonObject | None
     }
 
 
+type _AnswerReader = Callable[[JsonObject, tuple[str, ...]], JsonObject | None]
+
+_READERS: dict[str, _AnswerReader] = {
+    "true_or_false": lambda raw, _labels: _noul_answer(raw),
+    "choice": lambda raw, _labels: _choice_answer(raw),
+    "score": _score_answer,
+}
+"""How the model's answer to a question of each type becomes the stored answer."""
+
+
 def _read_answer(question: Question, answers: JsonObject) -> JsonObject:
     """The stored answer to one question; the reason it fails otherwise."""
     raw = answers.get(question.name)
     if raw is None:
         raise ValueError(f"no answer to {question.name}")
     kind = _WIRE_TYPES[question.type]
-    kept = None
-    if isinstance(raw, dict):
-        if question.type == "true_or_false":
-            kept = _noul_answer(raw)
-        elif question.type == "score":
-            kept = _score_answer(raw, question.labels)
-        else:
-            kept = _choice_answer(raw)
+    kept = _READERS[question.type](raw, question.labels) if isinstance(raw, dict) else None
     if kept is None:
         raise ValueError(f"{question.name}: not a {kind} answer")
     if question.type == "choice" and kept["value"] not in question.labels:
@@ -145,7 +148,8 @@ class DecideExecutor:
         self, step: Step, state: JsonObject, context: StepContext | None = None, /
     ) -> StepOutcome:
         history = context.history if context is not None else None
-        if self.model is None:
+        model = self.model
+        if model is None:
             raise StepFailedError(
                 step.name,
                 f"no_decision_model: {step.name} is a decision and no decision model is "
@@ -153,20 +157,17 @@ class DecideExecutor:
                 code="no_decision_model",
             )
         asked_at = self.monotonic()
-        request = build_request(step, state, self.model.model, history)
-        reply = self.port.post(self.model.url, request)
+        request = build_request(step, state, model.model, history)
+        reply = self.port.post(model.url, request)
         model_seconds = round(self.monotonic() - asked_at, 3)
-        reply_object = self._reply_object(step, reply.status, reply.text)
-        answers = reply_object["answers"]
-        assert isinstance(answers, dict)
+        answers, answered = _read_reply(model, step, reply.status, reply.text)
         try:
             stored = {item.name: _read_answer(item, answers) for item in step.questions}
         except ValueError as error:
             raise StepFailedError(step.name, str(error), code="decision_model_failed") from error
-        answered = reply_object.get("model")
         answered_by: JsonObject = {
-            "model": answered if isinstance(answered, str) else self.model.model,
-            "endpoint": self.model.url,
+            "model": answered if isinstance(answered, str) else model.model,
+            "endpoint": model.url,
         }
         return StepOutcome(
             {step.produces[0].name: dict[str, JsonValue](stored)},
@@ -178,26 +179,31 @@ class DecideExecutor:
             },
         )
 
-    def _failure(self, step: Step, cause: str) -> StepFailedError:
-        assert self.model is not None
-        return StepFailedError(
-            step.name,
-            f"decision_model_failed: the decision model {self.model.model} at "
-            f"{self.model.url} failed on {step.name}: {cause}",
-            code="decision_model_failed",
-        )
 
-    def _reply_object(self, step: Step, status: int | None, text: str) -> JsonObject:
-        if status is None:
-            raise self._failure(step, f"unreachable: {text}")
-        if status != HTTPStatus.OK:
-            raise self._failure(step, f"HTTP {status}: {_error_text(text)}")
-        reply = parse_object(text)
-        if reply is None:
-            raise self._failure(step, "the reply is not a JSON object")
-        if not isinstance(reply.get("answers"), dict):
-            raise self._failure(step, "the reply has no answers")
-        return reply
+def _failure(model: DecisionModelConfig, step: Step, cause: str) -> StepFailedError:
+    return StepFailedError(
+        step.name,
+        f"decision_model_failed: the decision model {model.model} at "
+        f"{model.url} failed on {step.name}: {cause}",
+        code="decision_model_failed",
+    )
+
+
+def _read_reply(
+    model: DecisionModelConfig, step: Step, status: int | None, text: str
+) -> tuple[JsonObject, JsonValue]:
+    """The answers of a successful reply and the model it names; a failure otherwise."""
+    if status is None:
+        raise _failure(model, step, f"unreachable: {text}")
+    if status != HTTPStatus.OK:
+        raise _failure(model, step, f"HTTP {status}: {_error_text(text)}")
+    reply = parse_object(text)
+    if reply is None:
+        raise _failure(model, step, "the reply is not a JSON object")
+    answers = reply.get("answers")
+    if not isinstance(answers, dict):
+        raise _failure(model, step, "the reply has no answers")
+    return answers, reply.get("model")
 
 
 def _error_text(text: str) -> str:
