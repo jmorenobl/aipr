@@ -1075,15 +1075,25 @@ def _labeled_culprit(
     return (named, answers[named]) if named in answers else ("", "")
 
 
+def _as_written(source: str, stood: str, culprit: str) -> str:
+    """The culprit found under the key an item stands for, named again by the item as written."""
+    item = source.partition(".")[0]
+    return f"{item}{culprit.removeprefix(stood.partition('.')[0])}"
+
+
 def validate_choice_comparisons(procedure: Procedure) -> None:
     """Refuse an aggregation over a labeled answer that does not say which label it compares."""
     labeled_keys = _labeled_keys(procedure)
     answers = _labeled_decision_answers(procedure)
     for step in procedure.steps:
+        loop = procedure.find_loop(step.loop)
         for aggregation in step.aggregations:
-            if aggregation.operator:
+            stood = standing_for(procedure, loop, aggregation.source)
+            if aggregation.operator or stood is None:
                 continue
-            culprit, kind = _labeled_culprit(aggregation.source, labeled_keys, answers)
+            culprit, kind = _labeled_culprit(stood, labeled_keys, answers)
+            if culprit and stood != aggregation.source:
+                culprit = _as_written(aggregation.source, stood, culprit)
             if culprit:
                 raise diagnostic(
                     aggregation.line,

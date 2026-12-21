@@ -267,6 +267,64 @@ def test_collected_decision_list_choice_question_is_comparison_required() -> Non
         validate_choice_comparisons(procedure)
 
 
+_ITEM_OF_COLLECTED_DECISIONS = """Procedure policies "P."
+
+Start "Input." {
+  work: string "W."
+  policies: list "P."
+  Next_Step review
+}
+
+For review Over policies As policy, At_Most 5, Collect verdict Into verdicts {
+  Decide check "C." {
+    Read work
+    Answer_Questions {
+      fit: choice [good, poor] "How well? {policy}"
+    }
+    Produce verdict
+    Continue
+  }
+
+  Next_Step again
+}
+
+For again Over verdicts As one, At_Most 5, Collect summary Into summaries {
+  Aggregate summarize "S." {
+    Read one
+    Aggregations {
+      poor: Any one.fit%s
+    }
+    Produce summary
+    Continue
+  }
+
+  Next_Step end
+}
+
+End "E." {
+  Read summaries
+}
+"""
+
+
+def test_choice_question_of_the_item_of_collected_decisions_is_comparison_required() -> None:
+    procedure = parse_procedure(_ITEM_OF_COLLECTED_DECISIONS % "")
+    with pytest.raises(
+        ProcedureError, match=r"procedure\.aip:26: error comparison_required: one\.fit is a choice"
+    ):
+        validate_choice_comparisons(procedure)
+
+
+def test_whole_item_of_collected_decisions_names_its_choice_question_as_the_item() -> None:
+    source = _ITEM_OF_COLLECTED_DECISIONS.replace("Any one.fit%s", "Any one")
+    with pytest.raises(ProcedureError, match=r"comparison_required: one\.fit is a choice"):
+        validate_choice_comparisons(parse_procedure(source))
+
+
+def test_compared_choice_question_of_the_item_of_collected_decisions_is_accepted() -> None:
+    validate_choice_comparisons(parse_procedure(_ITEM_OF_COLLECTED_DECISIONS % " == poor"))
+
+
 def test_list_collected_from_a_choice_is_comparison_required() -> None:
     producer = Step("rate", "agent", produces=(Field("rating", "choice", labels=("a", "b")),))
     aggregate = Step(
