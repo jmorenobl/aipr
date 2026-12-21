@@ -1262,10 +1262,10 @@ def _plain_keys(procedure: Procedure) -> set[str]:
     return plain | collected
 
 
-def _questions_by_key(procedure: Procedure) -> dict[str, set[str]]:
-    """The question names of each key a decision produces, also under a For's Into list."""
+def _questions_by_key(procedure: Procedure) -> dict[str, dict[str, str]]:
+    """The type of each question of each key a decision produces, also under a For's Into list."""
     questions = {
-        field.name: {ask.name for ask in step.questions}
+        field.name: {ask.name: ask.type for ask in step.questions}
         for step in procedure.steps
         if step.kind == "decide"
         for field in step.produces
@@ -1277,15 +1277,23 @@ def _questions_by_key(procedure: Procedure) -> dict[str, set[str]]:
 
 
 def validate_aggregation_decision_questions(procedure: Procedure) -> None:
-    """Refuse an aggregation over a question its decision does not have."""
+    """Refuse an aggregation over a question its decision lacks, or a field its answer lacks."""
     questions = _questions_by_key(procedure)
     for step in procedure.steps:
         for aggregation in step.aggregations:
             base, _, rest = aggregation.source.partition(".")
-            member = rest.partition(".")[0]
-            if member and base in questions and member not in questions[base]:
+            member, _, field = rest.partition(".")
+            if not member or base not in questions:
+                continue
+            if member not in questions[base]:
                 raise diagnostic(
                     aggregation.line, f"unknown_field: {base} has no question {member}"
+                )
+            field = field.partition(".")[0]
+            if field and field not in ANSWER_FIELDS:
+                written = f"{base}.{member}"
+                raise diagnostic(
+                    aggregation.line, no_such_field(written, questions[base][member], field)
                 )
 
 

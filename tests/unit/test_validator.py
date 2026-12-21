@@ -617,6 +617,39 @@ def test_aggregation_over_a_whole_aggregate_key_is_accepted() -> None:
     validate_aggregation_aggregate_fields(_summary_then_recheck("summary"))
 
 
+def _aggregation_over_a_tone_question(source: str) -> Procedure:
+    question = Question("tone", "choice", ("angry", "calm"), "How?")
+    decide = Step(
+        "classify",
+        "decide",
+        questions=(question,),
+        produces=(Field("classification", "decision"),),
+    )
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("a", "any", source, "==", "angry", line=22),),
+    )
+    return Procedure("p", (decide, aggregate))
+
+
+def test_aggregation_over_a_field_a_question_lacks_is_unknown_field() -> None:
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:22: error unknown_field: classification\.tone is a choice answer; "
+        r"its fields are value and confidence",
+    ):
+        validate_aggregation_decision_questions(
+            _aggregation_over_a_tone_question("classification.tone.checked")
+        )
+
+
+def test_aggregation_over_a_field_a_question_has_is_accepted_by_the_question_check() -> None:
+    validate_aggregation_decision_questions(
+        _aggregation_over_a_tone_question("classification.tone.confidence")
+    )
+
+
 def test_aggregation_over_an_existing_question_is_accepted() -> None:
     question = Question("tone", "choice", ("angry", "calm"), "How?")
     decide = Step(
