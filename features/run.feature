@@ -400,3 +400,14 @@ Feature: Run a procedure with an orchestrator in control
     Then the exit code is 0
     And the test agent was called 2 times for step "classify"
     And the second prompt for step "classify" contains "tone: unexpected field 'confidence'"
+
+  @RUN-023
+  Scenario: An agent command that cannot start counts as one attempt of the step
+    Given I have run the procedure "triage" with inputs and "--agent-cmd no-such-agent-command-xyz":
+      """
+      {"message": "Charged twice!"}
+      """
+    When I trace step "classify" of that run
+    Then the exit code is 0
+    And the output contains the line "classify agent failed attempts=1"
+    And the output contains "the agent command did not run"

@@ -581,3 +581,18 @@ Feature: Run Decide steps
       """
     And the test agent was called only for step "reply"
     And the prompt the test agent received for step "reply" contains "Duplicate charges are refunded in full within 5 business days."
+
+  @DER-020
+  Scenario: A noul outside 0 to 1 is not a noul answer and fails the step
+    Given a test decision model that answers:
+      """
+      {"model": "d3", "answers": {"billing": {"type": "noul", "noul": 1.7}, "tone": {"type": "choice", "choice": "angry", "probabilities": {"angry": 0.9, "calm": 0.1}, "confidence": 0.8}, "refund": {"type": "noul", "noul": 0.2}}}
+      """
+    When I run the procedure "classify" with inputs:
+      """
+      {"message": "I was charged twice!"}
+      """
+    Then the exit code is 2
+    And its "failed_step" is "classify"
+    And its "code" is "decision_model_failed"
+    And the output contains "billing: not a noul answer"

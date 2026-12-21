@@ -234,3 +234,56 @@ Feature: Verification gates on agent steps
     When I run "aipr validate summary"
     Then the exit code is 1
     And the output contains the line "aipr.toml: error unsafe_path: ../outside.py in summarise must be relative to the procedure folder"
+
+  @GAT-013
+  Scenario: A judge that cannot start fails the step and keeps the attempts made
+    Given the procedure "summary" has aipr.toml:
+      """
+      [steps.summarise]
+      checks = ["scripts/short.py"]
+      judge = "no-such-judge-command-xyz"
+      criteria = "The summary mentions the cat."
+      max_attempts = 3
+      """
+    And a test agent that answers step "summarise" first with:
+      """
+      {"summary": "A cat, which was very relaxed, sat on a mat for the whole afternoon."}
+      """
+    And then with:
+      """
+      {"summary": "A cat sat on a mat."}
+      """
+    And I have run the procedure "summary" with inputs:
+      """
+      {"text": "The cat sat on the mat all afternoon."}
+      """
+    When I trace step "summarise" of that run
+    Then the exit code is 0
+    And the output contains the line "summarise agent failed attempts=2"
+    And the output contains "too long"
+    And the output contains "A cat sat on a mat."
+    And the output contains "the judge command did not run"
+
+  @GAT-014
+  Scenario: A judge that cannot start fails the run with the code server
+    Given the procedure "summary" has aipr.toml:
+      """
+      [steps.summarise]
+      checks = ["scripts/short.py"]
+      judge = "no-such-judge-command-xyz"
+      criteria = "The summary mentions the cat."
+      max_attempts = 3
+      """
+    And a test agent that always answers step "summarise" with:
+      """
+      {"summary": "A cat sat on a mat."}
+      """
+    When I run the procedure "summary" with inputs:
+      """
+      {"text": "The cat sat on the mat all afternoon."}
+      """
+    Then the exit code is 2
+    And its "failed_step" is "summarise"
+    And its "code" is "server"
+    And the output contains "the judge command did not run"
+    And the test agent was called 1 times for step "summarise"

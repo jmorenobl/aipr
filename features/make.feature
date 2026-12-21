@@ -136,3 +136,34 @@ Feature: Make a procedure from a description
     And the test agent was never called
     And the folder "refunds" does not exist
     And the output contains "cannot read context file policy.md: expected UTF-8 text, got the byte 0xe9"
+
+  @MAK-013
+  Scenario: An output path under a file is refused before calling the agent
+    Given a file "greet" with:
+      """
+      keep me
+      """
+    And a test agent that answers step "make" with the files of fixture "greet-valid"
+    When I run make with the description "Greet a person by name" into "greet/sub"
+    Then the exit code is 3
+    And the test agent was never called
+    And the output contains "greet/sub"
+    And the file "greet" still contains "keep me"
+
+  @MAK-014
+  Scenario: Every path that is not allowed counts as one error of the attempt
+    Given a test agent that always answers step "make" with:
+      """
+      {"files": {"procedure.aip": "Procedure x \"x\"", "../evil.py": "print('owned')", "/etc/owned": "x", "notes; old.txt": "x"}}
+      """
+    When I run make with "--max-attempts 1", the description "Greet a person by name" into "greet"
+    Then the exit code is 2
+    And the output contains "attempt 1: 3 errors: ../evil.py: path must be relative and stay inside the folder; /etc/owned: path must be relative and stay inside the folder; notes; old.txt: path is not allowed"
+    And the folder "greet" does not exist
+
+  @MAK-015
+  Scenario: An agent command that cannot start is the error of its attempt
+    When I run make with "--agent-cmd no-such-agent-command-xyz", the description "Greet a person by name" into "greet"
+    Then the exit code is 2
+    And the output contains "attempt 1: the agent command did not run"
+    And the folder "greet" does not exist
