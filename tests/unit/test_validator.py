@@ -8,6 +8,7 @@ from aipr.parser import parse_procedure
 from aipr.validator import (
     procedure_warnings,
     validate_aggregation_aggregate_fields,
+    validate_aggregation_answer_fields,
     validate_aggregation_bars,
     validate_aggregation_decision_questions,
     validate_aggregation_plain_sources,
@@ -558,6 +559,34 @@ def test_aggregation_over_a_field_an_aggregation_lacks_is_unknown_field() -> Non
 
 def test_aggregation_over_a_field_an_aggregation_has_is_accepted() -> None:
     validate_aggregation_aggregate_fields(_summary_then_recheck("summary.ok.value"))
+
+
+def _aggregation_over_an_input(source: str) -> Procedure:
+    start = Step("start", "start", produces=(Field("approved", "true_or_false"),))
+    summarize = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("ok", "all", source, line=12),),
+        produces=(Field("summary", ""),),
+    )
+    return Procedure("p", (start, summarize))
+
+
+def test_aggregation_over_a_field_an_answer_lacks_is_unknown_field() -> None:
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:12: error unknown_field: approved is a true_or_false answer; "
+        r"its fields are value and confidence",
+    ):
+        validate_aggregation_answer_fields(_aggregation_over_an_input("approved.checked"))
+
+
+def test_aggregation_over_an_answer_key_is_accepted_by_the_field_check() -> None:
+    validate_aggregation_answer_fields(_aggregation_over_an_input("approved"))
+
+
+def test_aggregation_over_a_value_field_is_left_to_the_plain_value_check() -> None:
+    validate_aggregation_answer_fields(_aggregation_over_an_input("approved.value"))
 
 
 def test_aggregation_over_an_existing_aggregation_is_accepted() -> None:

@@ -1309,6 +1309,19 @@ def validate_aggregation_aggregate_fields(procedure: Procedure) -> None:
                 )
 
 
+def validate_aggregation_answer_fields(procedure: Procedure) -> None:
+    """Refuse an aggregation over a field its answer key does not have."""
+    answer_types = {
+        name: kind for name, kind in _produced_types(procedure).items() if kind in ANSWER_TYPES
+    }
+    for step in procedure.steps:
+        for aggregation in step.aggregations:
+            base, _, member = aggregation.source.partition(".")
+            field = member.partition(".")[0]
+            if base in answer_types and field and field not in ANSWER_FIELDS:
+                raise diagnostic(aggregation.line, no_such_field(base, answer_types[base], field))
+
+
 def _is_inside_answer(answers: Iterable[str], source: str) -> bool:
     """Whether `source` goes past an answer into its value or confidence, as in ok.value."""
     base, _, field = source.rpartition(".")
