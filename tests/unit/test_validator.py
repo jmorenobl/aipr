@@ -525,6 +525,26 @@ def test_aggregation_over_a_missing_question_is_unknown_field() -> None:
         validate_aggregation_decision_questions(Procedure("p", (decide, aggregate)))
 
 
+def test_unknown_field_names_the_question_not_the_path_below_it() -> None:
+    question = Question("tone", "choice", ("angry", "calm"), "How?")
+    decide = Step(
+        "classify",
+        "decide",
+        questions=(question,),
+        produces=(Field("classification", "decision"),),
+    )
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("a", "all", "classification.nope.value", line=23),),
+    )
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:23: error unknown_field: classification has no question nope$",
+    ):
+        validate_aggregation_decision_questions(Procedure("p", (decide, aggregate)))
+
+
 def _summary_then_recheck(source: str) -> Procedure:
     summarize = Step(
         "summarize",

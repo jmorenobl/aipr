@@ -1281,7 +1281,8 @@ def validate_aggregation_decision_questions(procedure: Procedure) -> None:
     questions = _questions_by_key(procedure)
     for step in procedure.steps:
         for aggregation in step.aggregations:
-            base, _, member = aggregation.source.partition(".")
+            base, _, rest = aggregation.source.partition(".")
+            member = rest.partition(".")[0]
             if member and base in questions and member not in questions[base]:
                 raise diagnostic(
                     aggregation.line, f"unknown_field: {base} has no question {member}"
