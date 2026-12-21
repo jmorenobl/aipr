@@ -27,7 +27,7 @@ def version_lines(record: JsonObject) -> list[str]:
     """'bundle <id>' when the run file names its bundle, then 'config <id>' when it has a config."""
     lines: list[str] = []
     bundle = record.get("bundle_id")
-    if bundle is not None:
+    if isinstance(bundle, str):
         lines.append(f"bundle {bundle}")
     config = record.get("config_id")
     if isinstance(config, str):

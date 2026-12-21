@@ -128,7 +128,7 @@ declare; AIPR rejected it, sent the reason back, and the second answer went thro
 
 ```console
 $ aipr trace ac4c16d6ce1e
-bundle f7f40f218441220360a4fbf847f95b3044a760185590e16797c2cd53955f2038
+bundle fcca9bba6ccd3255e27cebce21937c3f12231375e2c4d25ceacaeab3f56c2cdd
 start start ok attempts=1
 triage agent ok attempts=2
 by_tone route ok attempts=1
@@ -136,7 +136,7 @@ escalate script ok attempts=1
 end end ok attempts=1
 
 $ aipr trace ac4c16d6ce1e --step triage
-bundle f7f40f218441220360a4fbf847f95b3044a760185590e16797c2cd53955f2038
+bundle fcca9bba6ccd3255e27cebce21937c3f12231375e2c4d25ceacaeab3f56c2cdd
 triage agent ok attempts=2
   attempt 1: {"billing": true, "tone": "furious"} rejected: tone: 'furious' is not one of the labels ['angry', 'calm']
   attempt 2: {"billing": true, "tone": "angry"} accepted
