@@ -819,3 +819,179 @@ Feature: Validate conditions in Loop Until
     When I run "aipr validate queue"
     Then the exit code is 1
     And the output contains the line "procedure.aip:8: error unknown_field: verdict.ready is a true_or_false answer; its fields are value and confidence"
+
+  @UNT-023
+  Scenario: An Until on the value of an aggregation is condition_on_plain_value
+    Given a procedure folder "polish" with procedure.aip:
+      """
+      Procedure polish "Rewrite a draft until every check passes."
+
+      Start "Input." {
+        draft: string "A draft."
+        Next_Step revise
+      }
+
+      Loop revise Until summary.all_pass.value, At_Most 3, Else_Fail {
+        Task_Agent check "Check the draft: {draft}" {
+          Read draft
+          Produce passed: true_or_false "Whether the draft passes."
+          Next_Step summarize
+        }
+
+        Aggregate summarize "Whether the draft passes." {
+          Read passed
+          Aggregations {
+            all_pass: All passed
+          }
+          Produce summary
+          Next_Step fix
+        }
+
+        Task_Agent fix "Fix the draft: {draft}" {
+          Read draft
+          Produce draft: string "The fixed draft."
+          Continue
+        }
+
+        Next_Step end
+      }
+
+      End "The draft." {
+        Read draft
+      }
+      """
+    When I run "aipr validate polish"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:8: error condition_on_plain_value: summary.all_pass.value is the Until of Loop revise but it is a plain value"
+
+  @UNT-024
+  Scenario: An Until on the confidence of an aggregation is condition_on_plain_value
+    Given a procedure folder "polish" with procedure.aip:
+      """
+      Procedure polish "Rewrite a draft until every check passes."
+
+      Start "Input." {
+        draft: string "A draft."
+        Next_Step revise
+      }
+
+      Loop revise Until summary.all_pass.confidence, At_Most 3, Else_Fail {
+        Task_Agent check "Check the draft: {draft}" {
+          Read draft
+          Produce passed: true_or_false "Whether the draft passes."
+          Next_Step summarize
+        }
+
+        Aggregate summarize "Whether the draft passes." {
+          Read passed
+          Aggregations {
+            all_pass: All passed
+          }
+          Produce summary
+          Next_Step fix
+        }
+
+        Task_Agent fix "Fix the draft: {draft}" {
+          Read draft
+          Produce draft: string "The fixed draft."
+          Continue
+        }
+
+        Next_Step end
+      }
+
+      End "The draft." {
+        Read draft
+      }
+      """
+    When I run "aipr validate polish"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:8: error condition_on_plain_value: summary.all_pass.confidence is the Until of Loop revise but it is a plain value"
+
+  @UNT-025
+  Scenario: An Until on the value of an aggregation the key does not have is unknown_field on the aggregation
+    Given a procedure folder "polish" with procedure.aip:
+      """
+      Procedure polish "Rewrite a draft until every check passes."
+
+      Start "Input." {
+        draft: string "A draft."
+        Next_Step revise
+      }
+
+      Loop revise Until summary.all_good.value, At_Most 3, Else_Fail {
+        Task_Agent check "Check the draft: {draft}" {
+          Read draft
+          Produce passed: true_or_false "Whether the draft passes."
+          Next_Step summarize
+        }
+
+        Aggregate summarize "Whether the draft passes." {
+          Read passed
+          Aggregations {
+            all_pass: All passed
+          }
+          Produce summary
+          Next_Step fix
+        }
+
+        Task_Agent fix "Fix the draft: {draft}" {
+          Read draft
+          Produce draft: string "The fixed draft."
+          Continue
+        }
+
+        Next_Step end
+      }
+
+      End "The draft." {
+        Read draft
+      }
+      """
+    When I run "aipr validate polish"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:8: error unknown_field: summary has no aggregation all_good"
+
+  @UNT-026
+  Scenario: An Until on a field an aggregation does not have is unknown_field: its fields are value and confidence
+    Given a procedure folder "polish" with procedure.aip:
+      """
+      Procedure polish "Rewrite a draft until every check passes."
+
+      Start "Input." {
+        draft: string "A draft."
+        Next_Step revise
+      }
+
+      Loop revise Until summary.all_pass.checked, At_Most 3, Else_Fail {
+        Task_Agent check "Check the draft: {draft}" {
+          Read draft
+          Produce passed: true_or_false "Whether the draft passes."
+          Next_Step summarize
+        }
+
+        Aggregate summarize "Whether the draft passes." {
+          Read passed
+          Aggregations {
+            all_pass: All passed
+          }
+          Produce summary
+          Next_Step fix
+        }
+
+        Task_Agent fix "Fix the draft: {draft}" {
+          Read draft
+          Produce draft: string "The fixed draft."
+          Continue
+        }
+
+        Next_Step end
+      }
+
+      End "The draft." {
+        Read draft
+      }
+      """
+    When I run "aipr validate polish"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:8: error unknown_field: summary.all_pass is a true_or_false answer; its fields are value and confidence"

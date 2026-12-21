@@ -707,3 +707,71 @@ Feature: Validate Aggregate steps
     When I run "aipr validate review"
     Then the exit code is 1
     And the output contains "procedure.aip:11: error condition_on_plain_value: flags"
+
+  @AGG-022
+  Scenario: A read of a field an aggregation does not have is unknown_field: its fields are value and confidence
+    Given a procedure folder "review" with procedure.aip:
+      """
+      Procedure review "Read a field of an aggregation."
+
+      Start "Input." {
+        approved: true_or_false "Whether a person approved the draft."
+        Next_Step summarize
+      }
+
+      Aggregate summarize "Whether the draft is approved." {
+        Read approved
+        Aggregations {
+          all_approved: All approved
+        }
+        Produce summary
+        Next_Step by_summary
+      }
+
+      Route by_summary "Ship or hold." {
+        Read summary.all_approved
+        true  -> end
+        false -> end
+      }
+
+      End "The verdict." {
+        Read summary.all_approved.checked
+      }
+      """
+    When I run "aipr validate review"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:24: error unknown_field: summary.all_approved is a true_or_false answer; its fields are value and confidence"
+
+  @AGG-023
+  Scenario: A read of the value of an aggregation the key does not have is unknown_field on the aggregation
+    Given a procedure folder "review" with procedure.aip:
+      """
+      Procedure review "Read a field of an aggregation."
+
+      Start "Input." {
+        approved: true_or_false "Whether a person approved the draft."
+        Next_Step summarize
+      }
+
+      Aggregate summarize "Whether the draft is approved." {
+        Read approved
+        Aggregations {
+          all_approved: All approved
+        }
+        Produce summary
+        Next_Step by_summary
+      }
+
+      Route by_summary "Ship or hold." {
+        Read summary.all_approved
+        true  -> end
+        false -> end
+      }
+
+      End "The verdict." {
+        Read summary.shipped.value
+      }
+      """
+    When I run "aipr validate review"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:24: error unknown_field: summary has no aggregation shipped"
