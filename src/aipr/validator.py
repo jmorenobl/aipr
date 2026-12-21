@@ -566,6 +566,24 @@ def _reads_with_lines(step: Step) -> list[tuple[str, int]]:
     return [(key, step.reads_line) for key in step.reads] + interpolated
 
 
+def _through_into_lists[Value](
+    procedure: Procedure, by_name: Mapping[str, Value]
+) -> dict[str, Value]:
+    """`by_name` with each entry again under the Into list of every For that collects its key.
+
+    `<key>` and `<key>.<field>` come back as `<list>` and `<list>.<field>`.
+    """
+    through = {
+        f"{loop.into}{dot}{rest}": value
+        for loop in procedure.loops
+        if loop.into
+        for name, value in by_name.items()
+        for key, dot, rest in [name.partition(".")]
+        if key == loop.collect
+    }
+    return {**by_name, **through}
+
+
 def _keys_produced_by_kind(procedure: Procedure, kind: str) -> set[str]:
     """The names of the keys produced by the steps of one kind."""
     return {field.name for step in procedure.steps if step.kind == kind for field in step.produces}
@@ -584,38 +602,18 @@ def _unproduced_read(
     `stood` says what the read `key` is; the message names it as written.
     """
     base, _, member = stood.partition(".")
-    if member:
-        problem = _member_problem(
-            procedure, key.partition(".")[0], base, member, aggregate_keys, decision_keys
-        )
-        if problem:
-            return problem
-    return f"unknown_key: {key} is read in {step.name} before any step produces it"
-
-
-def _member_problem(
-    procedure: Procedure,
-    written: str,
-    base: str,
-    member: str,
-    aggregate_keys: set[str],
-    decision_keys: set[str],
-) -> str:
-    """What is wrong with a read `<base>.<member>` whose base has no such member, else empty."""
-    # What a For collects into its list is a list: it has no fields to read.
-    if base in into_keys(procedure):
-        return no_such_field(written, "list", member)
-    if base in aggregate_keys:
+    written = key.partition(".")[0]
+    if member and base in aggregate_keys:
         aggregation, _, field = member.partition(".")
         if field and aggregation in _aggregation_names(procedure, base):
             return no_such_field(f"{written}.{aggregation}", "true_or_false", field)
         return f"unknown_field: {written} has no aggregation {aggregation}"
-    if base in decision_keys:
+    if member and base in decision_keys:
         return _decision_read(procedure, written, member)
-    answer_type = _produced_types(procedure).get(base)
+    answer_type = _produced_types(procedure).get(base) if member else None
     if answer_type in ANSWER_TYPES:
         return no_such_field(written, answer_type, member)
-    return ""
+    return f"unknown_key: {key} is read in {step.name} before any step produces it"
 
 
 def _aggregation_names(procedure: Procedure, key: str) -> set[str]:
@@ -932,14 +930,7 @@ def _decision_labels(procedure: Procedure) -> dict[str, tuple[str, ...]]:
         for field in step.produces
         for ask in step.questions
     }
-    collected = {
-        f"{loop.into}.{answer.partition('.')[2]}": answer_labels
-        for loop in procedure.loops
-        if loop.into
-        for answer, answer_labels in direct.items()
-        if answer.partition(".")[0] == loop.collect
-    }
-    return direct | collected
+    return _through_into_lists(procedure, direct)
 
 
 def _answer_keys_of(procedure: Procedure, kind: str) -> set[str]:
@@ -987,20 +978,26 @@ def _answers_without_confidence(procedure: Procedure) -> tuple[tuple[set[str], s
     )
 
 
+def _standing_sources(procedure: Procedure) -> Iterator[tuple[Aggregation, str | None]]:
+    """Each aggregation with the path its source stands for.
+
+    An item the source starts with is the key that item holds (`standing_for`): None when it
+    holds no known key.
+    """
+    for step in procedure.steps:
+        loop = procedure.find_loop(step.loop)
+        for aggregation in step.aggregations:
+            yield aggregation, standing_for(procedure, loop, aggregation.source)
+
+
 def _barred_sources(procedure: Procedure) -> list[tuple[int, str, str]]:
     """Every aggregation and Until that carries a probability bar.
 
     Each is (line, the name it asks about, the name as written).
     """
     barred = [
-        (
-            aggregation.line,
-            standing_for(procedure, procedure.find_loop(step.loop), aggregation.source) or "",
-            aggregation.source,
-        )
-        for step in procedure.steps
-        if step.kind == "aggregate"
-        for aggregation in step.aggregations
+        (aggregation.line, stood or "", aggregation.source)
+        for aggregation, stood in _standing_sources(procedure)
         if aggregation.bar is not None
     ]
     barred += [
@@ -1051,30 +1048,15 @@ def _keys_produced_as(procedure: Procedure, field_type: str) -> set[str]:
 
 def _labeled_decision_answers(procedure: Procedure) -> dict[str, str]:
     """The type of each `<decision>.<question>` labeled answer, also through For lists."""
-    direct = [
-        (field.name, ask.name, ask.type)
+    direct = {
+        f"{field.name}.{ask.name}": ask.type
         for step in procedure.steps
         if step.kind == "decide"
         for field in step.produces
         for ask in step.questions
         if ask.type in LABELED_TYPES
-    ]
-    return {
-        f"{key}.{name}": kind for key, name, kind in direct + _collected_answers(procedure, direct)
     }
-
-
-def _collected_answers(
-    procedure: Procedure, direct: list[tuple[str, str, str]]
-) -> list[tuple[str, str, str]]:
-    """The decision answers again under the Into list of each loop that collects them."""
-    return [
-        (loop.into, name, kind)
-        for loop in procedure.loops
-        if loop.into
-        for key, name, kind in direct
-        if key == loop.collect
-    ]
+    return _through_into_lists(procedure, direct)
 
 
 def _decision_answer_type(procedure: Procedure, answer: str) -> str:
@@ -1089,12 +1071,7 @@ def _labeled_keys(procedure: Procedure) -> dict[str, str]:
         for field in step.produces
         if field.type in LABELED_TYPES
     }
-    keys |= {
-        loop.into: keys[loop.collect]
-        for loop in procedure.loops
-        if loop.into and loop.collect in keys
-    }
-    return keys
+    return _through_into_lists(procedure, keys)
 
 
 def _labeled_culprit(
@@ -1109,7 +1086,10 @@ def _labeled_culprit(
 
 
 def _as_written(source: str, stood: str, culprit: str) -> str:
-    """The culprit found under the key an item stands for, named again by the item as written."""
+    """The culprit found under the key an item stands for, named again by the item as written.
+
+    A source that starts with no item stands for itself, and the culprit comes back as it is.
+    """
     item = source.partition(".")[0]
     return f"{item}{culprit.removeprefix(stood.partition('.')[0])}"
 
@@ -1118,20 +1098,16 @@ def validate_choice_comparisons(procedure: Procedure) -> None:
     """Refuse an aggregation over a labeled answer that does not say which label it compares."""
     labeled_keys = _labeled_keys(procedure)
     answers = _labeled_decision_answers(procedure)
-    for step in procedure.steps:
-        loop = procedure.find_loop(step.loop)
-        for aggregation in step.aggregations:
-            stood = standing_for(procedure, loop, aggregation.source)
-            if aggregation.operator or stood is None:
-                continue
-            culprit, kind = _labeled_culprit(stood, labeled_keys, answers)
-            if culprit and stood != aggregation.source:
-                culprit = _as_written(aggregation.source, stood, culprit)
-            if culprit:
-                raise diagnostic(
-                    aggregation.line,
-                    f"comparison_required: {culprit} is a {kind} and needs == or != with a label",
-                )
+    for aggregation, stood in _standing_sources(procedure):
+        if aggregation.operator or stood is None:
+            continue
+        culprit, kind = _labeled_culprit(stood, labeled_keys, answers)
+        if culprit:
+            raise diagnostic(
+                aggregation.line,
+                f"comparison_required: {_as_written(aggregation.source, stood, culprit)} "
+                f"is a {kind} and needs == or != with a label",
+            )
 
 
 def _answer_label_maps(procedure: Procedure) -> tuple[dict[str, tuple[str, ...]], set[str]]:
@@ -1144,12 +1120,8 @@ def _answer_label_maps(procedure: Procedure) -> tuple[dict[str, tuple[str, ...]]
             boolean_keys.add(answer)
         else:
             labels[answer] = answer_labels
-    for loop in procedure.loops:
-        if loop.into and loop.collect in labels:
-            labels[loop.into] = labels[loop.collect]
-        if loop.into and loop.collect in boolean_keys:
-            boolean_keys.add(loop.into)
-    return labels, boolean_keys
+    boolean_keys.update(_through_into_lists(procedure, dict.fromkeys(boolean_keys)))
+    return _through_into_lists(procedure, labels), boolean_keys
 
 
 def _label_mismatch(
@@ -1183,13 +1155,11 @@ def _label_comparisons(procedure: Procedure) -> Iterator[tuple[int, str, str, st
     Each is (line, the answer it asks about, the answer as written, compared value).
     """
     decisions = _answers_by_decision(procedure)
-    for step in procedure.steps:
-        for aggregation in step.aggregations:
-            stood = standing_for(procedure, procedure.find_loop(step.loop), aggregation.source)
-            if aggregation.operator and stood is not None:
-                for source in decisions.get(stood, [stood]):
-                    written = _as_written(aggregation.source, stood, source)
-                    yield aggregation.line, source, written, aggregation.value
+    for aggregation, stood in _standing_sources(procedure):
+        if aggregation.operator and stood is not None:
+            for source in decisions.get(stood, [stood]):
+                written = _as_written(aggregation.source, stood, source)
+                yield aggregation.line, source, written, aggregation.value
     for loop in procedure.loops:
         if loop.form == "until" and loop.until_operator:
             yield loop.line, watched_by_until(procedure, loop), loop.until, loop.until_value
@@ -1376,13 +1346,10 @@ def _source_path_problem(
 def validate_aggregation_source_paths(procedure: Procedure) -> None:
     """Refuse an aggregation over a question, an aggregation or a field its key does not have."""
     members, key_types = _members_by_key(procedure), _key_types(procedure)
-    for step in procedure.steps:
-        loop = procedure.find_loop(step.loop)
-        for aggregation in step.aggregations:
-            written = aggregation.source
-            stood = standing_for(procedure, loop, written) or written
-            if problem := _source_path_problem(stood, written, members, key_types):
-                raise diagnostic(aggregation.line, problem)
+    for aggregation, stood in _standing_sources(procedure):
+        written = aggregation.source
+        if problem := _source_path_problem(stood or written, written, members, key_types):
+            raise diagnostic(aggregation.line, problem)
 
 
 def _is_inside_answer(answers: Iterable[str], source: str) -> bool:
@@ -1425,22 +1392,19 @@ def validate_aggregation_plain_sources(procedure: Procedure) -> None:
     """Refuse an aggregation over a value that is not an answer, or over a field of one."""
     plain = _plain_keys(procedure)
     answers = answer_values(procedure) | _answers_through_lists(procedure)
-    for step in procedure.steps:
-        loop = procedure.find_loop(step.loop)
-        for aggregation in step.aggregations:
-            stood = standing_for(procedure, loop, aggregation.source)
-            if (
-                stood is None
-                or aggregation.source.partition(".")[0] in plain
-                or is_loop_path(procedure, aggregation.source)
-                or _is_inside_answer(answers, aggregation.source)
-                or _is_inside_answer(answers, stood)
-            ):
-                raise diagnostic(
-                    aggregation.line,
-                    f"condition_on_plain_value: "
-                    f"{aggregation.source} is not an answer and cannot be aggregated",
-                )
+    for aggregation, stood in _standing_sources(procedure):
+        if (
+            stood is None
+            or aggregation.source.partition(".")[0] in plain
+            or is_loop_path(procedure, aggregation.source)
+            or _is_inside_answer(answers, aggregation.source)
+            or _is_inside_answer(answers, stood)
+        ):
+            raise diagnostic(
+                aggregation.line,
+                f"condition_on_plain_value: "
+                f"{aggregation.source} is not an answer and cannot be aggregated",
+            )
 
 
 def _is_unsafe(path: str) -> bool:
