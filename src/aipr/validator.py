@@ -1337,10 +1337,31 @@ def _is_inside_answer(answers: Iterable[str], source: str) -> bool:
     return field in ANSWER_FIELDS and base in answers
 
 
+def _answers_through_lists(procedure: Procedure) -> dict[str, tuple[str, ...]]:
+    """The answers of the decisions a For collects, named through its Into list."""
+    answers = answer_values(procedure)
+    return {
+        f"{loop.into}.{name}": values
+        for loop in procedure.loops
+        if loop.into
+        for name, values in _answers_under(answers, loop.collect)
+    }
+
+
+def _answers_under(
+    answers: dict[str, tuple[str, ...]], key: str
+) -> Iterator[tuple[str, tuple[str, ...]]]:
+    """The answers `<key>.<question>` of a key, each with the question alone as its name."""
+    prefix = f"{key}."
+    for name, values in answers.items():
+        if name.startswith(prefix):
+            yield name.removeprefix(prefix), values
+
+
 def validate_aggregation_plain_sources(procedure: Procedure) -> None:
     """Refuse an aggregation over a value that is not an answer."""
     plain = _plain_keys(procedure)
-    answers = answer_values(procedure)
+    answers = answer_values(procedure) | _answers_through_lists(procedure)
     for step in procedure.steps:
         for aggregation in step.aggregations:
             if (

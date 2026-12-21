@@ -395,6 +395,37 @@ def test_aggregation_over_a_missing_question_through_a_for_list_is_unknown_field
         validate_aggregation_decision_questions(Procedure("p", (decide, aggregate), (loop,)))
 
 
+def _aggregate_over_collected_decisions(source: str) -> Procedure:
+    decide = Step(
+        "check",
+        "decide",
+        questions=(Question("follows", "true_or_false", (), "Ok?"),),
+        produces=(Field("verdict", "decision"),),
+    )
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("a", "all", source, line=26),),
+    )
+    loop = Loop("r", "", 5, False, ("check",), "summarize", 20, 8, form="for")
+    return Procedure("p", (decide, aggregate), (replace(loop, collect="verdict", into="verdicts"),))
+
+
+def test_aggregation_over_the_value_of_a_question_through_a_for_list_is_plain() -> None:
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:26: error condition_on_plain_value: "
+        r"verdicts\.follows\.value is not an answer and cannot be aggregated",
+    ):
+        validate_aggregation_plain_sources(
+            _aggregate_over_collected_decisions("verdicts.follows.value")
+        )
+
+
+def test_aggregation_over_a_question_through_a_for_list_is_not_plain() -> None:
+    validate_aggregation_plain_sources(_aggregate_over_collected_decisions("verdicts.follows"))
+
+
 def test_aggregation_over_a_plain_value_is_condition_on_plain_value() -> None:
     procedure = _compared(Field("note", "string"), "true")
     with pytest.raises(
