@@ -1330,7 +1330,15 @@ def _fields_taken_from_keys(
     Yields the aggregation, the key, the key's type and the field's name.
     """
     wanted = tuple(kinds)
-    key_types = {name: kind for name, kind in _produced_types(procedure).items() if kind in wanted}
+    produced = _produced_types(procedure)
+    key_types = {name: kind for name, kind in produced.items() if kind in wanted}
+    key_types |= {
+        loop.into: produced[loop.collect]
+        for loop in procedure.loops
+        if loop.into
+        and produced.get(loop.collect) in ANSWER_TYPES
+        and produced[loop.collect] in wanted
+    }
     for step in procedure.steps:
         for aggregation in step.aggregations:
             base, _, member = aggregation.source.partition(".")

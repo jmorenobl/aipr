@@ -684,6 +684,33 @@ def test_aggregation_over_a_value_field_is_left_to_the_plain_value_check() -> No
     validate_aggregation_answer_fields(_aggregation_over_an_input("approved.value"))
 
 
+def _aggregation_over_collected_ratings(source: str) -> Procedure:
+    rate = Step("rate", "agent", produces=(Field("rating", "choice", ("strong", "weak")),))
+    summarize = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("any_weak", "any", source, line=21),),
+        produces=(Field("summary", ""),),
+    )
+    loop = Loop(
+        "each", "", 3, False, ("rate",), "end", 8, 8, form="for", collect="rating", into="ratings"
+    )
+    return Procedure("p", (rate, summarize), (loop,))
+
+
+def test_aggregation_over_a_field_a_collected_answer_lacks_is_unknown_field() -> None:
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:21: error unknown_field: ratings is a choice answer; "
+        r"its fields are value and confidence",
+    ):
+        validate_aggregation_answer_fields(_aggregation_over_collected_ratings("ratings.nope"))
+
+
+def test_aggregation_over_a_collected_answer_list_is_accepted_by_the_field_check() -> None:
+    validate_aggregation_answer_fields(_aggregation_over_collected_ratings("ratings"))
+
+
 def _aggregation_over_a_plain_input(kind: str, source: str) -> Procedure:
     start = Step("start", "start", produces=(Field("message", kind),))
     summarize = Step(
