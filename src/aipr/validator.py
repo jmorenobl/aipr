@@ -1139,13 +1139,20 @@ def _label_mismatch(
 
 
 def _answers_by_decision(procedure: Procedure) -> dict[str, list[str]]:
-    """The `<decision>.<question>` names of each key a decision produces."""
-    return {
-        field.name: [f"{field.name}.{ask.name}" for ask in step.questions]
+    """The `<decision>.<question>` names of each key a decision produces.
+
+    A For's Into list that collects a decision's key stands for the same questions.
+    """
+    questions = {
+        field.name: [ask.name for ask in step.questions]
         for step in procedure.steps
         if step.kind == "decide"
         for field in step.produces
     }
+    for loop in procedure.loops:
+        if loop.into and loop.collect in questions:
+            questions[loop.into] = questions[loop.collect]
+    return {key: [f"{key}.{name}" for name in names] for key, names in questions.items()}
 
 
 def _label_comparisons(procedure: Procedure) -> Iterator[tuple[int, str, str, str]]:
