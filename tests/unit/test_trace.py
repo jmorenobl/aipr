@@ -95,3 +95,14 @@ def test_unknown_step_is_a_usage_error() -> None:
 
 def test_record_without_trace_has_no_entries() -> None:
     assert trace_entries({}, None) == []
+
+
+def test_a_loop_mark_without_its_pass_is_shown_as_none() -> None:
+    entry: JsonObject = {
+        "step": "fix",
+        "kind": "agent",
+        "status": "ok",
+        "attempts": 1,
+        "passes": [{"loop": "review"}],
+    }
+    assert format_entry(entry) == "fix agent ok attempts=1 pass=None"

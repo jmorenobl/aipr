@@ -4,18 +4,12 @@ from collections.abc import Sequence
 
 from aipr.model import JsonObject, JsonValue, LoopPass, Procedure
 from aipr.record import HistoryReader
-
-
-def _marks(entry: JsonObject) -> list[tuple[JsonValue, JsonValue]]:
-    listed = entry.get("passes")
-    if not isinstance(listed, list):
-        return []
-    return [(each.get("loop"), each.get("pass")) for each in listed if isinstance(each, dict)]
+from aipr.trace import pass_marks
 
 
 def _hidden(entry: JsonObject, passes: Sequence[LoopPass]) -> bool:
     """Whether the entry belongs to another pass of a For the step is in."""
-    marks = _marks(entry)
+    marks = pass_marks(entry)
     for depth, current in enumerate(passes):
         if current.word != "For":
             continue

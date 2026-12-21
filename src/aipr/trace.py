@@ -36,12 +36,18 @@ def format_entry(entry: JsonObject, detailed: bool = False) -> str:
     return "\n".join(lines)
 
 
+def pass_marks(entry: JsonObject) -> list[tuple[JsonValue, JsonValue]]:
+    """(loop, pass) of every loop around a trace entry, outermost first; absent parts are None."""
+    listed = entry.get("passes")
+    if not isinstance(listed, list):
+        return []
+    return [(each.get("loop"), each.get("pass")) for each in listed if isinstance(each, dict)]
+
+
 def _pass_mark(entry: JsonObject) -> str:
     """' pass=<p1>.<p2>…', the pass of every loop around the entry, outermost first."""
-    passes = entry.get("passes")
-    if isinstance(passes, list):
-        numbers = [each["pass"] for each in passes if isinstance(each, dict)]
-        return " pass=" + ".".join(str(number) for number in numbers)
+    if isinstance(entry.get("passes"), list):
+        return " pass=" + ".".join(str(number) for _, number in pass_marks(entry))
     return f" pass={entry['pass']}" if "pass" in entry else ""
 
 

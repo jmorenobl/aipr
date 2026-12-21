@@ -8,6 +8,7 @@ from pathlib import PurePosixPath
 
 from aipr.model import ANSWER_TYPES, KIND_NAMES, JsonObject, JsonValue, Procedure
 from aipr.resources import RESOURCE_DIRECTORIES
+from aipr.trace import pass_marks
 
 _IDENTITY: JsonObject = {"agent": "aipr", "session": None, "user": None}
 
@@ -53,12 +54,10 @@ def _pass_marks(entry: JsonObject) -> tuple[JsonValue, list[JsonValue]]:
     number = entry.get("pass")
     if not isinstance(number, int):
         return None, []
-    listed = entry.get("passes")
-    outer = listed if isinstance(listed, list) else []
     marks: list[JsonValue] = [
-        {"loop": each.get("loop"), "pass": each_pass - 1}
-        for each in outer
-        if isinstance(each, dict) and isinstance(each_pass := each.get("pass"), int)
+        {"loop": loop, "pass": each_pass - 1}
+        for loop, each_pass in pass_marks(entry)
+        if isinstance(each_pass, int)
     ]
     return number - 1, marks
 
