@@ -903,14 +903,22 @@ def _choice_labels(procedure: Procedure) -> dict[str, tuple[str, ...]]:
 
 
 def _decision_labels(procedure: Procedure) -> dict[str, tuple[str, ...]]:
-    """The labels of each `<decision>.<question>` answer."""
-    return {
+    """The labels of each `<decision>.<question>` answer, also through For lists."""
+    direct = {
         f"{field.name}.{ask.name}": ask.answer_labels
         for step in procedure.steps
         if step.kind == "decide"
         for field in step.produces
         for ask in step.questions
     }
+    collected = {
+        f"{loop.into}.{answer.partition('.')[2]}": answer_labels
+        for loop in procedure.loops
+        if loop.into
+        for answer, answer_labels in direct.items()
+        if answer.partition(".")[0] == loop.collect
+    }
+    return direct | collected
 
 
 def _answer_keys_of(procedure: Procedure, kind: str) -> set[str]:

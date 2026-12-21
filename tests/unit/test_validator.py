@@ -422,6 +422,32 @@ def test_aggregation_compared_with_other_value_is_unknown_label() -> None:
         validate_comparison_labels(Procedure("p", (first, second)))
 
 
+def _decisions_collected_into_verdicts(value: str) -> Procedure:
+    ask = Question("fit", "choice", labels=("good", "poor"), line=5)
+    decide = Step("check", "decide", produces=(Field("verdict", ""),), questions=(ask,))
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("any_poor", "any", "verdicts.fit", "==", value, line=27),),
+    )
+    loop = Loop("review", "", 5, False, ("check",), "summarize", 9, 7, form="for", items="policies")
+    loop = replace(loop, item="policy", collect="verdict", into="verdicts")
+    return Procedure("p", (decide, aggregate), loops=(loop,))
+
+
+def test_question_through_list_of_decisions_compared_with_missing_label_is_unknown_label() -> None:
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:27: error unknown_label: "
+        r"maybe is not a label of verdicts\.fit \(good, poor\)",
+    ):
+        validate_comparison_labels(_decisions_collected_into_verdicts("maybe"))
+
+
+def test_question_through_list_of_decisions_compared_with_its_label_is_accepted() -> None:
+    validate_comparison_labels(_decisions_collected_into_verdicts("poor"))
+
+
 def test_true_or_false_compared_with_true_is_accepted() -> None:
     validate_comparison_labels(_compared(Field("ok", "true_or_false"), "true"))
 
