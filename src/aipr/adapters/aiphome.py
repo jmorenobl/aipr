@@ -1,11 +1,9 @@
 """The AIP home, where the reference-format records go, and the files that identify a bundle."""
 
-import json
-import tempfile
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from aipr.adapters.store import make_runs_folder
+from aipr.adapters.store import make_runs_folder, write_json_atomically
 from aipr.errors import UsageError
 from aipr.model import JsonObject
 from aipr.record import is_bundled
@@ -25,12 +23,7 @@ class AipHomeStore:
         make_runs_folder(self.runs)
 
     def save(self, run_id: str, record: JsonObject) -> None:
-        text = json.dumps(record, indent=2)
-        with tempfile.NamedTemporaryFile(
-            "w", dir=self.runs, suffix=".tmp", delete=False, encoding="utf-8"
-        ) as temporary:
-            temporary.write(text)
-        Path(temporary.name).replace(self.runs / f"{run_id}.json")
+        write_json_atomically(self.runs / f"{run_id}.json", record)
 
 
 def read_bundle(folder: Path) -> tuple[bytes, dict[str, bytes]]:

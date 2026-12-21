@@ -30,6 +30,7 @@ from aipr.errors import (
     MakeFailedError,
     ProcedureError,
     StepFailedError,
+    StoreError,
     UsageError,
 )
 from aipr.executors import (
@@ -200,16 +201,13 @@ def _make(args: argparse.Namespace) -> int:
     out: Path = args.out
     require_free_folder(out)
     context = [_read_context(path) for path in args.context]
-    try:
-        result = make_procedure(
-            args.description,
-            context,
-            SubprocessAgent(args.agent_cmd),
-            validate_in_temp_dir,
-            args.max_attempts,
-        )
-    except AgentUnavailableError as error:
-        raise MakeFailedError(str(error)) from error
+    result = make_procedure(
+        args.description,
+        context,
+        SubprocessAgent(args.agent_cmd),
+        validate_in_temp_dir,
+        args.max_attempts,
+    )
     try:
         write_files(out, result.files)
     except OSError as error:
@@ -406,7 +404,7 @@ def _report(result: RunResult) -> str:
 def _exit_code(error: AiprError) -> int:
     if isinstance(error, UsageError):
         return EXIT_USAGE
-    if isinstance(error, MakeFailedError | StepFailedError):
+    if isinstance(error, MakeFailedError | StepFailedError | StoreError):
         return EXIT_RUN_FAILED
     return EXIT_INVALID_PROCEDURE
 

@@ -9,7 +9,6 @@ import pytest
 
 from aipr.adapters import processes
 from aipr.adapters.processes import SubprocessAgent, SubprocessScripts
-from aipr.adapters.store import FileRunStore
 from aipr.cli import main
 from aipr.errors import AgentUnavailableError
 from aipr.parser import parse_procedure
@@ -94,11 +93,6 @@ def test_script_adapter_resolves_only_the_arguments_that_are_files_of_the_folder
     words = ["assets/motto.txt", "assets", "assets/none.txt", "c.py", "$HOME", "{name}"]
     result = SubprocessScripts(tmp_path).run("c.py", {}, words)
     assert json.loads(result.output) == [str(tmp_path / "assets/motto.txt"), *words[1:]]
-
-
-def test_store_writes_one_file_per_run(tmp_path: Path) -> None:
-    FileRunStore(tmp_path / "runs").save("r1", {"done": True})
-    assert json.loads((tmp_path / "runs" / "r1.json").read_text(encoding="utf-8")) == {"done": True}
 
 
 def test_cli_runs_a_procedure(

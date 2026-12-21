@@ -27,6 +27,10 @@ class MakeFailedError(AiprError):
     """The agent never produced a valid procedure; the message holds every attempt."""
 
 
+class StoreError(AiprError):
+    """A run file could not be written; the run did not finish (exit code 2)."""
+
+
 class AgentUnavailableError(AiprError):
     """An agent or judge command did not run: it did not start or ran past its time."""
 
