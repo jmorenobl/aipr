@@ -5,7 +5,7 @@ import pytest
 
 from aipr.adapters.aiphome import AipHomeStore
 from aipr.adapters.store import FileRunStore
-from aipr.errors import StoreError
+from aipr.errors import StoreError, UsageError
 
 
 @pytest.fixture
@@ -75,3 +75,10 @@ def test_a_record_with_nan_is_refused_and_leaves_no_file(store: FileRunStore) ->
         store.save("r1", {"bad": float("nan")})
 
     assert list(store.directory.iterdir()) == []
+
+
+def test_a_run_file_with_nan_cannot_be_read(store: FileRunStore) -> None:
+    (store.directory / "r1.json").write_text('{"status": NaN}', encoding="utf-8")
+
+    with pytest.raises(UsageError, match="cannot read run r1"):
+        store.load("r1")

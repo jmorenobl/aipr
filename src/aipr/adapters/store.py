@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from aipr.errors import StoreError, UsageError
+from aipr.jsonio import parse_object
 from aipr.model import JsonObject
 
 
@@ -54,9 +55,9 @@ class FileRunStore:
             raise UsageError(f"invalid run id {run_id}: it must be a plain name")
         path = self.directory / f"{run_id}.json"
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
+            data = parse_object(path.read_text(encoding="utf-8"))
         except (OSError, ValueError) as error:
             raise UsageError(f"cannot read run {run_id}") from error
-        if not isinstance(data, dict):
+        if data is None:
             raise UsageError(f"cannot read run {run_id}")
         return data
