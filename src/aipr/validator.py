@@ -1394,9 +1394,10 @@ def validate_aggregation_plain_sources(procedure: Procedure) -> None:
     for step in procedure.steps:
         loop = procedure.find_loop(step.loop)
         for aggregation in step.aggregations:
-            stood = standing_for(procedure, loop, aggregation.source) or aggregation.source
+            stood = standing_for(procedure, loop, aggregation.source)
             if (
-                aggregation.source.partition(".")[0] in plain
+                stood is None
+                or aggregation.source.partition(".")[0] in plain
                 or is_loop_path(procedure, aggregation.source)
                 or _is_inside_answer(answers, aggregation.source)
                 or _is_inside_answer(answers, stood)
