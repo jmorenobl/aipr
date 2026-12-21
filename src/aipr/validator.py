@@ -1305,19 +1305,24 @@ def _key_types(procedure: Procedure) -> dict[str, str]:
 
 
 def _source_path_problem(
-    source: str, members: dict[str, tuple[str, dict[str, str]]], key_types: dict[str, str]
+    source: str,
+    written: str,
+    members: dict[str, tuple[str, dict[str, str]]],
+    key_types: dict[str, str],
 ) -> str:
     """What a source names that its key does not have, in the words of a Read; "" if nothing.
 
-    A field through a list is left to `validate_aggregation_plain_sources`.
+    `source` is the path with an item replaced by the key it holds; the message names the
+    source as `written`. A field through a list is left to `validate_aggregation_plain_sources`.
     """
     base, _, rest = source.partition(".")
+    name = written.partition(".")[0]
     if base in members and rest:
         noun, types = members[base]
         member, _, rest = rest.partition(".")
         if member not in types:
-            return f"unknown_field: {base} has no {noun} {member}"
-        base, kind = f"{base}.{member}", types[member]
+            return f"unknown_field: {name} has no {noun} {member}"
+        name, kind = f"{name}.{member}", types[member]
     else:
         kind = key_types.get(base, "")
     field = rest.partition(".")[0]
@@ -1325,15 +1330,18 @@ def _source_path_problem(
         return ""
     if kind in ANSWER_TYPES and field in ANSWER_FIELDS:
         return ""
-    return no_such_field(base, kind, field)
+    return no_such_field(name, kind, field)
 
 
 def validate_aggregation_source_paths(procedure: Procedure) -> None:
     """Refuse an aggregation over a question, an aggregation or a field its key does not have."""
     members, key_types = _members_by_key(procedure), _key_types(procedure)
     for step in procedure.steps:
+        loop = procedure.find_loop(step.loop)
         for aggregation in step.aggregations:
-            if problem := _source_path_problem(aggregation.source, members, key_types):
+            written = aggregation.source
+            stood = standing_for(procedure, loop, written) or written
+            if problem := _source_path_problem(stood, written, members, key_types):
                 raise diagnostic(aggregation.line, problem)
 
 

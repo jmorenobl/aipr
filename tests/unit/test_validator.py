@@ -451,6 +451,66 @@ def test_aggregation_over_a_missing_question_through_a_for_list_is_unknown_field
         validate_aggregation_source_paths(Procedure("p", (decide, aggregate), (loop,)))
 
 
+def _aggregation_over_an_item_of_collected_decisions(source: str) -> Procedure:
+    decide = Step(
+        "check",
+        "decide",
+        questions=(Question("follows", "true_or_false", (), "Ok?"),),
+        produces=(Field("verdict", "decision"),),
+    )
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("a", "all", source, line=28),),
+        loop="again",
+    )
+    first = Loop(
+        "review",
+        "",
+        5,
+        False,
+        ("check",),
+        "again",
+        20,
+        8,
+        form="for",
+        items="policies",
+        item="policy",
+        collect="verdict",
+        into="verdicts",
+    )
+    second = Loop(
+        "again",
+        "",
+        5,
+        False,
+        ("summarize",),
+        "end",
+        30,
+        9,
+        form="over",
+        items="verdicts",
+        item="one",
+    )
+    return Procedure("p", (decide, aggregate), (first, second))
+
+
+def test_aggregation_over_a_missing_question_of_an_item_names_the_item() -> None:
+    with pytest.raises(
+        ProcedureError,
+        match=r"procedure\.aip:28: error unknown_field: one has no question nope$",
+    ):
+        validate_aggregation_source_paths(
+            _aggregation_over_an_item_of_collected_decisions("one.nope")
+        )
+
+
+def test_aggregation_over_a_question_of_an_item_is_accepted() -> None:
+    validate_aggregation_source_paths(
+        _aggregation_over_an_item_of_collected_decisions("one.follows")
+    )
+
+
 def _aggregate_over_collected_decisions(source: str) -> Procedure:
     decide = Step(
         "check",
