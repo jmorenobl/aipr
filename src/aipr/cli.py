@@ -51,7 +51,7 @@ from aipr.runner import Clocks, RunResult, run_procedure, run_timed
 from aipr.skill import build_skill_prompt, read_skill_answer
 from aipr.text import decode_text, not_text_reason
 from aipr.trace import format_entry, trace_entries
-from aipr.validator import procedure_warnings
+from aipr.validation.warnings import procedure_warnings
 
 EXIT_OK = 0
 EXIT_INVALID_PROCEDURE = 1

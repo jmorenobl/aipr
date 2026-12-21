@@ -29,7 +29,7 @@ from aipr.validation.labels import (
 from aipr.validation.producers import validate_duplicate_producers
 from aipr.validation.reads import validate_reads, validate_reads_available, validate_reserved_keys
 from aipr.validation.until import validate_loop_until
-from aipr.validator import procedure_warnings
+from aipr.validation.warnings import procedure_warnings
 
 
 def test_two_reads_ending_in_the_same_word_are_ambiguous() -> None:

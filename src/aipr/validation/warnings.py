@@ -1,4 +1,4 @@
-"""Cross-checks between procedure.aip and aipr.toml; pure, no I/O."""
+"""Warnings and infos for a valid procedure; pure, no I/O."""
 
 from aipr.model import Procedure
 
