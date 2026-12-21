@@ -2038,3 +2038,285 @@ Feature: Validate the sources of an Aggregate beyond a single answer
     When I run "aipr validate policies"
     Then the exit code is 1
     And the output contains the line "procedure.aip:27: error comparison_required: verdicts.fit is a choice and needs == or != with a label"
+
+  @AGS-051
+  Scenario: A choice question through a list of lists of decisions, aggregated without a comparison, is comparison_required
+    Given a procedure folder "rounds" with procedure.aip:
+      """
+      Procedure rounds "Check the work against every batch of policies, then sum up."
+
+      Start "Input." {
+        work: string "The work to check."
+        batches: list "The batches, each a list of policies."
+        Next_Step every
+      }
+
+      For every Over batches As batch, At_Most 3, Collect verdicts Into rounds {
+        For review Over batch As policy, At_Most 5, Collect verdict Into verdicts {
+          Decide check "Does the work follow this one policy?" {
+            Read work
+            Answer_Questions {
+              follows: true_or_false "Does the work follow this policy? {policy}"
+              fit: choice [good, poor] "How well does the work fit this policy? {policy}"
+            }
+            Produce verdict
+            Continue
+          }
+
+          Continue
+        }
+
+        Next_Step summarize
+      }
+
+      Aggregate summarize "Whether every policy holds." {
+        Read rounds
+        Aggregations {
+          all_follow: All rounds.follows With Probability_Above 0.7
+          any_poor:   Any rounds.fit
+        }
+        Produce summary
+        Next_Step end
+      }
+
+      End "The summary." {
+        Read summary
+      }
+      """
+    When I run "aipr validate rounds"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:31: error comparison_required: rounds.fit is a choice and needs == or != with a label"
+
+  @AGS-052
+  Scenario: A whole list of lists of decisions compared with a label is unknown_label on its true_or_false question
+    Given a procedure folder "rounds" with procedure.aip:
+      """
+      Procedure rounds "Check the work against every batch of policies, then sum up."
+
+      Start "Input." {
+        work: string "The work to check."
+        batches: list "The batches, each a list of policies."
+        Next_Step every
+      }
+
+      For every Over batches As batch, At_Most 3, Collect verdicts Into rounds {
+        For review Over batch As policy, At_Most 5, Collect verdict Into verdicts {
+          Decide check "Does the work follow this one policy?" {
+            Read work
+            Answer_Questions {
+              follows: true_or_false "Does the work follow this policy? {policy}"
+              fit: choice [good, poor] "How well does the work fit this policy? {policy}"
+            }
+            Produce verdict
+            Continue
+          }
+
+          Continue
+        }
+
+        Next_Step summarize
+      }
+
+      Aggregate summarize "Whether every policy holds." {
+        Read rounds
+        Aggregations {
+          all_follow: All rounds.follows With Probability_Above 0.7
+          any_good:   Any rounds == good
+        }
+        Produce summary
+        Next_Step end
+      }
+
+      End "The summary." {
+        Read summary
+      }
+      """
+    When I run "aipr validate rounds"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:31: error unknown_label: rounds.follows is true_or_false and compares with true or false, not good"
+
+  @AGS-053
+  Scenario: An aggregation over the value of a question through a list of lists of decisions is condition_on_plain_value
+    Given a procedure folder "rounds" with procedure.aip:
+      """
+      Procedure rounds "Check the work against every batch of policies, then sum up."
+
+      Start "Input." {
+        work: string "The work to check."
+        batches: list "The batches, each a list of policies."
+        Next_Step every
+      }
+
+      For every Over batches As batch, At_Most 3, Collect verdicts Into rounds {
+        For review Over batch As policy, At_Most 5, Collect verdict Into verdicts {
+          Decide check "Does the work follow this one policy?" {
+            Read work
+            Answer_Questions {
+              follows: true_or_false "Does the work follow this policy? {policy}"
+              fit: choice [good, poor] "How well does the work fit this policy? {policy}"
+            }
+            Produce verdict
+            Continue
+          }
+
+          Continue
+        }
+
+        Next_Step summarize
+      }
+
+      Aggregate summarize "Whether every policy holds." {
+        Read rounds
+        Aggregations {
+          all_follow: All rounds.follows With Probability_Above 0.7
+          any_poor:   Any rounds.fit.value
+        }
+        Produce summary
+        Next_Step end
+      }
+
+      End "The summary." {
+        Read summary
+      }
+      """
+    When I run "aipr validate rounds"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:31: error condition_on_plain_value: rounds.fit.value is not an answer and cannot be aggregated"
+
+  @AGS-054
+  Scenario: A whole list of decisions three lists deep compared with a label is unknown_label on its true_or_false question
+    Given a procedure folder "seasons" with procedure.aip:
+      """
+      Procedure seasons "Check the work against every batch of policies of every season, then sum up."
+
+      Start "Input." {
+        work: string "The work to check."
+        seasons: list "The seasons, each a list of batches of policies."
+        Next_Step all
+      }
+
+      For all Over seasons As batches, At_Most 2, Collect rounds Into games {
+        For every Over batches As batch, At_Most 3, Collect verdicts Into rounds {
+          For review Over batch As policy, At_Most 5, Collect verdict Into verdicts {
+            Decide check "Does the work follow this one policy?" {
+              Read work
+              Answer_Questions {
+                follows: true_or_false "Does the work follow this policy? {policy}"
+                fit: choice [good, poor] "How well does the work fit this policy? {policy}"
+              }
+              Produce verdict
+              Continue
+            }
+
+            Continue
+          }
+
+          Continue
+        }
+
+        Next_Step summarize
+      }
+
+      Aggregate summarize "Whether every policy holds." {
+        Read games
+        Aggregations {
+          all_follow: All games.follows With Probability_Above 0.7
+          any_good:   Any games == good
+        }
+        Produce summary
+        Next_Step end
+      }
+
+      End "The summary." {
+        Read summary
+      }
+      """
+    When I run "aipr validate seasons"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:35: error unknown_label: games.follows is true_or_false and compares with true or false, not good"
+
+  @AGS-055
+  Scenario: A list of lists of choice answers aggregated without a comparison is comparison_required
+    Given a procedure folder "answers" with procedure.aip:
+      """
+      Procedure answers "Check the work against every batch of policies, then sum up."
+
+      Start "Input." {
+        work: string "The work to check."
+        batches: list "The batches, each a list of policies."
+        Next_Step every
+      }
+
+      For every Over batches As batch, At_Most 3, Collect oks Into rounds {
+        For review Over batch As policy, At_Most 5, Collect ok Into oks {
+          Task_Agent check "Does this work follow this policy? {work} {policy}" {
+            Read work
+            Produce ok: choice [good, poor] "How well the work fits the policy."
+            Continue
+          }
+
+          Continue
+        }
+
+        Next_Step summarize
+      }
+
+      Aggregate summarize "Whether every policy holds." {
+        Read rounds
+        Aggregations {
+          all_good: All rounds
+        }
+        Produce summary
+        Next_Step end
+      }
+
+      End "The summary." {
+        Read summary
+      }
+      """
+    When I run "aipr validate answers"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:26: error comparison_required: rounds is a choice and needs == or != with a label"
+
+  @AGS-056
+  Scenario: An aggregation over a list of lists of plain values is condition_on_plain_value
+    Given a procedure folder "answers" with procedure.aip:
+      """
+      Procedure answers "Check the work against every batch of policies, then sum up."
+
+      Start "Input." {
+        work: string "The work to check."
+        batches: list "The batches, each a list of policies."
+        Next_Step every
+      }
+
+      For every Over batches As batch, At_Most 3, Collect oks Into rounds {
+        For review Over batch As policy, At_Most 5, Collect ok Into oks {
+          Task_Agent check "Does this work follow this policy? {work} {policy}" {
+            Read work
+            Produce ok: string "What the policy says of the work."
+            Continue
+          }
+
+          Continue
+        }
+
+        Next_Step summarize
+      }
+
+      Aggregate summarize "Whether every policy holds." {
+        Read rounds
+        Aggregations {
+          all_hold: All rounds
+        }
+        Produce summary
+        Next_Step end
+      }
+
+      End "The summary." {
+        Read summary
+      }
+      """
+    When I run "aipr validate answers"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:26: error condition_on_plain_value: rounds is not an answer and cannot be aggregated"

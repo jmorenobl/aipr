@@ -642,3 +642,359 @@ Feature: Run Aggregate steps over decisions and over other aggregations
       """
       {"weighs": [{"followed": {"value": true}, "good": {"value": true}}, {"followed": {"value": false}, "good": {"value": false}}]}
       """
+
+  @ASR-015
+  Scenario: A question through a list of lists of decisions is resolved once per inner element
+    Given a procedure folder "rounds" with procedure.aip:
+      """
+      Procedure rounds "Check the work against every batch of policies, then sum up."
+
+      Start "Input." {
+        work: string "The work to check."
+        batches: list "The batches, each a list of policies."
+        Next_Step every
+      }
+
+      For every Over batches As batch, At_Most 3, Collect verdicts Into rounds {
+        For review Over batch As policy, At_Most 5, Collect verdict Into verdicts {
+          Decide check "Does the work follow this one policy?" {
+            Read work
+            Answer_Questions {
+              follows: true_or_false "Does the work follow this policy? {policy}"
+              fit: choice [good, poor] "How well does the work fit this policy? {policy}"
+            }
+            Produce verdict
+            Continue
+          }
+
+          Continue
+        }
+
+        Next_Step summarize
+      }
+
+      Aggregate summarize "Whether every policy holds." {
+        Read rounds
+        Aggregations {
+          all_follow: All rounds.follows With Probability_Above 0.7
+          any_poor:   Any rounds.fit == poor
+        }
+        Produce summary
+        Next_Step end
+      }
+
+      End "The summary." {
+        Read summary
+      }
+      """
+    And the procedure "rounds" has aipr.toml:
+      """
+      decision_model = {url = "TEST_MODEL_URL", model = "d3"}
+      """
+    And a test decision model that answers in order:
+      """
+      [
+        {"model": "d3", "answers": {"follows": {"type": "noul", "noul": 0.9}, "fit": {"type": "choice", "choice": "good", "probabilities": {"good": 0.8, "poor": 0.2}, "confidence": 0.6}}},
+        {"model": "d3", "answers": {"follows": {"type": "noul", "noul": 0.8}, "fit": {"type": "choice", "choice": "good", "probabilities": {"good": 0.7, "poor": 0.3}, "confidence": 0.4}}},
+        {"model": "d3", "answers": {"follows": {"type": "noul", "noul": 0.95}, "fit": {"type": "choice", "choice": "poor", "probabilities": {"good": 0.1, "poor": 0.9}, "confidence": 0.8}}}
+      ]
+      """
+    When I run the procedure "rounds" with inputs:
+      """
+      {"work": "Refunds take 5 days.", "batches": [["No superlatives.", "No pressure."], ["No jargon."]]}
+      """
+    Then the exit code is 0
+    And its "result" is:
+      """
+      {"summary": {"all_follow": {"value": true}, "any_poor": {"value": true}}}
+      """
+
+  @ASR-016
+  Scenario: The run file names each element of a list of lists of decisions by both its positions and its question
+    Given a procedure folder "rounds" with procedure.aip:
+      """
+      Procedure rounds "Check the work against every batch of policies, then sum up."
+
+      Start "Input." {
+        work: string "The work to check."
+        batches: list "The batches, each a list of policies."
+        Next_Step every
+      }
+
+      For every Over batches As batch, At_Most 3, Collect verdicts Into rounds {
+        For review Over batch As policy, At_Most 5, Collect verdict Into verdicts {
+          Decide check "Does the work follow this one policy?" {
+            Read work
+            Answer_Questions {
+              follows: true_or_false "Does the work follow this policy? {policy}"
+              fit: choice [good, poor] "How well does the work fit this policy? {policy}"
+            }
+            Produce verdict
+            Continue
+          }
+
+          Continue
+        }
+
+        Next_Step summarize
+      }
+
+      Aggregate summarize "Whether every policy holds." {
+        Read rounds
+        Aggregations {
+          all_follow: All rounds.follows With Probability_Above 0.7
+          any_poor:   Any rounds.fit == poor
+        }
+        Produce summary
+        Next_Step end
+      }
+
+      End "The summary." {
+        Read summary
+      }
+      """
+    And the procedure "rounds" has aipr.toml:
+      """
+      decision_model = {url = "TEST_MODEL_URL", model = "d3"}
+      """
+    And a test decision model that answers in order:
+      """
+      [
+        {"model": "d3", "answers": {"follows": {"type": "noul", "noul": 0.9}, "fit": {"type": "choice", "choice": "good", "probabilities": {"good": 0.8, "poor": 0.2}, "confidence": 0.6}}},
+        {"model": "d3", "answers": {"follows": {"type": "noul", "noul": 0.8}, "fit": {"type": "choice", "choice": "good", "probabilities": {"good": 0.7, "poor": 0.3}, "confidence": 0.4}}},
+        {"model": "d3", "answers": {"follows": {"type": "noul", "noul": 0.95}, "fit": {"type": "choice", "choice": "poor", "probabilities": {"good": 0.1, "poor": 0.9}, "confidence": 0.8}}}
+      ]
+      """
+    And I have run the procedure "rounds" with inputs:
+      """
+      {"work": "Refunds take 5 days.", "batches": [["No superlatives.", "No pressure."], ["No jargon."]]}
+      """
+    When I get the JSON trace of that run
+    Then the exit code is 0
+    And the trace entry of step "summarize" has "resolutions":
+      """
+      {
+        "all_follow": [
+          {"source": "rounds[0][0].follows", "value": true, "holds": true, "probability": 0.9, "barred": false},
+          {"source": "rounds[0][1].follows", "value": true, "holds": true, "probability": 0.8, "barred": false},
+          {"source": "rounds[1][0].follows", "value": true, "holds": true, "probability": 0.95, "barred": false}
+        ],
+        "any_poor": [
+          {"source": "rounds[0][0].fit", "value": "good", "holds": false, "probability": 0.2, "barred": false},
+          {"source": "rounds[0][1].fit", "value": "good", "holds": false, "probability": 0.3, "barred": false},
+          {"source": "rounds[1][0].fit", "value": "poor", "holds": true, "probability": 0.9, "barred": false}
+        ]
+      }
+      """
+
+  @ASR-017
+  Scenario: A whole list of lists of decisions is resolved once per inner element and question
+    Given a procedure folder "clear_rounds" with procedure.aip:
+      """
+      Procedure clear_rounds "Check the work against every batch of policies, then sum up."
+
+      Start "Input." {
+        work: string "The work to check."
+        batches: list "The batches, each a list of policies."
+        Next_Step every
+      }
+
+      For every Over batches As batch, At_Most 3, Collect verdicts Into rounds {
+        For review Over batch As policy, At_Most 5, Collect verdict Into verdicts {
+          Decide check "Does the work follow this one policy?" {
+            Read work
+            Answer_Questions {
+              follows: true_or_false "Does the work follow this policy? {policy}"
+              clear: true_or_false "Is the policy clear? {policy}"
+            }
+            Produce verdict
+            Continue
+          }
+
+          Continue
+        }
+
+        Next_Step summarize
+      }
+
+      Aggregate summarize "Whether every policy holds." {
+        Read rounds
+        Aggregations {
+          any_holds: Any rounds With Probability_Above 0.7
+          any_false: Any rounds == false
+        }
+        Produce summary
+        Next_Step end
+      }
+
+      End "The summary." {
+        Read summary
+      }
+      """
+    And the procedure "clear_rounds" has aipr.toml:
+      """
+      decision_model = {url = "TEST_MODEL_URL", model = "d3"}
+      """
+    And a test decision model that answers in order:
+      """
+      [
+        {"model": "d3", "answers": {"follows": {"type": "noul", "noul": 0.9}, "clear": {"type": "noul", "noul": 0.8}}},
+        {"model": "d3", "answers": {"follows": {"type": "noul", "noul": 0.95}, "clear": {"type": "noul", "noul": 0.85}}},
+        {"model": "d3", "answers": {"follows": {"type": "noul", "noul": 0.9}, "clear": {"type": "noul", "noul": 0.3}}}
+      ]
+      """
+    When I run the procedure "clear_rounds" with inputs:
+      """
+      {"work": "Refunds take 5 days.", "batches": [["No superlatives.", "No pressure."], ["No jargon."]]}
+      """
+    Then the exit code is 0
+    And its "result" is:
+      """
+      {"summary": {"any_holds": {"value": true}, "any_false": {"value": true}}}
+      """
+
+
+  @ASR-018
+  Scenario: A list of decisions three lists deep is resolved once per innermost element, through a question and whole
+    Given a procedure folder "seasons" with procedure.aip:
+      """
+      Procedure seasons "Check the work against every batch of policies of every season, then sum up."
+
+      Start "Input." {
+        work: string "The work to check."
+        seasons: list "The seasons, each a list of batches of policies."
+        Next_Step all
+      }
+
+      For all Over seasons As batches, At_Most 2, Collect rounds Into games {
+        For every Over batches As batch, At_Most 3, Collect verdicts Into rounds {
+          For review Over batch As policy, At_Most 5, Collect verdict Into verdicts {
+            Decide check "Does the work follow this one policy?" {
+              Read work
+              Answer_Questions {
+                follows: true_or_false "Does the work follow this policy? {policy}"
+                clear: true_or_false "Is the policy clear? {policy}"
+              }
+              Produce verdict
+              Continue
+            }
+
+            Continue
+          }
+
+          Continue
+        }
+
+        Next_Step summarize
+      }
+
+      Aggregate summarize "Whether every policy holds." {
+        Read games
+        Aggregations {
+          all_follow: All games.follows With Probability_Above 0.7
+          any_false:  Any games == false
+        }
+        Produce summary
+        Next_Step end
+      }
+
+      End "The summary." {
+        Read summary
+      }
+      """
+    And the procedure "seasons" has aipr.toml:
+      """
+      decision_model = {url = "TEST_MODEL_URL", model = "d3"}
+      """
+    And a test decision model that answers in order:
+      """
+      [
+        {"model": "d3", "answers": {"follows": {"type": "noul", "noul": 0.9}, "clear": {"type": "noul", "noul": 0.8}}},
+        {"model": "d3", "answers": {"follows": {"type": "noul", "noul": 0.8}, "clear": {"type": "noul", "noul": 0.85}}},
+        {"model": "d3", "answers": {"follows": {"type": "noul", "noul": 0.95}, "clear": {"type": "noul", "noul": 0.9}}},
+        {"model": "d3", "answers": {"follows": {"type": "noul", "noul": 0.9}, "clear": {"type": "noul", "noul": 0.3}}}
+      ]
+      """
+    When I run the procedure "seasons" with inputs:
+      """
+      {"work": "Refunds take 5 days.", "seasons": [[["No superlatives.", "No pressure."], ["No jargon."]], [["No promises."]]]}
+      """
+    Then the exit code is 0
+    And its "result" is:
+      """
+      {"summary": {"all_follow": {"value": true}, "any_false": {"value": true}}}
+      """
+
+  @ASR-019
+  Scenario: A list of lists of plain answers is resolved once per inner element, named by both its positions
+    Given a procedure folder "answers" with procedure.aip:
+      """
+      Procedure answers "Check the work against every batch of policies, then sum up."
+
+      Start "Input." {
+        work: string "The work to check."
+        batches: list "The batches, each a list of policies."
+        Next_Step every
+      }
+
+      For every Over batches As batch, At_Most 3, Collect oks Into rounds {
+        For review Over batch As policy, At_Most 5, Collect ok Into oks {
+          Task_Agent check "Does this work follow this policy? {work} {policy}" {
+            Read work
+            Produce ok: true_or_false "Whether the work follows the policy."
+            Continue
+          }
+
+          Continue
+        }
+
+        Next_Step summarize
+      }
+
+      Aggregate summarize "Whether every policy holds." {
+        Read rounds
+        Aggregations {
+          all_hold:  All rounds
+          any_fails: Any rounds == false
+        }
+        Produce summary
+        Next_Step end
+      }
+
+      End "The summary." {
+        Read summary
+      }
+      """
+    And a test agent that answers step "check" first with:
+      """
+      {"ok": true}
+      """
+    And then with:
+      """
+      {"ok": false}
+      """
+    And then with:
+      """
+      {"ok": true}
+      """
+    And I have run the procedure "answers" with inputs:
+      """
+      {"work": "Refunds take 5 days.", "batches": [["No superlatives.", "No pressure."], ["No jargon."]]}
+      """
+    When I get the JSON trace of that run
+    Then the exit code is 0
+    And the trace entry of step "summarize" has "resolutions":
+      """
+      {
+        "all_hold": [
+          {"source": "rounds[0][0]", "value": true, "holds": true, "probability": null, "barred": false},
+          {"source": "rounds[0][1]", "value": false, "holds": false, "probability": null, "barred": false},
+          {"source": "rounds[1][0]", "value": true, "holds": true, "probability": null, "barred": false}
+        ],
+        "any_fails": [
+          {"source": "rounds[0][0]", "value": true, "holds": false, "probability": null, "barred": false},
+          {"source": "rounds[0][1]", "value": false, "holds": true, "probability": null, "barred": false},
+          {"source": "rounds[1][0]", "value": true, "holds": false, "probability": null, "barred": false}
+        ]
+      }
+      """
