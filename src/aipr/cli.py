@@ -10,7 +10,7 @@ from pathlib import Path, PurePosixPath
 from typing import NoReturn
 
 from aipr.adapters import clock
-from aipr.adapters.aiphome import AipHomeStore, read_bundle, read_config_bytes
+from aipr.adapters.aiphome import AipHomeStore
 from aipr.adapters.counting import CallLog, CountingAgent, CountingDecisions
 from aipr.adapters.http import UrllibDecisionClient
 from aipr.adapters.processes import SubprocessAgent, SubprocessScripts
@@ -41,7 +41,7 @@ from aipr.executors import (
 )
 from aipr.graph import render_mermaid_graph, render_text_graph
 from aipr.jsonio import parse_object
-from aipr.loader import load_folder
+from aipr.loader import load_folder, read_folder, read_version
 from aipr.make import make_procedure
 from aipr.model import Config, JsonObject, JsonValue, Procedure
 from aipr.ports import AgentPort, DecisionPort
@@ -51,7 +51,7 @@ from aipr.skill import build_skill_prompt, read_skill_answer
 from aipr.text import decode_text, not_text_reason
 from aipr.trace import format_entry, trace_entries, version_fields, version_lines
 from aipr.validation.warnings import procedure_warnings
-from aipr.version import RunVersion, run_version
+from aipr.version import RunVersion
 
 EXIT_OK = 0
 EXIT_INVALID_PROCEDURE = 1
@@ -290,16 +290,11 @@ def _prepared_store(args: argparse.Namespace) -> FileRunStore:
     return store
 
 
-def _read_version(folder: Path) -> RunVersion:
-    """Read the folder once and name the version of a run: its bundle and its aipr.toml."""
-    source, files = read_bundle(folder)
-    return run_version(source, files, read_config_bytes(folder))
-
-
 def _run(args: argparse.Namespace) -> RunResult:
     inputs = _inputs(args)
-    procedure, config = load_folder(args.folder)
-    version = _read_version(args.folder)
+    loaded = read_folder(args.folder)
+    procedure, config = loaded.procedure, loaded.config
+    version = read_version(args.folder, loaded)
     registry = _registry(args, config, SubprocessAgent, UrllibDecisionClient(), procedure.requires)
     store = _prepared_store(args)
     run_id = _new_run_id()
@@ -392,10 +387,11 @@ def _check(path: str | None, inputs: JsonObject) -> Check | None:
 
 def _bench(args: argparse.Namespace) -> int:
     inputs = _inputs(args)
-    procedure, config = load_folder(args.folder)
+    loaded = read_folder(args.folder)
+    procedure, config = loaded.procedure, loaded.config
     refuse_missing_inputs(procedure.steps[0], inputs)
     check = _check(args.check, inputs)
-    version = _read_version(args.folder)
+    version = read_version(args.folder, loaded)
     report = run_bench(
         procedure.name,
         args.repeat,
