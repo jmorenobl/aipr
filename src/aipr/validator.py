@@ -1147,9 +1147,11 @@ def _label_comparisons(procedure: Procedure) -> Iterator[tuple[int, str, str, st
     decisions = _answers_by_decision(procedure)
     for step in procedure.steps:
         for aggregation in step.aggregations:
-            if aggregation.operator:
-                for source in decisions.get(aggregation.source, [aggregation.source]):
-                    yield aggregation.line, source, source, aggregation.value
+            stood = standing_for(procedure, procedure.find_loop(step.loop), aggregation.source)
+            if aggregation.operator and stood is not None:
+                for source in decisions.get(stood, [stood]):
+                    written = _as_written(aggregation.source, stood, source)
+                    yield aggregation.line, source, written, aggregation.value
     for loop in procedure.loops:
         if loop.form == "until" and loop.until_operator:
             yield loop.line, watched_by_until(procedure, loop), loop.until, loop.until_value
