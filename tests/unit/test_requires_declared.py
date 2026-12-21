@@ -3,7 +3,7 @@ import pytest
 from aipr.errors import ProcedureError
 from aipr.model import Procedure, Step
 from aipr.parser import parse_procedure
-from aipr.validator import validate_requires_declared
+from aipr.validation.config import validate_requires_declared
 
 SCRIPTS = (Step("a", "start"), Step("loud", "script", line=8), Step("quiet", "script", line=12))
 

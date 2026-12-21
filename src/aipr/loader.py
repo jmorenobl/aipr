@@ -21,6 +21,7 @@ from aipr.validation.aggregations import (
     validate_confidence_checks,
     validate_unique_aggregations,
 )
+from aipr.validation.config import validate_config, validate_requires_declared, validate_safe_checks
 from aipr.validation.flow import (
     validate_loop_entry,
     validate_loop_flow,
@@ -43,7 +44,6 @@ from aipr.validation.reads import (
     validate_typed_reads,
 )
 from aipr.validation.until import validate_loop_until
-from aipr.validator import validate_config, validate_requires_declared, validate_safe_checks
 
 PROCEDURE_CHECKS: tuple[Callable[[Procedure], None], ...] = (
     validate_requires_declared,
