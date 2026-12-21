@@ -5,7 +5,7 @@ import pytest
 from aipr.adapters import clock
 from aipr.adapters.counting import CallLog, CountingAgent, CountingDecisions
 from aipr.adapters.workspace import copy_procedure, relative_files
-from aipr.errors import StepFailedError
+from aipr.errors import AgentUnavailableError
 from aipr.model import JsonObject
 from aipr.ports import HttpReply
 
@@ -17,7 +17,7 @@ class _Echo:
 
 class _Broken:
     def ask(self, _prompt: str) -> str:
-        raise StepFailedError("agent", "the agent command did not run: x")
+        raise AgentUnavailableError("agent", "x")
 
 
 class _Model:
@@ -33,7 +33,7 @@ def test_counting_agent_records_each_output() -> None:
 
 def test_counting_agent_records_a_call_that_did_not_run() -> None:
     log = CallLog()
-    with pytest.raises(StepFailedError):
+    with pytest.raises(AgentUnavailableError):
         CountingAgent(_Broken(), log).ask("hi")
     assert log.outputs == [None]
 

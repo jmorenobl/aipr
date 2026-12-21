@@ -158,6 +158,25 @@ def test_unknown_label_fails() -> None:
     )
 
 
+@pytest.mark.parametrize("noul", [1.7, -0.1, float("inf")])
+def test_noul_outside_zero_to_one_is_not_a_noul_answer(noul: float) -> None:
+    answers = {"billing": {"type": "noul", "noul": noul}, "tone": {}}
+    assert failure(ok({"answers": answers})) == "billing: not a noul answer"
+
+
+@pytest.mark.parametrize("noul", [0, 1])
+def test_noul_at_the_ends_of_zero_to_one_is_an_answer(noul: int) -> None:
+    tone = {"type": "choice", "choice": "calm", "probabilities": {}, "confidence": 1}
+    answers = {"billing": {"type": "noul", "noul": noul}, "tone": tone}
+    outcome = DecideExecutor(FakeClient(ok({"answers": answers})), MODEL)(
+        DECISION_STEP, {"message": "hi"}
+    )
+    assert outcome.updates["c"] == {
+        "billing": {"value": bool(noul), "confidence": 1.0, "noul": noul},
+        "tone": {"value": "calm", "confidence": 1, "probabilities": {}},
+    }
+
+
 def test_wrong_answer_type_fails() -> None:
     answers = {"billing": {"type": "choice", "choice": "x"}, "tone": {}}
     assert failure(ok({"answers": answers})) == "billing: not a noul answer"

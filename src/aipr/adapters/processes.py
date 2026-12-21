@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from aipr.errors import StepFailedError
+from aipr.errors import AgentUnavailableError
 from aipr.model import JsonObject
 from aipr.ports import ScriptResult
 from aipr.resources import is_inside
@@ -37,7 +37,7 @@ class SubprocessAgent:
                 check=False,
             )
         except (OSError, ValueError, subprocess.TimeoutExpired) as error:
-            raise StepFailedError("agent", f"the agent command did not run: {error}") from error
+            raise AgentUnavailableError("agent", str(error)) from error
         return _answer_text(done)
 
 

@@ -27,6 +27,15 @@ class MakeFailedError(AiprError):
     """The agent never produced a valid procedure; the message holds every attempt."""
 
 
+class AgentUnavailableError(AiprError):
+    """An agent or judge command did not run: it did not start or ran past its time."""
+
+    def __init__(self, role: str, cause: str) -> None:
+        super().__init__(f"the {role} command did not run: {cause}")
+        self.role = role
+        self.cause = cause
+
+
 class StepFailedError(AiprError):
     """A step ran out of attempts or crashed (exit code 2)."""
 

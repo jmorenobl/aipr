@@ -6,8 +6,23 @@ from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 
-from aipr.errors import AiprError
+from aipr.errors import AiprError, UsageError
 from aipr.loader import load_folder
+
+
+def require_free_folder(folder: Path) -> None:
+    """Refuse an output folder that is a file, sits under a file, is unreadable or is not empty."""
+    try:
+        occupied = any(folder.iterdir())
+    except FileNotFoundError:
+        return
+    except NotADirectoryError:
+        what = "is not a directory" if folder.is_file() else "is under a file"
+        raise UsageError(f"{folder} already exists and {what}") from None
+    except OSError as error:
+        raise UsageError(f"cannot read {folder}: {error}") from error
+    if occupied:
+        raise UsageError(f"{folder} already exists and is not empty")
 
 
 def write_files(folder: Path, files: Mapping[str, str]) -> None:

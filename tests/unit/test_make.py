@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from aipr.adapters.workspace import validate_in_temp_dir, write_files
-from aipr.errors import MakeFailedError
+from aipr.errors import AgentUnavailableError, MakeFailedError
 from aipr.make import build_prompt, make_procedure, path_problem
 
 
@@ -53,10 +53,35 @@ def test_answer_without_files_is_rejected() -> None:
         make_procedure("d", [], FakeAgent(["nope"]), _accept, 1)
 
 
+def test_an_agent_that_does_not_run_fails_make_with_the_attempts_made() -> None:
+    class Unavailable:
+        def ask(self, _prompt: str) -> str:
+            raise AgentUnavailableError("agent", "no such file")
+
+    with pytest.raises(MakeFailedError) as failure:
+        make_procedure("d", [], Unavailable(), _accept, 3)
+    assert str(failure.value) == "attempt 1: the agent command did not run: no such file"
+
+
 def test_path_outside_the_allowed_ones_is_rejected() -> None:
     agent = FakeAgent([_answer({"evil.txt": "x"})])
     with pytest.raises(MakeFailedError, match="not allowed"):
         make_procedure("d", [], agent, _accept, 1)
+
+
+def test_every_path_that_is_not_allowed_counts_as_one_error() -> None:
+    agent = FakeAgent([_answer({"../a": "x", "/b": "x", "c; d.txt": "x"})])
+    with pytest.raises(MakeFailedError, match="attempt 1: 3 errors: "):
+        make_procedure("d", [], agent, _accept, 1)
+
+
+def test_diagnostic_lines_count_one_error_each() -> None:
+    def two_lines(files: Mapping[str, str]) -> str | None:
+        return "one\ntwo"
+
+    agent = FakeAgent([_answer({"procedure.aip": "x"})])
+    with pytest.raises(MakeFailedError, match="attempt 1: 2 errors: one\ntwo"):
+        make_procedure("d", [], agent, two_lines, 1)
 
 
 @pytest.mark.parametrize("path", ["/etc/x", "../x", "scripts/../../x"])

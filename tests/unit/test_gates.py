@@ -4,6 +4,7 @@ from collections.abc import Sequence
 
 import pytest
 
+from aipr.errors import AgentUnavailableError
 from aipr.gates import (
     checks_gate,
     judge_gate,
@@ -173,6 +174,15 @@ def test_judge_gate_passes_and_sends_the_criteria() -> None:
     judge = FakeJudge('{"pass": true, "reason": "ok"}')
     assert judge_gate(judge, "mentions the cat")({}, {"s": "cat"}) is None
     assert "mentions the cat" in judge.prompts[0]
+
+
+def test_judge_gate_names_the_judge_when_its_command_did_not_run() -> None:
+    class Unavailable:
+        def ask(self, _prompt: str) -> str:
+            raise AgentUnavailableError("agent", "no such file")
+
+    with pytest.raises(AgentUnavailableError, match="the judge command did not run: no such file"):
+        judge_gate(Unavailable(), "c")({}, {})
 
 
 def test_judge_gate_returns_the_reason_when_it_rejects() -> None:

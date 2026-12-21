@@ -60,6 +60,8 @@ def _noul_answer(raw: JsonObject) -> JsonObject | None:
     probability = as_number(raw.get("noul"))
     if raw.get("type") != "noul" or probability is None:
         return None
+    if not 0 <= probability <= 1:
+        return None
     return {
         "value": probability >= NOUL_TRUE_FROM,
         "confidence": round(abs(2 * probability - 1), 6),

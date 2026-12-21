@@ -18,12 +18,20 @@ from aipr.adapters.store import FileRunStore
 from aipr.adapters.workspace import (
     copy_procedure,
     relative_files,
+    require_free_folder,
     validate_in_temp_dir,
     write_files,
 )
 from aipr.bench import ArmExecutor, ArmRun, Check, check_reason, run_bench
 from aipr.decide import DecideExecutor
-from aipr.errors import AiprError, MakeFailedError, ProcedureError, StepFailedError, UsageError
+from aipr.errors import (
+    AgentUnavailableError,
+    AiprError,
+    MakeFailedError,
+    ProcedureError,
+    StepFailedError,
+    UsageError,
+)
 from aipr.executors import (
     AgentExecutor,
     Executor,
@@ -190,10 +198,7 @@ def _validate(args: argparse.Namespace) -> int:
 
 def _make(args: argparse.Namespace) -> int:
     out: Path = args.out
-    if out.is_file():
-        raise UsageError(f"{out} already exists and is not a directory")
-    if out.exists() and any(out.iterdir()):
-        raise UsageError(f"{out} already exists and is not empty")
+    require_free_folder(out)
     context = [_read_context(path) for path in args.context]
     try:
         result = make_procedure(
@@ -203,8 +208,8 @@ def _make(args: argparse.Namespace) -> int:
             validate_in_temp_dir,
             args.max_attempts,
         )
-    except StepFailedError as error:
-        raise MakeFailedError(error.reason) from error
+    except AgentUnavailableError as error:
+        raise MakeFailedError(str(error)) from error
     try:
         write_files(out, result.files)
     except OSError as error:
@@ -349,8 +354,8 @@ def _skill_arm(args: argparse.Namespace, procedure: Procedure, inputs: JsonObjec
             prompt = build_skill_prompt(procedure, source, relative_files(copy), inputs)
             try:
                 raw = agent.ask(prompt)
-            except StepFailedError as error:
-                return ArmRun(False, error.reason, None, tuple(log.outputs), answer="")
+            except AgentUnavailableError as error:
+                return ArmRun(False, str(error), None, tuple(log.outputs), answer="")
         answer = read_skill_answer(procedure, raw)
         return ArmRun(
             answer.result is not None, answer.reason, answer.result, tuple(log.outputs), answer=raw

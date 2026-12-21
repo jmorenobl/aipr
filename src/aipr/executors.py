@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 from aipr.aggregate import fold, resolve
-from aipr.errors import StepFailedError, UsageError
+from aipr.errors import AgentUnavailableError, StepFailedError, UsageError
 from aipr.gates import (
     Gate,
     checks_gate,
@@ -17,7 +17,16 @@ from aipr.gates import (
     value_only_gate,
 )
 from aipr.jsonio import answer_value, as_number, parse_agent_answer
-from aipr.model import ANSWER_TYPES, Config, JsonObject, JsonValue, LoopPass, Step, StepContext
+from aipr.model import (
+    ANSWER_TYPES,
+    Config,
+    JsonObject,
+    JsonValue,
+    LoopPass,
+    Step,
+    StepConfig,
+    StepContext,
+)
 from aipr.ports import AgentPort, ScriptPort, ScriptResult
 from aipr.requirements import unmet
 from aipr.templates import fill_paths
@@ -159,15 +168,20 @@ class AgentExecutor:
     monotonic: Callable[[], float] = no_clock
     locate: Callable[[str], str] = as_written
 
+    def _answer_gates(self, settings: StepConfig) -> list[Gate]:
+        """The checks, then the judge when the step configures one and a judge can be built."""
+        gates: list[Gate] = [checks_gate(self.scripts, settings.checks)]
+        if settings.judge and self.judges is not None:
+            gates.append(judge_gate(self.judges(settings.judge), settings.criteria))
+        return gates
+
     def __call__(
         self, step: Step, state: JsonObject, context: StepContext | None = None
     ) -> StepOutcome:
         loop_pass = context.loop_pass if context is not None else None
         settings = self.config.for_step(step.name)
         shape_gates: list[Gate] = [type_gate(step.produces), value_only_gate(step.produces)]
-        gates: list[Gate] = [checks_gate(self.scripts, settings.checks)]
-        if settings.judge and self.judges is not None:
-            gates.append(judge_gate(self.judges(settings.judge), settings.criteria))
+        gates = self._answer_gates(settings)
         limit = self.default_attempts if settings.max_attempts is None else settings.max_attempts
         reads = read_state(step, state)
         rejection: str | None = None
@@ -175,19 +189,24 @@ class AgentExecutor:
         waited = 0.0
         for attempt in range(1, limit + 1):
             prompt = build_prompt(step, state, rejection, loop_pass, self.locate)
-            asked_at = self.monotonic()
-            raw_answer = self.agent.ask(prompt)
-            waited += self.monotonic() - asked_at
-            answer = parse_agent_answer(raw_answer)
-            if answer is None:
-                rejection = "the answer is not a JSON object"
-                log.append({"answer": raw_answer, "rejection": rejection})
-                continue
-            rejection = run_gates(shape_gates, reads, answer)
-            kept: JsonObject = {}
-            if rejection is None:
-                kept = _kept_answers(step, answer)
-                rejection = run_gates(gates, reads, {**answer, **kept})
+            answer: JsonObject | None = None
+            try:
+                asked_at = self.monotonic()
+                raw_answer = self.agent.ask(prompt)
+                waited += self.monotonic() - asked_at
+                answer = parse_agent_answer(raw_answer)
+                if answer is None:
+                    rejection = "the answer is not a JSON object"
+                    log.append({"answer": raw_answer, "rejection": rejection})
+                    continue
+                rejection = run_gates(shape_gates, reads, answer)
+                kept: JsonObject = {}
+                if rejection is None:
+                    kept = _kept_answers(step, answer)
+                    rejection = run_gates(gates, reads, {**answer, **kept})
+            except AgentUnavailableError as error:
+                log.append({"answer": answer, "rejection": str(error)})
+                raise StepFailedError(step.name, str(error), log, code="server") from error
             log.append({"answer": answer, "rejection": rejection})
             if rejection is None:
                 return StepOutcome(
