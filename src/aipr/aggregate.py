@@ -80,20 +80,21 @@ def _whole_answers(name: str, found: JsonValue) -> list[tuple[str, JsonValue]]:
 
 
 def _list_answers(key: str, field: str, items: list[JsonValue]) -> list[tuple[str, JsonValue]]:
-    """One answer per element, or per element's `field` when the source names one.
+    """One answer per innermost element, or per element's `field` when the source names one.
 
+    A list inside the list is walked in turn, each element named by all its positions.
     Without a field, an element that is a whole decision gives one answer per question.
     """
-    if not field:
-        return [
-            answer
-            for index, item in enumerate(items)
-            for answer in _whole_answers(f"{key}[{index}]", item)
-        ]
-    return [
-        (f"{key}[{index}].{field}", item.get(field) if isinstance(item, dict) else None)
-        for index, item in enumerate(items)
-    ]
+    answers: list[tuple[str, JsonValue]] = []
+    for index, item in enumerate(items):
+        name = f"{key}[{index}]"
+        if isinstance(item, list):
+            answers.extend(_list_answers(name, field, item))
+        elif field:
+            answers.append((f"{name}.{field}", item.get(field) if isinstance(item, dict) else None))
+        else:
+            answers.extend(_whole_answers(name, item))
+    return answers
 
 
 def _answers(source: str, state: JsonObject) -> list[tuple[str, JsonValue]]:

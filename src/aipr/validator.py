@@ -571,17 +571,23 @@ def _through_into_lists[Value](
 ) -> dict[str, Value]:
     """`by_name` with each entry again under the Into list of every For that collects its key.
 
-    `<key>` and `<key>.<field>` come back as `<list>` and `<list>.<field>`.
+    `<key>` and `<key>.<field>` come back as `<list>` and `<list>.<field>`. A list that an outer
+    For collects stands for its entries again, so a list of lists is followed all the way out.
     """
-    through = {
-        f"{loop.into}{dot}{rest}": value
-        for loop in procedure.loops
-        if loop.into
-        for name, value in by_name.items()
-        for key, dot, rest in [name.partition(".")]
-        if key == loop.collect
-    }
-    return {**by_name, **through}
+    found = dict(by_name)
+    pending: Mapping[str, Value] = by_name
+    while pending:
+        fresh = {
+            f"{loop.into}{dot}{rest}": value
+            for loop in procedure.loops
+            if loop.into
+            for name, value in pending.items()
+            for key, dot, rest in [name.partition(".")]
+            if key == loop.collect
+        }
+        pending = {name: value for name, value in fresh.items() if name not in found}
+        found.update(fresh)
+    return found
 
 
 def _keys_produced_by_kind(procedure: Procedure, kind: str) -> set[str]:
@@ -1300,12 +1306,8 @@ def _members_by_key(procedure: Procedure) -> dict[str, tuple[str, dict[str, str]
             elif step.kind == "aggregate":
                 names = {each.name: "true_or_false" for each in step.aggregations}
                 members[field.name] = ("aggregation", names)
-    # Not _through_into_lists: this chains, so a For that collects an inner For's Into list
-    # reaches its questions too.
-    for loop in procedure.loops:
-        if loop.into and members.get(loop.collect, ("",))[0] == "question":
-            members[loop.into] = members[loop.collect]
-    return members
+    questions = {key: member for key, member in members.items() if member[0] == "question"}
+    return members | _through_into_lists(procedure, questions)
 
 
 def _key_types(procedure: Procedure) -> dict[str, str]:

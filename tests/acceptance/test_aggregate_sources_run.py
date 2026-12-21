@@ -81,3 +81,41 @@ def test_asr_013() -> None: ...
     "An Aggregate in a loop over a list of decisions resolves the questions of each item",
 )
 def test_asr_014() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "A question through a list of lists of decisions is resolved once per inner element",
+)
+def test_asr_015() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "The run file names each element of a list of lists of decisions "
+    "by both its positions and its question",
+)
+def test_asr_016() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "A whole list of lists of decisions is resolved once per inner element and question",
+)
+def test_asr_017() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "A list of decisions three lists deep is resolved once per innermost element, "
+    "through a question and whole",
+)
+def test_asr_018() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "A list of lists of plain answers is resolved once per inner element, "
+    "named by both its positions",
+)
+def test_asr_019() -> None: ...
