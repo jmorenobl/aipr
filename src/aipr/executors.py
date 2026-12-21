@@ -17,7 +17,16 @@ from aipr.gates import (
     value_only_gate,
 )
 from aipr.jsonio import answer_value, as_number, parse_agent_answer
-from aipr.model import ANSWER_TYPES, Config, JsonObject, JsonValue, LoopPass, Step, StepContext
+from aipr.model import (
+    ANSWER_TYPES,
+    Config,
+    JsonObject,
+    JsonValue,
+    LoopPass,
+    Step,
+    StepConfig,
+    StepContext,
+)
 from aipr.ports import AgentPort, ScriptPort, ScriptResult
 from aipr.requirements import unmet
 from aipr.templates import fill_paths
@@ -159,15 +168,20 @@ class AgentExecutor:
     monotonic: Callable[[], float] = no_clock
     locate: Callable[[str], str] = as_written
 
+    def _answer_gates(self, settings: StepConfig) -> list[Gate]:
+        """The checks, then the judge when the step configures one and a judge can be built."""
+        gates: list[Gate] = [checks_gate(self.scripts, settings.checks)]
+        if settings.judge and self.judges is not None:
+            gates.append(judge_gate(self.judges(settings.judge), settings.criteria))
+        return gates
+
     def __call__(
         self, step: Step, state: JsonObject, context: StepContext | None = None
     ) -> StepOutcome:
         loop_pass = context.loop_pass if context is not None else None
         settings = self.config.for_step(step.name)
         shape_gates: list[Gate] = [type_gate(step.produces), value_only_gate(step.produces)]
-        gates: list[Gate] = [checks_gate(self.scripts, settings.checks)]
-        if settings.judge and self.judges is not None:
-            gates.append(judge_gate(self.judges(settings.judge), settings.criteria))
+        gates = self._answer_gates(settings)
         limit = self.default_attempts if settings.max_attempts is None else settings.max_attempts
         reads = read_state(step, state)
         rejection: str | None = None
