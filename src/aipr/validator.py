@@ -826,34 +826,22 @@ def _check_until_aggregation(loop: Loop, watched: Loop, procedure: Procedure) ->
     names = {aggregation.name for step in producers for aggregation in step.aggregations}
     questions = {ask.name: ask.type for step in producers for ask in step.questions}
     if names:
-        aggregation, _, field = watched.until_aggregation.partition(".")
-        _refuse_missing_field(loop, aggregation, names, "aggregation")
-        _refuse_field_of_aggregation(loop, aggregation, field)
-        return
-    question, _, field = watched.until_aggregation.partition(".")
-    _refuse_missing_field(loop, question, set(questions), "question")
-    _refuse_field_of_answer(loop, question, field, questions)
+        # Each aggregation is a true_or_false answer (spec 2.5).
+        answers, noun = dict.fromkeys(names, "true_or_false"), "aggregation"
+    else:
+        answers, noun = questions, "question"
+    member, _, field = watched.until_aggregation.partition(".")
+    _refuse_missing_field(loop, member, set(answers), noun)
+    _refuse_field_of_answer(loop, member, field, answers)
 
 
-def _refuse_field_of_aggregation(loop: Loop, aggregation: str, field: str) -> None:
-    """Refuse an Until on a field of an aggregation: the aggregation itself is what it can test."""
-    if field in ANSWER_FIELDS:
+def _refuse_field_of_answer(loop: Loop, member: str, field: str, answers: dict[str, str]) -> None:
+    """Refuse an Until on a field of a question or an aggregation: the answer is what it tests."""
+    if field in ANSWER_FIELDS and answers:
         raise _plain_until_error(loop)
-    if field:
+    if field and answers:
         raise diagnostic(
-            loop.line, no_such_field(f"{loop.until_key}.{aggregation}", "true_or_false", field)
-        )
-
-
-def _refuse_field_of_answer(
-    loop: Loop, question: str, field: str, questions: dict[str, str]
-) -> None:
-    """Refuse an Until on a field of a Decide's answer: the answer itself is what it can test."""
-    if field in ANSWER_FIELDS and questions:
-        raise _plain_until_error(loop)
-    if field and questions:
-        raise diagnostic(
-            loop.line, no_such_field(f"{loop.until_key}.{question}", questions[question], field)
+            loop.line, no_such_field(f"{loop.until_key}.{member}", answers[member], field)
         )
 
 
