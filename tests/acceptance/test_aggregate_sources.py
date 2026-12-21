@@ -373,3 +373,49 @@ def test_ags_049() -> None: ...
     "is comparison_required",
 )
 def test_ags_050() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "A choice question through a list of lists of decisions, aggregated without a comparison, "
+    "is comparison_required",
+)
+def test_ags_051() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "A whole list of lists of decisions compared with a label is unknown_label "
+    "on its true_or_false question",
+)
+def test_ags_052() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "An aggregation over the value of a question through a list of lists of decisions "
+    "is condition_on_plain_value",
+)
+def test_ags_053() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "A whole list of decisions three lists deep compared with a label is unknown_label "
+    "on its true_or_false question",
+)
+def test_ags_054() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "A list of lists of choice answers aggregated without a comparison is comparison_required",
+)
+def test_ags_055() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "An aggregation over a list of lists of plain values is condition_on_plain_value",
+)
+def test_ags_056() -> None: ...
