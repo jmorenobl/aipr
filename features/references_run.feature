@@ -287,3 +287,44 @@ Feature: The references of a Task_Agent are handed to the agent
       """
       {}
       """
+
+  @RFR-007
+  Scenario: Of two assets of one step with the same name without extension, the last one written is the one handed
+    Given a procedure folder "greet" with procedure.aip:
+      """
+      Procedure greet "Greet someone."
+
+      Start "Input." {
+        name: string "A name."
+        Next_Step hello
+      }
+
+      Task_Agent hello "Say hello to {name}. Tone: {assets[tone]}" {
+        Read name
+        Use assets/tone.txt, assets/tone.md
+        Produce greeting: string "The greeting."
+        Next_Step end
+      }
+
+      End "The greeting." {
+        Read greeting
+      }
+      """
+    And a file "greet/assets/tone.txt" with:
+      """
+      Formal.
+      """
+    And a file "greet/assets/tone.md" with:
+      """
+      Warm.
+      """
+    And a test agent that answers step "hello" with:
+      """
+      {"greeting": "Hello, Ada."}
+      """
+    When I run the procedure "greet" with inputs:
+      """
+      {"name": "Ada"}
+      """
+    Then the exit code is 0
+    And the prompt the test agent received for step "hello" contains "Say hello to Ada. Tone: Warm."

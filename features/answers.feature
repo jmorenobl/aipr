@@ -677,3 +677,37 @@ Feature: Answers as answer objects
       State: {"message": "Charged twice!", "tone": {"value": "angry"}, "urgent": {"confidence": 0.8, "noul": 0.9, "value": true}}
       Answer: {"reply": "On it."}
       """
+
+  @ANS-026
+  Scenario: A script answer with a confidence outside 0 to 1 fails the step
+    Given the procedure "review" has a script "scripts/check.py" that prints {"passed": true, "severity": {"value": "low", "confidence": 1.4, "probabilities": {"low": 0.7, "high": 0.3}}}
+    When I run the procedure "review" with inputs:
+      """
+      {"draft": "Hello"}
+      """
+    Then the exit code is 2
+    And its "failed_step" is "check"
+    And its "code" is "invalid_output"
+    And the output contains "severity: the confidence 1.4 is not a number from 0 to 1"
+
+  @ANS-027
+  Scenario: A script answer with a probability outside 0 to 1 fails the step
+    Given the procedure "review" has a script "scripts/check.py" that prints {"passed": true, "severity": {"value": "low", "confidence": 0.4, "probabilities": {"low": 1.7, "high": 0.3}}}
+    When I run the procedure "review" with inputs:
+      """
+      {"draft": "Hello"}
+      """
+    Then the exit code is 2
+    And its "code" is "invalid_output"
+    And the output contains "severity: the probabilities are not numbers from 0 to 1"
+
+  @ANS-028
+  Scenario: A script answer with a noul outside 0 to 1 fails the step
+    Given the procedure "review" has a script "scripts/check.py" that prints {"passed": {"value": false, "noul": -0.1}, "severity": "low"}
+    When I run the procedure "review" with inputs:
+      """
+      {"draft": "Hello"}
+      """
+    Then the exit code is 2
+    And its "code" is "invalid_output"
+    And the output contains "passed: the noul -0.1 is not a number from 0 to 1"

@@ -414,3 +414,41 @@ Feature: A step whose result does not fit its Produce, or whose script fails, fa
       """
       {"label": "P-7, 120.5 g, fragile", "grams": 120.5, "fragile": true}
       """
+
+  @OUF-019
+  Scenario: A script that prints NaN has printed no JSON object
+    Given a file "parcel/scripts/scale.py" with:
+      """
+      import sys
+
+      sys.stdin.read()
+      print('{"grams": NaN, "fragile": false}')
+      """
+    When I run the procedure "parcel" with inputs:
+      """
+      {"parcel": "P-7"}
+      """
+    Then the exit code is 2
+    And its "failed_step" is "scale"
+    And its "code" is "script_failed"
+    And its "reason" is "scripts/scale.py did not print a JSON object"
+    When I get the JSON trace of that run
+    Then the value at "failure.exit_code" is 0
+
+  @OUF-020
+  Scenario: An answer with Infinity is not a JSON object and goes back to the agent
+    Given a test agent that answers step "measure" first with:
+      """
+      {"ratio": Infinity, "clean": true, "words": ["a", "cat"], "lines": ["a cat"], "meta": {"language": "en"}}
+      """
+    And then with:
+      """
+      {"ratio": 0.4, "clean": true, "words": ["a", "cat"], "lines": ["a cat"], "meta": {"language": "en"}}
+      """
+    When I run the procedure "survey" with inputs:
+      """
+      {"text": "a cat"}
+      """
+    Then the exit code is 0
+    And the test agent was called 2 times for step "measure"
+    And the second prompt for step "measure" contains "Your previous answer was rejected: the answer is not a JSON object"

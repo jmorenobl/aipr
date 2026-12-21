@@ -594,5 +594,79 @@ Feature: Run Decide steps
       """
     Then the exit code is 2
     And its "failed_step" is "classify"
-    And its "code" is "decision_model_failed"
+    And its "code" is "invalid_output"
     And the output contains "billing: not a noul answer"
+
+  @DER-021
+  Scenario: A reply with NaN is not a JSON object and fails the run
+    Given a test decision model that answers:
+      """
+      {"model": "d3", "answers": {"billing": {"type": "noul", "noul": 0.9}, "tone": {"type": "choice", "choice": "angry", "probabilities": {"angry": 0.9, "calm": 0.1}, "confidence": NaN}, "refund": {"type": "noul", "noul": 0.2}}}
+      """
+    When I run the procedure "classify" with inputs:
+      """
+      {"message": "I was charged twice!"}
+      """
+    Then the exit code is 2
+    And its "failed_step" is "classify"
+    And its "code" is "decision_model_failed"
+    And the output contains "failed on classify: the reply is not a JSON object"
+
+  @DER-022
+  Scenario: A choice whose confidence is outside 0 to 1 is not a choice answer and fails the step
+    Given a test decision model that answers:
+      """
+      {"model": "d3", "answers": {"billing": {"type": "noul", "noul": 0.9}, "tone": {"type": "choice", "choice": "angry", "probabilities": {"angry": 0.9, "calm": 0.1}, "confidence": 1.8}, "refund": {"type": "noul", "noul": 0.2}}}
+      """
+    When I run the procedure "classify" with inputs:
+      """
+      {"message": "I was charged twice!"}
+      """
+    Then the exit code is 2
+    And its "failed_step" is "classify"
+    And its "code" is "invalid_output"
+    And the output contains "tone: not a choice answer"
+
+  @DER-023
+  Scenario: A reply with a label the question does not have fails with invalid_output
+    Given a test decision model that answers:
+      """
+      {"model": "d3", "answers": {"billing": {"type": "noul", "noul": 0.9}, "tone": {"type": "choice", "choice": "furious", "probabilities": {"furious": 0.9, "angry": 0.1}, "confidence": 0.8}, "refund": {"type": "noul", "noul": 0.2}}}
+      """
+    When I run the procedure "classify" with inputs:
+      """
+      {"message": "I was charged twice!"}
+      """
+    Then the exit code is 2
+    And its "failed_step" is "classify"
+    And its "code" is "invalid_output"
+
+  @DER-024
+  Scenario: A reply that leaves a question unanswered fails with invalid_output
+    Given a test decision model that answers:
+      """
+      {"model": "d3", "answers": {"billing": {"type": "noul", "noul": 0.9}, "refund": {"type": "noul", "noul": 0.2}}}
+      """
+    When I run the procedure "classify" with inputs:
+      """
+      {"message": "I was charged twice!"}
+      """
+    Then the exit code is 2
+    And its "failed_step" is "classify"
+    And its "code" is "invalid_output"
+    And the output contains "no answer to tone"
+
+  @DER-025
+  Scenario: A reply with an answer to a question the step does not ask fails with invalid_output
+    Given a test decision model that answers:
+      """
+      {"model": "d3", "answers": {"billing": {"type": "noul", "noul": 0.9}, "tone": {"type": "choice", "choice": "angry", "probabilities": {"angry": 0.9, "calm": 0.1}, "confidence": 0.8}, "refund": {"type": "noul", "noul": 0.2}, "urgency": {"type": "noul", "noul": 0.7}}}
+      """
+    When I run the procedure "classify" with inputs:
+      """
+      {"message": "I was charged twice!"}
+      """
+    Then the exit code is 2
+    And its "failed_step" is "classify"
+    And its "code" is "invalid_output"
+    And the output contains "urgency is not a question of classify"

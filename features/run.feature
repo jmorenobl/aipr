@@ -411,3 +411,16 @@ Feature: Run a procedure with an orchestrator in control
     Then the exit code is 0
     And the output contains the line "classify agent failed attempts=1"
     And the output contains "the agent command did not run"
+
+  @RUN-024
+  Scenario: An agent command that runs past its time fails the step with the code server
+    Given an agent may run for 0.2 seconds
+    And a test agent that takes 30 seconds to answer step "classify"
+    When I run the procedure "triage" with inputs:
+      """
+      {"message": "Charged twice!"}
+      """
+    Then the exit code is 2
+    And its "failed_step" is "classify"
+    And its "code" is "server"
+    And the output contains "the agent command did not run"

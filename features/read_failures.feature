@@ -701,3 +701,14 @@ Feature: A run checks what Start is given and what every step reads
     And the output contains "invalid input: amount: 2.5 is not of type integer"
     And the test agent was never called
     And the runs folder holds 0 run files
+
+  @RDF-025
+  Scenario: Inputs with NaN are not a JSON object and are refused before any step runs
+    When I run the procedure "intake" with inputs:
+      """
+      {"title": "Refund", "amount": 2, "ratio": NaN, "urgent": false, "tags": ["billing"], "owner": {"name": "Ada"}, "approved": true, "tone": "calm", "level": "high"}
+      """
+    Then the exit code is 3
+    And the output contains "--inputs must be a JSON object"
+    And the test agent was never called
+    And the runs folder holds 0 run files
