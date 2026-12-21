@@ -9,6 +9,7 @@ from aipr.gates import (
     checks_gate,
     judge_gate,
     mistyped,
+    out_of_range,
     run_gates,
     type_gate,
     unexpected_field,
@@ -43,6 +44,38 @@ def test_unexpected_field_accepts_a_field_the_type_has() -> None:
 
 def test_unexpected_field_ignores_plain_values() -> None:
     assert unexpected_field([TONE], {"tone": "calm"}) is None
+
+
+def test_out_of_range_rejects_a_confidence_above_one() -> None:
+    answer: JsonObject = {"tone": {"value": "calm", "confidence": 1.4}}
+    assert out_of_range([TONE], answer) == "tone: the confidence 1.4 is not a number from 0 to 1"
+
+
+def test_out_of_range_rejects_a_negative_noul() -> None:
+    flag = Field("ok", "true_or_false")
+    answer: JsonObject = {"ok": {"value": True, "noul": -0.1}}
+    assert out_of_range([flag], answer) == "ok: the noul -0.1 is not a number from 0 to 1"
+
+
+def test_out_of_range_rejects_probabilities_outside_the_range() -> None:
+    answer: JsonObject = {"tone": {"value": "calm", "probabilities": {"calm": 1.5}}}
+    assert out_of_range([TONE], answer) == "tone: the probabilities are not numbers from 0 to 1"
+
+
+def test_out_of_range_rejects_a_confidence_that_is_not_a_number() -> None:
+    answer: JsonObject = {"tone": {"value": "calm", "confidence": "high"}}
+    assert out_of_range([TONE], answer) == "tone: the confidence 'high' is not a number from 0 to 1"
+
+
+def test_out_of_range_accepts_values_inside_the_range() -> None:
+    answer: JsonObject = {
+        "tone": {"value": "calm", "confidence": 1, "probabilities": {"calm": 0.7, "angry": 0.3}}
+    }
+    assert out_of_range([TONE], answer) is None
+
+
+def test_out_of_range_ignores_plain_values() -> None:
+    assert out_of_range([TONE], {"tone": {"value": "calm"}}) is None
 
 
 def test_type_gate_accepts_an_answer_object_by_its_value() -> None:
