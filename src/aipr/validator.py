@@ -571,17 +571,23 @@ def _through_into_lists[Value](
 ) -> dict[str, Value]:
     """`by_name` with each entry again under the Into list of every For that collects its key.
 
-    `<key>` and `<key>.<field>` come back as `<list>` and `<list>.<field>`.
+    `<key>` and `<key>.<field>` come back as `<list>` and `<list>.<field>`. A list that an outer
+    For collects stands for its entries again, so a list of lists is followed all the way out.
     """
-    through = {
-        f"{loop.into}{dot}{rest}": value
-        for loop in procedure.loops
-        if loop.into
-        for name, value in by_name.items()
-        for key, dot, rest in [name.partition(".")]
-        if key == loop.collect
-    }
-    return {**by_name, **through}
+    found = dict(by_name)
+    pending: Mapping[str, Value] = by_name
+    while pending:
+        fresh = {
+            f"{loop.into}{dot}{rest}": value
+            for loop in procedure.loops
+            if loop.into
+            for name, value in pending.items()
+            for key, dot, rest in [name.partition(".")]
+            if key == loop.collect
+        }
+        pending = {name: value for name, value in fresh.items() if name not in found}
+        found.update(fresh)
+    return found
 
 
 def _keys_produced_by_kind(procedure: Procedure, kind: str) -> set[str]:

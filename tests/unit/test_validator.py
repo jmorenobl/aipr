@@ -267,6 +267,35 @@ def test_collected_decision_list_choice_question_is_comparison_required() -> Non
         validate_choice_comparisons(procedure)
 
 
+def test_choice_question_through_a_list_of_lists_of_decisions_is_comparison_required() -> None:
+    ask = Question("fit", "choice", labels=("good", "poor"), line=5)
+    decide = Step("check", "decide", produces=(Field("verdict", ""),), questions=(ask,))
+    aggregate = Step(
+        "summarize",
+        "aggregate",
+        aggregations=(Aggregation("any_poor", "any", "rounds.fit", "", "", line=31),),
+    )
+    inner = Loop(
+        "review",
+        "",
+        5,
+        False,
+        ("check",),
+        "end",
+        20,
+        8,
+        form="for",
+        collect="verdict",
+        into="verdicts",
+    )
+    outer = replace(inner, name="every", collect="verdicts", into="rounds", line=9)
+    procedure = Procedure("p", (decide, aggregate), (inner, outer))
+    with pytest.raises(
+        ProcedureError, match=r"procedure\.aip:31: error comparison_required: rounds\.fit"
+    ):
+        validate_choice_comparisons(procedure)
+
+
 _ITEM_OF_COLLECTED_DECISIONS = """Procedure policies "P."
 
 Start "Input." {
