@@ -93,6 +93,34 @@ def test_field_through_a_list_resolves_each_elements_answer() -> None:
     assert [r["holds"] for r in resolutions] == [False, True, False]
 
 
+def test_field_through_a_list_of_lists_names_each_element_by_both_positions() -> None:
+    aggregation = Aggregation("any_poor", "any", "rounds.fit", "==", "poor", None)
+    rounds = [
+        [{"fit": {"value": "good"}}, {"fit": {"value": "good"}}],
+        [{"fit": {"value": "poor"}}],
+    ]
+    resolutions = resolve(aggregation, {"rounds": rounds})
+    assert [r["source"] for r in resolutions] == [
+        "rounds[0][0].fit",
+        "rounds[0][1].fit",
+        "rounds[1][0].fit",
+    ]
+    assert fold("any", resolutions) is True
+
+
+def test_whole_list_of_lists_of_plain_answers_names_each_element_by_both_positions() -> None:
+    aggregation = Aggregation("all_hold", "all", "rounds")
+    resolutions = resolve(aggregation, {"rounds": [[True, False], [True]]})
+    assert [r["source"] for r in resolutions] == ["rounds[0][0]", "rounds[0][1]", "rounds[1][0]"]
+
+
+def test_list_three_lists_deep_resolves_each_innermost_question() -> None:
+    aggregation = Aggregation("any_false", "any", "games", "==", "false", None)
+    decision = {"clear": {"value": False}}
+    resolutions = resolve(aggregation, {"games": [[[decision]]]})
+    assert [r["source"] for r in resolutions] == ["games[0][0][0].clear"]
+
+
 def test_aggregation_source_reads_the_named_aggregation() -> None:
     aggregation = Aggregation("again", "all", "summary.ok")
     [resolution] = resolve(aggregation, {"summary": {"ok": True}})
