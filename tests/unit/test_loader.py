@@ -1,5 +1,6 @@
 """Unit tests of folder loading: assets and prompt files are attached to steps."""
 
+import os
 from pathlib import Path
 
 import pytest
@@ -197,3 +198,30 @@ def test_an_aipr_toml_that_cannot_be_read_is_refused_by_name(
     with pytest.raises(ProcedureError) as caught:
         load_folder(folder)
     assert str(caught.value) == "aipr.toml: error missing_file: aipr.toml cannot be read"
+
+
+def _refused_as_not_a_file(folder: Path) -> None:
+    with pytest.raises(ProcedureError) as caught:
+        load_folder(folder)
+    assert str(caught.value) == "aipr.toml: error missing_file: aipr.toml is not a file"
+
+
+def test_an_aipr_toml_that_is_a_directory_is_not_a_file(folder: Path) -> None:
+    (folder / "aipr.toml").mkdir()
+    _refused_as_not_a_file(folder)
+
+
+def test_an_aipr_toml_that_is_a_fifo_is_refused_without_reading_it(folder: Path) -> None:
+    os.mkfifo(folder / "aipr.toml")
+    _refused_as_not_a_file(folder)
+
+
+def test_an_aipr_toml_that_links_to_a_directory_is_not_a_file(folder: Path, tmp_path: Path) -> None:
+    (tmp_path / "elsewhere").mkdir()
+    (folder / "aipr.toml").symlink_to(tmp_path / "elsewhere", target_is_directory=True)
+    _refused_as_not_a_file(folder)
+
+
+def test_an_aipr_toml_that_links_to_nothing_is_not_a_file(folder: Path, tmp_path: Path) -> None:
+    (folder / "aipr.toml").symlink_to(tmp_path / "nothing")
+    _refused_as_not_a_file(folder)

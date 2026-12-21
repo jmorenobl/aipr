@@ -1,5 +1,6 @@
 """Loading and validating a procedure folder (reads files, nothing else)."""
 
+import os
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
@@ -122,7 +123,9 @@ def read_folder(folder: Path) -> LoadedFolder:
     toml_path = folder / "aipr.toml"
     config = Config()
     config_source: bytes | None = None
-    if toml_path.is_file():
+    if os.path.lexists(toml_path):
+        if not _is_file(toml_path):
+            raise config_diagnostic("missing_file: aipr.toml is not a file")
         config_source = _read_config_bytes(toml_path)
         config = parse_config(
             _source_text(config_source, lambda _line, reason: config_syntax_error(reason))
@@ -152,9 +155,6 @@ def _bundled_paths(folder: Path) -> Iterator[tuple[str, Path]]:
 
 def read_version(folder: Path, loaded: LoadedFolder) -> RunVersion:
     """The version of a run, from the bytes already loaded and the bundled files still unread."""
-    toml_path = folder / "aipr.toml"
-    if loaded.config_source is None and toml_path.exists():
-        raise UsageError(f"cannot read {toml_path}")
     try:
         files = {
             name: loaded.resources[name] if name in loaded.resources else path.read_bytes()

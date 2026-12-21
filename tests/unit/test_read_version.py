@@ -92,9 +92,3 @@ def test_a_bundled_file_that_cannot_be_read_is_a_usage_error(
     monkeypatch.setattr(Path, "read_bytes", refuse)
     with pytest.raises(UsageError, match="cannot read"):
         read_version(folder, loaded)
-
-
-def test_an_aipr_toml_that_is_a_directory_is_a_usage_error(folder: Path) -> None:
-    (folder / "aipr.toml").mkdir()
-    with pytest.raises(UsageError, match="cannot read"):
-        _version(folder)
