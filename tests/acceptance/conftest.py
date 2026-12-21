@@ -416,6 +416,20 @@ def _plain_file(world: World, path: str, docstring: str) -> None:
     world.write(path, docstring + "\n")
 
 
+@given(parsers.re(r'^a directory "(?P<path>[^"]+)"$'))
+def _empty_directory(world: World, path: str) -> None:
+    (world.root / path).mkdir(parents=True)
+
+
+@given(
+    parsers.re(r'^a link "(?P<path>[^"]+)" to "(?P<target>[^"]+)", which does not exist$'),
+)
+def _dangling_link(world: World, path: str, target: str) -> None:
+    link = world.root / path
+    link.parent.mkdir(parents=True, exist_ok=True)
+    link.symlink_to(world.root / target)
+
+
 @given(parsers.re(r'^a file "(?P<path>[^"]+)" encoded in Latin-1 with:$'))
 def _latin_1_file(world: World, path: str, docstring: str) -> None:
     target = world.root / path
