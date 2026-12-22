@@ -327,7 +327,7 @@ class AgentExecutor:
         mistyped = run_gates(shape_gates(step.produces), reads, answer)
         if mistyped is not None:
             return {}, Rejection("type", mistyped)
-        kept = _kept_answers(step, answer)
+        kept = kept_answers(step, answer)
         return kept, run_named_gates(gates, reads, {**answer, **kept})
 
     def _accepted(
@@ -407,7 +407,7 @@ def _answer_object(value: JsonValue) -> JsonValue:
     return value if isinstance(value, dict) else {"value": value}
 
 
-def _kept_answers(step: Step, printed: JsonObject) -> JsonObject:
+def kept_answers(step: Step, printed: JsonObject) -> JsonObject:
     """The produced keys of an output, each choice or true_or_false as an answer object."""
     return {
         item.name: _answer_object(printed[item.name])
@@ -514,7 +514,7 @@ class ScriptExecutor:
         if missing:
             reason = f"{step.script} did not produce: {', '.join(missing)}"
             raise _ran_and_failed(step, reason, "invalid_output")
-        kept = _kept_answers(step, printed)
+        kept = kept_answers(step, printed)
         rejection = run_gates(script_shape_gates(step.produces), state, kept)
         if rejection:
             raise _ran_and_failed(step, rejection, "invalid_output")
