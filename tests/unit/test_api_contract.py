@@ -2,7 +2,6 @@
 
 import copy
 import json
-from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -10,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from aipr import api
+from tests.unit.registries import NoScripts
 
 ONE_STEP = """\
 Task_Agent improve "Improve {text}." {
@@ -101,16 +101,6 @@ class Agent:
     def ask(self, request: api.AgentRequest) -> api.AgentReply:
         self.steps.append(request.step)
         return api.AgentReply(text=self.answers[min(len(self.steps), len(self.answers)) - 1])
-
-
-class NoScripts:
-    def run(
-        self, script: str, _payload: api.JsonObject, _arguments: Sequence[str] = ()
-    ) -> api.ScriptResult:
-        raise AssertionError(script)
-
-    def interpreter_version(self) -> tuple[int, ...]:
-        raise AssertionError
 
 
 class Store:

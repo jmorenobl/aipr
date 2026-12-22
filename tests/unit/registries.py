@@ -1,16 +1,28 @@
-"""The registry most runner tests need: an agent executor and a script executor on fakes."""
+"""What several runner tests share: the fakes that are the same in all, and a registry on fakes."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 from aipr.adapters.processes import PromptAgent
 from aipr.executors import AgentExecutor, Executor, ScriptExecutor, build_registry
-from aipr.model import Config
-from aipr.ports import PromptPort, ScriptPort
+from aipr.model import Config, JsonObject
+from aipr.ports import PromptPort, ScriptPort, ScriptResult
 from aipr.runner import RunFailure, RunIdentity, RunResult
 from aipr.version import RunVersion
 
 VERSION = RunVersion("b" * 64, "c" * 64)
 IDENTITY = RunIdentity("r1", VERSION)
+
+
+class NoScripts:
+    """The script port of a run that must run no script."""
+
+    def run(
+        self, script: str, _payload: JsonObject, _arguments: Sequence[str] = ()
+    ) -> ScriptResult:
+        raise AssertionError(f"no script expected: {script}")
+
+    def interpreter_version(self) -> tuple[int, ...]:
+        raise AssertionError("no script expected")
 
 
 def registry_for(

@@ -1,28 +1,17 @@
 """What each agent and judge call used is kept in the attempt log, rejected attempts included."""
 
-from collections.abc import Sequence
-
 import pytest
 
 from aipr.errors import AgentUnavailableError, StepFailedError
 from aipr.executors import AgentExecutor, usage_json
-from aipr.model import Config, Field, JsonObject, JsonValue, Step, StepConfig
-from aipr.ports import AgentReply, AgentRequest, ScriptResult, Usage
+from aipr.model import Config, Field, JsonValue, Step, StepConfig
+from aipr.ports import AgentReply, AgentRequest, Usage
+from tests.unit.registries import NoScripts
 
 STEP = Step("s", "agent", produces=(Field("out", "string"),), next_step="end")
 JUDGED = Config((("s", StepConfig(judge="judge", criteria="polite")),))
 AGENT_USAGE = Usage(input_tokens=100, output_tokens=7, cost_usd=0.002)
 JUDGE_USAGE = Usage(input_tokens=40)
-
-
-class NoScripts:
-    def run(
-        self, _script: str, _payload: JsonObject, _arguments: Sequence[str] = ()
-    ) -> ScriptResult:
-        return ScriptResult(ok=True, output="")
-
-    def interpreter_version(self) -> tuple[int, ...]:
-        return (3, 12, 0)
 
 
 class Replies:

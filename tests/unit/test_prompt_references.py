@@ -1,12 +1,11 @@
-from collections.abc import Sequence
 from dataclasses import dataclass
 
 import pytest
 
 from aipr.adapters.processes import PromptAgent
 from aipr.executors import AgentExecutor, build_prompt
-from aipr.model import Config, JsonObject, Step
-from aipr.ports import ScriptResult
+from aipr.model import Config, Step
+from tests.unit.registries import NoScripts
 
 HEADING = "References, files to read only if the task calls for them:"
 
@@ -49,16 +48,6 @@ class RecordingAgent:
     def ask(self, prompt: str) -> str:
         self.prompts.append(prompt)
         return "not JSON" if len(self.prompts) == 1 else "{}"
-
-
-class NoScripts:
-    def run(
-        self, script: str, _payload: JsonObject, _arguments: Sequence[str] = ()
-    ) -> ScriptResult:
-        raise AssertionError(script)
-
-    def interpreter_version(self) -> tuple[int, ...]:
-        raise AssertionError
 
 
 def test_every_attempt_lists_the_located_references() -> None:

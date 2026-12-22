@@ -1,7 +1,5 @@
 """Unit tests of the For loop: parsing, validation and running it with in-memory fakes."""
 
-from collections.abc import Sequence
-
 import pytest
 
 from aipr.errors import ProcedureError
@@ -9,12 +7,11 @@ from aipr.executors import build_prompt
 from aipr.graph import loop_label, render_mermaid_graph, render_text_graph
 from aipr.model import Config, JsonObject, LoopPass, Procedure, Step
 from aipr.parser import parse_procedure
-from aipr.ports import ScriptResult
 from aipr.runner import RunResult, run_procedure
 from aipr.validation.producers import validate_duplicate_producers
 from aipr.validation.reads import validate_collect, validate_reads, validate_reads_available
 from aipr.validation.until import validate_loop_until
-from tests.unit.registries import IDENTITY, failure_of, registry_for
+from tests.unit.registries import IDENTITY, NoScripts, failure_of, registry_for
 
 SOURCE = """Procedure batch "Reply."
 
@@ -53,13 +50,6 @@ class ScriptedAgent:
     def ask(self, prompt: str) -> str:
         self.prompts.append(prompt)
         return self.answers.pop(0)
-
-
-class NoScripts:
-    def run(
-        self, _script: str, _payload: JsonObject, _arguments: Sequence[str] = ()
-    ) -> ScriptResult:
-        return ScriptResult(ok=True, output="{}")
 
 
 class FakeStore:

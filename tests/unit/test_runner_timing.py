@@ -1,13 +1,10 @@
 """The step's own seconds leave out the wait for the agent, with fake clocks."""
 
-from collections.abc import Sequence
-
 from aipr.adapters.processes import PromptAgent
 from aipr.executors import AgentExecutor, ScriptExecutor, build_registry
 from aipr.model import Config, Field, JsonObject, Procedure, Step
-from aipr.ports import ScriptResult
 from aipr.runner import Clocks, run_procedure
-from tests.unit.registries import IDENTITY
+from tests.unit.registries import IDENTITY, NoScripts
 
 
 class Clock:
@@ -25,13 +22,6 @@ class SlowAgent:
     def ask(self, _prompt: str) -> str:
         self.clock.time += 2.0
         return '{"summary": "ok"}'
-
-
-class NoScripts:
-    def run(
-        self, _script: str, _payload: JsonObject, _arguments: Sequence[str] = ()
-    ) -> ScriptResult:
-        return ScriptResult(ok=True, output="{}")
 
 
 class Store:

@@ -1,7 +1,5 @@
 """Unit tests of a run the caller asks to stop, with in-memory fakes of the ports."""
 
-from collections.abc import Sequence
-
 import pytest
 
 from aipr.adapters.processes import PromptAgent
@@ -9,9 +7,8 @@ from aipr.errors import UsageError
 from aipr.events import AttemptRejected, RunEvent, RunFinished, StepFinished, StepStarted
 from aipr.executors import AgentExecutor, ScriptExecutor, build_registry
 from aipr.model import Config, Field, JsonObject, Procedure, Step
-from aipr.ports import ScriptResult
 from aipr.runner import RunIdentity, RunResult, run_procedure
-from tests.unit.registries import IDENTITY, VERSION, failure_of, registry_for
+from tests.unit.registries import IDENTITY, VERSION, NoScripts, failure_of, registry_for
 
 START = Step("start", "start", produces=(Field("text", "string"),), next_step="summarise")
 SUMMARISE = Step(
@@ -33,13 +30,6 @@ class OneAnswerAgent:
     def ask(self, prompt: str) -> str:
         self.prompts.append(prompt)
         return '{"summary": "ok"}'
-
-
-class NoScripts:
-    def run(
-        self, script: str, _payload: JsonObject, _arguments: Sequence[str] = ()
-    ) -> ScriptResult:
-        raise AssertionError(f"no script expected: {script}")
 
 
 class Store:

@@ -10,6 +10,7 @@ import pytest
 
 from aipr import api
 from aipr.adapters import SubprocessAgent, SystemClock
+from tests.unit.registries import NoScripts
 
 PROCEDURE = """\
 Procedure polish "Improve a text twice."
@@ -68,16 +69,6 @@ class Agent:
         self.requests.append(request)
         position = min(len(self.requests), len(self.answers)) - 1
         return api.AgentReply(text=self.answers[position])
-
-
-class NoScripts:
-    def run(
-        self, script: str, _payload: api.JsonObject, _arguments: Sequence[str] = ()
-    ) -> api.ScriptResult:
-        raise AssertionError(script)
-
-    def interpreter_version(self) -> tuple[int, ...]:
-        raise AssertionError
 
 
 class Store:
