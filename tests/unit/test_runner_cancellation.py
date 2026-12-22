@@ -8,7 +8,7 @@ from aipr.events import AttemptRejected, RunEvent, RunFinished, StepFinished, St
 from aipr.executors import AgentExecutor, ScriptExecutor, build_registry
 from aipr.model import Config, Field, JsonObject, Procedure, Step
 from aipr.runner import RunIdentity, RunResult, run_procedure
-from tests.unit.registries import IDENTITY, VERSION, NoScripts, failure_of, registry_for
+from tests.unit.registries import IDENTITY, VERSION, FakeStore, NoScripts, failure_of, registry_for
 
 START = Step("start", "start", produces=(Field("text", "string"),), next_step="summarise")
 SUMMARISE = Step(
@@ -30,14 +30,6 @@ class OneAnswerAgent:
     def ask(self, prompt: str) -> str:
         self.prompts.append(prompt)
         return '{"summary": "ok"}'
-
-
-class Store:
-    def __init__(self) -> None:
-        self.saved: list[JsonObject] = []
-
-    def save(self, _run_id: str, record: JsonObject) -> None:
-        self.saved.append(record)
 
 
 class Observer:
@@ -64,8 +56,10 @@ class AskedFromStep:
         )
 
 
-def _run(step: str | None, inputs: JsonObject) -> tuple[RunResult, Store, Observer, OneAnswerAgent]:
-    store = Store()
+def _run(
+    step: str | None, inputs: JsonObject
+) -> tuple[RunResult, FakeStore, Observer, OneAnswerAgent]:
+    store = FakeStore()
     observer = Observer()
     agent = OneAnswerAgent()
     registry = registry_for(agent, NoScripts(), Config(()), 3)
@@ -74,7 +68,7 @@ def _run(step: str | None, inputs: JsonObject) -> tuple[RunResult, Store, Observ
     return result, store, observer, agent
 
 
-def _steps(store: Store) -> list[object]:
+def _steps(store: FakeStore) -> list[object]:
     trace = store.saved[-1]["trace"]
     assert isinstance(trace, list)
     return [entry["step"] for entry in trace if isinstance(entry, dict)]
@@ -134,8 +128,8 @@ class AfterFirstAttempt:
 
 def _run_cancelled_between_attempts(
     attempts: int,
-) -> tuple[RunResult, Store, Observer, RejectedThenGood]:
-    store = Store()
+) -> tuple[RunResult, FakeStore, Observer, RejectedThenGood]:
+    store = FakeStore()
     observer = Observer()
     agent = RejectedThenGood()
     executor = AgentExecutor(
@@ -192,5 +186,5 @@ def test_step_rejected_at_its_last_attempt_fails_even_when_cancelled() -> None:
 
 def test_run_without_cancellation_is_done() -> None:
     registry = registry_for(OneAnswerAgent(), NoScripts(), Config(()), 3)
-    result = run_procedure(PROCEDURE, {"text": "hi"}, registry, Store(), IDENTITY)
+    result = run_procedure(PROCEDURE, {"text": "hi"}, registry, FakeStore(), IDENTITY)
     assert result.status == "done"

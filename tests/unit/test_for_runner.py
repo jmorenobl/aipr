@@ -11,7 +11,7 @@ from aipr.runner import RunResult, run_procedure
 from aipr.validation.producers import validate_duplicate_producers
 from aipr.validation.reads import validate_collect, validate_reads, validate_reads_available
 from aipr.validation.until import validate_loop_until
-from tests.unit.registries import IDENTITY, NoScripts, failure_of, registry_for
+from tests.unit.registries import IDENTITY, FakeStore, NoScripts, failure_of, registry_for
 
 SOURCE = """Procedure batch "Reply."
 
@@ -50,14 +50,6 @@ class ScriptedAgent:
     def ask(self, prompt: str) -> str:
         self.prompts.append(prompt)
         return self.answers.pop(0)
-
-
-class FakeStore:
-    def __init__(self) -> None:
-        self.saved: list[JsonObject] = []
-
-    def save(self, _run_id: str, record: JsonObject) -> None:
-        self.saved.append(record)
 
 
 def _validate(procedure: Procedure) -> None:

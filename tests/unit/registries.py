@@ -25,6 +25,16 @@ class NoScripts:
         raise AssertionError("no script expected")
 
 
+class FakeStore:
+    """Keeps every record saved, live: the run goes on changing it."""
+
+    def __init__(self) -> None:
+        self.saved: list[JsonObject] = []
+
+    def save(self, _run_id: str, record: JsonObject) -> None:
+        self.saved.append(record)
+
+
 def registry_for(
     agent: PromptPort, scripts: ScriptPort, config: Config, attempts: int
 ) -> Mapping[str, Executor]:

@@ -11,7 +11,7 @@ from aipr.model import Config, Field, JsonObject, JsonValue, Loop, LoopPass, Pro
 from aipr.ports import ScriptResult
 from aipr.runner import RunResult, run_procedure
 from aipr.trace import format_entry
-from tests.unit.registries import IDENTITY, failure_of, registry_for
+from tests.unit.registries import IDENTITY, FakeStore, failure_of, registry_for
 
 CHECK = Step(
     "check",
@@ -61,14 +61,6 @@ class PrintingScripts:
     ) -> ScriptResult:
         self.payloads.append(payload)
         return ScriptResult(ok=True, output='{"url": "u"}')
-
-
-class FakeStore:
-    def __init__(self) -> None:
-        self.saved: list[JsonObject] = []
-
-    def save(self, _run_id: str, record: JsonObject) -> None:
-        self.saved.append(record)
 
 
 @pytest.fixture
