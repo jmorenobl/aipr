@@ -6,8 +6,9 @@ import tomllib
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import replace
 
-from aipr.card import Card
-from aipr.clauses import (
+from aipr.errors import ProcedureError, config_diagnostic, diagnostic, folder_diagnostic
+from aipr.language.card import Card
+from aipr.language.clauses import (
     BRANCH,
     CLAUSE_WORDS,
     FIELD,
@@ -17,11 +18,10 @@ from aipr.clauses import (
     card_of,
     clause_of,
 )
-from aipr.cursor import Cursor
-from aipr.errors import ProcedureError, config_diagnostic, diagnostic, folder_diagnostic
-from aipr.grammar import ALIASES, HEADER_WORDS, LOOP_WORDS, OPENERS, STEP_KINDS, canonical
-from aipr.lexer import Token, TokenKind, syntax_error, tokenize
-from aipr.loops import LoopDraft, read_loop_header
+from aipr.language.cursor import Cursor
+from aipr.language.grammar import ALIASES, HEADER_WORDS, LOOP_WORDS, OPENERS, STEP_KINDS, canonical
+from aipr.language.lexer import Token, TokenKind, syntax_error, tokenize
+from aipr.language.loops import LoopDraft, read_loop_header
 from aipr.model import (
     CONTINUE_TARGET,
     Config,

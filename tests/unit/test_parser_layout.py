@@ -5,7 +5,7 @@ import re
 import pytest
 
 from aipr.errors import ProcedureError
-from aipr.parser import parse_procedure
+from aipr.language.parser import parse_procedure
 
 HEADER = 'Procedure p "P."\n\nStart "In." {\n  name: string "A name."\n  Next_Step hello\n}\n\n'
 END = '\nEnd "Done." {\n  Read greeting\n}\n'

@@ -1,7 +1,7 @@
 import pytest
 
 from aipr.errors import ProcedureError
-from aipr.parser import parse_procedure
+from aipr.language.parser import parse_procedure
 from aipr.structure import validate_structure
 
 END = 'End "Done." {\n}\n'

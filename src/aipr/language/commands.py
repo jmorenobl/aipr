@@ -2,7 +2,7 @@
 
 import shlex
 
-from aipr.lexer import syntax_error
+from aipr.language.lexer import syntax_error
 
 
 def split_command(text: str, step: str, line: int) -> tuple[str, ...]:

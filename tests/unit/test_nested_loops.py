@@ -1,8 +1,8 @@
 import pytest
 
 from aipr.errors import ProcedureError
+from aipr.language.parser import parse_procedure
 from aipr.model import CONTINUE_TARGET
-from aipr.parser import parse_procedure
 
 _HEAD = """Procedure p "P."
 

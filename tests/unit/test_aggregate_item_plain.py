@@ -3,7 +3,7 @@
 import pytest
 
 from aipr.errors import ProcedureError
-from aipr.parser import parse_procedure
+from aipr.language.parser import parse_procedure
 from aipr.validation.aggregations import validate_aggregation_plain_sources
 
 SOURCE = """Procedure claims "Note each claim of a draft, then sum up each note."

@@ -6,9 +6,9 @@ from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 
 from aipr.errors import ProcedureError, UsageError, config_diagnostic, folder_diagnostic
-from aipr.lexer import syntax_error
+from aipr.language.lexer import syntax_error
+from aipr.language.parser import config_syntax_error, parse_config, parse_procedure
 from aipr.model import Config, Procedure, Step
-from aipr.parser import config_syntax_error, parse_config, parse_procedure
 from aipr.record import is_bundled
 from aipr.resources import (
     ABSENT,

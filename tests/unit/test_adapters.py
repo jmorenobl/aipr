@@ -11,7 +11,7 @@ from aipr.adapters import processes
 from aipr.adapters.processes import SubprocessPrompt, SubprocessScripts
 from aipr.cli import main
 from aipr.errors import AgentUnavailableError
-from aipr.parser import parse_procedure
+from aipr.language.parser import parse_procedure
 
 AIP = """Procedure p "x"
 

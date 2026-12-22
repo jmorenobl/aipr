@@ -3,8 +3,8 @@ from dataclasses import replace
 import pytest
 
 from aipr.errors import Diagnostic, ProcedureError, diagnostic_text
+from aipr.language.parser import parse_procedure
 from aipr.model import Aggregation, Config, Field, Loop, Procedure, Question, Step, StepConfig
-from aipr.parser import parse_procedure
 from aipr.validation.aggregations import (
     validate_aggregation_bars,
     validate_aggregation_plain_sources,

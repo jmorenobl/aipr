@@ -2,8 +2,8 @@
 
 import pytest
 
-from aipr.card import Card, Once, series
 from aipr.errors import ProcedureError
+from aipr.language.card import Card, Once, series
 
 
 @pytest.mark.parametrize(

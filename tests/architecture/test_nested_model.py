@@ -58,7 +58,7 @@ RULE = "Rule: a nested loop knows the loop that holds it, as a body step knows i
 
 @pytest.fixture(scope="module")
 def loops() -> dict[str, Any]:
-    parser = importlib.import_module("aipr.parser")
+    parser = importlib.import_module("aipr.language.parser")
     try:
         procedure = parser.parse_procedure(NESTED)
     except Exception as error:

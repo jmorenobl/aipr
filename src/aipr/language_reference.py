@@ -1,6 +1,6 @@
 """The reference of the AIP language that aipr make hands its agent with every prompt."""
 
-from aipr.clauses import STEP_ORDER
+from aipr.language.clauses import STEP_ORDER
 
 SUMMARISE_EXAMPLE = """\
 Procedure summarise "Summarise a note in one sentence."

@@ -4,12 +4,12 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from aipr.card import Once, series
-from aipr.conditions import Condition, read_condition
-from aipr.cursor import Cursor
 from aipr.errors import diagnostic
-from aipr.grammar import canonical
-from aipr.lexer import Token, syntax_error
+from aipr.language.card import Once, series
+from aipr.language.conditions import Condition, read_condition
+from aipr.language.cursor import Cursor
+from aipr.language.grammar import canonical
+from aipr.language.lexer import Token, syntax_error
 from aipr.model import Loop, loop_word
 
 DIGITS = re.compile(r"\d+")

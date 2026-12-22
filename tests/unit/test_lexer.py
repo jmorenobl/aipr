@@ -3,7 +3,7 @@
 import pytest
 
 from aipr.errors import ProcedureError
-from aipr.lexer import TokenKind, tokenize
+from aipr.language.lexer import TokenKind, tokenize
 
 
 def _values(text: str) -> list[str]:

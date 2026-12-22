@@ -1,7 +1,7 @@
 import pytest
 
 from aipr.errors import ProcedureError
-from aipr.parser import parse_procedure
+from aipr.language.parser import parse_procedure
 from aipr.validation.reads import validate_collect
 
 _SOURCE = """Procedure p "P."

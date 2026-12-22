@@ -3,7 +3,7 @@
 import pytest
 
 from aipr.errors import diagnostic_text
-from aipr.parser import parse_procedure
+from aipr.language.parser import parse_procedure
 from aipr.resources import ABSENT, OUTSIDE, Resource, is_inside, resources_of
 
 SOURCE = """Procedure p "P."

@@ -5,8 +5,8 @@ import re
 import pytest
 
 from aipr.adapters.workspace import validate_in_temp_dir
-from aipr.clauses import KIND_CLAUSES, STEP_ORDER
-from aipr.grammar import STEP_KINDS
+from aipr.language.clauses import KIND_CLAUSES, STEP_ORDER
+from aipr.language.grammar import STEP_KINDS
 from aipr.language_reference import EXAMPLES, LANGUAGE_REFERENCE, SORT_SCRIPT, TWEET_SCRIPT
 from aipr.make import build_prompt
 

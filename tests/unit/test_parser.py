@@ -3,8 +3,8 @@
 import pytest
 
 from aipr.errors import ProcedureError
+from aipr.language.parser import parse_config, parse_procedure
 from aipr.model import CONTINUE_TARGET, Step
-from aipr.parser import parse_config, parse_procedure
 
 SOURCE = """Procedure summary "Summarise a text."
 

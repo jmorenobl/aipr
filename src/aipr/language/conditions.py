@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass
 
-from aipr.cursor import Cursor
+from aipr.language.cursor import Cursor
 
 NUMBER = re.compile(r"\d+(?:\.\d+)?")
 BAR_INTRODUCERS = ("with", "w/")

@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 
-from aipr.lexer import syntax_error
+from aipr.language.lexer import syntax_error
 
 
 def series(items: Sequence[str], conjunction: str) -> str:

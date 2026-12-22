@@ -3,8 +3,8 @@
 import pytest
 
 from aipr.errors import ProcedureError
+from aipr.language.parser import parse_procedure
 from aipr.model import Step
-from aipr.parser import parse_procedure
 
 PROCEDURE = """Procedure triage "Classify."
 Start "Input." {{

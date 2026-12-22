@@ -4,13 +4,13 @@ from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field, fields, replace
 from typing import Any
 
-from aipr.card import Card, Once, series
-from aipr.commands import split_command
-from aipr.conditions import NUMBER, read_condition
-from aipr.cursor import Cursor, describe
 from aipr.errors import ProcedureError, diagnostic
-from aipr.grammar import HEADER_WORDS, canonical
-from aipr.lexer import Token, syntax_error
+from aipr.language.card import Card, Once, series
+from aipr.language.commands import split_command
+from aipr.language.conditions import NUMBER, read_condition
+from aipr.language.cursor import Cursor, describe
+from aipr.language.grammar import HEADER_WORDS, canonical
+from aipr.language.lexer import Token, syntax_error
 from aipr.model import (
     ANSWER_TYPES,
     CONTINUE_TARGET,

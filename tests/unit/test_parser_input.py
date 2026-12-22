@@ -3,8 +3,8 @@
 import pytest
 
 from aipr.errors import ProcedureError
+from aipr.language.parser import parse_procedure
 from aipr.model import Field, Procedure
-from aipr.parser import parse_procedure
 
 PROCEDURE = """Procedure greet "Greet someone."
 Start "Input." {{

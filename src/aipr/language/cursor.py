@@ -4,8 +4,8 @@ import re
 from collections.abc import Callable, Collection, Mapping
 
 from aipr.errors import ProcedureError, diagnostic
-from aipr.grammar import OPENERS, canonical
-from aipr.lexer import Token, TokenKind, syntax_error
+from aipr.language.grammar import OPENERS, canonical
+from aipr.language.lexer import Token, TokenKind, syntax_error
 
 QUALIFIERS = (":", "=", "->")
 """A word followed by one of these is a name, not a keyword."""

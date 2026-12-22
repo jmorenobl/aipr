@@ -3,7 +3,7 @@
 import pytest
 
 from aipr.availability import guaranteed_keys
-from aipr.parser import parse_procedure
+from aipr.language.parser import parse_procedure
 
 _HEADER = 'Procedure p "P."\n\n'
 
