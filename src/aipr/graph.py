@@ -187,6 +187,14 @@ def _json_node(config: Config, step: Step) -> JsonObject:
     return node
 
 
+def _loops_as_written(procedure: Procedure) -> list[Loop]:
+    """The loops in the order of the file, even when several share a line."""
+    position = {step.name: number for number, step in enumerate(procedure.steps)}
+    # The parser keeps a loop when it closes: of those that open at one step, the outer comes last.
+    outer_first = procedure.loops[::-1]
+    return sorted(outer_first, key=lambda loop: position[loop.steps[0]])
+
+
 def _json_loop(loop: Loop) -> JsonObject:
     return {
         "id": loop.name,
@@ -201,9 +209,7 @@ def graph_data(procedure: Procedure, config: Config) -> JsonObject:
     """The flow graph as data: nodes, the edges Mermaid draws, in its order, and the loops."""
     nodes: list[JsonValue] = [_json_node(config, step) for step in procedure.steps]
     edges: list[JsonValue] = [_json_edge(edge) for edge in _all_edges(procedure)]
-    loops: list[JsonValue] = [
-        _json_loop(loop) for loop in sorted(procedure.loops, key=lambda loop: loop.line)
-    ]
+    loops: list[JsonValue] = [_json_loop(loop) for loop in _loops_as_written(procedure)]
     return {
         "format_version": 1,
         "name": procedure.name,

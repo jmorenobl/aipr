@@ -230,3 +230,9 @@ def test_graph_data_names_the_parent_of_a_nested_loop() -> None:
     loops = graph_data(parse_procedure(NESTED), Config())["loops"]
     inner = {"id": "inner", "form": "times", "label": "2 Times", "at_most": 2, "parent": "outer"}
     assert inner in loops
+
+
+def test_graph_data_lists_an_outer_loop_first_when_the_file_is_one_line() -> None:
+    loops = graph_data(parse_procedure(" ".join(NESTED.split())), Config())["loops"]
+    assert isinstance(loops, list)
+    assert [loop["id"] for loop in loops if isinstance(loop, dict)] == ["outer", "inner"]
