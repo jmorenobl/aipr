@@ -5,7 +5,7 @@ from dataclasses import replace
 
 import pytest
 
-from aipr.errors import ProcedureError
+from aipr.errors import ProcedureError, diagnostic_text
 from aipr.loop_keys import body_keys, exit_marks, keys_behind, loop_view, name_problem
 from aipr.model import Field, JsonObject, Loop, LoopPass, Procedure, Question, Step
 from aipr.validation.reads import validate_reads, validate_reads_available
@@ -261,8 +261,10 @@ def named(loop: str = "polish", key: str = "draft", item: str = "", into: str = 
     ],
 )
 def test_a_name_that_is_already_held_is_refused(procedure: Procedure, problem: str) -> None:
-    assert name_problem(procedure).startswith(f"procedure.aip:{problem} but ")
+    found = name_problem(procedure)
+    assert found is not None
+    assert diagnostic_text(found).startswith(f"procedure.aip:{problem} but ")
 
 
 def test_names_nobody_holds_are_accepted() -> None:
-    assert name_problem(named(item="note", into="notes_done")) == ""
+    assert name_problem(named(item="note", into="notes_done")) is None

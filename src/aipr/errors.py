@@ -23,33 +23,50 @@ class Diagnostic:
     line: int | None = None
 
 
+def diagnostic_text(found: Diagnostic) -> str:
+    """The one place where a diagnostic becomes text: `[<file>[:<line>]: ]<severity> <code>: …`."""
+    if found.file is None:
+        where = ""
+    elif found.line is None:
+        where = f"{found.file}: "
+    else:
+        where = f"{found.file}:{found.line}: "
+    return f"{where}{found.severity} {found.code}: {found.message}"
+
+
 class ProcedureError(AiprError):
-    """The procedure folder is not valid (exit code 1)."""
+    """The procedure folder is not valid (exit code 1); it always carries a diagnostic."""
 
-    @property
-    def diagnostics(self) -> tuple[Diagnostic, ...]:
+    def __init__(self, first: Diagnostic, *others: Diagnostic) -> None:
+        super().__init__(diagnostic_text(first))
+        self.diagnostics: tuple[Diagnostic, ...] = (first, *others)
         """What is wrong with the folder, as data."""
-        raise NotImplementedError
 
 
-def diagnostic_text(line: int, problem: str) -> str:
-    """The text of an error at a line of procedure.aip; `problem` is `<code>: <message>`."""
-    return f"procedure.aip:{line}: error {problem}"
+def error_diagnostic(file: str | None, line: int | None, problem: str) -> Diagnostic:
+    """An error; `problem` is `<code>: <message>`."""
+    code, _, message = problem.partition(": ")
+    return Diagnostic(severity="error", code=code, message=message, file=file, line=line)
+
+
+def line_diagnostic(line: int, problem: str) -> Diagnostic:
+    """An error at a line of procedure.aip; `problem` is `<code>: <message>`."""
+    return error_diagnostic("procedure.aip", line, problem)
 
 
 def diagnostic(line: int, problem: str) -> ProcedureError:
     """A ProcedureError at a line of procedure.aip; `problem` is `<code>: <message>`."""
-    return ProcedureError(diagnostic_text(line, problem))
+    return ProcedureError(line_diagnostic(line, problem))
 
 
 def folder_diagnostic(problem: str) -> ProcedureError:
     """A ProcedureError about the procedure folder as a whole, with no line to point at."""
-    return ProcedureError(f"error {problem}")
+    return ProcedureError(error_diagnostic(None, None, problem))
 
 
 def config_diagnostic(problem: str) -> ProcedureError:
     """A ProcedureError about aipr.toml; `problem` is `<code>: <message>`."""
-    return ProcedureError(f"aipr.toml: error {problem}")
+    return ProcedureError(error_diagnostic("aipr.toml", None, problem))
 
 
 class UsageError(AiprError):

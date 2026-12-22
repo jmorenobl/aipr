@@ -1,24 +1,32 @@
 """Warnings and infos for a valid procedure; pure, no I/O."""
 
+from aipr.errors import Diagnostic
 from aipr.model import Procedure
 
 
-def procedure_warnings(procedure: Procedure) -> tuple[str, ...]:
-    """Warnings and infos for a valid procedure, by line.
-
-    Each is "procedure.aip:<line>: <severity> <code>: <text>".
-    """
+def procedure_warnings(procedure: Procedure) -> tuple[Diagnostic, ...]:
+    """Warnings and infos for a valid procedure, by line."""
     warnings = [
-        (
-            step.line,
-            f"warning decide_reads_nothing: Decide {step.name} has no Read, "
-            "so the model judges nothing but its questions",
+        Diagnostic(
+            severity="warning",
+            code="decide_reads_nothing",
+            message=(
+                f"Decide {step.name} has no Read, so the model judges nothing but its questions"
+            ),
+            file="procedure.aip",
+            line=step.line,
         )
         for step in procedure.steps
         if step.kind == "decide" and not step.reads
     ]
     infos = [
-        (line, f"info unused_name: {name} is a named string, but nothing uses it")
+        Diagnostic(
+            severity="info",
+            code="unused_name",
+            message=f"{name} is a named string, but nothing uses it",
+            file="procedure.aip",
+            line=line,
+        )
         for name, line in procedure.unused_strings
     ]
-    return tuple(f"procedure.aip:{line}: {text}" for line, text in sorted(warnings + infos))
+    return tuple(sorted(warnings + infos, key=lambda found: (found.line or 0, found.severity)))

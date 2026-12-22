@@ -4,7 +4,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import PurePosixPath, PureWindowsPath
 
-from aipr.errors import diagnostic_text
+from aipr.errors import Diagnostic, line_diagnostic
 from aipr.model import Procedure, Step
 
 RESOURCE_DIRECTORIES = ("assets", "references", "scripts")
@@ -36,8 +36,8 @@ class Resource:
         """Whether aipr reads the file: a script is launched and a reference only named."""
         return self.role == _PROMPT_ROLE or (self.role == _USE_ROLE and is_asset(self.path))
 
-    def diagnostic(self, reason: str, code: str = "missing_file") -> str:
-        return diagnostic_text(
+    def diagnostic(self, reason: str, code: str = "missing_file") -> Diagnostic:
+        return line_diagnostic(
             self.line, f"{code}: {self.path} {self.role} {self.step} but {reason}"
         )
 

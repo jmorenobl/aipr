@@ -295,5 +295,5 @@ def required_end_keys(procedure: Procedure) -> tuple[str, ...]:
 def validate_reserved_keys(procedure: Procedure) -> None:
     """Refuse a name the runtime keeps for itself, or a value named like a loop."""
     problem = name_problem(procedure)
-    if problem:
+    if problem is not None:
         raise ProcedureError(problem)

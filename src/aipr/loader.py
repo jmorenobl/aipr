@@ -74,8 +74,7 @@ def _read_resources(folder: Path, procedure: Procedure) -> tuple[dict[str, str],
             try:
                 texts[resource.path] = decode_text(files[name])
             except UnicodeDecodeError as error:
-                diagnostic = resource.diagnostic(NOT_TEXT, code="unsupported")
-                raise ProcedureError(diagnostic) from error
+                raise ProcedureError(resource.diagnostic(NOT_TEXT, code="unsupported")) from error
     return texts, files
 
 

@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator, Mapping, Sequence
 
-from aipr.errors import diagnostic_text
+from aipr.errors import Diagnostic, line_diagnostic
 from aipr.model import JsonObject, Loop, LoopPass, Procedure, Step
 
 RESERVED_KEYS = frozenset({"index", "iterations"})
@@ -21,18 +21,18 @@ def _declared_names(procedure: Procedure) -> Iterator[tuple[int, str, str]]:
             yield loop.line, loop.into, f"is the Into list of For {loop.name}"
 
 
-def name_problem(procedure: Procedure) -> str:
-    """The diagnostic for the first name that the runtime or a loop already holds; empty if none."""
+def name_problem(procedure: Procedure) -> Diagnostic | None:
+    """The diagnostic for the first name that the runtime or a loop already holds, if any."""
     loops = {loop.name for loop in procedure.loops}
     for line, name, role in sorted(_declared_names(procedure), key=lambda each: each[0]):
         if name in RESERVED_KEYS:
-            return diagnostic_text(line, f"reserved_key: {name} {role} but the runtime keeps it")
+            return line_diagnostic(line, f"reserved_key: {name} {role} but the runtime keeps it")
         # Two loops of one name are a duplicate_step, told apart before this.
         if name in loops and role != "is the name of a loop":
-            return diagnostic_text(
+            return line_diagnostic(
                 line, f"duplicate_name: {name} {role} but it is the name of a loop"
             )
-    return ""
+    return None
 
 
 def body_keys(procedure: Procedure, step: Step) -> set[str]:

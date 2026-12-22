@@ -2,7 +2,6 @@
 
 import argparse
 import json
-import re
 import shlex
 import uuid
 from collections.abc import Callable
@@ -33,10 +32,12 @@ from aipr.bench import ArmExecutor, ArmRun, Check, check_reason, run_bench
 from aipr.errors import (
     AgentUnavailableError,
     AiprError,
+    Diagnostic,
     MakeFailedError,
     ProcedureError,
     RunFailedError,
     UsageError,
+    diagnostic_text,
 )
 from aipr.executors import refuse_missing_inputs
 from aipr.graph import render_mermaid_graph, render_text_graph
@@ -165,16 +166,8 @@ def _graph(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
-def _diagnostic(error: ProcedureError) -> JsonObject:
-    """Split a message shaped "<severity> <code>: <text>" into its parts."""
-    found = re.search(r"\b(error|warning|info) (\w+): ", str(error))
-    if found is None:
-        return {"severity": "error", "code": "invalid", "message": str(error)}
-    return {
-        "severity": found.group(1),
-        "code": found.group(2),
-        "message": str(error)[found.end() :],
-    }
+def _diagnostic(found: Diagnostic) -> JsonObject:
+    return {"severity": found.severity, "code": found.code, "message": found.message}
 
 
 def _validate(args: argparse.Namespace) -> int:
@@ -183,16 +176,19 @@ def _validate(args: argparse.Namespace) -> int:
     except ProcedureError as error:
         if not args.json:
             raise
-        report: JsonObject = {"ok": False, "diagnostics": [_diagnostic(error)]}
+        report: JsonObject = {
+            "ok": False,
+            "diagnostics": [_diagnostic(found) for found in error.diagnostics],
+        }
         print(json.dumps(report))
         return EXIT_INVALID_PROCEDURE
     warnings = procedure_warnings(procedure)
     if args.json:
-        diagnostics = [_diagnostic(ProcedureError(text)) for text in warnings]
+        diagnostics = [_diagnostic(found) for found in warnings]
         print(json.dumps({"ok": True, "diagnostics": diagnostics}))
     else:
-        for text in warnings:
-            print(text)
+        for found in warnings:
+            print(diagnostic_text(found))
         print(f"ok {procedure.name}: {len(procedure.steps)} steps")
     return EXIT_OK
 

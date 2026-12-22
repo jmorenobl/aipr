@@ -2,6 +2,7 @@
 
 import pytest
 
+from aipr.errors import diagnostic_text
 from aipr.parser import parse_procedure
 from aipr.resources import ABSENT, OUTSIDE, Resource, is_inside, resources_of
 
@@ -103,4 +104,4 @@ def test_a_diagnostic_names_the_path_the_clause_and_the_step(
     role: str, reason: str, message: str
 ) -> None:
     diagnostic = Resource("x", 4, role, "s").diagnostic(reason)
-    assert diagnostic == f"procedure.aip:4: error missing_file: {message}"
+    assert diagnostic_text(diagnostic) == f"procedure.aip:4: error missing_file: {message}"

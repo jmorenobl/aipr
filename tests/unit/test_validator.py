@@ -2,7 +2,7 @@ from dataclasses import replace
 
 import pytest
 
-from aipr.errors import ProcedureError
+from aipr.errors import Diagnostic, ProcedureError, diagnostic_text
 from aipr.model import Aggregation, Config, Field, Loop, Procedure, Question, Step, StepConfig
 from aipr.parser import parse_procedure
 from aipr.validation.aggregations import (
@@ -179,8 +179,13 @@ End "e" {
 def test_decide_without_read_gets_a_warning() -> None:
     procedure = Procedure("p", (Step("d", "decide", line=8), Step("e", "decide", reads=("x",))))
     assert procedure_warnings(procedure) == (
-        "procedure.aip:8: warning decide_reads_nothing: Decide d has no Read, "
-        "so the model judges nothing but its questions",
+        Diagnostic(
+            severity="warning",
+            code="decide_reads_nothing",
+            message="Decide d has no Read, so the model judges nothing but its questions",
+            file="procedure.aip",
+            line=8,
+        ),
     )
 
 
@@ -191,8 +196,8 @@ def test_unused_names_and_warnings_come_in_the_order_of_their_lines() -> None:
 
     found = procedure_warnings(procedure)
 
-    assert [text.split(":")[1] for text in found] == ["1", "8", "12"]
-    assert found[0] == (
+    assert [each.line for each in found] == [1, 8, 12]
+    assert diagnostic_text(found[0]) == (
         "procedure.aip:1: info unused_name: early is a named string, but nothing uses it"
     )
 
