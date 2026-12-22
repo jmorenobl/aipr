@@ -1,7 +1,7 @@
 """Edges of the procedure graph that several checks walk; pure, no I/O."""
 
-from aipr.availability import enclosing_loops, enter
 from aipr.model import Procedure, Step
+from aipr.validation.availability import enclosing_loops, enter
 
 
 def step_successors(procedure: Procedure, step: Step) -> set[str]:

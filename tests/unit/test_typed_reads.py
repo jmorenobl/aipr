@@ -2,10 +2,10 @@
 
 import pytest
 
-from aipr.declarations import type_of, with_article
 from aipr.errors import ProcedureError
 from aipr.language.parser import parse_procedure
 from aipr.model import Aggregation, Field, Loop, Procedure, Question, Step
+from aipr.validation.declarations import type_of, with_article
 from aipr.validation.reads import validate_typed_reads
 
 

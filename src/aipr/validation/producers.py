@@ -3,9 +3,9 @@
 from collections.abc import Callable, Iterator, Mapping
 from functools import partial
 
-from aipr.availability import enclosing_loops, enter
 from aipr.errors import diagnostic
 from aipr.model import CONTINUE_TARGET, Loop, Procedure, Step
+from aipr.validation.availability import enclosing_loops, enter
 from aipr.validation.graph import loop_names_around, step_successors
 from aipr.validation.keys import repeated_in_a_step
 

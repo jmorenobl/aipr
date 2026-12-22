@@ -3,10 +3,10 @@
 Each problem is "<code>: <message>", or empty when there is none.
 """
 
-from aipr.declarations import no_such_field, standing_for
-from aipr.loop_keys import is_loop_path
 from aipr.model import ANSWER_TYPES, LIST_TYPES, Loop, Procedure
-from aipr.routes import answer_values
+from aipr.validation.declarations import no_such_field, standing_for
+from aipr.validation.loop_keys import is_loop_path
+from aipr.validation.routes import answer_values
 
 ANSWER_FIELDS = ("value", "confidence")
 

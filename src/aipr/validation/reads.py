@@ -2,15 +2,26 @@
 
 from collections.abc import Iterator
 
-from aipr.availability import guaranteed_keys, into_keys, produced_names
-from aipr.declarations import declaration_problems, no_such_field, standing_for, typed_read_problems
 from aipr.errors import ProcedureError, diagnostic
-from aipr.loop_keys import body_keys, is_loop_path, name_problem, unavailable, unknown_field
-from aipr.loop_reads import answer_field_base, collect_problem
 from aipr.model import ANSWER_TYPES, CONTINUE_TARGET, Loop, Procedure, Step
 from aipr.paths import last_word
 from aipr.templates import interpolated_paths
+from aipr.validation.availability import guaranteed_keys, into_keys, produced_names
+from aipr.validation.declarations import (
+    declaration_problems,
+    no_such_field,
+    standing_for,
+    typed_read_problems,
+)
 from aipr.validation.keys import loop_keys_behind, produced_types, refuse_header
+from aipr.validation.loop_keys import (
+    body_keys,
+    is_loop_path,
+    name_problem,
+    unavailable,
+    unknown_field,
+)
+from aipr.validation.loop_reads import answer_field_base, collect_problem
 
 
 def _items_at(procedure: Procedure, step: Step) -> set[str]:

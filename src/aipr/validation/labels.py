@@ -3,7 +3,6 @@
 from collections.abc import Iterator
 
 from aipr.errors import diagnostic
-from aipr.loop_reads import watched_by_until
 from aipr.model import LABELED_TYPES, Field, Procedure, Question
 from aipr.validation.keys import (
     aggregation_sources,
@@ -11,6 +10,7 @@ from aipr.validation.keys import (
     standing_sources,
     through_into_lists,
 )
+from aipr.validation.loop_reads import watched_by_until
 
 
 def _choice_labels(procedure: Procedure) -> dict[str, tuple[str, ...]]:

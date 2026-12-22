@@ -1,8 +1,8 @@
 import pytest
 
-from aipr.declarations import standing_for
-from aipr.loop_reads import over_problem
 from aipr.model import Field, Loop, Procedure, Step
+from aipr.validation.declarations import standing_for
+from aipr.validation.loop_reads import over_problem
 
 
 def _for(

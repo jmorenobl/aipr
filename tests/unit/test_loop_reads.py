@@ -1,7 +1,12 @@
 import pytest
 
-from aipr.loop_reads import collect_problem, over_problem, until_problem, until_value_problem
 from aipr.model import Field, Loop, Procedure, Step
+from aipr.validation.loop_reads import (
+    collect_problem,
+    over_problem,
+    until_problem,
+    until_value_problem,
+)
 
 POLISH = Loop("polish", "ready", 3, False, ("improve", "judge"), "end", 30, 8)
 MISSING = (

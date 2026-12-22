@@ -3,7 +3,6 @@
 from collections.abc import Callable
 
 from aipr.model import Procedure
-from aipr.routes import validate_route_branches, validate_route_reads
 from aipr.validation.aggregations import (
     validate_aggregation_bars,
     validate_aggregation_plain_sources,
@@ -35,6 +34,7 @@ from aipr.validation.reads import (
     validate_reserved_keys,
     validate_typed_reads,
 )
+from aipr.validation.routes import validate_route_branches, validate_route_reads
 from aipr.validation.until import validate_loop_until
 
 PROCEDURE_CHECKS: tuple[Callable[[Procedure], None], ...] = (

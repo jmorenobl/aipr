@@ -2,8 +2,8 @@
 
 import pytest
 
-from aipr.availability import guaranteed_keys
 from aipr.language.parser import parse_procedure
+from aipr.validation.availability import guaranteed_keys
 
 _HEADER = 'Procedure p "P."\n\n'
 

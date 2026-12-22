@@ -6,8 +6,8 @@ Each problem is a (line, "<code>: <message>") pair.
 from collections.abc import Iterator
 from dataclasses import dataclass
 
-from aipr.loop_keys import RESERVED_KEYS, is_loop_path
 from aipr.model import ANSWER_TYPES, Loop, Procedure, Step
+from aipr.validation.loop_keys import RESERVED_KEYS, is_loop_path
 
 _FOLDED = {"number": "float", "array": "list"}
 """The types that are another spelling of one."""

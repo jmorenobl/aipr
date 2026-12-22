@@ -2,12 +2,9 @@
 
 from collections.abc import Iterable
 
-from aipr.declarations import no_such_field, standing_for
 from aipr.errors import diagnostic
-from aipr.loop_keys import is_loop_path
-from aipr.loop_reads import ANSWER_FIELDS, answer_field_base, watched_by_until
 from aipr.model import ANSWER_TYPES, KIND_NAMES, LIST_TYPES, Procedure
-from aipr.routes import answer_values
+from aipr.validation.declarations import no_such_field, standing_for
 from aipr.validation.keys import (
     aggregation_sources,
     produced_types,
@@ -15,6 +12,9 @@ from aipr.validation.keys import (
     standing_sources,
     through_into_lists,
 )
+from aipr.validation.loop_keys import is_loop_path
+from aipr.validation.loop_reads import ANSWER_FIELDS, answer_field_base, watched_by_until
+from aipr.validation.routes import answer_values
 
 
 def _answer_keys_of(procedure: Procedure, kind: str) -> set[str]:

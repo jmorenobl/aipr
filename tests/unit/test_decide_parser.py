@@ -4,8 +4,8 @@ import pytest
 
 from aipr.errors import ProcedureError
 from aipr.language.parser import parse_procedure
-from aipr.routes import validate_route_branches, validate_route_reads
 from aipr.validation.reads import validate_reads, validate_reads_available
+from aipr.validation.routes import validate_route_branches, validate_route_reads
 
 PROCEDURE = """Procedure support "Classify."
 

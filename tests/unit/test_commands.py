@@ -3,7 +3,7 @@ import pytest
 from aipr.errors import ProcedureError
 from aipr.language.commands import split_command
 from aipr.language.parser import parse_procedure
-from aipr.structure import validate_structure
+from aipr.validation.structure import validate_structure
 
 SOURCE = """Procedure shout "Shout."
 

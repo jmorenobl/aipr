@@ -2,9 +2,9 @@
 
 from collections.abc import Iterator
 
-from aipr.availability import enclosing_loops
 from aipr.errors import diagnostic
 from aipr.model import CONTINUE_TARGET, Procedure, Step
+from aipr.validation.availability import enclosing_loops
 from aipr.validation.graph import loop_names_around, step_successors
 
 

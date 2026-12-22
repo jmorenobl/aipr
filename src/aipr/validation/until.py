@@ -3,11 +3,18 @@
 from dataclasses import replace
 from typing import NoReturn
 
-from aipr.availability import guaranteed_keys, produced_names
-from aipr.declarations import no_such_field
 from aipr.errors import ProcedureError, diagnostic
-from aipr.loop_keys import body_keys, is_loop_path, unavailable, unknown_field
-from aipr.loop_reads import (
+from aipr.model import ANSWER_TYPES, LABELED_TYPES, Loop, Procedure
+from aipr.validation.availability import guaranteed_keys, produced_names
+from aipr.validation.declarations import no_such_field
+from aipr.validation.keys import (
+    labeled_decision_answers,
+    loop_keys_behind,
+    produced_types,
+    refuse_header,
+)
+from aipr.validation.loop_keys import body_keys, is_loop_path, unavailable, unknown_field
+from aipr.validation.loop_reads import (
     ANSWER_FIELDS,
     outer_items,
     over_problem,
@@ -16,13 +23,6 @@ from aipr.loop_reads import (
     until_problem,
     until_value_problem,
     watched_by_until,
-)
-from aipr.model import ANSWER_TYPES, LABELED_TYPES, Loop, Procedure
-from aipr.validation.keys import (
-    labeled_decision_answers,
-    loop_keys_behind,
-    produced_types,
-    refuse_header,
 )
 
 

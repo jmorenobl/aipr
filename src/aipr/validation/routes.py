@@ -2,10 +2,10 @@
 
 from collections.abc import Iterator
 
-from aipr.declarations import disputed_names, standing_for
 from aipr.errors import diagnostic
-from aipr.loop_keys import is_loop_path
 from aipr.model import ANSWER_TYPES, Field, Procedure, Step
+from aipr.validation.declarations import disputed_names, standing_for
+from aipr.validation.loop_keys import is_loop_path
 
 _BOOLEAN_VALUES = ("true", "false")
 

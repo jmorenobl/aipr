@@ -2,10 +2,10 @@
 
 from collections.abc import Callable, Iterator, Mapping
 
-from aipr.declarations import standing_for
 from aipr.errors import diagnostic
-from aipr.loop_keys import exited_keys, keys_behind
 from aipr.model import LABELED_TYPES, Aggregation, Field, Loop, Procedure, Step
+from aipr.validation.declarations import standing_for
+from aipr.validation.loop_keys import exited_keys, keys_behind
 
 
 def _end_keys(procedure: Procedure, end: Step) -> set[str]:

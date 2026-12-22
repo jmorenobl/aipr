@@ -19,10 +19,10 @@ from aipr.resources import (
     is_inside,
     resources_of,
 )
-from aipr.structure import validate_structure
 from aipr.text import decode_text, not_text_reason
 from aipr.validation import PROCEDURE_CHECKS
 from aipr.validation.config import validate_config, validate_safe_checks
+from aipr.validation.structure import validate_structure
 from aipr.version import RunVersion, run_version
 
 
