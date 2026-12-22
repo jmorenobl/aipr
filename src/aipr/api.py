@@ -34,6 +34,7 @@ from aipr.ports import (
     AgentPort,
     AgentReply,
     AgentRequest,
+    Cancellation,
     Clock,
     DecisionPort,
     HttpReply,
@@ -58,6 +59,7 @@ __all__ = (
     "AiprError",
     "AttemptAccepted",
     "AttemptRejected",
+    "Cancellation",
     "Clock",
     "DecisionPort",
     "Diagnostic",
@@ -128,6 +130,8 @@ class RunPorts:
     """Turns the `judge` text of aipr.toml into an agent. Needed when a step has a judge."""
     observer: RunObserver | None = None
     """Is told each event of the run, in order."""
+    cancellation: Cancellation | None = None
+    """Asked whether the run has to stop, at least before each step."""
 
 
 @dataclass(frozen=True, kw_only=True)

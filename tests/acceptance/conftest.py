@@ -1151,10 +1151,17 @@ class Library:
     observed: list[Observed] = field(default_factory=list)
     observer_raises: tuple[str, str, str] | None = None
     observer_raised: bool = False
+    cancel_from_start: bool = False
+    cancel_at_step: str | None = None
+    cancel_asked: bool = False
 
     @property
     def has_judge(self) -> bool:
         return self.judge_reason is not None or self.judge_accepts
+
+    @property
+    def has_cancellation(self) -> bool:
+        return self.cancel_from_start or self.cancel_at_step is not None
 
 
 class LibraryAgent:
@@ -1241,6 +1248,8 @@ class LibraryObserver:
     def notify(self, event: api.RunEvent) -> None:
         library = self.library
         with library.lock:
+            if isinstance(event, api.StepStarted) and event.step == library.cancel_at_step:
+                library.cancel_asked = True
             record = library.saved.get(event.run_id)
             library.observed.append(
                 Observed(
@@ -1259,6 +1268,17 @@ class LibraryObserver:
                 library.observer_raised = True
         if raising and raises is not None:
             raise RuntimeError(raises[2])
+
+
+class LibraryCancellation:
+    """Asks for the stop from the start, or from the step_started of the step the scenario names."""
+
+    def __init__(self, library: Library) -> None:
+        self.library = library
+
+    def requested(self) -> bool:
+        with self.library.lock:
+            return self.library.cancel_from_start or self.library.cancel_asked
 
 
 class LibraryScripts:
@@ -1314,6 +1334,7 @@ def _ports(library: Library, *, judges: bool = True) -> api.RunPorts:
         decisions=None,
         judge_for=(lambda _text: judge) if judges and judge is not None else None,
         observer=LibraryObserver(library),
+        cancellation=LibraryCancellation(library) if library.has_cancellation else None,
     )
 
 
@@ -1403,6 +1424,16 @@ def _library_agent_raises(library: Library, text: str, step: str) -> None:
 @given(parsers.re(r'^the library agent is unavailable at step "(?P<step>[^"]+)"$'))
 def _library_agent_unavailable(library: Library, step: str) -> None:
     library.unavailable_at = step
+
+
+@given(parsers.re(r'^the run is cancelled while step "(?P<step>[^"]+)" runs$'))
+def _cancelled_while_step_runs(library: Library, step: str) -> None:
+    library.cancel_at_step = step
+
+
+@given("the run is cancelled from the start")
+def _cancelled_from_start(library: Library) -> None:
+    library.cancel_from_start = True
 
 
 @given(
@@ -1573,6 +1604,11 @@ def _result_holds(library: Library, key: str, value: str) -> None:
     held = _result_of(library).result
     assert held is not None, "the run has no result"
     assert held.get(key) == value, held
+
+
+@then("the library result has no failure")
+def _result_has_no_failure(library: Library) -> None:
+    assert _result_of(library).failure is None
 
 
 @then(parsers.re(r'^the library failure has code "(?P<code>[a-z_]+)" and step "(?P<step>[^"]+)"$'))
@@ -1763,6 +1799,36 @@ def _run_file_has(library: Library, run_id: str, key: str, value: str) -> None:
     held = _run_file(library, run_id)
     assert key in held, held
     assert _same_json(held[key], json.loads(value)), held[key]
+
+
+@then(parsers.re(r'^the run file of "(?P<run_id>[^"]+)" has no "(?P<key>[^"]+)"$'))
+def _run_file_lacks(library: Library, run_id: str, key: str) -> None:
+    held = _run_file(library, run_id)
+    assert key not in held, held
+
+
+@then(parsers.re(r'^the run file of "(?P<run_id>[^"]+)" has no steps$'))
+def _run_file_has_no_steps(library: Library, run_id: str) -> None:
+    assert _run_file(library, run_id).get("trace") == []
+
+
+@then(
+    parsers.re(
+        r'^step "(?P<step>[^"]+)" in the run file of "(?P<run_id>[^"]+)" '
+        r'has status "(?P<status>[a-z]+)" and (?P<count>\d+) attempts?$'
+    )
+)
+def _run_file_step_status(
+    library: Library, step: str, run_id: str, status: str, count: str
+) -> None:
+    trace = _run_file(library, run_id).get("trace")
+    entries = (
+        [entry for entry in trace if isinstance(entry, dict) and entry.get("step") == step]
+        if isinstance(trace, list)
+        else []
+    )
+    assert entries, f"the run file has no entry for step {step}: {trace!r}"
+    assert (entries[0].get("status"), entries[0].get("attempts")) == (status, int(count))
 
 
 @then(parsers.re(r'^the steps in the run file of "(?P<run_id>[^"]+)" are "(?P<steps>[^"]+)"$'))

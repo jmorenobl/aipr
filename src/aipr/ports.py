@@ -129,6 +129,12 @@ class DecisionPort(Protocol):
     def post(self, url: str, body: JsonObject) -> HttpReply: ...
 
 
+class Cancellation(Protocol):
+    """Says whether the caller wants the run to stop."""
+
+    def requested(self) -> bool: ...
+
+
 class RunStore(Protocol):
     """Persists the run file."""
 
