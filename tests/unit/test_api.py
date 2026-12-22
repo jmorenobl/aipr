@@ -188,6 +188,22 @@ def test_fewer_than_one_attempt_is_refused_before_any_port_is_used(
     assert (agent.requests, store.runs) == ([], {})
 
 
+def test_a_judged_step_without_judge_for_is_refused_before_any_port_is_used(
+    folder: Path,
+) -> None:
+    (folder / "aipr.toml").write_text(JUDGED, encoding="utf-8")
+    agent = Agent('{"better": "Hi"}')
+    store = Store()
+    ports = api.RunPorts(agent=agent, scripts=NoScripts(), store=store, clock=StoppedClock())
+
+    with pytest.raises(
+        api.UsageError, match="step improve has a judge and the run has no judge_for"
+    ):
+        api.run(api.load(folder), {"text": "Hello"}, ports, api.RunOptions(run_id="case-1"))
+
+    assert (agent.requests, store.runs) == ([], {})
+
+
 def test_the_command_agent_sends_the_prompt_of_the_question() -> None:
     agent = SubprocessAgent(f"{sys.executable} -c 'print(input().upper())'")
 

@@ -174,12 +174,22 @@ def _require_attempts(max_attempts: int) -> None:
         raise UsageError("max_attempts must be at least 1")
 
 
+def _require_judges(loaded: LoadedProcedure, ports: RunPorts) -> None:
+    """A configured judge is never skipped: a caller that cannot build one is refused."""
+    if ports.judge_for is not None:
+        return
+    for name, settings in content_of(loaded).config.steps:
+        if settings.judge:
+            raise UsageError(f"step {name} has a judge and the run has no judge_for")
+
+
 def run(
     loaded: LoadedProcedure, inputs: JsonObject, ports: RunPorts, options: RunOptions
 ) -> RunResult:
     """Run to the end, blocking. A run that fails is a RunResult."""
     require_plain_run_id(options.run_id)
     _require_attempts(options.max_attempts)
+    _require_judges(loaded, ports)
     clock = ports.clock
     stamp = (lambda: format_instant(clock.now())) if options.record_times else None
     return run_procedure(
