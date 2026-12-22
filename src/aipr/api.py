@@ -20,6 +20,7 @@ from aipr.errors import (
 from aipr.events import (
     AttemptAccepted,
     AttemptRejected,
+    NullObserver,
     RunEvent,
     RunFinished,
     RunObserver,
@@ -182,6 +183,11 @@ def _locator(loaded: LoadedProcedure, options: RunOptions) -> Callable[[str], st
     return lambda path: (root / path).as_posix()
 
 
+def _observer(ports: RunPorts) -> RunObserver:
+    """The observer of a run: the caller's, or one that does nothing."""
+    return NullObserver() if ports.observer is None else ports.observer
+
+
 def _executors(
     loaded: LoadedProcedure, ports: RunPorts, options: RunOptions
 ) -> Mapping[str, Executor]:
@@ -197,6 +203,7 @@ def _executors(
         options.agent_name,
         monotonic,
         _locator(loaded, options),
+        _observer(ports),
     )
     script = ScriptExecutor(ports.scripts, content.procedure.requires)
     if ports.decisions is None:
@@ -243,6 +250,8 @@ def run(
         inputs,
         _executors(loaded, ports, options),
         ports.store,
-        RunIdentity(options.run_id, RunVersion(loaded.bundle_id, loaded.config_id)),
+        RunIdentity(
+            options.run_id, RunVersion(loaded.bundle_id, loaded.config_id), _observer(ports)
+        ),
         Clocks(stamp, clock.monotonic),
     )

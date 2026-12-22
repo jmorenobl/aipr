@@ -78,6 +78,7 @@ def test_an_attempt_the_judge_rejected_keeps_its_usage_and_the_judges() -> None:
     assert log[0] == {
         "answer": {"out": "rude"},
         "rejection": "no",
+        "gate": "judge",
         "usage": usage_json(AGENT_USAGE),
         "judge_usage": usage_json(JUDGE_USAGE),
     }
@@ -114,6 +115,7 @@ def test_an_answer_that_is_no_json_object_keeps_its_usage() -> None:
         {
             "answer": "sorry",
             "rejection": "the answer is not a JSON object",
+            "gate": "type",
             "usage": usage_json(AGENT_USAGE),
         }
     ]

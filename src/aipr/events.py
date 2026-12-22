@@ -63,3 +63,10 @@ class RunObserver(Protocol):
     """Is told each event of a run, in order; an exception it raises stops the run."""
 
     def notify(self, event: RunEvent) -> None: ...
+
+
+class NullObserver:
+    """The observer of a run nobody follows: it is told everything and does nothing."""
+
+    def notify(self, _event: RunEvent) -> None:
+        return None

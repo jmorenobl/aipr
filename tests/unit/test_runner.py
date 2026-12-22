@@ -174,7 +174,7 @@ def test_run_fails_after_the_last_attempt() -> None:
 def test_failed_step_keeps_every_attempt_in_the_run_file() -> None:
     store = FakeStore()
     _run(FakeAgent('{"summary": "long"}'), FakeScripts(ok=False, output="too long"), store)
-    attempt = {"answer": {"summary": "long"}, "rejection": "too long"}
+    attempt = {"answer": {"summary": "long"}, "rejection": "too long", "gate": "check"}
     failed = {
         "step": "summarise",
         "kind": "agent",

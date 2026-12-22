@@ -64,6 +64,6 @@ def test_an_agent_that_cannot_start_keeps_no_answer_and_the_earlier_attempts() -
     failure = _failure(executor)
 
     assert failure.attempt_log == [
-        {"answer": "nope", "rejection": "the answer is not a JSON object"},
+        {"answer": "nope", "rejection": "the answer is not a JSON object", "gate": "type"},
         {"answer": None, "rejection": "the agent command did not run: gone"},
     ]

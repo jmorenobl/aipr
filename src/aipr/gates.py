@@ -2,6 +2,8 @@
 
 import json
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from typing import Literal
 
 from aipr.errors import AgentUnavailableError
 from aipr.jsonio import answer_value, as_number, as_probability, parse_agent_answer
@@ -10,6 +12,19 @@ from aipr.ports import PromptPort, ScriptPort
 
 type Gate = Callable[[JsonObject, JsonObject], str | None]
 """Takes (state, output) and returns a rejection reason, or None when it passes."""
+
+type GateName = Literal["type", "check", "judge"]
+
+
+@dataclass(frozen=True)
+class Rejection:
+    """Why an answer was turned back, and which gate turned it back."""
+
+    gate: GateName
+    reason: str
+
+
+type NamedGate = tuple[GateName, Gate]
 
 
 def _is_boolean(value: JsonValue) -> bool:
@@ -147,6 +162,11 @@ def shape_gates(fields: Sequence[Field]) -> list[Gate]:
     return [type_gate(fields), value_only_gate(fields)]
 
 
+def type_gates(fields: Sequence[Field]) -> list[NamedGate]:
+    """The shape gates of an agent's answer, each named as a type gate."""
+    return [("type", gate) for gate in shape_gates(fields)]
+
+
 def script_shape_gates(fields: Sequence[Field]) -> list[Gate]:
     """The gates a script's kept output passes: type, then answer fields, then their ranges."""
     return [
@@ -199,8 +219,16 @@ def judge_gate(judge: PromptPort, criteria: str) -> Gate:
 
 def run_gates(gates: Sequence[Gate], state: JsonObject, output: JsonObject) -> str | None:
     """The first rejection reason in order; later gates do not run once one rejects."""
-    for gate in gates:
+    rejection = run_named_gates([("type", gate) for gate in gates], state, output)
+    return None if rejection is None else rejection.reason
+
+
+def run_named_gates(
+    gates: Sequence[NamedGate], state: JsonObject, output: JsonObject
+) -> Rejection | None:
+    """The first rejection in order, with the gate that made it."""
+    for name, gate in gates:
         reason = gate(state, output)
         if reason:
-            return reason
+            return Rejection(name, reason)
     return None

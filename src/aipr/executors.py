@@ -7,13 +7,17 @@ from typing import Protocol
 
 from aipr.aggregate import fold, resolve
 from aipr.errors import AgentUnavailableError, StepFailedError, UsageError
+from aipr.events import AttemptAccepted, AttemptRejected, NullObserver, RunObserver
 from aipr.gates import (
-    Gate,
+    NamedGate,
+    Rejection,
     checks_gate,
     judge_gate,
     run_gates,
+    run_named_gates,
     script_shape_gates,
     shape_gates,
+    type_gates,
 )
 from aipr.jsonio import answer_value, as_number, parse_agent_answer, parse_object
 from aipr.model import (
@@ -194,12 +198,21 @@ def usage_json(usage: Usage) -> JsonObject:
 
 def _attempt_entry(
     answer: JsonValue,
-    rejection: str | None,
+    rejection: Rejection | None,
     usage: Usage | None,
     judge: "_AttemptJudge | None",
+    unanswered: AgentUnavailableError | None = None,
 ) -> JsonObject:
-    """One entry of the attempt log; a call that was not measured has no usage key."""
-    entry: JsonObject = {"answer": answer, "rejection": rejection}
+    """One entry of the attempt log; a call that was not measured has no usage key.
+
+    Only a gate that rejected is named: an agent that did not answer rejected nothing.
+    """
+    entry: JsonObject = {"answer": answer, "rejection": None}
+    if rejection is not None:
+        entry["rejection"] = rejection.reason
+        entry["gate"] = rejection.gate
+    if unanswered is not None:
+        entry["rejection"] = str(unanswered)
     if usage is not None:
         entry["usage"] = usage_json(usage)
     if judge is not None and judge.usage is not None:
@@ -235,6 +248,7 @@ class AgentExecutor:
     agent_name: str = ""
     monotonic: Callable[[], float] = no_clock
     locate: Callable[[str], str] = as_written
+    observer: RunObserver = field(default_factory=NullObserver)
 
     def _judge(self, settings: StepConfig) -> AgentPort | None:
         """The judge of a step that configures one, when a judge can be built."""
@@ -242,28 +256,65 @@ class AgentExecutor:
 
     def _answer_gates(
         self, settings: StepConfig, attempt_judge: _AttemptJudge | None
-    ) -> list[Gate]:
+    ) -> list[NamedGate]:
         """The checks, then the judge if there is one."""
-        gates: list[Gate] = [checks_gate(self.scripts, settings.checks)]
+        gates: list[NamedGate] = [("check", checks_gate(self.scripts, settings.checks))]
         if attempt_judge is not None:
-            gates.append(judge_gate(attempt_judge, settings.criteria))
+            gates.append(("judge", judge_gate(attempt_judge, settings.criteria)))
         return gates
+
+    def _announce(self, asked: AgentRequest, rejection: Rejection | None) -> None:
+        """Tell the observer how the gates decided the attempt."""
+        if rejection is None:
+            self.observer.notify(
+                AttemptAccepted(
+                    run_id=asked.run_id,
+                    step=asked.step,
+                    attempt=asked.attempt,
+                    passes=asked.passes,
+                )
+            )
+            return
+        self.observer.notify(
+            AttemptRejected(
+                run_id=asked.run_id,
+                step=asked.step,
+                attempt=asked.attempt,
+                gate=rejection.gate,
+                reason=rejection.reason,
+                passes=asked.passes,
+            )
+        )
+
+    @staticmethod
+    def _judged(
+        step: Step,
+        reads: JsonObject,
+        answer: JsonObject,
+        gates: list[NamedGate],
+    ) -> tuple[JsonObject, Rejection | None]:
+        """The answers to keep and the first gate that rejects the answer: type, then the rest."""
+        rejection = run_named_gates(type_gates(step.produces), reads, answer)
+        if rejection is not None:
+            return {}, rejection
+        kept = _kept_answers(step, answer)
+        return kept, run_named_gates(gates, reads, {**answer, **kept})
 
     def __call__(
         self, step: Step, state: JsonObject, context: StepContext | None = None
     ) -> StepOutcome:
         context = context or StepContext()
         settings = self.config.for_step(step.name)
-        answer_shape = shape_gates(step.produces)
         judge = self._judge(settings)
         request = _request(step, context)
         limit = self.default_attempts if settings.max_attempts is None else settings.max_attempts
         reads = read_state(step, state)
-        rejection: str | None = None
+        rejection: Rejection | None = None
         log: list[JsonValue] = []
         waited = 0.0
         for attempt in range(1, limit + 1):
-            prompt = build_prompt(step, state, rejection, context.loop_pass, self.locate)
+            reason = None if rejection is None else rejection.reason
+            prompt = build_prompt(step, state, reason, context.loop_pass, self.locate)
             asked = replace(request, prompt=prompt, attempt=attempt)
             attempt_judge = _AttemptJudge(judge, asked) if judge is not None else None
             gates = self._answer_gates(settings, attempt_judge)
@@ -276,18 +327,16 @@ class AgentExecutor:
                 usage = reply.usage
                 answer = parse_agent_answer(reply.text)
                 if answer is None:
-                    rejection = "the answer is not a JSON object"
+                    rejection = Rejection("type", "the answer is not a JSON object")
                     log.append(_attempt_entry(reply.text, rejection, usage, attempt_judge))
+                    self._announce(asked, rejection)
                     continue
-                rejection = run_gates(answer_shape, reads, answer)
-                kept: JsonObject = {}
-                if rejection is None:
-                    kept = _kept_answers(step, answer)
-                    rejection = run_gates(gates, reads, {**answer, **kept})
+                kept, rejection = self._judged(step, reads, answer, gates)
             except AgentUnavailableError as error:
-                log.append(_attempt_entry(answer, str(error), usage, attempt_judge))
+                log.append(_attempt_entry(answer, None, usage, attempt_judge, error))
                 raise StepFailedError(step.name, str(error), log, code="server") from error
             log.append(_attempt_entry(answer, rejection, usage, attempt_judge))
+            self._announce(asked, rejection)
             if rejection is None:
                 return StepOutcome(
                     kept,
@@ -303,9 +352,10 @@ class AgentExecutor:
                         "waited_seconds": round(waited, 3),
                     },
                 )
+        last = "" if rejection is None else rejection.reason
         raise StepFailedError(
             step.name,
-            f"rejected after {limit} attempts: {rejection}",
+            f"rejected after {limit} attempts: {last}",
             log,
             code="invalid_output",
         )

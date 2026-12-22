@@ -6,6 +6,7 @@ from typing import Literal
 
 from aipr.aggregate import resolve_answer
 from aipr.errors import StepFailedError
+from aipr.events import NullObserver, RunFinished, RunObserver, StepFinished, StepStarted
 from aipr.executors import Executor, StepOutcome, no_clock, read_state
 from aipr.history import run_history
 from aipr.jsonio import as_number
@@ -21,7 +22,7 @@ from aipr.model import (
     StepContext,
 )
 from aipr.paths import last_word, resolve_path
-from aipr.ports import RunStore
+from aipr.ports import LoopPosition, RunStore
 from aipr.reads import refuse_reads
 from aipr.version import RunVersion
 
@@ -60,10 +61,11 @@ class Clocks:
 
 @dataclass(frozen=True)
 class RunIdentity:
-    """What names a run: its id and the version of the procedure it runs."""
+    """What a run is: its id, the version of the procedure it runs and who follows it."""
 
     run_id: str
     version: RunVersion
+    observer: RunObserver = field(default_factory=NullObserver)
 
 
 def _entry(step: str, kind: str, status: str, attempts: int) -> JsonObject:
@@ -127,7 +129,31 @@ class _Run:
     """The Over item of the pass running now; it belongs to the loop, not to the state."""
     clocks: Clocks = Clocks()
 
+    @property
+    def observer(self) -> RunObserver:
+        return self.identity.observer
+
     def execute(self) -> RunResult:
+        """Walk the procedure, then tell the observer how the run ended."""
+        result = self._walk()
+        self.observer.notify(RunFinished(run_id=self.identity.run_id, status=result.status))
+        return result
+
+    def _positions(self) -> tuple[LoopPosition, ...]:
+        return tuple(LoopPosition(loop=each.loop, number=each.number) for each in self.passes)
+
+    def _finished(self, step: Step, status: Literal["ok", "failed"]) -> None:
+        """Tell the observer a step ended; the run file already holds it."""
+        self.observer.notify(
+            StepFinished(
+                run_id=self.identity.run_id,
+                step=step.name,
+                status=status,
+                passes=self._positions(),
+            )
+        )
+
+    def _walk(self) -> RunResult:
         name = self.procedure.steps[0].name
         while name:
             loop = self.procedure.find_loop(name)
@@ -184,6 +210,7 @@ class _Run:
             code=failure.code, message=failure.reason, step=step.name, details=failure.details
         )
         self._save("failed", failure=told)
+        self._finished(step, "failed")
         return self._failed(told)
 
     def _record_success(
@@ -208,6 +235,7 @@ class _Run:
             entry["log"] = outcome.attempt_log
         self.trace.append(entry)
         self._save("running" if outcome.result is None else "done", outcome.result)
+        self._finished(step, "ok")
 
     def _save(
         self,
@@ -241,6 +269,14 @@ class _Run:
             replace(self.passes[-1], enclosing=tuple(self.passes[:-1])) if self.passes else None
         )
         history = run_history(self.trace, self.procedure, self.passes) if step.history else None
+        self.observer.notify(
+            StepStarted(
+                run_id=self.identity.run_id,
+                step=step.name,
+                kind=step.kind,
+                passes=self._positions(),
+            )
+        )
         began = self.clocks.monotonic()
         try:
             refuse_reads(step, visible, state)
