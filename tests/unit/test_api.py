@@ -33,6 +33,27 @@ End "The output." {
   Read text
 }
 """
+DECIDING = """\
+Procedure tone "Judge a message."
+
+Start "Input." {
+  message: string "A message."
+  Next_Step classify
+}
+
+Decide classify "Judge the message." {
+  Read message
+  Answer_Questions {
+    angry: true_or_false "Is the customer angry?"
+  }
+  Produce verdict
+  Next_Step end
+}
+
+End "The output." {
+  Read verdict
+}
+"""
 JUDGED = '[steps.improve]\njudge = "judge-model"\ncriteria = "Polite."\n'
 STYLE = (api.Reference(path="references/style.md", description="The style."),)
 
@@ -200,6 +221,22 @@ def test_a_judged_step_without_judge_for_is_refused_before_any_port_is_used(
         api.UsageError, match="step improve has a judge and the run has no judge_for"
     ):
         api.run(api.load(folder), {"text": "Hello"}, ports, api.RunOptions(run_id="case-1"))
+
+    assert (agent.requests, store.runs) == ([], {})
+
+
+def test_a_decide_step_without_decisions_is_refused_before_any_port_is_used(
+    tmp_path: Path,
+) -> None:
+    target = tmp_path / "tone"
+    target.mkdir()
+    (target / "procedure.aip").write_text(DECIDING, encoding="utf-8")
+    agent = Agent('{"better": "Hi"}')
+    store = Store()
+    ports = api.RunPorts(agent=agent, scripts=NoScripts(), store=store, clock=StoppedClock())
+
+    with pytest.raises(api.UsageError, match="step classify is a decision"):
+        api.run(api.load(target), {"message": "Hi"}, ports, api.RunOptions(run_id="case-1"))
 
     assert (agent.requests, store.runs) == ([], {})
 

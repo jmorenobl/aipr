@@ -183,6 +183,15 @@ def _require_judges(loaded: LoadedProcedure, ports: RunPorts) -> None:
             raise UsageError(f"step {name} has a judge and the run has no judge_for")
 
 
+def _require_decisions(loaded: LoadedProcedure, ports: RunPorts) -> None:
+    """A Decide cannot be asked without a decision port: refuse before anything is saved."""
+    if ports.decisions is not None:
+        return
+    for step in content_of(loaded).procedure.steps:
+        if step.kind == "decide":
+            raise UsageError(f"step {step.name} is a decision and the run has no decisions port")
+
+
 def run(
     loaded: LoadedProcedure, inputs: JsonObject, ports: RunPorts, options: RunOptions
 ) -> RunResult:
@@ -190,6 +199,7 @@ def run(
     require_plain_run_id(options.run_id)
     _require_attempts(options.max_attempts)
     _require_judges(loaded, ports)
+    _require_decisions(loaded, ports)
     clock = ports.clock
     stamp = (lambda: format_instant(clock.now())) if options.record_times else None
     return run_procedure(
