@@ -13,6 +13,8 @@ from aipr.errors import (
     diagnostic_text,
     folder_diagnostic,
 )
+from aipr.model import Procedure
+from aipr.validation.warnings import procedure_warnings
 
 OPEN = """\
 Procedure open "Never ends."
@@ -132,3 +134,11 @@ def test_a_check_that_is_missing_is_a_diagnostic_of_the_folder(tmp_path: Path) -
 
     found = raised.value.diagnostics[0]
     assert (found.code, found.file, found.line) == ("missing_file", None, None)
+
+
+def test_warnings_of_one_line_come_in_the_order_of_their_text() -> None:
+    procedure = Procedure("p", (), unused_strings=(("zeta", 3), ("alpha", 3), ("last", 2)))
+
+    messages = [found.message.split()[0] for found in procedure_warnings(procedure)]
+
+    assert messages == ["last", "alpha", "zeta"]

@@ -1,11 +1,11 @@
 """Warnings and infos for a valid procedure; pure, no I/O."""
 
-from aipr.errors import Diagnostic
+from aipr.errors import Diagnostic, diagnostic_text
 from aipr.model import Procedure
 
 
 def procedure_warnings(procedure: Procedure) -> tuple[Diagnostic, ...]:
-    """Warnings and infos for a valid procedure, by line."""
+    """Warnings and infos for a valid procedure, by line and, within a line, by text."""
     warnings = [
         Diagnostic(
             severity="warning",
@@ -29,4 +29,6 @@ def procedure_warnings(procedure: Procedure) -> tuple[Diagnostic, ...]:
         )
         for name, line in procedure.unused_strings
     ]
-    return tuple(sorted(warnings + infos, key=lambda found: (found.line or 0, found.severity)))
+    return tuple(
+        sorted(warnings + infos, key=lambda found: (found.line or 0, diagnostic_text(found)))
+    )
