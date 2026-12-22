@@ -107,18 +107,19 @@ from the folder, as it is at that moment.
 
 `aip_record` takes the run file as a JSON object (with `FileRunStore`, the content of
 `<directory>/<run_id>.json`), the `workdir` the record should name, and when the run began and
-ended, both with their zone. It raises `UsageError` for a run that is neither done nor failed, and
-for one that ran another version of the procedure. The record names the full path of the procedure
-folder, and its steps have no time if the run had `record_times` off.
+ended, both with their zone. It raises `UsageError` for a run that is neither done nor failed, for
+one that ran another version of the procedure, and for a time with no zone. The record names the
+full path of the procedure folder as it was when `load` read it, its times are in UTC, and its steps
+have no time if the run had `record_times` off.
 
 ### RunOptions
 
 | Field | Meaning |
 |---|---|
-| `run_id` | The name of the run: not empty, not `..`, with no `/` or `\`. Not reusing one is up to you. |
+| `run_id` | The name of the run: not empty, not `..`, with no `/`, `\` or NUL, and text that UTF-8 can write. Not reusing one is up to you. |
 | `max_attempts` | Attempts of an agent step, 3 by default. `max_attempts` in `aipr.toml` wins. |
 | `agent_name` | The name the run file gives the agent. |
-| `record_times` | Whether each trace entry says when its step ended. Yes by default. |
+| `record_times` | Whether the trace entry of a step that ended `ok` says when, in UTC. Yes by default. The other entries have no time. |
 | `reference_root` | What a prompt puts before the path of a reference. `None` is the procedure folder; `""` leaves the path as the procedure writes it, so the prompt shows no path of your server. |
 
 ## How a run ends
@@ -128,8 +129,10 @@ folder, and its steps have no time if the run had `record_times` off.
 | The run finished | `RunResult` with status `done` and its `result` |
 | The run failed | `RunResult` with status `failed` and a `RunFailure`: `code`, `message`, `step` or `loop`, `details` |
 | The run was cancelled | `RunResult` with status `cancelled`, with no result and no failure |
-| The folder is not a valid procedure, or is not there (`missing_file`) | `ProcedureError` from `load`; its `diagnostics` are data (`Diagnostic`: `severity`, `code`, `message`, `file`, `line`) |
-| A file of the folder cannot be read, or the run cannot start: bad inputs, options or ports | `UsageError`. No port was called, so there is no run file |
+| The folder is not a valid procedure, or is not there, or `procedure.aip`, `aipr.toml`, a prompt file or an asset cannot be read (`missing_file`) | `ProcedureError` from `load`; its `diagnostics` are data (`Diagnostic`: `severity`, `code`, `message`, `file`, `line`) |
+| Another file of the folder cannot be read | `UsageError` from `load` |
+| The run cannot start: bad inputs (they must be JSON), options or ports | `UsageError`. No port was called, so there is no run file |
+| `clock.now()` gave a time with no zone | `UsageError` when the first step ends, so there is no run file |
 | The run file could not be saved | `StoreError` from `FileRunStore`, or what your own store raises. The run stops there |
 | A port or the observer raised anything else | That same exception. The run file stays as it was last saved: with status `running`, unless the observer raised after the last save; if nothing was saved yet, there is none |
 
@@ -148,13 +151,14 @@ A port is an object of yours, or one of the adapters. It needs the methods below
 | `store` (`RunStore`) | `save(run_id, record)` | `FileRunStore(directory)`; the directory must exist |
 | `clock` (`Clock`) | `now() -> datetime` with its zone, `monotonic() -> float` | `SystemClock()` |
 | `decisions` (`DecisionPort`) | `post(url, body) -> HttpReply` | `UrllibDecisionClient()` |
-| `judge_for` | a function from the `judge` text of `aipr.toml` to an `AgentPort` | the class itself: `judge_for=SubprocessAgent` |
+| `judge_for` | a function from the `judge` text of `aipr.toml` to an `AgentPort`, or `None` if it cannot give one | the class itself: `judge_for=SubprocessAgent` |
 | `observer` (`RunObserver`) | `notify(event: RunEvent)` | |
 | `cancellation` (`Cancellation`) | `requested() -> bool` | |
 
 The last four are optional, but a procedure with a `Decide` needs `decisions` and one with a judge
 needs `judge_for`: without them the run is refused, because a gate that cannot run is never
-skipped.
+skipped. `judge_for` is called once for each different text, before the run starts: if it gives
+`None` the run is refused, and what it raises comes out of `run`.
 
 - **Agent.** `AgentRequest` has the `prompt` and where it comes from: `run_id`, `step`, `attempt`,
   `role` (`agent` or `judge`), `passes` (the loops around the step, as `LoopPosition`) and
@@ -162,18 +166,18 @@ skipped.
   the agent printed in `AgentReply.text`: one JSON object, bare, in a code block or in the envelope
   of `claude -p --output-format json`. If you know what the call used, put it in `AgentReply.usage`
   (`Usage`: `input_tokens`, `output_tokens`, `cache_read_input_tokens`,
-  `cache_creation_input_tokens` and `cost_usd`). A bad answer is not an error: the gates reject it
-  and the agent is asked again. Raise `AgentUnavailableError(role, cause)` when the agent could not
+  `cache_creation_input_tokens` and `cost_usd`; leave out the ones you do not know). A bad answer is not an error: the gates reject it
+  and the agent is asked again. Raise `AgentUnavailableError(cause)` when the agent could not
   answer at all: the run fails at that step with code `server` and no other attempt.
 - **Scripts.** `script` is a path in the procedure folder. It gets `payload` as JSON on stdin, and
   `arguments` are the words after the script in its `Command`. A check of `aipr.toml` runs the same
-  way. Return `ScriptResult(ok, output, exit_code, stderr)`: `ok` says whether the exit code was 0
+  way. Return a `ScriptResult`, with its fields by name (`ok`, `output`, `exit_code`, `stderr`): `ok` says whether the exit code was 0
   and `output` is stdout. If the script could not start, return `ok=False`, `exit_code=-1` and the
   cause in `output`; if you stopped it for taking too long, add `timed_out`, the seconds it had.
   `interpreter_version()` is the version of the Python that runs the scripts. `SubprocessScripts`
   has no sandbox: scripts run with the interpreter, the environment and the working directory of
   your program.
-- **Decisions.** Return `HttpReply(status, text)`: the HTTP status and the body, or `status=None`
+- **Decisions.** Return `HttpReply(status=..., text=...)`: the HTTP status and the body, or `status=None`
   and the reason in `text` when nobody answered.
 - **Store.** `save` gets the live record of the run. Serialise it or copy it before returning.
 - **Threads.** Each `run` has its own state, so several may go at once, also with one
@@ -211,8 +215,8 @@ and its `rejection` (`null` when it was accepted). An item may also have:
 
 - `gate`: the gate that rejected it.
 - `usage` and `judge_usage`: the tokens and the cost of the agent's call and of the judge's. No key
-  means it was not measured, and a `cost_usd` that is `null` means the cost is not known; neither
-  is a zero.
+  means it was not measured, and a count or a `cost_usd` that is `null` is not known; neither is a
+  zero.
 
 The run file has the inputs, the prompts and every answer. Store it as you would store those.
 
