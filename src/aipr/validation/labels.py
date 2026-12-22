@@ -177,7 +177,7 @@ def _label_problem(question: Question) -> str:
 def validate_question_labels(procedure: Procedure) -> None:
     """Refuse a question whose labels do not fit its type."""
     for step in procedure.steps:
-        if step.kind not in ("decide", "aggregate"):
+        if not step.groups_answers:
             _check_key_labels(step.produces)
         seen: set[str] = set()
         for question in step.questions:

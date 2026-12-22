@@ -26,6 +26,7 @@ from aipr.model import (
     CONTINUE_TARGET,
     Config,
     DecisionModelConfig,
+    KindName,
     Loop,
     Procedure,
     Step,
@@ -34,7 +35,7 @@ from aipr.model import (
 
 KEYWORDS = frozenset({*CLAUSE_WORDS, *OPENERS, *ALIASES})
 """Every word that opens something somewhere, in lower case."""
-_UNNAMED = frozenset({"start", "end"})
+_UNNAMED: frozenset[KindName] = frozenset({"start", "end"})
 _NESTED = 2
 """How many loops are open when the innermost one is nested."""
 _NAMED_STRING_INSIDE = "a named string is written at top level, not inside a step or a loop"
@@ -183,7 +184,7 @@ class _Reader:
             _refuse_continue(draft)
         self.steps.append(draft.freeze())
 
-    def _step_header(self, keyword: Token, kind: str) -> StepDraft:
+    def _step_header(self, keyword: Token, kind: KindName) -> StepDraft:
         cursor = self.cursor
         if cursor.at_word(1):
             cursor.accept_word(("on", "with"))

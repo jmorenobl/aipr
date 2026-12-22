@@ -2,10 +2,10 @@
 
 from aipr.errors import StepFailedError
 from aipr.execution.gates import mistyped
-from aipr.model import JsonObject, Step
+from aipr.model import JsonObject, KindName, Step
 from aipr.paths import resolve_path
 
-_UNCHECKED_KINDS = ("start", "end")
+_UNCHECKED_KINDS: tuple[KindName, ...] = ("start", "end")
 """Start reads nothing from before it, and End leaves out what the run did not produce."""
 
 

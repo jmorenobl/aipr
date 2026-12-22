@@ -68,11 +68,11 @@ def through_into_lists[Value](
 
 
 def produced_types(procedure: Procedure) -> dict[str, str]:
-    """The declared type of each key a step other than an Aggregate or a Decide produces."""
+    """The declared type of each key a step declares with a type."""
     return {
         field.name: field.type
         for step in procedure.steps
-        if step.kind not in ("aggregate", "decide")
+        if not step.groups_answers
         for field in step.produces
     }
 

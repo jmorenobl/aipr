@@ -33,7 +33,7 @@ from aipr.execution.executors import Executor, ScriptExecutor, build_registry, r
 from aipr.execution.runner import Clocks, RunFailure, RunIdentity, RunResult, run_procedure
 from aipr.jsonio import is_json
 from aipr.loading.loader import LoadedFolder, read_folder, read_version
-from aipr.model import JsonObject, JsonValue
+from aipr.model import JsonObject, JsonValue, KindName
 from aipr.ports import (
     AgentPort,
     AgentReply,
@@ -213,7 +213,7 @@ def _executors(
     ports: RunPorts,
     options: RunOptions,
     judges: Mapping[str, AgentPort],
-) -> Mapping[str, Executor]:
+) -> Mapping[KindName, Executor]:
     """The one place where the executors of a run are put together."""
     content = content_of(loaded)
     monotonic = ports.clock.monotonic

@@ -3,7 +3,7 @@
 from collections.abc import Iterable
 
 from aipr.errors import diagnostic
-from aipr.model import ANSWER_TYPES, KIND_NAMES, LIST_TYPES, Procedure
+from aipr.model import ANSWER_TYPES, LIST_TYPES, KindName, Procedure
 from aipr.validation.declarations import no_such_field, standing_for
 from aipr.validation.keys import (
     aggregation_sources,
@@ -17,7 +17,7 @@ from aipr.validation.loop_reads import ANSWER_FIELDS, answer_field_base, watched
 from aipr.validation.routes import answer_values
 
 
-def _answer_keys_of(procedure: Procedure, kind: str) -> set[str]:
+def _answer_keys_of(procedure: Procedure, kind: KindName) -> set[str]:
     return {
         field.name
         for step in procedure.steps
@@ -111,9 +111,8 @@ def validate_unique_aggregations(procedure: Procedure) -> None:
 def validate_aggregations_present(procedure: Procedure) -> None:
     """Refuse an Aggregate step without an Aggregations block or without a Produce key."""
     for step in procedure.steps:
-        if step.kind not in ("aggregate", "decide"):
+        if not step.groups_answers:
             continue
-        label = KIND_NAMES[step.kind]
         if step.kind == "aggregate" and not step.aggregations:
             raise diagnostic(
                 step.line, f"missing_clause: Aggregate {step.name} has no aggregations"
@@ -121,7 +120,7 @@ def validate_aggregations_present(procedure: Procedure) -> None:
         if step.kind == "decide" and not step.questions:
             raise diagnostic(step.line, f"missing_clause: Decide {step.name} asks no question")
         if not step.produces:
-            raise diagnostic(step.line, f"missing_clause: {label} {step.name} names no key")
+            raise diagnostic(step.line, f"missing_clause: {step.keyword} {step.name} names no key")
 
 
 def _read_covers(read: str, source: str) -> bool:

@@ -1,6 +1,8 @@
 """The immutable model of a procedure and of its aipr-only configuration."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
+from typing import Literal
 
 from aipr.errors import folder_diagnostic
 
@@ -18,16 +20,33 @@ LABELED_TYPES = ("choice", "score")
 CONTINUE_TARGET = "Continue"
 """The branch target that ends a loop pass; it is not the name of any step."""
 
-KIND_NAMES = {
-    "start": "Start",
-    "agent": "Task_Agent",
-    "script": "Execute",
-    "route": "Route",
-    "decide": "Decide",
-    "aggregate": "Aggregate",
-    "end": "End",
+type KindName = Literal["start", "agent", "script", "route", "decide", "aggregate", "end"]
+
+
+@dataclass(frozen=True)
+class StepKind:
+    """What the rest of aipr asks of a kind of step, so that it need not list them by name."""
+
+    keyword: str
+    """Its canonical keyword, whatever alias the file used."""
+    group_type: str = ""
+    """The type of the one key that groups its answers; empty when it types its own keys."""
+
+
+KINDS: Mapping[KindName, StepKind] = {
+    "start": StepKind("Start"),
+    "agent": StepKind("Task_Agent"),
+    "script": StepKind("Execute"),
+    "route": StepKind("Route"),
+    "decide": StepKind("Decide", group_type="decision"),
+    "aggregate": StepKind("Aggregate", group_type="aggregate"),
+    "end": StepKind("End"),
 }
-"""The canonical keyword of each step kind, whatever alias the file used."""
+"""Every kind of step, and where a new one starts.
+
+tests/unit/test_step_kinds.py names the tables that lack it. What only one kind does stays a
+comparison with that kind, where it is done.
+"""
 
 
 @dataclass(frozen=True)
@@ -92,13 +111,10 @@ class Question:
 
 @dataclass(frozen=True)
 class Step:
-    """One node of the state machine.
-
-    `kind` is start, agent, script, route, aggregate, decide or end.
-    """
+    """One node of the state machine."""
 
     name: str
-    kind: str
+    kind: KindName
     instruction: str = ""
     reads: tuple[str, ...] = ()
     produces: tuple[Field, ...] = ()
@@ -137,6 +153,16 @@ class Step:
     command_line: int = 0
     typed_reads: tuple[Field, ...] = ()
     """The reads that write a type, each under its path and the line of its Read."""
+
+    @property
+    def keyword(self) -> str:
+        """The canonical keyword that opens a step of this kind."""
+        return KINDS[self.kind].keyword
+
+    @property
+    def groups_answers(self) -> bool:
+        """Whether its answers are the fields of its one key, which it declares without a type."""
+        return bool(KINDS[self.kind].group_type)
 
     @property
     def jumps(self) -> tuple[tuple[str, int], ...]:

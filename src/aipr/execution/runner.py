@@ -16,6 +16,7 @@ from aipr.model import (
     CONTINUE_TARGET,
     JsonObject,
     JsonValue,
+    KindName,
     Loop,
     LoopPass,
     Procedure,
@@ -81,12 +82,12 @@ def _step_input(step: Step, visible: Step, state: JsonObject) -> JsonObject:
 
 
 def _step_result(step: Step, outcome: StepOutcome) -> JsonObject:
-    """What the step produced, with the key of a Decide or Aggregate peeled off."""
+    """What the step produced, without the key that groups its answers."""
     if step.kind == "start":
         return {}
     if outcome.result is not None:
         return outcome.result
-    if step.kind in ("decide", "aggregate"):
+    if step.groups_answers:
         held = outcome.updates.get(step.produces[0].name)
         return held if isinstance(held, dict) else {}
     return dict(outcome.updates)
@@ -115,7 +116,7 @@ class _Run:
     """The mutable course of one run: state, trace and what loop keys are built from."""
 
     procedure: Procedure
-    executors: Mapping[str, Executor]
+    executors: Mapping[KindName, Executor]
     store: RunStore
     identity: RunIdentity
     state: JsonObject
@@ -233,6 +234,7 @@ class _Run:
         """Trace the step that ran and save the run as it stands after it."""
         entry = _entry(step.name, step.kind, "ok", outcome.attempts) | marks | outcome.extra
         if step.kind == "route":
+            # As written: its executor sees only the last word of a dotted path.
             entry["read"] = step.reads[0] if step.reads else None
         entry["input"] = step_input
         entry["result"] = _step_result(step, outcome)
@@ -501,7 +503,7 @@ class _Run:
 def run_procedure(
     procedure: Procedure,
     inputs: JsonObject,
-    executors: Mapping[str, Executor],
+    executors: Mapping[KindName, Executor],
     store: RunStore,
     identity: RunIdentity,
     clocks: Clocks = Clocks(),

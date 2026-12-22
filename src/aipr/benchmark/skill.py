@@ -10,8 +10,6 @@ from aipr.jsonio import parse_agent_answer
 from aipr.model import Field, JsonObject, JsonValue, Procedure
 from aipr.validation.reads import required_end_keys
 
-_OBJECT_KINDS = ("decide", "aggregate")
-
 
 @dataclass(frozen=True)
 class SkillAnswer:
@@ -22,11 +20,11 @@ class SkillAnswer:
 
 
 def _declared_fields(procedure: Procedure) -> dict[str, Field]:
-    """Each key with the type its producer declares; Decide and Aggregate keys are objects."""
+    """Each key with the type its producer declares; a key that groups answers is an object."""
     fields: dict[str, Field] = {}
     for step in procedure.steps:
         for produced in step.produces:
-            kind = "object" if step.kind in _OBJECT_KINDS else produced.type
+            kind = "object" if step.groups_answers else produced.type
             fields[produced.name] = Field(produced.name, kind, labels=produced.labels)
     for loop in procedure.loops:
         if loop.into:

@@ -1,9 +1,9 @@
 """The shape a parsed procedure must have; pure, no I/O."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 
 from aipr.errors import diagnostic, folder_diagnostic
-from aipr.model import KIND_NAMES, Procedure, Step
+from aipr.model import KindName, Procedure, Step
 
 type StepCheck = Callable[[Step], None]
 
@@ -11,9 +11,7 @@ type StepCheck = Callable[[Step], None]
 def _require_script(step: Step) -> None:
     if step.script:
         return
-    raise diagnostic(
-        step.line, f"missing_clause: {KIND_NAMES[step.kind]} {step.name} has no Run_Script"
-    )
+    raise diagnostic(step.line, f"missing_clause: {step.keyword} {step.name} has no Run_Script")
 
 
 def _require_python_launch(step: Step) -> None:
@@ -32,9 +30,9 @@ def _require_python_launch(step: Step) -> None:
 def _require_way_on(step: Step) -> None:
     if step.next_step or step.continues:
         return
-    subject, advice = f"{KIND_NAMES[step.kind]} {step.name}", ", or Continue in a loop body"
+    subject, advice = f"{step.keyword} {step.name}", ", or Continue in a loop body"
     if step.kind == "start":
-        subject, advice = KIND_NAMES[step.kind], ""
+        subject, advice = step.keyword, ""
     raise diagnostic(
         step.line,
         f"missing_next_step: {subject} does not say where it goes; add Next_Step <step>{advice}",
@@ -48,8 +46,7 @@ def _require_one_read(step: Step) -> None:
     read = f"{count} keys" if count else "no key"
     raise diagnostic(
         step.line,
-        f"route_reads_one: "
-        f"{KIND_NAMES[step.kind]} {step.name} reads {read}, and a Route reads one answer",
+        f"route_reads_one: {step.keyword} {step.name} reads {read}, and a Route reads one answer",
     )
 
 
@@ -61,15 +58,16 @@ def _require_distinct_branches(step: Step) -> None:
         seen.add(label)
 
 
-_STEP_CHECKS: dict[str, tuple[StepCheck, ...]] = {
+STEP_CHECKS: Mapping[KindName, tuple[StepCheck, ...]] = {
     "start": (_require_way_on,),
     "agent": (_require_way_on,),
     "script": (_require_script, _require_python_launch, _require_way_on),
     "decide": (_require_way_on,),
     "aggregate": (_require_way_on,),
     "route": (_require_one_read, _require_distinct_branches),
+    "end": (),
 }
-"""The checks of each step kind, run in order; an End has none."""
+"""The checks of each step kind, run in order."""
 
 
 def validate_structure(procedure: Procedure) -> None:
@@ -77,5 +75,5 @@ def validate_structure(procedure: Procedure) -> None:
     if all(step.kind != "start" for step in procedure.steps):
         raise folder_diagnostic("missing_start: the procedure has no Start")
     for step in procedure.steps:
-        for check in _STEP_CHECKS.get(step.kind, ()):
+        for check in STEP_CHECKS[step.kind]:
             check(step)

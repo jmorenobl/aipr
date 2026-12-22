@@ -1,5 +1,9 @@
 """The words of procedure.aip that open something, with their aliases."""
 
+from collections.abc import Mapping
+
+from aipr.model import KINDS, KindName
+
 ALIASES = {
     "reads": "read",
     "produces": "produce",
@@ -24,15 +28,7 @@ ALIASES = {
 }
 """Each alias and the canonical word it stands for."""
 
-STEP_KINDS = {
-    "start": "start",
-    "task_agent": "agent",
-    "execute": "script",
-    "route": "route",
-    "aggregate": "aggregate",
-    "decide": "decide",
-    "end": "end",
-}
+STEP_KINDS: Mapping[str, KindName] = {kind.keyword.lower(): name for name, kind in KINDS.items()}
 """The canonical word that opens each kind of step, and the kind."""
 
 LOOP_WORDS = {"loop": "loop", "for": "for"}
@@ -45,7 +41,7 @@ HEADER_WORDS = {
 }
 """The clauses of the header, with the name each is called in a diagnostic."""
 
-OPENERS = {**STEP_KINDS, **LOOP_WORDS, **HEADER_WORDS}
+OPENERS: Mapping[str, str] = {**STEP_KINDS, **LOOP_WORDS, **HEADER_WORDS}
 """What may begin something at the top level of the file."""
 
 

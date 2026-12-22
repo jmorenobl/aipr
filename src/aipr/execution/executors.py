@@ -10,7 +10,7 @@ from aipr.execution.aggregate import fold, resolve
 from aipr.execution.gates import run_gates, script_shape_gates, shape_gates
 from aipr.execution.requirements import unmet
 from aipr.jsonio import answer_value, as_number, parse_kept_object
-from aipr.model import ANSWER_TYPES, JsonObject, JsonValue, Step, StepContext
+from aipr.model import ANSWER_TYPES, JsonObject, JsonValue, KindName, Step, StepContext
 from aipr.ports import ScriptPort, ScriptResult, exit_reason
 
 
@@ -248,13 +248,13 @@ def execute_aggregate(
 
 def build_registry(
     agent: Executor, script: Executor, decide: Executor | None = None
-) -> Mapping[str, Executor]:
+) -> Mapping[KindName, Executor]:
     """The strategy table the runner dispatches on.
 
     The executors that need collaborators come in already built, so the composition root
     builds each one once, with everything it needs (judges, Requires, the clock).
     """
-    registry: dict[str, Executor] = {
+    registry: dict[KindName, Executor] = {
         "start": execute_start,
         "agent": agent,
         "route": execute_route,

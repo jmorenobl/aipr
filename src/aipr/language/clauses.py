@@ -14,16 +14,15 @@ from aipr.language.lexer import Token, syntax_error
 from aipr.model import (
     ANSWER_TYPES,
     CONTINUE_TARGET,
-    KIND_NAMES,
+    KINDS,
     Aggregation,
     Field,
+    KindName,
     Question,
     Step,
     bar_number,
 )
 
-UNTYPED_PRODUCERS = {"aggregate": "aggregate", "decide": "decision"}
-"""The step kinds whose Produce names a key without a type, and the type the key gets."""
 AGGREGATION_MODES = ("all", "any", "none")
 LANGUAGE_TYPES = frozenset(
     {
@@ -46,7 +45,7 @@ LANGUAGE_TYPES = frozenset(
 class StepDraft:
     """A step being read; turned into a frozen Step when its block closes."""
 
-    kind: str
+    kind: KindName
     name: str
     instruction: str
     line: int
@@ -179,17 +178,16 @@ def _produced_fields(cursor: Cursor, draft: StepDraft, line: int, opener: str) -
 
 
 def _produce(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
-    if draft.kind not in UNTYPED_PRODUCERS:
+    traits = KINDS[draft.kind]
+    if not traits.group_type:
         _produced_fields(cursor, draft, keyword.line, keyword.text)
         return
     key = cursor.expect_word(f"a key after '{keyword.text}'", keyword.line)
     if cursor.at_sign(":"):
-        label = KIND_NAMES[draft.kind]
         raise syntax_error(
-            keyword.line, f"the Produce of {label} {draft.name} takes a key without a type"
+            keyword.line, f"the Produce of {traits.keyword} {draft.name} takes a key without a type"
         )
-    field_type = UNTYPED_PRODUCERS[draft.kind]
-    draft.produces.append(Field(key.text, field_type, line=keyword.line))
+    draft.produces.append(Field(key.text, traits.group_type, line=keyword.line))
 
 
 def _next_step(cursor: Cursor, draft: StepDraft, keyword: Token) -> None:
@@ -420,7 +418,7 @@ _KEY_PRODUCE = {"produce": Clause(_produce, _PRODUCE_PART, "Produce", "produce")
 _NEXT = {"next_step": Clause(_next_step, _EXIT_PART, "Next_Step", "exit")}
 _EXITS = {**_NEXT, "continue": Clause(_continue, _EXIT_PART, "Continue", "exit")}
 
-KIND_CLAUSES: Mapping[str, Mapping[str, Clause]] = {
+KIND_CLAUSES: Mapping[KindName, Mapping[str, Clause]] = {
     "start": {**dict.fromkeys((FIELD, "input"), Clause(_input, _KIND_PART, _A_FIELD)), **_NEXT},
     "decide": {
         **_READS,
@@ -468,7 +466,7 @@ STEP_ORDER = "the order of a step is Read, the lines of its kind, Produce, then 
 _ORDERS = {"route": "the order of a Route is Read, then its check and its branches"}
 
 
-def clause_of(kind: str, key: str, line: int) -> Clause:
+def clause_of(kind: KindName, key: str, line: int) -> Clause:
     """The clause `key` writes in a step of this kind."""
     taken = KIND_CLAUSES[kind]
     if key in taken:
@@ -476,11 +474,11 @@ def clause_of(kind: str, key: str, line: int) -> Clause:
     names = list(dict.fromkeys(clause.shown for clause in taken.values() if clause.listed))
     raise syntax_error(
         line,
-        f"'{_SHOWN[key]}' is not a clause of {KIND_NAMES[kind]}, which takes "
+        f"'{_SHOWN[key]}' is not a clause of {KINDS[kind].keyword}, which takes "
         f"{series(names, 'and')}",
     )
 
 
-def card_of(kind: str, name: str) -> Card:
+def card_of(kind: KindName, name: str) -> Card:
     """The card of a step that has written nothing yet."""
     return Card(_ORDERS.get(kind, STEP_ORDER), Once(name))

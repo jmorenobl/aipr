@@ -3,7 +3,7 @@
 from collections.abc import Iterator
 
 from aipr.errors import ProcedureError, diagnostic
-from aipr.model import ANSWER_TYPES, CONTINUE_TARGET, Loop, Procedure, Step
+from aipr.model import ANSWER_TYPES, CONTINUE_TARGET, KindName, Loop, Procedure, Step
 from aipr.paths import last_word
 from aipr.templates import interpolated_paths
 from aipr.validation.availability import guaranteed_keys, into_keys, produced_names
@@ -144,7 +144,7 @@ def _reads_with_lines(step: Step) -> list[tuple[str, int]]:
     return [(key, step.reads_line) for key in step.reads] + interpolated
 
 
-def _keys_produced_by_kind(procedure: Procedure, kind: str) -> set[str]:
+def _keys_produced_by_kind(procedure: Procedure, kind: KindName) -> set[str]:
     """The names of the keys produced by the steps of one kind."""
     return {field.name for step in procedure.steps if step.kind == kind for field in step.produces}
 

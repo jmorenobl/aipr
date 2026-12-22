@@ -7,10 +7,13 @@ from datetime import UTC, datetime
 from pathlib import PurePosixPath
 
 from aipr.errors import UsageError
-from aipr.model import ANSWER_TYPES, KIND_NAMES, JsonObject, JsonValue, Procedure
+from aipr.model import ANSWER_TYPES, KINDS, JsonObject, JsonValue, Procedure
 from aipr.resources import RESOURCE_DIRECTORIES
 from aipr.runs.run_entries import pass_marks
 
+_KEYWORDS: Mapping[str, str] = {name: kind.keyword for name, kind in KINDS.items()}
+_GROUPING = frozenset(name for name, kind in KINDS.items() if kind.group_type)
+"""The kinds whose result holds the fields of a key, not keys of the state."""
 _IDENTITY: JsonObject = {"agent": "aipr", "session": None, "user": None}
 
 
@@ -93,7 +96,7 @@ def _wrap_key(producers: Mapping[str, tuple[str, str]], key: str, value: JsonVal
     kind, declared = producers.get(key, ("", ""))
     if kind == "aggregate" and isinstance(value, dict):
         return _wrap_members(value)
-    if kind in ("agent", "script") and declared in ANSWER_TYPES:
+    if declared in ANSWER_TYPES:
         return _answer_object(value)
     return value
 
@@ -135,11 +138,12 @@ def _wrap_result(
 ) -> JsonValue:
     if kind == "aggregate" and isinstance(written, dict):
         return _wrap_members(written)
-    if kind in ("agent", "script"):
-        return _wrap_object(producers, written)
+    if kind in _GROUPING:
+        return written
     if kind == "end":
         return _wrap_input(producers, reads, written)
-    return written
+    # Start and Route write nothing, so only typed keys are left.
+    return _wrap_object(producers, written)
 
 
 @dataclass(frozen=True)
@@ -163,7 +167,7 @@ class HistoryReader:
 
     def keys(self, entry: JsonObject) -> JsonObject | None:
         """The six keys a finished step has in the record; None for an entry that is not a step."""
-        kind = KIND_NAMES.get(str(entry.get("kind")))
+        kind = _KEYWORDS.get(str(entry.get("kind")))
         if kind is None or entry.get("status") != "ok":
             return None
         current, passes = _pass_marks(entry)
