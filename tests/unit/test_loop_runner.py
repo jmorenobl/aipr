@@ -11,7 +11,7 @@ from aipr.model import Config, Field, JsonObject, JsonValue, Loop, LoopPass, Pro
 from aipr.ports import ScriptResult
 from aipr.runner import RunResult, run_procedure
 from aipr.trace import format_entry
-from tests.unit.registries import IDENTITY, registry_for
+from tests.unit.registries import IDENTITY, failure_of, registry_for
 
 CHECK = Step(
     "check",
@@ -113,8 +113,8 @@ def test_times_loop_runs_exactly_n_passes_without_an_until_key(
     agent = ScriptedAgent('{"draft": "one"}', '{"draft": "two"}')
     registry = registry_for(agent, scripts, Config(), 1)
     result = run_procedure(_times_procedure(2), {"draft": "d0"}, registry, store, IDENTITY)
-    assert (result.done, len(agent.prompts), scripts.payloads[0]["state"]) == (
-        True,
+    assert (result.status, len(agent.prompts), scripts.payloads[0]["state"]) == (
+        "done",
         2,
         {"draft": "two", "iterations": 2},
     )
@@ -151,7 +151,7 @@ def test_over_loop_runs_one_pass_per_item_and_keeps_the_item_out_of_the_state(
 ) -> None:
     agent = ScriptedAgent('{"draft": "one"}', '{"draft": "two"}')
     result = _run_over(_over_procedure(3), ["a", "b"], agent, store)
-    assert result.done
+    assert result.status == "done"
     assert "Do a" in agent.prompts[0]
     assert "pass 2 of 2" in agent.prompts[1]
     state = store.saved[-1]["state"]
@@ -162,14 +162,14 @@ def test_over_loop_runs_one_pass_per_item_and_keeps_the_item_out_of_the_state(
 
 def test_over_loop_with_an_empty_list_runs_no_pass(store: FakeStore) -> None:
     result = _run_over(_over_procedure(3), [], ScriptedAgent(), store)
-    assert result.done
+    assert result.status == "done"
     assert "again loop ok iterations=0 reason=items" in _trace(store)
 
 
 def test_over_loop_with_more_items_than_at_most_fails_without_a_pass(store: FakeStore) -> None:
     agent = ScriptedAgent()
     result = _run_over(_over_procedure(1), ["a", "b"], agent, store)
-    assert (result.failed_step, result.reason, agent.prompts) == (
+    assert (failure_of(result).loop, failure_of(result).message, agent.prompts) == (
         "again",
         "loop_cap: again has 2 items, At_Most 1",
         [],
@@ -186,12 +186,16 @@ def test_over_loop_over_something_that_is_not_a_list_fails(store: FakeStore) -> 
         procedure, steps=(replace(start, next_step="each"), *rest), loops=(outer, inner)
     )
     result = _run_over(nested, ["nope"], ScriptedAgent(), store)
-    assert (result.done, result.failed_step, result.code) == (False, "again", "invalid_input")
+    assert (result.status, failure_of(result).loop, failure_of(result).code) == (
+        "failed",
+        "again",
+        "invalid_input",
+    )
 
 
 def test_list_longer_than_the_cap_fails_with_the_cap_and_the_items(store: FakeStore) -> None:
     result = _run_over(_over_procedure(1), ["a", "b"], ScriptedAgent(), store)
-    assert (result.code, store.saved[-1]["failure"]) == (
+    assert (failure_of(result).code, store.saved[-1]["failure"]) == (
         "loop_cap",
         {
             "code": "loop_cap",
@@ -207,8 +211,8 @@ def test_list_longer_than_the_cap_fails_with_the_cap_and_the_items(store: FakeSt
 def test_key_that_already_holds_runs_no_pass(scripts: PrintingScripts, store: FakeStore) -> None:
     agent = ScriptedAgent()
     result = _run(_procedure(3), agent, scripts, store, passed=True)
-    assert (result.done, agent.prompts, scripts.payloads[0]["state"]) == (
-        True,
+    assert (result.status, agent.prompts, scripts.payloads[0]["state"]) == (
+        "done",
         [],
         {"draft": "d0", "iterations": 0},
     )
@@ -256,7 +260,7 @@ def test_cap_without_the_key_failing_the_run_names_the_loop(
 ) -> None:
     agent = ScriptedAgent(*['{"passed": false}', '{"draft": "d"}'] * 2)
     result = _run(_procedure(2), agent, scripts, store)
-    assert (result.failed_step, result.reason) == (
+    assert (failure_of(result).loop, failure_of(result).message) == (
         "revise",
         "loop_cap: revise ran 2 passes, At_Most 2, and passed never held",
     )
@@ -269,13 +273,13 @@ def test_cap_without_the_key_keeps_the_cap_and_the_passes_that_ran(
     result = _run(_procedure(2), agent, scripts, store)
     failure = store.saved[-1]["failure"]
     assert isinstance(failure, dict)
-    assert (result.code, failure["cap"], failure["count"]) == ("loop_cap", 2, 2)
+    assert (failure_of(result).code, failure["cap"], failure["count"]) == ("loop_cap", 2, 2)
 
 
 def test_cap_with_else_exit_goes_on_to_the_exit(scripts: PrintingScripts, store: FakeStore) -> None:
     agent = ScriptedAgent(*['{"passed": false}', '{"draft": "d"}'] * 2)
     result = _run(_procedure(2, else_exit=True), agent, scripts, store)
-    assert (result.done, _trace(store)[-3]) == (True, "revise loop ok iterations=2 reason=cap")
+    assert (result.status, _trace(store)[-3]) == ("done", "revise loop ok iterations=2 reason=cap")
 
 
 def test_trace_marks_body_steps_with_their_pass(scripts: PrintingScripts, store: FakeStore) -> None:
@@ -292,7 +296,7 @@ def test_trace_marks_body_steps_with_their_pass(scripts: PrintingScripts, store:
 
 def test_failed_body_step_writes_no_loop_line(scripts: PrintingScripts, store: FakeStore) -> None:
     result = _run(_procedure(3), ScriptedAgent("nonsense"), scripts, store)
-    assert (result.failed_step, [line for line in _trace(store) if " loop " in line]) == (
+    assert (failure_of(result).step, [line for line in _trace(store) if " loop " in line]) == (
         "check",
         [],
     )

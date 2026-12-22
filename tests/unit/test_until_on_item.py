@@ -161,5 +161,5 @@ def test_until_on_the_item_looks_at_the_value_of_the_pass() -> None:
     inputs: JsonObject = {"tickets": ["a closed one", "an open one"]}
     procedure = _procedure("one", FLAG, "flag")
     result = run_procedure(procedure, inputs, registry, FakeStore(), IDENTITY)
-    assert result.done
+    assert result.status == "done"
     assert [prompt.splitlines()[0] for prompt in agent.prompts].count("Step: work") == 2

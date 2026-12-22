@@ -2,7 +2,7 @@
 
 import json
 from collections.abc import Callable, Container, Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Protocol
 
 from aipr.aggregate import fold, resolve
@@ -27,7 +27,15 @@ from aipr.model import (
     StepConfig,
     StepContext,
 )
-from aipr.ports import AgentPort, ScriptPort, ScriptResult, exit_reason
+from aipr.ports import (
+    AgentPort,
+    AgentRequest,
+    LoopPosition,
+    Reference,
+    ScriptPort,
+    ScriptResult,
+    exit_reason,
+)
 from aipr.requirements import unmet
 from aipr.templates import fill_paths
 
@@ -158,6 +166,32 @@ def build_prompt(
     return "\n".join(lines)
 
 
+def _request(step: Step, context: StepContext) -> AgentRequest:
+    """What every attempt of the step asks with, but for the prompt and the attempt number."""
+    inner = context.loop_pass
+    passes = (*inner.enclosing, inner) if inner is not None else ()
+    return AgentRequest(
+        prompt="",
+        run_id=context.run_id,
+        step=step.name,
+        attempt=0,
+        passes=tuple(LoopPosition(loop=each.loop, number=each.number) for each in passes),
+        references=tuple(Reference(path=path, description=text) for path, text in step.references),
+    )
+
+
+@dataclass(frozen=True)
+class _AttemptJudge:
+    """The judge of one attempt: its prompts go out as questions about that attempt."""
+
+    judge: AgentPort
+    asked: AgentRequest
+
+    def ask(self, prompt: str) -> str:
+        request = replace(self.asked, prompt=prompt, role="judge", references=())
+        return self.judge.ask(request).text
+
+
 @dataclass(frozen=True)
 class AgentExecutor:
     """Asks the agent until its answer passes every gate or the attempts run out."""
@@ -171,31 +205,40 @@ class AgentExecutor:
     monotonic: Callable[[], float] = no_clock
     locate: Callable[[str], str] = as_written
 
-    def _answer_gates(self, settings: StepConfig) -> list[Gate]:
-        """The checks, then the judge when the step configures one and a judge can be built."""
+    def _judge(self, settings: StepConfig) -> AgentPort | None:
+        """The judge of a step that configures one, when a judge can be built."""
+        return self.judges(settings.judge) if settings.judge and self.judges else None
+
+    def _answer_gates(
+        self, settings: StepConfig, judge: AgentPort | None, asked: AgentRequest
+    ) -> list[Gate]:
+        """The checks, then the judge if there is one."""
         gates: list[Gate] = [checks_gate(self.scripts, settings.checks)]
-        if settings.judge and self.judges is not None:
-            gates.append(judge_gate(self.judges(settings.judge), settings.criteria))
+        if judge is not None:
+            gates.append(judge_gate(_AttemptJudge(judge, asked), settings.criteria))
         return gates
 
     def __call__(
         self, step: Step, state: JsonObject, context: StepContext | None = None
     ) -> StepOutcome:
-        loop_pass = context.loop_pass if context is not None else None
+        context = context or StepContext()
         settings = self.config.for_step(step.name)
         answer_shape = shape_gates(step.produces)
-        gates = self._answer_gates(settings)
+        judge = self._judge(settings)
+        request = _request(step, context)
         limit = self.default_attempts if settings.max_attempts is None else settings.max_attempts
         reads = read_state(step, state)
         rejection: str | None = None
         log: list[JsonValue] = []
         waited = 0.0
         for attempt in range(1, limit + 1):
-            prompt = build_prompt(step, state, rejection, loop_pass, self.locate)
+            prompt = build_prompt(step, state, rejection, context.loop_pass, self.locate)
+            asked = replace(request, prompt=prompt, attempt=attempt)
+            gates = self._answer_gates(settings, judge, asked)
             answer: JsonObject | None = None
             try:
                 asked_at = self.monotonic()
-                raw_answer = self.agent.ask(prompt)
+                raw_answer = self.agent.ask(asked).text
                 waited += self.monotonic() - asked_at
                 answer = parse_agent_answer(raw_answer)
                 if answer is None:

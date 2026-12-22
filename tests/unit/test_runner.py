@@ -12,7 +12,7 @@ from aipr.model import Config, Field, JsonObject, JsonValue, Procedure, Step, St
 from aipr.ports import ScriptResult
 from aipr.runner import Clocks, RunIdentity, RunResult, run_procedure
 from aipr.version import RunVersion
-from tests.unit.registries import IDENTITY, VERSION, registry_for
+from tests.unit.registries import IDENTITY, VERSION, failure_of, registry_for
 
 START = Step("start", "start", produces=(Field("text", "string"),), next_step="summarise")
 SUMMARISE = Step(
@@ -71,7 +71,7 @@ def _run(
 
 def test_run_ends_with_the_keys_the_end_step_reads() -> None:
     result = _run(FakeAgent('{"summary": "ok"}'), FakeScripts(), FakeStore())
-    assert (result.done, result.result) == (True, {"summary": "ok"})
+    assert (result.status, result.result) == ("done", {"summary": "ok"})
 
 
 def test_run_file_is_written_after_every_step() -> None:
@@ -148,7 +148,11 @@ def test_failed_check_sends_its_reason_back_to_the_agent() -> None:
 def test_run_fails_after_the_last_attempt() -> None:
     agent = FakeAgent('{"summary": "long"}')
     result = _run(agent, FakeScripts(ok=False, output="too long"), FakeStore())
-    assert (result.done, result.failed_step, len(agent.prompts)) == (False, "summarise", 3)
+    assert (result.status, failure_of(result).step, len(agent.prompts)) == (
+        "failed",
+        "summarise",
+        3,
+    )
 
 
 def test_failed_step_keeps_every_attempt_in_the_run_file() -> None:
@@ -188,7 +192,7 @@ def test_failed_script_step_is_traced_as_run_once() -> None:
 def test_answer_that_is_not_json_is_a_rejected_attempt() -> None:
     agent = FakeAgent("no json", '{"summary": "ok"}')
     result = _run(agent, FakeScripts(), FakeStore())
-    assert (result.done, len(agent.prompts)) == (True, 2)
+    assert (result.status, len(agent.prompts)) == ("done", 2)
 
 
 def test_step_config_attempts_override_the_default() -> None:
@@ -196,7 +200,7 @@ def test_step_config_attempts_override_the_default() -> None:
     agent = FakeAgent("no json")
     registry = registry_for(agent, FakeScripts(), config, 5)
     result = run_procedure(PROCEDURE, {"text": "hi"}, registry, FakeStore(), IDENTITY)
-    assert (result.done, len(agent.prompts)) == (False, 1)
+    assert (result.status, len(agent.prompts)) == ("failed", 1)
 
 
 def test_prompt_names_the_step_and_fills_interpolations() -> None:
@@ -290,7 +294,7 @@ def test_step_reads_an_aggregation_under_its_own_name() -> None:
         FakeStore(),
         IDENTITY,
     )
-    assert (result.done, result.result) == (True, {"summary": {"ok": True}})
+    assert (result.status, result.result) == ("done", {"summary": {"ok": True}})
 
 
 def test_end_reads_a_deep_path_under_its_last_word() -> None:

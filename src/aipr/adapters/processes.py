@@ -10,7 +10,7 @@ from pathlib import Path
 
 from aipr.errors import AgentUnavailableError
 from aipr.model import JsonObject
-from aipr.ports import ScriptResult, exit_reason
+from aipr.ports import AgentReply, AgentRequest, PromptPort, ScriptResult, exit_reason
 from aipr.resources import is_inside
 
 AGENT_TIMEOUT_SECONDS = 600
@@ -18,7 +18,7 @@ SCRIPT_TIMEOUT_SECONDS = 60
 
 
 @dataclass(frozen=True)
-class SubprocessAgent:
+class SubprocessPrompt:
     """Runs the agent command (split with shlex, never a shell) with the prompt on stdin."""
 
     command: str
@@ -47,6 +47,26 @@ def _answer_text(done: "subprocess.CompletedProcess[str]") -> str:
     if done.returncode == 0 or done.stdout.strip() or not done.stderr.strip():
         return done.stdout
     return exit_reason("the agent command", done.returncode, done.stderr)
+
+
+@dataclass(frozen=True)
+class PromptAgent:
+    """The agent of a run on top of a prompt port: only the prompt goes out."""
+
+    prompts: PromptPort
+
+    def ask(self, request: AgentRequest) -> AgentReply:
+        return AgentReply(text=self.prompts.ask(request.prompt))
+
+
+@dataclass(frozen=True)
+class SubprocessAgent:
+    """An agent of a run that is a command, started once per question."""
+
+    command: str
+
+    def ask(self, request: AgentRequest) -> AgentReply:
+        return PromptAgent(SubprocessPrompt(self.command)).ask(request)
 
 
 @dataclass(frozen=True)

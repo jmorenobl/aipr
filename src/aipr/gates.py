@@ -6,7 +6,7 @@ from collections.abc import Callable, Sequence
 from aipr.errors import AgentUnavailableError
 from aipr.jsonio import answer_value, as_number, as_probability, parse_agent_answer
 from aipr.model import ANSWER_TYPES, LABELED_TYPES, Field, JsonObject, JsonValue
-from aipr.ports import AgentPort, ScriptPort
+from aipr.ports import PromptPort, ScriptPort
 
 type Gate = Callable[[JsonObject, JsonObject], str | None]
 """Takes (state, output) and returns a rejection reason, or None when it passes."""
@@ -170,7 +170,7 @@ def checks_gate(scripts: ScriptPort, checks: Sequence[str]) -> Gate:
     return gate
 
 
-def judge_gate(judge: AgentPort, criteria: str) -> Gate:
+def judge_gate(judge: PromptPort, criteria: str) -> Gate:
     """The judge accepts the answer against the criteria; it runs after the checks."""
 
     def gate(state: JsonObject, output: JsonObject) -> str | None:

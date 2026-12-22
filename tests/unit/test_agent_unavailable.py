@@ -4,6 +4,7 @@ from collections.abc import Sequence
 
 import pytest
 
+from aipr.adapters.processes import PromptAgent
 from aipr.errors import AgentUnavailableError, StepFailedError
 from aipr.executors import AgentExecutor
 from aipr.model import Config, Field, JsonObject, Step, StepConfig
@@ -45,7 +46,9 @@ def _failure(executor: AgentExecutor) -> StepFailedError:
 
 
 def test_a_judge_that_cannot_start_keeps_the_answer_it_judged() -> None:
-    executor = AgentExecutor(Agent(['{"out": "x"}']), Scripts(), CONFIG, 3, lambda _c: Judge())
+    executor = AgentExecutor(
+        PromptAgent(Agent(['{"out": "x"}'])), Scripts(), CONFIG, 3, lambda _c: PromptAgent(Judge())
+    )
 
     failure = _failure(executor)
 
@@ -56,7 +59,7 @@ def test_a_judge_that_cannot_start_keeps_the_answer_it_judged() -> None:
 
 
 def test_an_agent_that_cannot_start_keeps_no_answer_and_the_earlier_attempts() -> None:
-    executor = AgentExecutor(Agent(["nope"]), Scripts(), Config(), 3)
+    executor = AgentExecutor(PromptAgent(Agent(["nope"])), Scripts(), Config(), 3)
 
     failure = _failure(executor)
 

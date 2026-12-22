@@ -2,7 +2,8 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Protocol
+from datetime import datetime
+from typing import Literal, Protocol
 
 from aipr.model import JsonObject
 
@@ -26,10 +27,67 @@ def exit_reason(command: str, exit_code: int, stderr: str) -> str:
     return ": ".join([exited, *(line.strip() for line in last_line)])
 
 
+@dataclass(frozen=True, kw_only=True)
+class LoopPosition:
+    """A pass under way, from 1."""
+
+    loop: str
+    number: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class Reference:
+    """A file the agent may open, by its path in the procedure folder."""
+
+    path: str
+    description: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class AgentRequest:
+    """One question of a run. New fields may be added."""
+
+    prompt: str
+    run_id: str
+    step: str
+    attempt: int
+    role: Literal["agent", "judge"] = "agent"
+    passes: tuple[LoopPosition, ...] = ()
+    """The loops around the step, outermost first."""
+    references: tuple[Reference, ...] = ()
+    """Empty for a judge."""
+
+
+@dataclass(frozen=True, kw_only=True)
+class AgentReply:
+    """What the agent printed."""
+
+    text: str
+
+
 class AgentPort(Protocol):
-    """Sends one prompt to an agent and returns what it printed."""
+    """Answers a question of a run; AgentUnavailableError when it could not answer at all."""
+
+    def ask(self, request: AgentRequest) -> AgentReply: ...
+
+
+class PromptPort(Protocol):
+    """Sends a bare prompt and returns the printed text: what `make` and the skill arm of the
+    bench use, whose calls belong to no run and no step."""
 
     def ask(self, prompt: str) -> str: ...
+
+
+class Clock(Protocol):
+    """The clocks of a run."""
+
+    def now(self) -> datetime:
+        """The wall-clock time, with its zone."""
+        ...
+
+    def monotonic(self) -> float:
+        """Seconds from a clock that never goes back."""
+        ...
 
 
 class ScriptPort(Protocol):

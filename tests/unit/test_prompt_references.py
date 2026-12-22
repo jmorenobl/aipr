@@ -3,6 +3,7 @@ from dataclasses import dataclass
 
 import pytest
 
+from aipr.adapters.processes import PromptAgent
 from aipr.executors import AgentExecutor, build_prompt
 from aipr.model import Config, JsonObject, Step
 from aipr.ports import ScriptResult
@@ -63,7 +64,7 @@ class NoScripts:
 def test_every_attempt_lists_the_located_references() -> None:
     agent = RecordingAgent([])
     executor = AgentExecutor(
-        agent,
+        PromptAgent(agent),
         NoScripts(),
         Config(()),
         2,

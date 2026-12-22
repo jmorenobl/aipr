@@ -1,0 +1,183 @@
+"""The library facade: how it puts a run together, with in-memory ports."""
+
+import sys
+from collections.abc import Sequence
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+
+from aipr import api
+from aipr.adapters import SubprocessAgent, SystemClock
+
+PROCEDURE = """\
+Procedure polish "Improve a text twice."
+
+Start "Input." {
+  text: string "A text."
+  Next_Step rounds
+}
+
+Loop rounds 2 Times {
+  Task_Agent improve "Improve this text: {text}" {
+    Read text
+    Use references/style.md "The style."
+    Produce better: string "The better text."
+    Continue
+  }
+
+  Next_Step end
+}
+
+End "The output." {
+  Read text
+}
+"""
+JUDGED = '[steps.improve]\njudge = "judge-model"\ncriteria = "Polite."\n'
+STYLE = (api.Reference(path="references/style.md", description="The style."),)
+
+
+class Agent:
+    def __init__(self, *answers: str) -> None:
+        self.answers = list(answers)
+        self.requests: list[api.AgentRequest] = []
+
+    def ask(self, request: api.AgentRequest) -> api.AgentReply:
+        self.requests.append(request)
+        position = min(len(self.requests), len(self.answers)) - 1
+        return api.AgentReply(text=self.answers[position])
+
+
+class NoScripts:
+    def run(
+        self, script: str, _payload: api.JsonObject, _arguments: Sequence[str] = ()
+    ) -> api.ScriptResult:
+        raise AssertionError(script)
+
+    def interpreter_version(self) -> tuple[int, ...]:
+        raise AssertionError
+
+
+class Store:
+    def __init__(self) -> None:
+        self.runs: dict[str, api.JsonObject] = {}
+
+    def save(self, run_id: str, record: api.JsonObject) -> None:
+        self.runs[run_id] = record
+
+
+class StoppedClock:
+    def now(self) -> datetime:
+        return datetime(2026, 1, 2, tzinfo=UTC)
+
+    def monotonic(self) -> float:
+        return 0.0
+
+
+@pytest.fixture
+def folder(tmp_path: Path) -> Path:
+    target = tmp_path / "polish"
+    (target / "references").mkdir(parents=True)
+    (target / "references" / "style.md").write_text("Short.", encoding="utf-8")
+    (target / "procedure.aip").write_text(PROCEDURE, encoding="utf-8")
+    return target
+
+
+def _run(
+    folder: Path, agent: Agent, judge: Agent | None = None, *, record_times: bool = True
+) -> tuple[api.RunResult, Store]:
+    store = Store()
+    ports = api.RunPorts(
+        agent=agent,
+        scripts=NoScripts(),
+        store=store,
+        clock=StoppedClock(),
+        judge_for=(lambda _judge: judge) if judge is not None else None,
+    )
+    options = api.RunOptions(run_id="case-1", max_attempts=2, record_times=record_times)
+    return api.run(api.load(folder), {"text": "Hello"}, ports, options), store
+
+
+def test_each_question_names_the_run_the_step_the_attempt_the_pass_and_the_references(
+    folder: Path,
+) -> None:
+    agent = Agent("nope", '{"better": "Hi"}')
+
+    _run(folder, agent)
+
+    asked = [(r.run_id, r.step, r.attempt, r.role, r.references) for r in agent.requests]
+    assert asked == [("case-1", "improve", n, "agent", STYLE) for n in (1, 2, 1)]
+    assert [r.passes for r in agent.requests] == [
+        (api.LoopPosition(loop="rounds", number=n),) for n in (1, 1, 2)
+    ]
+
+
+def test_a_question_inside_nested_loops_lists_the_outer_pass_first(folder: Path) -> None:
+    nested = PROCEDURE.replace(
+        "Loop rounds 2 Times {", "Loop outer 2 Times {\n Loop rounds 1 Times {"
+    )
+    nested = nested.replace("  Next_Step end\n}\n\nEnd", "  Continue\n }\n Next_Step end\n}\n\nEnd")
+    nested = nested.replace("Next_Step rounds", "Next_Step outer")
+    (folder / "procedure.aip").write_text(nested, encoding="utf-8")
+    agent = Agent('{"better": "Hi"}')
+
+    _run(folder, agent)
+
+    passes = [[(p.loop, p.number) for p in r.passes] for r in agent.requests]
+    assert passes == [[("outer", 1), ("rounds", 1)], [("outer", 2), ("rounds", 1)]]
+
+
+def test_the_judge_is_told_the_attempt_it_judges_and_gets_no_references(folder: Path) -> None:
+    (folder / "aipr.toml").write_text(JUDGED, encoding="utf-8")
+    judge = Agent('{"pass": false, "reason": "curt"}', '{"pass": true}')
+
+    _run(folder, Agent('{"better": "Hi"}'), judge)
+
+    asked = [(r.run_id, r.step, r.attempt, r.role, r.references) for r in judge.requests]
+    assert asked == [("case-1", "improve", n, "judge", ()) for n in (1, 2, 1)]
+    assert "Criteria: Polite." in judge.requests[0].prompt
+
+
+def test_a_run_file_names_the_version_that_was_loaded(folder: Path) -> None:
+    _result, store = _run(folder, Agent('{"better": "Hi"}'))
+
+    loaded = api.load(folder)
+    saved = store.runs["case-1"]
+    assert (saved["bundle_id"], saved["config_id"]) == (loaded.bundle_id, loaded.config_id)
+
+
+@pytest.mark.parametrize(
+    ("record_times", "at"), [(True, "2026-01-02T00:00:00.000+00:00"), (False, None)]
+)
+def test_the_time_of_each_step_is_recorded_only_when_asked(
+    folder: Path, record_times: bool, at: str | None
+) -> None:
+    _result, store = _run(folder, Agent('{"better": "Hi"}'), record_times=record_times)
+
+    trace = store.runs["case-1"]["trace"]
+    assert isinstance(trace, list)
+    assert isinstance(trace[0], dict)
+    assert trace[0].get("at") == at
+
+
+def test_a_failed_run_tells_its_step_and_keeps_no_result(folder: Path) -> None:
+    result, _store = _run(folder, Agent("nope"))
+
+    assert (result.status, result.result) == ("failed", None)
+    assert result.failure == api.RunFailure(
+        code="invalid_output",
+        message="rejected after 2 attempts: the answer is not a JSON object",
+        step="improve",
+    )
+
+
+def test_the_command_agent_sends_the_prompt_of_the_question() -> None:
+    agent = SubprocessAgent(f"{sys.executable} -c 'print(input().upper())'")
+
+    reply = agent.ask(api.AgentRequest(prompt="hi", run_id="r", step="s", attempt=1))
+
+    assert reply.text.strip() == "HI"
+
+
+def test_the_system_clock_gives_a_time_with_its_zone() -> None:
+    assert SystemClock().now().tzinfo is UTC

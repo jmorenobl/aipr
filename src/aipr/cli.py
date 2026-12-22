@@ -5,16 +5,23 @@ import json
 import re
 import shlex
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path, PurePosixPath
 from typing import NoReturn
 
-from aipr.adapters import clock
+from aipr import api
+from aipr.adapters import (
+    FileRunStore,
+    SubprocessAgent,
+    SubprocessScripts,
+    SystemClock,
+    UrllibDecisionClient,
+    clock,
+)
 from aipr.adapters.aiphome import AipHomeStore
 from aipr.adapters.counting import CallLog, CountingAgent, CountingDecisions
-from aipr.adapters.http import UrllibDecisionClient
-from aipr.adapters.processes import SubprocessAgent, SubprocessScripts
-from aipr.adapters.store import FileRunStore
+from aipr.adapters.processes import PromptAgent, SubprocessPrompt
 from aipr.adapters.workspace import (
     copy_procedure,
     relative_files,
@@ -23,7 +30,6 @@ from aipr.adapters.workspace import (
     write_files,
 )
 from aipr.bench import ArmExecutor, ArmRun, Check, check_reason, run_bench
-from aipr.decide import DecideExecutor
 from aipr.errors import (
     AgentUnavailableError,
     AiprError,
@@ -32,26 +38,17 @@ from aipr.errors import (
     RunFailedError,
     UsageError,
 )
-from aipr.executors import (
-    AgentExecutor,
-    Executor,
-    ScriptExecutor,
-    build_registry,
-    refuse_missing_inputs,
-)
+from aipr.executors import refuse_missing_inputs
 from aipr.graph import render_mermaid_graph, render_text_graph
 from aipr.jsonio import parse_object
-from aipr.loader import load_folder, read_folder, read_version
+from aipr.loader import load_folder
 from aipr.make import make_procedure
-from aipr.model import Config, JsonObject, JsonValue, Procedure
-from aipr.ports import AgentPort, DecisionPort
-from aipr.record import RecordMeta, build_record, format_instant
-from aipr.runner import Clocks, RunIdentity, RunResult, run_procedure
+from aipr.model import JsonObject, JsonValue, Procedure
+from aipr.record import RecordMeta, build_record
 from aipr.skill import build_skill_prompt, read_skill_answer
 from aipr.text import decode_text, not_text_reason
 from aipr.trace import format_entry, trace_entries, version_fields, version_lines
 from aipr.validation.warnings import procedure_warnings
-from aipr.version import RunVersion
 
 EXIT_OK = 0
 EXIT_INVALID_PROCEDURE = 1
@@ -207,7 +204,7 @@ def _make(args: argparse.Namespace) -> int:
     result = make_procedure(
         args.description,
         context,
-        SubprocessAgent(args.agent_cmd),
+        SubprocessPrompt(args.agent_cmd),
         validate_in_temp_dir,
         args.max_attempts,
     )
@@ -244,33 +241,24 @@ def _program_name(command: str) -> str:
     return PurePosixPath(words[0]).name if words else ""
 
 
-def _registry(
-    args: argparse.Namespace,
-    config: Config,
-    agent_for: Callable[[str], AgentPort],
-    decisions: DecisionPort,
-    requires: tuple[tuple[str, str], ...],
-) -> Mapping[str, Executor]:
-    agent = AgentExecutor(
-        agent_for(args.agent_cmd),
-        SubprocessScripts(args.folder),
-        config,
-        args.max_attempts,
-        agent_for,
-        _program_name(args.agent_cmd),
-        _monotonic,
-        lambda path: (args.folder / path).as_posix(),
-    )
-    return build_registry(
-        agent,
-        ScriptExecutor(agent.scripts, requires),
-        DecideExecutor(decisions, config.decision_model, _monotonic),
+def _ports(args: argparse.Namespace, store: FileRunStore) -> api.RunPorts:
+    return api.RunPorts(
+        agent=SubprocessAgent(args.agent_cmd),
+        scripts=SubprocessScripts(args.folder),
+        store=store,
+        clock=SystemClock(),
+        decisions=UrllibDecisionClient(),
+        judge_for=SubprocessAgent,
     )
 
 
-def _monotonic() -> float:
-    """Read the clock through its module at call time, so a test can replace it."""
-    return clock.monotonic()
+def _options(args: argparse.Namespace, record_times: bool) -> api.RunOptions:
+    return api.RunOptions(
+        run_id=uuid.uuid4().hex[:12],
+        max_attempts=args.max_attempts,
+        agent_name=_program_name(args.agent_cmd),
+        record_times=record_times,
+    )
 
 
 def _inputs(args: argparse.Namespace) -> JsonObject:
@@ -280,68 +268,61 @@ def _inputs(args: argparse.Namespace) -> JsonObject:
     return inputs
 
 
-def _new_run_id() -> str:
-    return uuid.uuid4().hex[:12]
-
-
 def _prepared_store(args: argparse.Namespace) -> FileRunStore:
     store = FileRunStore(args.runs_dir)
     store.prepare()
     return store
 
 
-def _run(args: argparse.Namespace) -> RunResult:
+def _run(args: argparse.Namespace) -> api.RunResult:
     inputs = _inputs(args)
-    loaded = read_folder(args.folder)
-    procedure, config = loaded.procedure, loaded.config
-    version = read_version(args.folder, loaded)
-    registry = _registry(args, config, SubprocessAgent, UrllibDecisionClient(), procedure.requires)
+    loaded = api.load(args.folder)
     store = _prepared_store(args)
-    run_id = _new_run_id()
-    identity = RunIdentity(run_id, version)
+    ports = _ports(args, store)
     if args.aip_home is None:
-        clocks = Clocks(None, _monotonic)
-        return run_procedure(procedure, inputs, registry, store, identity, clocks)
+        return api.run(loaded, inputs, ports, _options(args, record_times=False))
     home = AipHomeStore(args.aip_home)
     home.prepare()
     created = clock.now()
-    clocks = Clocks(lambda: format_instant(clock.now()), _monotonic)
-    result = run_procedure(procedure, inputs, registry, store, identity, clocks)
+    result = api.run(loaded, inputs, ports, _options(args, record_times=True))
     meta = RecordMeta(
-        version.bundle_id,
+        loaded.bundle_id,
         str(args.folder.resolve()),
         str(Path.cwd().resolve()),
         created,
         clock.now(),
     )
-    home.save(run_id, build_record(store.load(run_id), procedure, meta))
+    record = build_record(store.load(result.run_id), api.content_of(loaded).procedure, meta)
+    home.save(result.run_id, record)
     return result
 
 
+def _failure_reason(result: api.RunResult) -> str:
+    return result.failure.message if result.failure is not None else ""
+
+
 def _aipr_arm(
-    args: argparse.Namespace,
-    procedure: Procedure,
-    config: Config,
-    inputs: JsonObject,
-    version: RunVersion,
+    args: argparse.Namespace, loaded: api.LoadedProcedure, inputs: JsonObject
 ) -> ArmExecutor:
-    store = _prepared_store(args)
-    has_decide = any(step.kind == "decide" for step in procedure.steps)
+    ports = _ports(args, _prepared_store(args))
+    has_decide = any(step.kind == "decide" for step in api.content_of(loaded).procedure.steps)
 
     def execute() -> ArmRun:
         log = CallLog()
-        registry = _registry(
-            args,
-            config,
-            lambda command: CountingAgent(SubprocessAgent(command), log),
-            CountingDecisions(UrllibDecisionClient(), log),
-            procedure.requires,
+
+        def counted(command: str) -> PromptAgent:
+            return PromptAgent(CountingAgent(SubprocessPrompt(command), log))
+
+        counting = replace(
+            ports,
+            agent=counted(args.agent_cmd),
+            decisions=CountingDecisions(UrllibDecisionClient(), log),
+            judge_for=counted,
         )
-        identity = RunIdentity(_new_run_id(), version)
-        run = run_procedure(procedure, inputs, registry, store, identity)
+        run = api.run(loaded, inputs, counting, _options(args, record_times=False))
         return ArmRun(
-            run.done,
-            run.reason,
+            run.status == "done",
+            _failure_reason(run),
             run.result,
             tuple(log.outputs),
             run_id=run.run_id,
@@ -358,7 +339,7 @@ def _skill_arm(args: argparse.Namespace, procedure: Procedure, inputs: JsonObjec
     def execute() -> ArmRun:
         log = CallLog()
         with copy_procedure(args.folder) as copy:
-            agent = CountingAgent(SubprocessAgent(command, copy), log)
+            agent = CountingAgent(SubprocessPrompt(command, copy), log)
             prompt = build_skill_prompt(procedure, source, relative_files(copy), inputs)
             try:
                 raw = agent.ask(prompt)
@@ -387,17 +368,16 @@ def _check(path: str | None, inputs: JsonObject) -> Check | None:
 
 def _bench(args: argparse.Namespace) -> int:
     inputs = _inputs(args)
-    loaded = read_folder(args.folder)
-    procedure, config = loaded.procedure, loaded.config
+    loaded = api.load(args.folder)
+    procedure = api.content_of(loaded).procedure
     refuse_missing_inputs(procedure.steps[0], inputs)
     check = _check(args.check, inputs)
-    version = read_version(args.folder, loaded)
     report = run_bench(
         procedure.name,
         args.repeat,
         args.check,
         (
-            _aipr_arm(args, procedure, config, inputs, version),
+            _aipr_arm(args, loaded, inputs),
             _skill_arm(args, procedure, inputs),
         ),
         clock.monotonic,
@@ -407,12 +387,18 @@ def _bench(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
-def _report(result: RunResult) -> str:
-    report: JsonObject = {"run_id": result.run_id, "done": result.done}
-    if result.done:
+def _report(result: api.RunResult) -> str:
+    done = result.status == "done"
+    report: JsonObject = {"run_id": result.run_id, "done": done}
+    if done:
         report["result"] = result.result
-    else:
-        report |= {"failed_step": result.failed_step, "reason": result.reason, "code": result.code}
+    elif result.failure is not None:
+        failure = result.failure
+        report |= {
+            "failed_step": failure.step or failure.loop or "",
+            "reason": failure.message,
+            "code": failure.code,
+        }
     return json.dumps(report)
 
 
@@ -427,7 +413,7 @@ def _exit_code(error: AiprError) -> int:
 def _run_command(args: argparse.Namespace) -> int:
     result = _run(args)
     print(_report(result))
-    return EXIT_OK if result.done else EXIT_RUN_FAILED
+    return EXIT_OK if result.status == "done" else EXIT_RUN_FAILED
 
 
 _COMMANDS: dict[str, Callable[[argparse.Namespace], int]] = {

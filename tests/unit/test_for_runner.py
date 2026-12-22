@@ -14,7 +14,7 @@ from aipr.runner import RunResult, run_procedure
 from aipr.validation.producers import validate_duplicate_producers
 from aipr.validation.reads import validate_collect, validate_reads, validate_reads_available
 from aipr.validation.until import validate_loop_until
-from tests.unit.registries import IDENTITY, registry_for
+from tests.unit.registries import IDENTITY, failure_of, registry_for
 
 SOURCE = """Procedure batch "Reply."
 
@@ -164,7 +164,7 @@ def test_for_collects_one_value_per_item_in_order_and_keeps_the_rest_out() -> No
     registry = registry_for(agent, NoScripts(), Config(), 1)
     procedure = parse_procedure(SOURCE)
     result = run_procedure(procedure, {"tickets": ["a", "b"]}, registry, store, IDENTITY)
-    assert result.done
+    assert result.status == "done"
     assert result.result == {"summary": "s", "replies": ["ra", "rb"]}
     state = store.saved[-1]["state"]
     assert state == {"tickets": ["a", "b"], "replies": ["ra", "rb"], "summary": "s"}
@@ -202,7 +202,7 @@ def test_for_over_the_item_of_the_for_around_it_runs_one_pass_per_element() -> N
     registry = registry_for(agent, NoScripts(), Config(), 1)
     inputs: JsonObject = {"tickets": [["a", "b"], ["c"]]}
     result = run_procedure(parse_procedure(NESTED), inputs, registry, FakeStore(), IDENTITY)
-    assert result.done
+    assert result.status == "done"
     assert len(agent.prompts) == 3
 
 
@@ -230,7 +230,7 @@ def test_for_with_an_empty_list_collects_an_empty_list() -> None:
 def test_for_over_more_items_than_at_most_fails_before_any_pass() -> None:
     agent = ScriptedAgent()
     result = _run(parse_procedure(SOURCE), ["a", "b", "c", "d"], agent)
-    assert (result.failed_step, result.reason, agent.prompts) == (
+    assert (failure_of(result).loop, failure_of(result).message, agent.prompts) == (
         "each",
         "loop_cap: each has 4 items, At_Most 3",
         [],

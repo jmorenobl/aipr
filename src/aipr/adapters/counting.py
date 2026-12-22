@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 
 from aipr.errors import AiprError
 from aipr.model import JsonObject
-from aipr.ports import AgentPort, DecisionPort, HttpReply
+from aipr.ports import DecisionPort, HttpReply, PromptPort
 
 
 @dataclass
@@ -19,7 +19,7 @@ class CallLog:
 class CountingAgent:
     """Passes each prompt to the wrapped agent and records what came back."""
 
-    inner: AgentPort
+    inner: PromptPort
     log: CallLog
 
     def ask(self, prompt: str) -> str:

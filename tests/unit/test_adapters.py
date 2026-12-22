@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from aipr.adapters import processes
-from aipr.adapters.processes import SubprocessAgent, SubprocessScripts
+from aipr.adapters.processes import SubprocessPrompt, SubprocessScripts
 from aipr.cli import main
 from aipr.errors import AgentUnavailableError
 from aipr.parser import parse_procedure
@@ -48,12 +48,12 @@ def folder(tmp_path: Path) -> Path:
 
 def test_agent_adapter_returns_stdout(tmp_path: Path) -> None:
     command = _command(tmp_path, "import sys\nprint(sys.stdin.read().upper())\n")
-    assert SubprocessAgent(command).ask("hi").strip() == "HI"
+    assert SubprocessPrompt(command).ask("hi").strip() == "HI"
 
 
 def test_agent_adapter_reports_a_command_that_does_not_run() -> None:
     with pytest.raises(AgentUnavailableError, match="the agent command did not run: "):
-        SubprocessAgent("/nonexistent/command").ask("hi")
+        SubprocessPrompt("/nonexistent/command").ask("hi")
 
 
 def test_script_adapter_says_the_seconds_a_stopped_script_had(
@@ -140,10 +140,10 @@ def test_the_sample_procedure_parses() -> None:
 
 def test_agent_adapter_reads_output_that_is_not_utf8_without_crashing(tmp_path: Path) -> None:
     command = _command(tmp_path, "import sys\nsys.stdout.buffer.write(b'\\xff{}')\n")
-    assert SubprocessAgent(command).ask("hi") == "\ufffd{}"
+    assert SubprocessPrompt(command).ask("hi") == "\ufffd{}"
 
 
 def test_agent_adapter_gives_the_last_stderr_line_of_a_silent_failure(tmp_path: Path) -> None:
     source = "import sys\nsys.stderr.write('warming\\nboom: no credit\\n')\nsys.exit(7)\n"
-    answer = SubprocessAgent(_command(tmp_path, source)).ask("hi")
+    answer = SubprocessPrompt(_command(tmp_path, source)).ask("hi")
     assert answer == "the agent command exited with code 7: boom: no credit"

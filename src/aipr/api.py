@@ -1,0 +1,159 @@
+"""The public surface of aipr as a library: load a procedure folder and run it.
+
+What is in `__all__` is public and nothing else. It builds no adapter: the caller gives the
+ports of a run.
+"""
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from aipr.decide import DecideExecutor
+from aipr.errors import (
+    AgentUnavailableError,
+    AiprError,
+    ProcedureError,
+    StoreError,
+    UsageError,
+)
+from aipr.executors import AgentExecutor, Executor, ScriptExecutor, build_registry
+from aipr.loader import LoadedFolder, read_folder, read_version
+from aipr.model import JsonObject, JsonValue
+from aipr.ports import (
+    AgentPort,
+    AgentReply,
+    AgentRequest,
+    Clock,
+    DecisionPort,
+    HttpReply,
+    LoopPosition,
+    Reference,
+    RunStore,
+    ScriptPort,
+    ScriptResult,
+)
+from aipr.record import format_instant
+from aipr.runner import Clocks, RunFailure, RunIdentity, RunResult, run_procedure
+from aipr.version import RunVersion
+
+__all__ = (
+    "AgentPort",
+    "AgentReply",
+    "AgentRequest",
+    "AgentUnavailableError",
+    "AiprError",
+    "Clock",
+    "DecisionPort",
+    "HttpReply",
+    "JsonObject",
+    "JsonValue",
+    "LoadedProcedure",
+    "LoopPosition",
+    "ProcedureError",
+    "Reference",
+    "RunFailure",
+    "RunOptions",
+    "RunPorts",
+    "RunResult",
+    "RunStore",
+    "ScriptPort",
+    "ScriptResult",
+    "StoreError",
+    "UsageError",
+    "load",
+    "run",
+)
+
+
+@dataclass(frozen=True, kw_only=True)
+class LoadedProcedure:
+    """A valid folder, read once. Only `load` makes one."""
+
+    folder: Path
+    name: str
+    bundle_id: str
+    config_id: str | None
+    _content: LoadedFolder = field(repr=False)
+
+
+@dataclass(frozen=True, kw_only=True)
+class RunPorts:
+    """What a run needs from outside. Ports shared by several runs must be thread-safe."""
+
+    agent: AgentPort
+    scripts: ScriptPort
+    store: RunStore
+    clock: Clock
+    decisions: DecisionPort | None = None
+    """Needed when the procedure has a Decide step."""
+    judge_for: Callable[[str], AgentPort] | None = None
+    """Turns the `judge` text of aipr.toml into an agent. Needed when a step has a judge."""
+
+
+@dataclass(frozen=True, kw_only=True)
+class RunOptions:
+    """How one run goes."""
+
+    run_id: str
+    """A plain name. Not reusing one is up to the caller."""
+    max_attempts: int = 3
+    agent_name: str = ""
+    record_times: bool = True
+    """Whether each trace entry says when its step ended."""
+
+
+def load(folder: Path) -> LoadedProcedure:
+    """Read a folder. Raises ProcedureError when it is not valid, UsageError if unreadable."""
+    content = read_folder(folder)
+    version = read_version(folder, content)
+    return LoadedProcedure(
+        folder=folder,
+        name=content.procedure.name,
+        bundle_id=version.bundle_id,
+        config_id=version.config_id,
+        _content=content,
+    )
+
+
+def content_of(loaded: LoadedProcedure) -> LoadedFolder:
+    """What is inside a loaded procedure, for aipr's own CLI: not public."""
+    return loaded._content
+
+
+def _executors(
+    loaded: LoadedProcedure, ports: RunPorts, options: RunOptions
+) -> Mapping[str, Executor]:
+    """The one place where the executors of a run are put together."""
+    content = content_of(loaded)
+    monotonic = ports.clock.monotonic
+    agent = AgentExecutor(
+        ports.agent,
+        ports.scripts,
+        content.config,
+        options.max_attempts,
+        ports.judge_for,
+        options.agent_name,
+        monotonic,
+        lambda path: (loaded.folder / path).as_posix(),
+    )
+    script = ScriptExecutor(ports.scripts, content.procedure.requires)
+    if ports.decisions is None:
+        return build_registry(agent, script)
+    decide = DecideExecutor(ports.decisions, content.config.decision_model, monotonic)
+    return build_registry(agent, script, decide)
+
+
+def run(
+    loaded: LoadedProcedure, inputs: JsonObject, ports: RunPorts, options: RunOptions
+) -> RunResult:
+    """Run to the end, blocking. A run that fails is a RunResult."""
+    clock = ports.clock
+    stamp = (lambda: format_instant(clock.now())) if options.record_times else None
+    return run_procedure(
+        content_of(loaded).procedure,
+        inputs,
+        _executors(loaded, ports, options),
+        ports.store,
+        RunIdentity(options.run_id, RunVersion(loaded.bundle_id, loaded.config_id)),
+        Clocks(stamp, clock.monotonic),
+    )

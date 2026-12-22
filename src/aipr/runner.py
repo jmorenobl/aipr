@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
+from typing import Literal
 
 from aipr.aggregate import resolve_answer
 from aipr.errors import StepFailedError
@@ -25,16 +26,25 @@ from aipr.reads import refuse_reads
 from aipr.version import RunVersion
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
+class RunFailure:
+    """Why a run failed, and at which step or, when a loop itself failed, at which loop."""
+
+    code: str
+    message: str
+    step: str | None = None
+    loop: str | None = None
+    details: JsonObject = field(default_factory=dict)
+
+
+@dataclass(frozen=True, kw_only=True)
 class RunResult:
-    """How a run ended."""
+    """How a run ended: only "done" means it has a result."""
 
     run_id: str
-    done: bool
-    result: JsonObject
-    failed_step: str = ""
-    reason: str = ""
-    code: str = ""
+    status: Literal["done", "failed"]
+    result: JsonObject | None = None
+    failure: RunFailure | None = None
 
 
 @dataclass(frozen=True)
@@ -76,8 +86,22 @@ def _step_result(step: Step, outcome: StepOutcome) -> JsonObject:
     return dict(outcome.updates)
 
 
-def _loop_failure(loop: Loop, code: str, reason: str) -> JsonObject:
-    return {"code": code, "step": None, "message": reason, "loop": loop.name}
+def _loop_failure(
+    loop: Loop, code: str, reason: str, details: JsonObject | None = None
+) -> RunFailure:
+    return RunFailure(code=code, message=reason, loop=loop.name, details=details or {})
+
+
+def _failure_record(failure: RunFailure) -> JsonObject:
+    """The failure as the run file keeps it; only the failure of a loop has the key "loop"."""
+    loop: JsonObject = {} if failure.loop is None else {"loop": failure.loop}
+    return {
+        "code": failure.code,
+        "step": failure.step,
+        "message": failure.message,
+        **loop,
+        **failure.details,
+    }
 
 
 @dataclass
@@ -114,9 +138,9 @@ class _Run:
             if isinstance(outcome, RunResult):
                 return outcome
             if outcome.result is not None:
-                return RunResult(self.identity.run_id, True, outcome.result)
+                return RunResult(run_id=self.identity.run_id, status="done", result=outcome.result)
             name = outcome.next_step
-        return RunResult(self.identity.run_id, False, {})
+        return self._failed(RunFailure(code="", message=""))
 
     def _visible(self, step: Step) -> tuple[Step, JsonObject]:
         """The step and state as the step sees them, loop keys included."""
@@ -153,14 +177,11 @@ class _Run:
         if failure.attempt_log:
             failed["log"] = failure.attempt_log
         self.trace.append(failed)
-        detail: JsonObject = {
-            "code": failure.code,
-            "step": step.name,
-            "message": failure.reason,
-            **failure.details,
-        }
-        self._save("failed", failure=detail)
-        return self._failed(step.name, detail)
+        told = RunFailure(
+            code=failure.code, message=failure.reason, step=step.name, details=failure.details
+        )
+        self._save("failed", failure=told)
+        return self._failed(told)
 
     def _record_success(
         self,
@@ -189,7 +210,7 @@ class _Run:
         self,
         status: str,
         result: JsonObject | None = None,
-        failure: JsonObject | None = None,
+        failure: RunFailure | None = None,
     ) -> None:
         """Write the run file as the run stands now."""
         record: JsonObject = {
@@ -203,13 +224,11 @@ class _Run:
             "trace": self.trace,
         }
         if failure is not None:
-            record["failure"] = failure
+            record["failure"] = _failure_record(failure)
         self.store.save(self.identity.run_id, record)
 
-    def _failed(self, name: str, failure: JsonObject) -> RunResult:
-        """The result of a run stopped at `name`, told by the failure its run file keeps."""
-        reason, code = str(failure["message"]), str(failure["code"])
-        return RunResult(self.identity.run_id, False, {}, name, reason, code)
+    def _failed(self, failure: RunFailure) -> RunResult:
+        return RunResult(run_id=self.identity.run_id, status="failed", failure=failure)
 
     def _step(self, step: Step) -> StepOutcome | RunResult:
         visible, state = self._visible(step)
@@ -221,7 +240,8 @@ class _Run:
         began = self.clocks.monotonic()
         try:
             refuse_reads(step, visible, state)
-            outcome = self.executors[step.kind](visible, state, StepContext(loop_pass, history))
+            context = StepContext(loop_pass, history, self.identity.run_id)
+            outcome = self.executors[step.kind](visible, state, context)
         except StepFailedError as failure:
             return self._record_failure(step, failure, marks)
         self.state.update(outcome.updates)
@@ -303,7 +323,7 @@ class _Run:
         """Save the run as failed in a loop and return its result."""
         failure = _loop_failure(loop, code, reason)
         self._save("failed", failure=failure)
-        return self._failed(loop.name, failure)
+        return self._failed(failure)
 
     def _over(self, loop: Loop) -> str | RunResult:
         """A fold: the list is read once, then one pass per item, the item kept out of the state."""
@@ -382,7 +402,7 @@ class _Run:
         passes: int,
         status: str,
         reason: str,
-        failure: JsonObject | None = None,
+        failure: RunFailure | None = None,
     ) -> None:
         closing: JsonObject = {
             "step": loop.name,
@@ -411,9 +431,9 @@ class _Run:
 
     def _fail_at_cap(self, loop: Loop, passes: int, count: int, reason: str) -> RunResult:
         """Close a loop as failed after `passes`; `count` is what reached or broke its cap."""
-        failure = _loop_failure(loop, "loop_cap", reason) | {"cap": loop.at_most, "count": count}
+        failure = _loop_failure(loop, "loop_cap", reason, {"cap": loop.at_most, "count": count})
         self._close(loop, passes, "failed", "cap", failure)
-        return self._failed(loop.name, failure)
+        return self._failed(failure)
 
 
 def run_procedure(

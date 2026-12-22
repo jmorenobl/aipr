@@ -181,6 +181,7 @@ class StepContext:
     loop_pass: LoopPass | None = None
     history: tuple[JsonObject, ...] | None = None
     """The run so far; only set for a step that asks for it."""
+    run_id: str = ""
 
 
 @dataclass(frozen=True)

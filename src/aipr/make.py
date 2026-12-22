@@ -7,7 +7,7 @@ from pathlib import PurePosixPath
 from aipr.errors import AgentUnavailableError, MakeFailedError
 from aipr.jsonio import parse_agent_answer
 from aipr.language_reference import LANGUAGE_REFERENCE
-from aipr.ports import AgentPort
+from aipr.ports import PromptPort
 from aipr.resources import RESOURCE_DIRECTORIES, is_unsafe
 
 ALLOWED_FILES = frozenset({"procedure.aip", "aipr.toml"})
@@ -79,7 +79,7 @@ def build_prompt(description: str, context: Sequence[str], feedback: str | None)
 def make_procedure(
     description: str,
     context: Sequence[str],
-    agent: AgentPort,
+    agent: PromptPort,
     validate: FolderValidator,
     max_attempts: int,
 ) -> MakeResult:
