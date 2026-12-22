@@ -25,6 +25,9 @@ from aipr.ports import RunStore
 from aipr.reads import refuse_reads
 from aipr.version import RunVersion
 
+RUN_FILE_FORMAT_VERSION = 1
+"""Raised when a key of the run file is removed or changes its meaning; a new key does not."""
+
 
 @dataclass(frozen=True, kw_only=True)
 class RunFailure:
@@ -214,6 +217,7 @@ class _Run:
     ) -> None:
         """Write the run file as the run stands now."""
         record: JsonObject = {
+            "format_version": RUN_FILE_FORMAT_VERSION,
             "run_id": self.identity.run_id,
             "bundle_id": self.identity.version.bundle_id,
             "config_id": self.identity.version.config_id,

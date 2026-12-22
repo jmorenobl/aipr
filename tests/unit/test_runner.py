@@ -109,7 +109,23 @@ def test_run_file_keeps_a_missing_config_as_null() -> None:
 def test_bundle_and_config_come_right_after_the_run_id() -> None:
     store = FakeStore()
     _run(FakeAgent('{"summary": "ok"}'), FakeScripts(), store)
-    assert list(store.saved[0])[:3] == ["run_id", "bundle_id", "config_id"]
+    assert list(store.saved[0])[1:4] == ["run_id", "bundle_id", "config_id"]
+
+
+def test_every_save_of_a_run_starts_with_the_format_version() -> None:
+    store = FakeStore()
+    _run(FakeAgent('{"summary": "ok"}'), FakeScripts(), store)
+    assert [(next(iter(saved)), saved["format_version"]) for saved in store.saved] == [
+        ("format_version", 1)
+    ] * 3
+
+
+def test_every_save_of_a_failed_run_starts_with_the_format_version() -> None:
+    store = FakeStore()
+    _run(FakeAgent('{"summary": "long"}'), FakeScripts(ok=False, output="too long"), store)
+    assert {(next(iter(saved)), saved["format_version"]) for saved in store.saved} == {
+        ("format_version", 1)
+    }
 
 
 def _trace_with_stamp(stamp: Callable[[], str] | None) -> list[JsonValue]:
