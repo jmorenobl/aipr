@@ -88,6 +88,7 @@ __all__ = (
     "Usage",
     "UsageError",
     "aip_record",
+    "graph",
     "load",
     "run",
 )
@@ -171,6 +172,11 @@ def load(folder: Path) -> LoadedProcedure:
         warnings=procedure_warnings(content.procedure),
         _content=content,
     )
+
+
+def graph(loaded: LoadedProcedure) -> JsonObject:
+    """The flow graph of a loaded procedure as data: nodes, edges and loops."""
+    raise NotImplementedError
 
 
 def content_of(loaded: LoadedProcedure) -> LoadedFolder:
