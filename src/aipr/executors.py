@@ -219,21 +219,20 @@ def _measured(key: str, usage: Usage | None) -> JsonObject:
 
 def _attempt_entry(
     answer: JsonValue,
-    rejection: Rejection | None,
-    usage: Usage | None,
-    judge: "_AttemptJudge | None",
-    unanswered: AgentUnavailableError | None = None,
+    refusal: Rejection | AgentUnavailableError | None,
+    usage: Usage | None = None,
+    judge: "_AttemptJudge | None" = None,
 ) -> JsonObject:
     """One entry of the attempt log; a call that was not measured has no usage key.
 
     Only a gate that rejected is named: an agent that did not answer rejected nothing.
     """
     entry: JsonObject = {"answer": answer, "rejection": None}
-    if rejection is not None:
-        entry["rejection"] = rejection.reason
-        entry["gate"] = rejection.gate
-    if unanswered is not None:
-        entry["rejection"] = str(unanswered)
+    if isinstance(refusal, Rejection):
+        entry["rejection"] = refusal.reason
+        entry["gate"] = refusal.gate
+    elif refusal is not None:
+        entry["rejection"] = str(refusal)
     judge_usage = None if judge is None else judge.usage
     return entry | _measured("usage", usage) | _measured("judge_usage", judge_usage)
 
@@ -380,14 +379,14 @@ class AgentExecutor:
             try:
                 reply = self.agent.ask(asked)
             except AgentUnavailableError as error:
-                log.append(_attempt_entry(None, None, None, None, error))
+                log.append(_attempt_entry(None, error))
                 raise _unanswered(step, error, log) from error
             waited += self.monotonic() - asked_at
             answer = parse_agent_answer(reply.text)
             try:
                 kept, rejection = self._judged(step, reads, answer, gates)
             except JudgeUnavailableError as error:
-                log.append(_attempt_entry(answer, None, reply.usage, attempt_judge, error))
+                log.append(_attempt_entry(answer, error, reply.usage, attempt_judge))
                 raise _unanswered(step, error, log) from error
             answered = reply.text if answer is None else answer
             log.append(_attempt_entry(answered, rejection, reply.usage, attempt_judge))
