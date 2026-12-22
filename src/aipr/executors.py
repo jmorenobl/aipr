@@ -300,6 +300,32 @@ class AgentExecutor:
         kept = _kept_answers(step, answer)
         return kept, run_named_gates(gates, reads, {**answer, **kept})
 
+    def _accepted(
+        self,
+        step: Step,
+        state: JsonObject,
+        kept: JsonObject,
+        attempt: int,
+        log: list[JsonValue],
+        waited: float,
+    ) -> StepOutcome:
+        """The outcome of the attempt whose answer every gate let through."""
+        references: list[JsonValue] = [
+            {"path": path, "description": text} for path, text in step.references
+        ]
+        return StepOutcome(
+            kept,
+            step.next_step,
+            attempt,
+            attempt_log=log,
+            extra={
+                "answered_by": {"agent": self.agent_name, "session": None},
+                "prompt": render_instruction(step, state),
+                "references": references,
+                "waited_seconds": round(waited, 3),
+            },
+        )
+
     def __call__(
         self, step: Step, state: JsonObject, context: StepContext | None = None
     ) -> StepOutcome:
@@ -338,20 +364,7 @@ class AgentExecutor:
             log.append(_attempt_entry(answer, rejection, usage, attempt_judge))
             self._announce(asked, rejection)
             if rejection is None:
-                return StepOutcome(
-                    kept,
-                    step.next_step,
-                    attempt,
-                    attempt_log=log,
-                    extra={
-                        "answered_by": {"agent": self.agent_name, "session": None},
-                        "prompt": render_instruction(step, state),
-                        "references": [
-                            {"path": path, "description": text} for path, text in step.references
-                        ],
-                        "waited_seconds": round(waited, 3),
-                    },
-                )
+                return self._accepted(step, state, kept, attempt, log, waited)
         last = "" if rejection is None else rejection.reason
         raise StepFailedError(
             step.name,
