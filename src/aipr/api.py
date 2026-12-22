@@ -32,7 +32,7 @@ from aipr.events import (
 from aipr.executors import Executor, ScriptExecutor, build_registry, refuse_bad_inputs
 from aipr.graph import graph_data
 from aipr.jsonio import is_json
-from aipr.loader import LoadedFolder, read_folder, read_version
+from aipr.loading.loader import LoadedFolder, read_folder, read_version
 from aipr.model import JsonObject, JsonValue
 from aipr.ports import (
     AgentPort,

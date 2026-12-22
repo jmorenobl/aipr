@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from aipr.errors import ProcedureError
-from aipr.loader import load_folder
+from aipr.loading.loader import load_folder
 
 SOURCE = """Procedure p "P."
 

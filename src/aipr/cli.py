@@ -42,11 +42,11 @@ from aipr.errors import (
 from aipr.executors import refuse_missing_inputs
 from aipr.graph import graph_data, render_mermaid_graph, render_text_graph
 from aipr.jsonio import parse_object
-from aipr.loader import load_folder
+from aipr.loading.loader import load_folder
+from aipr.loading.text import decode_text, not_text_reason
 from aipr.make import make_procedure
 from aipr.model import JsonObject, Procedure
 from aipr.skill import build_skill_prompt, read_skill_answer
-from aipr.text import decode_text, not_text_reason
 from aipr.trace import format_entry, trace_entries, trace_view, version_fields, version_lines
 from aipr.validation.warnings import procedure_warnings
 

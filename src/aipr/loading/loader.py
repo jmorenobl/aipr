@@ -8,6 +8,7 @@ from pathlib import Path, PurePosixPath
 from aipr.errors import ProcedureError, UsageError, config_diagnostic, folder_diagnostic
 from aipr.language.lexer import syntax_error
 from aipr.language.parser import config_syntax_error, parse_config, parse_procedure
+from aipr.loading.text import decode_text, not_text_reason
 from aipr.model import Config, Procedure, Step
 from aipr.resources import (
     ABSENT,
@@ -20,7 +21,6 @@ from aipr.resources import (
 )
 from aipr.runs.record import is_bundled
 from aipr.runs.version import RunVersion, run_version
-from aipr.text import decode_text, not_text_reason
 from aipr.validation import PROCEDURE_CHECKS
 from aipr.validation.config import validate_config, validate_safe_checks
 from aipr.validation.structure import validate_structure

@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from aipr.errors import AiprError, UsageError
-from aipr.loader import load_folder
+from aipr.loading.loader import load_folder
 
 
 def require_free_folder(folder: Path) -> None:

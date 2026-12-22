@@ -1,6 +1,6 @@
 import pytest
 
-from aipr.text import decode_text, not_text_reason
+from aipr.loading.text import decode_text, not_text_reason
 
 
 def test_decode_text_turns_crlf_and_cr_into_plain_newlines() -> None:

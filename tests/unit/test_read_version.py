@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from aipr.errors import UsageError
-from aipr.loader import read_folder, read_version
+from aipr.loading.loader import read_folder, read_version
 from aipr.runs.version import RunVersion, run_version
 
 SOURCE = b"""Procedure p "P."
