@@ -1,0 +1,243 @@
+# Using AIPR from Python
+
+`aipr.api` loads, checks, runs and exports procedures from another program. `aipr run` goes
+through it too, so both behave the same. It needs Python 3.12 or
+later, adds no dependency and ships its types.
+
+## An example
+
+An agent is any object with an `ask` method. This one has its answers written down, so the example
+runs with no agent installed:
+
+```python
+import json
+from pathlib import Path
+
+from aipr import api
+from aipr.adapters import FileRunStore, SubprocessScripts, SystemClock
+
+ANSWERS = {
+    "triage": {"billing": True, "tone": "calm"},
+    "reply": {"reply": "The duplicate charge is refunded."},
+}
+
+
+class CannedAgent:
+    def ask(self, request: api.AgentRequest) -> api.AgentReply:
+        return api.AgentReply(text=json.dumps(ANSWERS[request.step]))
+
+
+class Progress:
+    def notify(self, event: api.RunEvent) -> None:
+        if isinstance(event, api.StepFinished):
+            print(event.step, event.status)
+
+
+folder = Path("billing-support-agent")
+runs = Path("runs")
+runs.mkdir(exist_ok=True)
+
+loaded = api.load(folder)
+ports = api.RunPorts(
+    agent=CannedAgent(),
+    scripts=SubprocessScripts(folder),
+    store=FileRunStore(runs),
+    clock=SystemClock(),
+    observer=Progress(),
+)
+inputs: api.JsonObject = {"message": "I was charged twice"}
+result = api.run(loaded, inputs, ports, api.RunOptions(run_id="case-41"))
+
+if result.result is not None:
+    print(result.result["reply"])
+elif result.failure is not None:
+    print(result.failure.code, result.failure.message)
+```
+
+It prints:
+
+```text
+start ok
+triage ok
+by_tone ok
+reply ok
+end ok
+The duplicate charge is refunded.
+```
+
+The folder is
+[`tests/fixtures/aip/billing-support-agent`](../tests/fixtures/aip/billing-support-agent/). To ask
+a real agent, use `SubprocessAgent("claude -p --output-format json")` from `aipr.adapters` instead
+of `CannedAgent()`.
+
+`run` blocks until the run ends. From async code, call it in a thread:
+
+```python
+result = await asyncio.to_thread(api.run, loaded, inputs, ports, options)
+```
+
+## What is public
+
+- Every name in `aipr.api.__all__`.
+- Five adapters in `aipr.adapters`, for running on this machine: `SubprocessAgent`,
+  `SubprocessScripts`, `UrllibDecisionClient`, `FileRunStore` and `SystemClock`. Of each one, its
+  constructor and the methods of its port.
+- The run file and the graph, as far as their `format_version` goes.
+
+Everything else is internal and may change in any version: every other module, and every name of
+`aipr.api` that is not in `__all__`. `aipr make` and `aipr bench` exist only in the command line.
+
+## Functions
+
+| Function | What it does |
+|---|---|
+| `load(folder)` | Reads and checks a procedure folder, given as a `Path`. Returns a `LoadedProcedure`. |
+| `run(loaded, inputs, ports, options)` | Runs it to the end. Returns a `RunResult`. |
+| `graph(loaded)` | The flow as data: what `aipr graph --format json` prints. |
+| `aip_record(loaded, run_file, *, workdir, created, finished)` | Turns the run file of a finished run into the record of the AIP reference console: what `aipr run --aip-home` writes. |
+
+`JsonObject` is `dict[str, JsonValue]`, and `JsonValue` is any JSON value: the types of the inputs,
+the result, the run file and the graph.
+
+A `LoadedProcedure` has its `folder` and `name`, its `bundle_id` (the version of the procedure) and
+`config_id` (the version of its `aipr.toml`, `None` when it has none), the `inputs` that `Start`
+declares (`StartInput`: `name`, `type`, `labels`, `description`) and its `warnings`. It can be used
+for many runs. Its prompts and assets are read once, by `load`; `SubprocessScripts` runs each script
+from the folder, as it is at that moment.
+
+`aip_record` takes the run file as a JSON object (with `FileRunStore`, the content of
+`<directory>/<run_id>.json`), the `workdir` the record should name, and when the run began and
+ended, both with their zone. It raises `UsageError` for a run that is neither done nor failed, and
+for one that ran another version of the procedure. The record names the full path of the procedure
+folder, and its steps have no time if the run had `record_times` off.
+
+### RunOptions
+
+| Field | Meaning |
+|---|---|
+| `run_id` | The name of the run: not empty, not `..`, with no `/` or `\`. Not reusing one is up to you. |
+| `max_attempts` | Attempts of an agent step, 3 by default. `max_attempts` in `aipr.toml` wins. |
+| `agent_name` | The name the run file gives the agent. |
+| `record_times` | Whether each trace entry says when its step ended. Yes by default. |
+| `reference_root` | What a prompt puts before the path of a reference. `None` is the procedure folder; `""` leaves the path as the procedure writes it, so the prompt shows no path of your server. |
+
+## How a run ends
+
+| What happened | What you get |
+|---|---|
+| The run finished | `RunResult` with status `done` and its `result` |
+| The run failed | `RunResult` with status `failed` and a `RunFailure`: `code`, `message`, `step` or `loop`, `details` |
+| The run was cancelled | `RunResult` with status `cancelled`, with no result and no failure |
+| The folder is not a valid procedure, or is not there (`missing_file`) | `ProcedureError` from `load`; its `diagnostics` are data (`Diagnostic`: `severity`, `code`, `message`, `file`, `line`) |
+| A file of the folder cannot be read, or the run cannot start: bad inputs, options or ports | `UsageError`. No port was called, so there is no run file |
+| The run file could not be saved | `StoreError` from `FileRunStore`, or what your own store raises. The run stops there |
+| A port or the observer raised anything else | That same exception. The run file stays as it was last saved: with status `running`, unless the observer raised after the last save; if nothing was saved yet, there is none |
+
+`ProcedureError`, `UsageError`, `StoreError` and `AgentUnavailableError` are all `AiprError`. The
+codes of a failed run are the ones the AIP runtime names, such as `invalid_output`,
+`script_failed` or `loop_cap`.
+
+## Ports
+
+A port is an object of yours, or one of the adapters. It needs the methods below and no base class.
+
+| Field of `RunPorts` | Methods | Adapter |
+|---|---|---|
+| `agent` (`AgentPort`) | `ask(request: AgentRequest) -> AgentReply` | `SubprocessAgent(command)` |
+| `scripts` (`ScriptPort`) | `run(script, payload, arguments=()) -> ScriptResult`, `interpreter_version() -> tuple[int, ...]` | `SubprocessScripts(folder)` |
+| `store` (`RunStore`) | `save(run_id, record)` | `FileRunStore(directory)`; the directory must exist |
+| `clock` (`Clock`) | `now() -> datetime` with its zone, `monotonic() -> float` | `SystemClock()` |
+| `decisions` (`DecisionPort`) | `post(url, body) -> HttpReply` | `UrllibDecisionClient()` |
+| `judge_for` | a function from the `judge` text of `aipr.toml` to an `AgentPort` | the class itself: `judge_for=SubprocessAgent` |
+| `observer` (`RunObserver`) | `notify(event: RunEvent)` | |
+| `cancellation` (`Cancellation`) | `requested() -> bool` | |
+
+The last four are optional, but a procedure with a `Decide` needs `decisions` and one with a judge
+needs `judge_for`: without them the run is refused, because a gate that cannot run is never
+skipped.
+
+- **Agent.** `AgentRequest` has the `prompt` and where it comes from: `run_id`, `step`, `attempt`,
+  `role` (`agent` or `judge`), `passes` (the loops around the step, as `LoopPosition`) and
+  `references` (`Reference`: the files the agent may open, by their path in the folder). Return what
+  the agent printed in `AgentReply.text`: one JSON object, bare, in a code block or in the envelope
+  of `claude -p --output-format json`. If you know what the call used, put it in `AgentReply.usage`
+  (`Usage`: `input_tokens`, `output_tokens`, `cache_read_input_tokens`,
+  `cache_creation_input_tokens` and `cost_usd`). A bad answer is not an error: the gates reject it
+  and the agent is asked again. Raise `AgentUnavailableError(role, cause)` when the agent could not
+  answer at all: the run fails at that step with code `server` and no other attempt.
+- **Scripts.** `script` is a path in the procedure folder. It gets `payload` as JSON on stdin, and
+  `arguments` are the words after the script in its `Command`. A check of `aipr.toml` runs the same
+  way. Return `ScriptResult(ok, output, exit_code, stderr)`: `ok` says whether the exit code was 0
+  and `output` is stdout. If the script could not start, return `ok=False`, `exit_code=-1` and the
+  cause in `output`; if you stopped it for taking too long, add `timed_out`, the seconds it had.
+  `interpreter_version()` is the version of the Python that runs the scripts. `SubprocessScripts`
+  has no sandbox: scripts run with the interpreter, the environment and the working directory of
+  your program.
+- **Decisions.** Return `HttpReply(status, text)`: the HTTP status and the body, or `status=None`
+  and the reason in `text` when nobody answered.
+- **Store.** `save` gets the live record of the run. Serialise it or copy it before returning.
+- **Threads.** Each `run` has its own state, so several may go at once, also with one
+  `LoadedProcedure`. The ports they share must be thread-safe.
+
+## Following and cancelling a run
+
+The observer is called in the thread of the run, one event at a time:
+
+| Event | When | Fields besides `run_id` |
+|---|---|---|
+| `StepStarted` | before a step runs | `step`, `kind`, `passes` |
+| `AttemptRejected` | a gate rejected an answer | `step`, `attempt`, `gate` (`type`, `check` or `judge`), `reason`, `passes` |
+| `AttemptAccepted` | every gate accepted an answer | `step`, `attempt`, `passes` |
+| `StepFinished` | after the run file with that step is saved | `step`, `status` (`ok`, `failed` or `cancelled`), `passes` |
+| `RunFinished` | last, after the last save | `status` (`done`, `failed` or `cancelled`) |
+
+A loop is not a step and has no events of its own. An exception of the observer stops the run.
+
+`cancellation.requested()` is asked before each step and before each new attempt of an agent step. A
+call under way is never cut, and one attempt is the agent, then its checks, then the judge. With the
+adapters each call has its own limit (10 minutes for the agent and for the judge, 1 for each script
+or check, about 2 for a decision), so a cancelled run can take the sum of them to stop. A run whose
+`End` finished is `done`, even if you cancelled it meanwhile.
+
+## The run file
+
+The store gets the whole run file after every step and every loop that ends: `format_version`,
+`run_id`, `bundle_id`, `config_id`, `status` (`running`, `done`, `failed` or `cancelled`), `done`,
+`result`, `state`, `trace` and, when the run failed, `failure`.
+
+`trace` has an entry for each step that ran (`step`, `kind`, `status`, `attempts` and more) and for
+each loop that ended. The entry of an agent step has a `log` with one item per attempt: its `answer`
+and its `rejection` (`null` when it was accepted). An item may also have:
+
+- `gate`: the gate that rejected it.
+- `usage` and `judge_usage`: the tokens and the cost of the agent's call and of the judge's. No key
+  means it was not measured, and a `cost_usd` that is `null` means the cost is not known; neither
+  is a zero.
+
+The run file has the inputs, the prompts and every answer. Store it as you would store those.
+
+## The graph
+
+`graph(loaded)` returns `format_version`, `name` and three lists:
+
+- `nodes`, one per step: `id`, `kind`, `loop` (the innermost loop around it, or `null`) and, in an
+  agent step, `gates` in the order they run.
+- `edges`: `from`, `to`, `kind` (`next`, `branch`, `confidence`, `body` or `exit`) and `label`.
+  `from` and `to` are each the `id` of a step or of a loop; `label` is the answer of a branch, the
+  `Confidence_Below` of a `Route`, or `null`.
+- `loops`: `id`, `form` (`until`, `times`, `over` or `for`), `label`, `at_most` and `parent`.
+
+## Versions
+
+AIPR uses `MAJOR.MINOR.PATCH`. Until 1.0, a change that breaks what this page promises raises the
+minor version; from 1.0 on, the major one. Pin the minor version until then.
+
+- **Breaking:** removing or renaming something public, changing what it means, or requiring a new
+  argument or a new method of a port.
+- **Not breaking:** a new function, an optional field, a new key in a JSON format, a new status, a
+  new event or a new failure code. Ignore the ones you do not know, and do not assume that a status
+  other than `done` is `failed`.
+- **Not promised:** the text of messages, reasons and prompts. Use the codes.
+
+`format_version` is 1 in the run file and in the graph, each on its own count. It goes up only when
+a key is removed or changes its meaning. A run file without it was written before it existed.

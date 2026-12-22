@@ -240,7 +240,7 @@ aipr trace <run_id>                              # what happened, step by step?
 
 ```bash
 aipr validate <folder> [--json]          # check a procedure; codes follow the AIP 0.9 spec
-aipr graph <folder> [--format mermaid]   # steps, their kind and their flow
+aipr graph <folder> [--format mermaid|json]  # steps, their kind and their flow
 aipr run <folder> --inputs JSON --agent-cmd CMD [--runs-dir DIR] [--max-attempts N] [--aip-home DIR]
 aipr trace <run_id> [--runs-dir DIR] [--step NAME] [--json]
 aipr make "<description>" --out <folder> --agent-cmd CMD [--context FILE]... [--max-attempts N]
@@ -248,6 +248,12 @@ aipr bench <folder> --inputs JSON --agent-cmd CMD [--skill-cmd CMD] [--repeat N]
 ```
 
 Exit codes: `0` ok · `1` invalid procedure · `2` the run failed · `3` usage error or invalid input.
+
+### 🐍 From Python
+
+`aipr.api` does the same from another program: load a procedure, run it with your own agent, follow
+it step by step, cancel it and export it. [`docs/api.md`](docs/api.md) has an example that works,
+the contract and the version policy.
 
 ### ✅ Verification gates
 
