@@ -46,7 +46,7 @@ from aipr.ports import (
     ScriptResult,
     Usage,
 )
-from aipr.record import format_instant
+from aipr.record import RecordMeta, build_record, format_instant
 from aipr.run_ids import require_plain_run_id
 from aipr.runner import Clocks, RunFailure, RunIdentity, RunResult, run_procedure
 from aipr.validation.warnings import procedure_warnings
@@ -228,8 +228,19 @@ def aip_record(
     finished: datetime,
 ) -> JsonObject:
     """The record of the AIP reference console for a done or failed run of this very version."""
-    del loaded, run_file, workdir, created, finished
-    raise NotImplementedError
+    _require_exportable(loaded, run_file)
+    meta = RecordMeta(loaded.bundle_id, str(loaded.folder.resolve()), workdir, created, finished)
+    return build_record(run_file, content_of(loaded).procedure, meta)
+
+
+def _require_exportable(loaded: LoadedProcedure, run_file: JsonObject) -> None:
+    """Refuse a run of another bundle, then one that is neither done nor failed."""
+    run_id = run_file.get("run_id")
+    if run_file.get("bundle_id") != loaded.bundle_id:
+        raise UsageError(f"run {run_id} ran another bundle: load the version it ran")
+    status = run_file.get("status")
+    if status not in ("done", "failed"):
+        raise UsageError(f"run {run_id} is {status}: only a done or failed run can be exported")
 
 
 def _require_attempts(max_attempts: int) -> None:

@@ -1,5 +1,6 @@
 """The library facade: how it puts a run together, with in-memory ports."""
 
+import json
 import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -287,6 +288,63 @@ def test_a_prompt_puts_the_reference_root_before_the_path_of_a_reference(
 
     assert f"- {shown.format(folder=folder.as_posix())}: The style." in agent.requests[0].prompt
     assert agent.requests[0].references == STYLE
+
+
+def _export(loaded: api.LoadedProcedure, run_file: api.JsonObject) -> api.JsonObject:
+    moment = datetime(2026, 1, 2, tzinfo=UTC)
+    return api.aip_record(loaded, run_file, workdir="/work", created=moment, finished=moment)
+
+
+def test_a_done_run_is_exported_with_its_bundle_target_and_workdir(folder: Path) -> None:
+    _result, store = _run(folder, Agent('{"better": "Hi"}'))
+    loaded = api.load(folder)
+
+    record = _export(loaded, store.runs["case-1"])
+
+    assert record["bundle_id"] == loaded.bundle_id
+    assert record["target"] == str(folder.resolve())
+    assert record["workdir"] == "/work"
+    assert isinstance(record["run"], dict)
+    assert record["run"]["status"] == "done"
+
+
+def test_a_failed_run_is_exported_as_failed(folder: Path) -> None:
+    _result, store = _run(folder, Agent("nope"))
+
+    record = _export(api.load(folder), store.runs["case-1"])
+
+    assert isinstance(record["run"], dict)
+    assert record["run"]["status"] == "failed"
+
+
+def test_exporting_leaves_the_run_file_as_it_was(folder: Path) -> None:
+    _result, store = _run(folder, Agent('{"better": "Hi"}'))
+    run_file = store.runs["case-1"]
+    before = json.dumps(run_file)
+
+    _export(api.load(folder), run_file)
+
+    assert json.dumps(run_file) == before
+
+
+@pytest.mark.parametrize("version", [{"bundle_id": "older"}, {"bundle_id": None}])
+def test_a_run_of_another_bundle_is_refused_before_its_status_is_looked_at(
+    folder: Path, version: api.JsonObject
+) -> None:
+    _result, store = _run(folder, Agent('{"better": "Hi"}'))
+    run_file = {**store.runs["case-1"], **version, "status": "cancelled"}
+
+    with pytest.raises(api.UsageError, match="run case-1 ran another bundle"):
+        _export(api.load(folder), run_file)
+
+
+@pytest.mark.parametrize("status", ["running", "cancelled"])
+def test_a_run_that_is_neither_done_nor_failed_is_refused(folder: Path, status: str) -> None:
+    _result, store = _run(folder, Agent('{"better": "Hi"}'))
+    run_file = {**store.runs["case-1"], "status": status}
+
+    with pytest.raises(api.UsageError, match=f"run case-1 is {status}: only a done or failed"):
+        _export(api.load(folder), run_file)
 
 
 def test_the_command_agent_sends_the_prompt_of_the_question() -> None:

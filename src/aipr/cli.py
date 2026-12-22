@@ -45,7 +45,6 @@ from aipr.jsonio import parse_object
 from aipr.loader import load_folder
 from aipr.make import make_procedure
 from aipr.model import JsonObject, Procedure
-from aipr.record import RecordMeta, build_record
 from aipr.skill import build_skill_prompt, read_skill_answer
 from aipr.text import decode_text, not_text_reason
 from aipr.trace import format_entry, trace_entries, trace_view, version_fields, version_lines
@@ -281,14 +280,13 @@ def _run(args: argparse.Namespace) -> api.RunResult:
     home.prepare()
     created = clock.now()
     result = api.run(loaded, inputs, ports, _options(args, record_times=True))
-    meta = RecordMeta(
-        loaded.bundle_id,
-        str(args.folder.resolve()),
-        str(Path.cwd().resolve()),
-        created,
-        clock.now(),
+    record = api.aip_record(
+        loaded,
+        store.load(result.run_id),
+        workdir=str(Path.cwd().resolve()),
+        created=created,
+        finished=clock.now(),
     )
-    record = build_record(store.load(result.run_id), api.content_of(loaded).procedure, meta)
     home.save(result.run_id, record)
     return result
 
