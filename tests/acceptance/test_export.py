@@ -53,6 +53,10 @@ def test_exp_003() -> None: ...
 def test_exp_004() -> None: ...
 
 
+@scenario(FEATURE, "The record says its times in UTC")
+def test_exp_005() -> None: ...
+
+
 @when(parsers.re(r'^I add the line "(?P<line>[^"]+)" to "(?P<path>[^"]+)"$'))
 def _add_line(library: "Library", line: str, path: str) -> None:
     target = library.root / path
@@ -69,7 +73,31 @@ def _procedure_folder(root: Path) -> Path:
 
 
 @when(parsers.re(r'^I export the run "(?P<run_id>[^"]+)" through the library$'))
-def _export(library: "Library", exported: Exported, run_id: str) -> None:
+def _export_plain(library: "Library", exported: Exported, run_id: str) -> None:
+    _export(library, exported, run_id, CREATED, FINISHED)
+
+
+@when(
+    parsers.re(
+        r'^I export the run "(?P<run_id>[^"]+)" through the library, '
+        r'created at "(?P<created>[^"]+)" and finished at "(?P<finished>[^"]+)"$'
+    )
+)
+def _export_at(
+    library: "Library", exported: Exported, run_id: str, created: str, finished: str
+) -> None:
+    _export(
+        library,
+        exported,
+        run_id,
+        datetime.fromisoformat(created),
+        datetime.fromisoformat(finished),
+    )
+
+
+def _export(
+    library: "Library", exported: Exported, run_id: str, created: datetime, finished: datetime
+) -> None:
     library.result = None
     library.error = None
     with library.lock:
@@ -79,7 +107,7 @@ def _export(library: "Library", exported: Exported, run_id: str) -> None:
     try:
         exported.loaded = api.load(folder)
         exported.record = api.aip_record(
-            exported.loaded, run_file, workdir="/work", created=CREATED, finished=FINISHED
+            exported.loaded, run_file, workdir="/work", created=created, finished=finished
         )
     except NotImplementedError:
         raise

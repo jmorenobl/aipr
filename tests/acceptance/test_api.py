@@ -80,3 +80,23 @@ def test_api_017() -> None: ...
 
 @scenario(FEATURE, "The inputs Start declares are data the caller can check before a run")
 def test_api_018() -> None: ...
+
+
+@scenario(FEATURE, "A judge that judge_for cannot give is refused, never skipped")
+def test_api_019() -> None: ...
+
+
+@scenario(FEATURE, "An error of the script port in a check is not the agent's")
+def test_api_020() -> None: ...
+
+
+@scenario(FEATURE, "An answer nested too deep to read is a bad answer")
+def test_api_021() -> None: ...
+
+
+@scenario(FEATURE, "Inputs that are not JSON are refused before the run starts")
+def test_api_022() -> None: ...
+
+
+@scenario(FEATURE, "A Decide step runs with the caller's decision port")
+def test_api_023() -> None: ...

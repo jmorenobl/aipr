@@ -1138,6 +1138,9 @@ class Library:
     judge_reason: str | None = None
     judge_accepts: bool = False
     judge_usage: api.Usage | None = None
+    judge_for_gives_none: bool = False
+    decision_reply: str | None = None
+    decision_urls: list[str] = field(default_factory=list)
     store_fails_at: str | None = None
     raises_at: tuple[str, str] | None = None
     barrier: threading.Barrier | None = None
@@ -1146,6 +1149,7 @@ class Library:
     loaded: api.LoadedProcedure | None = None
     thread_errors: dict[str, Exception] = field(default_factory=dict)
     script_rejections: dict[str, str] = field(default_factory=dict)
+    script_errors: dict[str, str] = field(default_factory=dict)
     script_calls: dict[str, int] = field(default_factory=dict)
     unavailable_at: str | None = None
     observed: list[Observed] = field(default_factory=list)
@@ -1187,7 +1191,7 @@ class LibraryAgent:
         if library.raises_at is not None and library.raises_at[0] == request.step:
             raise RuntimeError(library.raises_at[1])
         if library.unavailable_at == request.step:
-            raise api.AgentUnavailableError("agent", "gone")
+            raise api.AgentUnavailableError("gone")
         answers = library.answers.get(request.step)
         assert answers, f"the library agent has no answer for step {request.step}"
         text, usage = answers[min(index, len(answers) - 1)]
@@ -1282,7 +1286,10 @@ class LibraryCancellation:
 
 
 class LibraryScripts:
-    """Rejects the first answer of each script the scenario names, accepts the next."""
+    """Rejects the first answer of each script the scenario names, accepts the next.
+
+    A script the scenario says so raises, as a port that cannot run it would.
+    """
 
     def __init__(self, library: Library) -> None:
         self.library = library
@@ -1290,6 +1297,8 @@ class LibraryScripts:
     def run(
         self, script: str, _payload: api.JsonObject, _arguments: Sequence[str] = ()
     ) -> api.ScriptResult:
+        if script in self.library.script_errors:
+            raise api.AgentUnavailableError(self.library.script_errors[script])
         reason = self.library.script_rejections.get(script)
         if reason is None:
             raise AssertionError(f"the scenario says nothing about script {script}")
@@ -1302,6 +1311,19 @@ class LibraryScripts:
 
     def interpreter_version(self) -> tuple[int, ...]:
         return (3, 12, 0)
+
+
+class LibraryDecisions:
+    """Gives the reply of the scenario to every request, and keeps the url of each."""
+
+    def __init__(self, library: Library, reply: str) -> None:
+        self.library = library
+        self.reply = reply
+
+    def post(self, url: str, _body: api.JsonObject) -> api.HttpReply:
+        with self.library.lock:
+            self.library.decision_urls.append(url)
+        return api.HttpReply(status=200, text=self.reply)
 
 
 class FixedClock:
@@ -1324,15 +1346,17 @@ def library(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> Library:
     return Library(root=tmp_path, capsys=capsys)
 
 
-def _ports(library: Library, *, judges: bool = True) -> api.RunPorts:
+def _ports(library: Library, *, judges: bool = True, decisions: bool = True) -> api.RunPorts:
     judge = LibraryJudge(library) if library.has_judge else None
+    gives_judges = judge is not None or library.judge_for_gives_none
+    reply = library.decision_reply if decisions else None
     return api.RunPorts(
         agent=LibraryAgent(library),
         scripts=LibraryScripts(library),
         store=LibraryStore(library),
         clock=FixedClock(),
-        decisions=None,
-        judge_for=(lambda _text: judge) if judges and judge is not None else None,
+        decisions=LibraryDecisions(library, reply) if reply is not None else None,
+        judge_for=(lambda _text: judge) if judges and gives_judges else None,
         observer=LibraryObserver(library),
         cancellation=LibraryCancellation(library) if library.has_cancellation else None,
     )
@@ -1345,11 +1369,12 @@ def _run(
     inputs: str,
     *,
     judges: bool = True,
+    decisions: bool = True,
     max_attempts: int = 3,
     reference_root: str | None = None,
 ) -> None:
     given_inputs = json.loads(inputs)
-    ports = _ports(library, judges=judges)
+    ports = _ports(library, judges=judges, decisions=decisions)
     options = api.RunOptions(
         run_id=run_id, max_attempts=max_attempts, reference_root=reference_root
     )
@@ -1369,7 +1394,9 @@ def _usage_of(cells: dict[str, str]) -> api.Usage | None:
     cost = cells.get("cost_usd", "")
     if not tokens and not cost:
         return None
-    return api.Usage(input_tokens=int(tokens or 0), cost_usd=float(cost) if cost else None)
+    return api.Usage(
+        input_tokens=int(tokens) if tokens else None, cost_usd=float(cost) if cost else None
+    )
 
 
 def _answers_by_step(table: list[list[str]]) -> dict[str, list[tuple[str, api.Usage | None]]]:
@@ -1405,6 +1432,28 @@ def _library_judge(library: Library, reason: str) -> None:
 def _library_judge_accepts(library: Library, tokens: str) -> None:
     library.judge_accepts = True
     library.judge_usage = api.Usage(input_tokens=int(tokens))
+
+
+@given("a library judge_for that gives no judge")
+def _library_judge_for_gives_none(library: Library) -> None:
+    library.judge_for_gives_none = True
+
+
+@given("a library decision port that answers:")
+def _library_decisions(library: Library, docstring: str) -> None:
+    library.decision_reply = docstring
+
+
+@given(
+    parsers.re(
+        r'^the library agent first answers step "(?P<step>[^"]+)" with '
+        r"(?P<count>\d+) opening brackets$"
+    )
+)
+def _library_agent_answers_brackets(library: Library, step: str, count: str) -> None:
+    answers = library.answers.get(step)
+    assert answers, f"the library agent has no answer for step {step} to give next"
+    answers.insert(0, ("[" * int(count), None))
 
 
 @given(parsers.re(r'^the library store fails when step "(?P<step>[^"]+)" is saved$'))
@@ -1444,6 +1493,16 @@ def _cancelled_from_start(library: Library) -> None:
 )
 def _library_script_rejects(library: Library, script: str, reason: str) -> None:
     library.script_rejections[script] = reason
+
+
+@given(
+    parsers.re(
+        r'^the library script "(?P<script>[^"]+)" raises AgentUnavailableError '
+        r'"(?P<text>[^"]+)"$'
+    )
+)
+def _library_script_raises(library: Library, script: str, text: str) -> None:
+    library.script_errors[script] = text
 
 
 @given(
@@ -1497,7 +1556,7 @@ def _run_without_judges(library: Library, name: str, run_id: str, docstring: str
     )
 )
 def _run_without_decisions(library: Library, name: str, run_id: str, docstring: str) -> None:
-    _run(library, name, run_id, docstring)
+    _run(library, name, run_id, docstring, decisions=False)
 
 
 @when(
@@ -1604,6 +1663,14 @@ def _result_holds(library: Library, key: str, value: str) -> None:
     held = _result_of(library).result
     assert held is not None, "the run has no result"
     assert held.get(key) == value, held
+
+
+@then(parsers.re(r'^the library result holds "(?P<key>[^"]+)":$'))
+def _result_holds_json(library: Library, key: str, docstring: str) -> None:
+    held = _result_of(library).result
+    assert held is not None, "the run has no result"
+    assert key in held, held
+    assert held[key] == json.loads(docstring), held
 
 
 @then("the library result has no failure")
@@ -1715,6 +1782,16 @@ def _store_holds_no_run(library: Library) -> None:
 @then(parsers.re(r"^the library agent was asked (?P<count>\d+) times?$"))
 def _agent_asked_times(library: Library, count: str) -> None:
     assert len([r for r in _asked(library) if r.role == "agent"]) == int(count)
+
+
+@then(
+    parsers.re(
+        r"^the library decision port was asked (?P<count>\d+) times?, "
+        r'at "(?P<url>[^"]+)"$'
+    )
+)
+def _decisions_asked(library: Library, count: str, url: str) -> None:
+    assert library.decision_urls == [url] * int(count)
 
 
 @then("the library agent and judge were asked, in order:")
