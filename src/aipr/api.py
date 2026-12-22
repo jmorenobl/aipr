@@ -34,6 +34,7 @@ from aipr.ports import (
     ScriptResult,
 )
 from aipr.record import format_instant
+from aipr.run_ids import require_plain_run_id
 from aipr.runner import Clocks, RunFailure, RunIdentity, RunResult, run_procedure
 from aipr.version import RunVersion
 
@@ -172,6 +173,7 @@ def run(
     loaded: LoadedProcedure, inputs: JsonObject, ports: RunPorts, options: RunOptions
 ) -> RunResult:
     """Run to the end, blocking. A run that fails is a RunResult."""
+    require_plain_run_id(options.run_id)
     clock = ports.clock
     stamp = (lambda: format_instant(clock.now())) if options.record_times else None
     return run_procedure(

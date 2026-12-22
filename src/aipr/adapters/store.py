@@ -8,6 +8,7 @@ from pathlib import Path
 from aipr.errors import StoreError, UsageError
 from aipr.jsonio import parse_object
 from aipr.model import JsonObject
+from aipr.run_ids import require_plain_run_id
 
 
 def make_runs_folder(folder: Path) -> None:
@@ -51,8 +52,7 @@ class FileRunStore:
         write_json_atomically(self.directory / f"{run_id}.json", record)
 
     def load(self, run_id: str) -> JsonObject:
-        if not run_id or run_id == ".." or "/" in run_id or "\\" in run_id:
-            raise UsageError(f"invalid run id {run_id}: it must be a plain name")
+        require_plain_run_id(run_id)
         path = self.directory / f"{run_id}.json"
         try:
             data = parse_object(path.read_text(encoding="utf-8"))
