@@ -1,6 +1,7 @@
 """The aipr exception hierarchy; only the CLI turns these into messages and exit codes."""
 
-from typing import TYPE_CHECKING
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Literal
 
 if TYPE_CHECKING:
     from aipr.model import JsonValue
@@ -10,8 +11,25 @@ class AiprError(Exception):
     """Base class of every error aipr raises on purpose."""
 
 
+@dataclass(frozen=True, kw_only=True)
+class Diagnostic:
+    """One finding about a procedure folder, as data."""
+
+    severity: Literal["error", "warning", "info"]
+    code: str
+    message: str
+    """The text without `procedure.aip:<line>: error <code>: `."""
+    file: str | None = None
+    line: int | None = None
+
+
 class ProcedureError(AiprError):
     """The procedure folder is not valid (exit code 1)."""
+
+    @property
+    def diagnostics(self) -> tuple[Diagnostic, ...]:
+        """What is wrong with the folder, as data."""
+        raise NotImplementedError
 
 
 def diagnostic_text(line: int, problem: str) -> str:

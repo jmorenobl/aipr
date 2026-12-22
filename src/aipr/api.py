@@ -12,6 +12,7 @@ from aipr.decide import DecideExecutor
 from aipr.errors import (
     AgentUnavailableError,
     AiprError,
+    Diagnostic,
     ProcedureError,
     StoreError,
     UsageError,
@@ -44,6 +45,7 @@ __all__ = (
     "AiprError",
     "Clock",
     "DecisionPort",
+    "Diagnostic",
     "HttpReply",
     "JsonObject",
     "JsonValue",
@@ -58,11 +60,22 @@ __all__ = (
     "RunStore",
     "ScriptPort",
     "ScriptResult",
+    "StartInput",
     "StoreError",
     "UsageError",
     "load",
     "run",
 )
+
+
+@dataclass(frozen=True, kw_only=True)
+class StartInput:
+    """An input that Start declares."""
+
+    name: str
+    type: str
+    labels: tuple[str, ...] = ()
+    description: str = ""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -74,6 +87,16 @@ class LoadedProcedure:
     bundle_id: str
     config_id: str | None
     _content: LoadedFolder = field(repr=False)
+
+    @property
+    def inputs(self) -> tuple[StartInput, ...]:
+        """What Start declares, in its order."""
+        raise NotImplementedError
+
+    @property
+    def warnings(self) -> tuple[Diagnostic, ...]:
+        """What the folder has that is not an error."""
+        raise NotImplementedError
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -100,6 +123,8 @@ class RunOptions:
     agent_name: str = ""
     record_times: bool = True
     """Whether each trace entry says when its step ended."""
+    reference_root: str | None = None
+    """What a prompt puts before the path of a reference: None is the procedure folder."""
 
 
 def load(folder: Path) -> LoadedProcedure:
