@@ -337,3 +337,126 @@ Feature: Run a procedure from Python through aipr.api
       | note    | string |           | The note to sort.      |
       | urgency | choice | low, high | How soon it is needed. |
       | tags    | list   |           | Its tags.              |
+
+  @API-019
+  Scenario: A judge that judge_for cannot give is refused, never skipped
+    Given the procedure "billing-support-agent" has aipr.toml:
+      """
+      [steps.reply]
+      judge = "judge-model"
+      criteria = "The reply is polite."
+      """
+    And a library judge_for that gives no judge
+    When I run "billing-support-agent" through the library as run "case-1" with inputs:
+      """
+      {"message": "I was charged twice"}
+      """
+    Then the library raises UsageError containing "step reply has a judge and judge_for gave none"
+    And the library agent was not called
+    And the library store holds no run
+
+  @API-020
+  Scenario: An error of the script port in a check is not the agent's
+    Given the procedure "billing-support-agent" has aipr.toml:
+      """
+      [steps.reply]
+      checks = ["scripts/polite.py"]
+      """
+    And a file "billing-support-agent/scripts/polite.py" with:
+      """
+      print("ok")
+      """
+    And the library script "scripts/polite.py" raises AgentUnavailableError "sandbox gone"
+    When I run "billing-support-agent" through the library as run "case-1" with inputs:
+      """
+      {"message": "I was charged twice"}
+      """
+    Then the library raises AgentUnavailableError containing "sandbox gone"
+    And the run file of "case-1" has status "running"
+    And the steps in the run file of "case-1" are "start, triage, by_tone"
+
+  @API-021
+  Scenario: An answer nested too deep to read is a bad answer
+    Given the library agent first answers step "triage" with 200000 opening brackets
+    When I run "billing-support-agent" through the library as run "case-1" with inputs:
+      """
+      {"message": "I was charged twice"}
+      """
+    Then the library result has status "done" and run id "case-1"
+    And attempt 1 of step "triage" in the run file of "case-1" has "gate" with "type"
+    And attempt 2 of step "triage" in the run file of "case-1" has no "gate"
+
+  @API-022
+  Scenario: Inputs that are not JSON are refused before the run starts
+    Given a procedure folder "notes" with procedure.aip:
+      """
+      Procedure notes "Read some notes."
+
+      Start "Input." {
+        notes: list "The notes."
+        Next_Step read
+      }
+
+      Task_Agent read "Read these notes: {notes}" {
+        Read notes
+        Produce summary: string "Their summary."
+        Next_Step end
+      }
+
+      End "The output." {
+        Read summary
+      }
+      """
+    And a library agent that gives these answers:
+      | step | answer                 |
+      | read | {"summary": "Nothing"} |
+    When I run "notes" through the library as run "case-1" with inputs:
+      """
+      {"notes": [NaN]}
+      """
+    Then the library raises UsageError containing "input notes is not JSON"
+    And the library agent was not called
+    And the library store holds no run
+
+  @API-023
+  Scenario: A Decide step runs with the caller's decision port
+    Given a procedure folder "tone" with procedure.aip:
+      """
+      Procedure tone "Judge a message."
+
+      Start "Input." {
+        message: string "A message."
+        Next_Step classify
+      }
+
+      Decide classify "Judge the message." {
+        Read message
+        Answer_Questions {
+          angry: true_or_false "Is the customer angry?"
+        }
+        Produce verdict
+        Next_Step end
+      }
+
+      End "The output." {
+        Read verdict
+      }
+      """
+    And the procedure "tone" has aipr.toml:
+      """
+      decision_model = {url = "http://model.test/decide", model = "d3"}
+      """
+    And a library decision port that answers:
+      """
+      {"model": "d3", "answers": {"angry": {"type": "noul", "noul": 0.9}}}
+      """
+    When I run "tone" through the library as run "case-1" with inputs:
+      """
+      {"message": "I was charged twice"}
+      """
+    Then the library result has status "done" and run id "case-1"
+    And the library result holds "verdict":
+      """
+      {"angry": {"value": true, "confidence": 0.8, "noul": 0.9}}
+      """
+    And the library decision port was asked 1 time, at "http://model.test/decide"

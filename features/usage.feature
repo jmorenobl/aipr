@@ -70,3 +70,23 @@ Feature: The run file keeps what each agent call used
       """
       [{"answer": {"billing": true, "tone": "calm"}, "rejection": null}]
       """
+
+  @USG-005
+  Scenario: A token count that the envelope does not give is null, never zero
+    Given a test agent that answers step "triage" with:
+      """
+      {"type": "result", "subtype": "success", "result": "{\"billing\": true, \"tone\": \"calm\"}", "num_turns": 1, "total_cost_usd": 0.25, "usage": {"input_tokens": 100}}
+      """
+    And the test agent answers step "reply" with:
+      """
+      {"reply": "The duplicate charge is refunded."}
+      """
+    When I run the procedure "billing-support-agent" with inputs:
+      """
+      {"message": "I was charged twice"}
+      """
+    Then the exit code is 0
+    And attempt 1 of step "triage" in the run file of that run has "usage":
+      """
+      {"input_tokens": 100, "output_tokens": null, "cache_read_input_tokens": null, "cache_creation_input_tokens": null, "cost_usd": 0.25}
+      """
