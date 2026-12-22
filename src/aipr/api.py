@@ -279,16 +279,18 @@ def _judged_steps(loaded: LoadedProcedure) -> list[tuple[str, str]]:
 
 def _require_judge_for(loaded: LoadedProcedure, ports: RunPorts) -> None:
     """A configured judge is never skipped: a caller that cannot build one is refused."""
-    for name, _judge in _judged_steps(loaded):
-        if ports.judge_for is None:
-            raise UsageError(f"step {name} has a judge and the run has no judge_for")
+    judged = _judged_steps(loaded)
+    if judged and ports.judge_for is None:
+        raise UsageError(f"step {judged[0][0]} has a judge and the run has no judge_for")
 
 
 def _judges(loaded: LoadedProcedure, ports: RunPorts) -> Mapping[str, AgentPort]:
     """Every judge of the run by its text, built before the run so none is missed halfway."""
+    if ports.judge_for is None:  # _require_judge_for has refused a run that needs one
+        return {}
     built: dict[str, AgentPort] = {}
     for name, text in _judged_steps(loaded):
-        if text in built or ports.judge_for is None:
+        if text in built:
             continue
         judge = ports.judge_for(text)
         if judge is None:
