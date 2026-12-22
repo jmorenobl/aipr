@@ -1,4 +1,5 @@
-from aipr.graph import render_mermaid_graph, render_text_graph
+from aipr.graph import graph_data, render_mermaid_graph, render_text_graph
+from aipr.model import Config, StepConfig
 from aipr.parser import parse_procedure
 
 TRIAGE = """Procedure triage "Escalate."
@@ -186,3 +187,46 @@ def test_mermaid_declares_the_inner_subgraph_inside_the_outer_one() -> None:
 
 def test_parser_reads_the_script_path() -> None:
     assert parse_procedure(TRIAGE).step("escalate").script == "scripts/escalate.py"
+
+
+def test_graph_data_names_the_procedure_and_its_format_version() -> None:
+    data = graph_data(parse_procedure(TRIAGE), Config())
+    assert (data["format_version"], data["name"]) == (1, "triage")
+
+
+def test_graph_data_gives_an_agent_step_only_the_type_gate_without_config() -> None:
+    nodes = graph_data(parse_procedure(TRIAGE), Config())["nodes"]
+    assert {"id": "classify", "kind": "agent", "loop": None, "gates": ["type"]} in nodes
+
+
+def test_graph_data_lists_checks_and_judge_gates_in_the_order_they_run() -> None:
+    config = Config(steps=(("classify", StepConfig(checks=("scripts/c.py",), judge="j")),))
+    nodes = graph_data(parse_procedure(TRIAGE), config)["nodes"]
+    expected = {
+        "id": "classify",
+        "kind": "agent",
+        "loop": None,
+        "gates": ["type", "check", "judge"],
+    }
+    assert expected in nodes
+
+
+def test_graph_data_gives_a_script_step_no_gates() -> None:
+    nodes = graph_data(parse_procedure(TRIAGE), Config())["nodes"]
+    assert {"id": "escalate", "kind": "script", "loop": None} in nodes
+
+
+def test_graph_data_labels_a_branch_edge_with_its_answer() -> None:
+    edges = graph_data(parse_procedure(TRIAGE), Config())["edges"]
+    assert {"from": "by_tone", "to": "end", "kind": "branch", "label": "calm"} in edges
+
+
+def test_graph_data_points_a_nested_continue_exit_at_the_parent_loop() -> None:
+    edges = graph_data(parse_procedure(NESTED), Config())["edges"]
+    assert {"from": "inner", "to": "outer", "kind": "exit", "label": None} in edges
+
+
+def test_graph_data_names_the_parent_of_a_nested_loop() -> None:
+    loops = graph_data(parse_procedure(NESTED), Config())["loops"]
+    inner = {"id": "inner", "form": "times", "label": "2 Times", "at_most": 2, "parent": "outer"}
+    assert inner in loops

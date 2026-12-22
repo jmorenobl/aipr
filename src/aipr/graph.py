@@ -1,6 +1,8 @@
 """Text and Mermaid rendering of a procedure's flow graph."""
 
-from aipr.model import CONTINUE_TARGET, Loop, Procedure, Step
+from dataclasses import dataclass
+
+from aipr.model import CONTINUE_TARGET, Config, JsonObject, JsonValue, Loop, Procedure, Step
 
 _END_STEP = "end"
 _MERMAID_END_NODE = "End"
@@ -24,25 +26,48 @@ def _resolve(step: Step, target: str) -> str:
     return step.loop if target == CONTINUE_TARGET else target
 
 
-def _transitions(step: Step) -> list[tuple[str, str]]:
-    """The (label, target) pairs leaving a step; the label is empty for a plain jump."""
+@dataclass(frozen=True)
+class Edge:
+    """One transition of the flow: where it leaves, where it goes and how it is taken."""
+
+    source: str
+    target: str
+    kind: str
+    """`next`, `branch`, `confidence`, `body` or `exit`."""
+    label: str | None = None
+
+
+def _transitions(step: Step) -> list[Edge]:
+    """The edges leaving a step, in the order they are written."""
     if step.branches:
         check = (
-            [(f"Confidence_Below {step.confidence_below:g}", step.confidence_target)]
+            [
+                Edge(
+                    step.name,
+                    _resolve(step, step.confidence_target),
+                    "confidence",
+                    f"Confidence_Below {step.confidence_below:g}",
+                )
+            ]
             if step.confidence_target
             else []
         )
-        return [(label, _resolve(step, target)) for label, target in [*check, *step.branches]]
+        branches = [
+            Edge(step.name, _resolve(step, target), "branch", label)
+            for label, target in step.branches
+        ]
+        return [*check, *branches]
     if step.continues:
-        return [("", step.loop)]
+        return [Edge(step.name, step.loop, "next")]
     if step.next_step:
-        return [("", _resolve(step, step.next_step))]
+        return [Edge(step.name, _resolve(step, step.next_step), "next")]
     return []
 
 
 def _text_flow(step: Step) -> str:
     return ", ".join(
-        f"{label} -> {target}" if label else f"-> {target}" for label, target in _transitions(step)
+        f"{edge.label} -> {edge.target}" if edge.label else f"-> {edge.target}"
+        for edge in _transitions(step)
     )
 
 
@@ -77,19 +102,29 @@ def _mermaid_target(target: str) -> str:
     return _MERMAID_END_NODE if target == _END_STEP else target
 
 
-def _mermaid_edges(step: Step) -> list[str]:
-    return [
-        f"    {step.name} -->|{label}| {_mermaid_target(target)}"
-        if label
-        else f"    {step.name} --> {_mermaid_target(target)}"
-        for label, target in _transitions(step)
-    ]
+def _loop_edges(procedure: Procedure, loop: Loop) -> list[Edge]:
+    body = [Edge(loop.name, procedure.first_element(loop), "body")] if loop.steps else []
+    return [*body, Edge(loop.name, _loop_exit(procedure, loop), "exit")]
 
 
-def _mermaid_loop_edges(procedure: Procedure, loop: Loop) -> list[str]:
-    edges = [f"    {loop.name} --> {procedure.first_element(loop)}"] if loop.steps else []
-    edges.append(f"    {loop.name} -->|exit| {_mermaid_target(_loop_exit(procedure, loop))}")
+def _edges_at(procedure: Procedure, step: Step) -> list[Edge]:
+    """The edges drawn where a step is: those of the loops it opens, then its own."""
+    edges: list[Edge] = []
+    for loop in _loops_starting_at(procedure, step.name):
+        edges.extend(_loop_edges(procedure, loop))
+    edges.extend(_transitions(step))
     return edges
+
+
+def _all_edges(procedure: Procedure) -> list[Edge]:
+    """The one walk over the flow that every graph format draws its edges from."""
+    return [edge for step in procedure.steps for edge in _edges_at(procedure, step)]
+
+
+def _mermaid_edge(edge: Edge) -> str:
+    label = "exit" if edge.kind == "exit" else edge.label
+    arrow = f"-->|{label}|" if label else "-->"
+    return f"    {edge.source} {arrow} {_mermaid_target(edge.target)}"
 
 
 def _mermaid_loop_block(procedure: Procedure, loop: Loop) -> list[str]:
@@ -117,12 +152,6 @@ def _mermaid_loop_block(procedure: Procedure, loop: Loop) -> list[str]:
     return lines
 
 
-def _reaches_end(procedure: Procedure) -> bool:
-    targets = [target for step in procedure.steps for _, target in _transitions(step)]
-    targets.extend(_loop_exit(procedure, loop) for loop in procedure.loops)
-    return _END_STEP in targets
-
-
 def render_mermaid_graph(procedure: Procedure) -> str:
     """A Mermaid flowchart with one edge per transition; loops are subgraphs of nodes."""
     lines = ["flowchart TD"]
@@ -130,11 +159,58 @@ def render_mermaid_graph(procedure: Procedure) -> str:
         for loop in _loops_starting_at(procedure, step.name):
             if procedure.parent_loop(loop) is None:
                 lines.extend(_mermaid_loop_block(procedure, loop))
-            lines.extend(_mermaid_loop_edges(procedure, loop))
-        lines.extend(_mermaid_edges(step))
-    if _reaches_end(procedure):
+        lines.extend(_mermaid_edge(edge) for edge in _edges_at(procedure, step))
+    if any(edge.target == _END_STEP for edge in _all_edges(procedure)):
         lines.append(f"    {_MERMAID_END_NODE}([end])")
     return "\n".join(lines)
+
+
+def _json_edge(edge: Edge) -> JsonObject:
+    return {"from": edge.source, "to": edge.target, "kind": edge.kind, "label": edge.label}
+
+
+def _gates(config: Config, step: Step) -> list[JsonValue]:
+    """The gates an agent step goes through, in the order they run."""
+    settings = config.for_step(step.name)
+    gates: list[JsonValue] = ["type"]
+    if settings.checks:
+        gates.append("check")
+    if settings.judge:
+        gates.append("judge")
+    return gates
+
+
+def _json_node(config: Config, step: Step) -> JsonObject:
+    node: JsonObject = {"id": step.name, "kind": step.kind, "loop": step.loop or None}
+    if step.kind == "agent":
+        node["gates"] = _gates(config, step)
+    return node
+
+
+def _json_loop(loop: Loop) -> JsonObject:
+    return {
+        "id": loop.name,
+        "form": loop.form,
+        "label": loop_label(loop),
+        "at_most": loop.at_most,
+        "parent": loop.parent or None,
+    }
+
+
+def graph_data(procedure: Procedure, config: Config) -> JsonObject:
+    """The flow graph as data: nodes, the edges Mermaid draws, in its order, and the loops."""
+    nodes: list[JsonValue] = [_json_node(config, step) for step in procedure.steps]
+    edges: list[JsonValue] = [_json_edge(edge) for edge in _all_edges(procedure)]
+    loops: list[JsonValue] = [
+        _json_loop(loop) for loop in sorted(procedure.loops, key=lambda loop: loop.line)
+    ]
+    return {
+        "format_version": 1,
+        "name": procedure.name,
+        "nodes": nodes,
+        "edges": edges,
+        "loops": loops,
+    }
 
 
 def render_text_graph(procedure: Procedure) -> str:

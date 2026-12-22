@@ -40,7 +40,7 @@ from aipr.errors import (
     diagnostic_text,
 )
 from aipr.executors import refuse_missing_inputs
-from aipr.graph import render_mermaid_graph, render_text_graph
+from aipr.graph import graph_data, render_mermaid_graph, render_text_graph
 from aipr.jsonio import parse_object
 from aipr.loader import load_folder
 from aipr.make import make_procedure
@@ -110,7 +110,7 @@ def _build_parser() -> argparse.ArgumentParser:
     validate.add_argument("--json", action="store_true")
     graph = commands.add_parser("graph", help="print the flow graph of a procedure folder")
     graph.add_argument("folder", type=Path)
-    graph.add_argument("--format", choices=["text", "mermaid"], default="text")
+    graph.add_argument("--format", choices=["text", "mermaid", "json"], default="text")
     make = commands.add_parser("make", help="have an agent write a procedure folder")
     make.add_argument("description")
     make.add_argument("--out", type=Path, required=True)
@@ -157,8 +157,10 @@ def _trace(args: argparse.Namespace) -> int:
 
 
 def _graph(args: argparse.Namespace) -> int:
-    procedure, _config = load_folder(args.folder)
-    if args.format == "mermaid":
+    procedure, config = load_folder(args.folder)
+    if args.format == "json":
+        print(json.dumps(graph_data(procedure, config)))
+    elif args.format == "mermaid":
         print(render_mermaid_graph(procedure))
     else:
         print(render_text_graph(procedure))

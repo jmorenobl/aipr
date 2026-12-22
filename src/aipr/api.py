@@ -29,6 +29,7 @@ from aipr.events import (
     StepStarted,
 )
 from aipr.executors import AgentExecutor, Executor, ScriptExecutor, as_written, build_registry
+from aipr.graph import graph_data
 from aipr.loader import LoadedFolder, read_folder, read_version
 from aipr.model import JsonObject, JsonValue
 from aipr.ports import (
@@ -176,7 +177,8 @@ def load(folder: Path) -> LoadedProcedure:
 
 def graph(loaded: LoadedProcedure) -> JsonObject:
     """The flow graph of a loaded procedure as data: nodes, edges and loops."""
-    raise NotImplementedError
+    content = content_of(loaded)
+    return graph_data(content.procedure, content.config)
 
 
 def content_of(loaded: LoadedProcedure) -> LoadedFolder:
