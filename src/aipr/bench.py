@@ -4,8 +4,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from aipr.benchreport import ArmReport, BenchReport, RunReport, RunUsage
-from aipr.envelope import usage_of
-from aipr.jsonio import parse_object
+from aipr.envelope import envelope_usage, read_envelope
 from aipr.model import JsonObject
 from aipr.ports import ScriptResult
 
@@ -30,9 +29,11 @@ type Check = Callable[[JsonObject], str | None]
 def measure(output: str | None) -> RunUsage | None:
     """The usage of one call if its output is a claude -p envelope that reports it, with its
     cost and its turns."""
-    usage = usage_of(output) if output is not None else None
-    envelope = parse_object(output) if output is not None else None
-    turns = envelope.get("num_turns") if envelope is not None else None
+    envelope = read_envelope(output) if output is not None else None
+    if envelope is None:
+        return None
+    usage = envelope_usage(envelope)
+    turns = envelope.get("num_turns")
     if (
         usage is None
         or usage.cost_usd is None
