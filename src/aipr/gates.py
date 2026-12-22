@@ -162,11 +162,6 @@ def shape_gates(fields: Sequence[Field]) -> list[Gate]:
     return [type_gate(fields), value_only_gate(fields)]
 
 
-def type_gates(fields: Sequence[Field]) -> list[NamedGate]:
-    """The shape gates of an agent's answer, each named as a type gate."""
-    return [("type", gate) for gate in shape_gates(fields)]
-
-
 def script_shape_gates(fields: Sequence[Field]) -> list[Gate]:
     """The gates a script's kept output passes: type, then answer fields, then their ranges."""
     return [
@@ -219,8 +214,8 @@ def judge_gate(judge: PromptPort, criteria: str) -> Gate:
 
 def run_gates(gates: Sequence[Gate], state: JsonObject, output: JsonObject) -> str | None:
     """The first rejection reason in order; later gates do not run once one rejects."""
-    rejection = run_named_gates([("type", gate) for gate in gates], state, output)
-    return None if rejection is None else rejection.reason
+    reasons = (gate(state, output) for gate in gates)
+    return next((reason for reason in reasons if reason), None)
 
 
 def run_named_gates(

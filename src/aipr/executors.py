@@ -23,7 +23,6 @@ from aipr.gates import (
     run_named_gates,
     script_shape_gates,
     shape_gates,
-    type_gates,
 )
 from aipr.jsonio import (
     answer_value,
@@ -326,9 +325,9 @@ class AgentExecutor:
         """The answers to keep and the first gate that rejects the answer: type, then the rest."""
         if answer is None:
             return {}, Rejection("type", "the answer is not a JSON object")
-        rejection = run_named_gates(type_gates(step.produces), reads, answer)
-        if rejection is not None:
-            return {}, rejection
+        mistyped = run_gates(shape_gates(step.produces), reads, answer)
+        if mistyped is not None:
+            return {}, Rejection("type", mistyped)
         kept = _kept_answers(step, answer)
         return kept, run_named_gates(gates, reads, {**answer, **kept})
 
