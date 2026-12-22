@@ -6,7 +6,7 @@ from aipr.ports import Usage
 
 
 def read_envelope(text: str) -> JsonObject | None:
-    """The envelope in `text`, or None when the text is none."""
+    """The envelope in `text`, or None when the text is not an envelope."""
     envelope = parse_object(text)
     return envelope if envelope is not None and envelope.get("type") == "result" else None
 
