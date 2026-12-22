@@ -1,5 +1,7 @@
 """Command line entry point of aipr: the composition root, it parses, wires and prints."""
 
+# TODO: split this module into a cli/ package, one module per command, when `aipr resume` arrives.
+
 import argparse
 import json
 import shlex
