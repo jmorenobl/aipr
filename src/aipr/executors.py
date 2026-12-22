@@ -6,7 +6,13 @@ from dataclasses import dataclass, field, replace
 from typing import Protocol
 
 from aipr.aggregate import fold, resolve
-from aipr.errors import AgentUnavailableError, StepCancelledError, StepFailedError, UsageError
+from aipr.errors import (
+    AgentUnavailableError,
+    JudgeUnavailableError,
+    StepCancelledError,
+    StepFailedError,
+    UsageError,
+)
 from aipr.events import AttemptAccepted, AttemptRejected, NullObserver, RunObserver
 from aipr.gates import (
     NamedGate,
@@ -191,7 +197,7 @@ def _request(step: Step, context: StepContext) -> AgentRequest:
 
 
 def usage_json(usage: Usage) -> JsonObject:
-    """The five keys the run file keeps for one call; `cost_usd` is null when not known."""
+    """The five keys the run file keeps for one call; each is null when not known."""
     return {
         "input_tokens": usage.input_tokens,
         "output_tokens": usage.output_tokens,
@@ -223,6 +229,11 @@ def _attempt_entry(
     if judge is not None and judge.usage is not None:
         entry["judge_usage"] = usage_json(judge.usage)
     return entry
+
+
+def _unanswered(step: Step, error: AgentUnavailableError, log: list[JsonValue]) -> StepFailedError:
+    """The failure of a step whose agent or judge did not run."""
+    return StepFailedError(step.name, str(error), log, code="server")
 
 
 @dataclass
@@ -358,20 +369,21 @@ class AgentExecutor:
             asked = replace(request, prompt=prompt, attempt=attempt)
             attempt_judge = _AttemptJudge(judge, asked) if judge is not None else None
             gates = self._answer_gates(settings, attempt_judge)
-            answer: JsonObject | None = None
-            usage: Usage | None = None
+            asked_at = self.monotonic()
             try:
-                asked_at = self.monotonic()
                 reply = self.agent.ask(asked)
-                waited += self.monotonic() - asked_at
-                usage = reply.usage
-                answer = parse_agent_answer(reply.text)
-                kept, rejection = self._judged(step, reads, answer, gates)
             except AgentUnavailableError as error:
-                log.append(_attempt_entry(answer, None, usage, attempt_judge, error))
-                raise StepFailedError(step.name, str(error), log, code="server") from error
+                log.append(_attempt_entry(None, None, None, None, error))
+                raise _unanswered(step, error, log) from error
+            waited += self.monotonic() - asked_at
+            answer = parse_agent_answer(reply.text)
+            try:
+                kept, rejection = self._judged(step, reads, answer, gates)
+            except JudgeUnavailableError as error:
+                log.append(_attempt_entry(answer, None, reply.usage, attempt_judge, error))
+                raise _unanswered(step, error, log) from error
             answered = reply.text if answer is None else answer
-            log.append(_attempt_entry(answered, rejection, usage, attempt_judge))
+            log.append(_attempt_entry(answered, rejection, reply.usage, attempt_judge))
             self._announce(asked, rejection)
             if rejection is None:
                 return self._accepted(step, state, kept, attempt, log, waited)

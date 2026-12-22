@@ -183,21 +183,21 @@ def test_mistyped_skips_the_labels_of_a_field_that_has_none(kind: str) -> None:
 
 
 def test_checks_gate_passes_when_scripts_exit_zero() -> None:
-    assert checks_gate(FakeScripts(ScriptResult(True, "")), ["a.py"])({}, {}) is None
+    assert checks_gate(FakeScripts(ScriptResult(ok=True, output="")), ["a.py"])({}, {}) is None
 
 
 def test_checks_gate_returns_the_printed_reason() -> None:
-    gate = checks_gate(FakeScripts(ScriptResult(False, "too long\n")), ["a.py"])
+    gate = checks_gate(FakeScripts(ScriptResult(ok=False, output="too long\n")), ["a.py"])
     assert gate({}, {}) == "too long"
 
 
 def test_checks_gate_names_the_script_when_it_prints_nothing() -> None:
-    gate = checks_gate(FakeScripts(ScriptResult(False, "")), ["a.py"])
+    gate = checks_gate(FakeScripts(ScriptResult(ok=False, output="")), ["a.py"])
     assert gate({}, {}) == "a.py failed"
 
 
 def test_checks_gate_sends_state_and_output() -> None:
-    scripts = FakeScripts(ScriptResult(True, ""))
+    scripts = FakeScripts(ScriptResult(ok=True, output=""))
     checks_gate(scripts, ["a.py"])({"k": 1}, {"o": 2})
     assert scripts.calls == [("a.py", {"state": {"k": 1}, "output": {"o": 2}})]
 
@@ -221,7 +221,7 @@ def test_judge_gate_passes_and_sends_the_criteria() -> None:
 def test_judge_gate_names_the_judge_when_its_command_did_not_run() -> None:
     class Unavailable:
         def ask(self, _prompt: str) -> str:
-            raise AgentUnavailableError("agent", "no such file")
+            raise AgentUnavailableError("no such file")
 
     with pytest.raises(AgentUnavailableError, match="the judge command did not run: no such file"):
         judge_gate(Unavailable(), "c")({}, {})
@@ -238,13 +238,16 @@ def test_judge_gate_rejects_an_answer_that_is_not_json() -> None:
 
 def test_judge_does_not_run_when_a_check_rejects() -> None:
     judge = FakeJudge('{"pass": true}')
-    gates = [checks_gate(FakeScripts(ScriptResult(False, "bad")), ["a.py"]), judge_gate(judge, "c")]
+    gates = [
+        checks_gate(FakeScripts(ScriptResult(ok=False, output="bad")), ["a.py"]),
+        judge_gate(judge, "c"),
+    ]
     assert run_gates(gates, {}, {}) == "bad"
     assert judge.prompts == []
 
 
 def test_run_gates_stops_at_the_first_rejection() -> None:
-    scripts = FakeScripts(ScriptResult(True, ""))
+    scripts = FakeScripts(ScriptResult(ok=True, output=""))
     gates = [type_gate([TONE]), checks_gate(scripts, ["a.py"])]
     assert run_gates(gates, {}, {"tone": "furious"}) is not None
     assert scripts.calls == []

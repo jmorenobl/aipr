@@ -8,7 +8,7 @@ from typing import Literal, Protocol
 from aipr.model import JsonObject
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class ScriptResult:
     """What a script printed and whether it exited with code 0."""
 
@@ -60,12 +60,12 @@ class AgentRequest:
 
 @dataclass(frozen=True, kw_only=True)
 class Usage:
-    """The tokens and the cost of one call; `cost_usd` is None when the cost is not known."""
+    """The tokens and the cost of one call; None is what is not known, never a zero."""
 
-    input_tokens: int = 0
-    output_tokens: int = 0
-    cache_read_input_tokens: int = 0
-    cache_creation_input_tokens: int = 0
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    cache_read_input_tokens: int | None = None
+    cache_creation_input_tokens: int | None = None
     cost_usd: float | None = None
 
 
@@ -115,7 +115,7 @@ class ScriptPort(Protocol):
         ...
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class HttpReply:
     """The HTTP status and text of a reply, or `status` None and the reason if nobody answered."""
 

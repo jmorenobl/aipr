@@ -17,12 +17,12 @@ class _Echo:
 
 class _Broken:
     def ask(self, _prompt: str) -> str:
-        raise AgentUnavailableError("agent", "x")
+        raise AgentUnavailableError("x")
 
 
 class _Model:
     def post(self, _url: str, _body: JsonObject) -> HttpReply:
-        return HttpReply(200, "{}")
+        return HttpReply(status=200, text="{}")
 
 
 def test_counting_agent_records_each_output() -> None:

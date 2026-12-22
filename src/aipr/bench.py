@@ -41,10 +41,10 @@ def measure(output: str | None) -> RunUsage | None:
     ):
         return None
     return RunUsage(
-        usage.input_tokens,
-        usage.output_tokens,
-        usage.cache_read_input_tokens,
-        usage.cache_creation_input_tokens,
+        usage.input_tokens or 0,
+        usage.output_tokens or 0,
+        usage.cache_read_input_tokens or 0,
+        usage.cache_creation_input_tokens or 0,
         usage.cost_usd,
         turns,
     )

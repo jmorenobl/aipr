@@ -1,6 +1,7 @@
 """The aipr exception hierarchy; only the CLI turns these into messages and exit codes."""
 
 from dataclasses import dataclass
+from functools import partial
 from typing import TYPE_CHECKING, Literal
 
 if TYPE_CHECKING:
@@ -41,6 +42,10 @@ class ProcedureError(AiprError):
         super().__init__(diagnostic_text(first))
         self.diagnostics: tuple[Diagnostic, ...] = (first, *others)
         """What is wrong with the folder, as data."""
+
+    def __reduce__(self) -> "tuple[type[ProcedureError], tuple[Diagnostic, ...]]":
+        """Built again from its diagnostics, so it can cross to another process."""
+        return type(self), self.diagnostics
 
 
 def error_diagnostic(file: str | None, line: int | None, problem: str) -> Diagnostic:
@@ -88,10 +93,18 @@ class StoreError(RunFailedError):
 class AgentUnavailableError(RunFailedError):
     """An agent or judge command did not run: it did not start or ran past its time."""
 
-    def __init__(self, role: str, cause: str) -> None:
+    def __init__(self, cause: str, *, role: str = "agent") -> None:
         super().__init__(f"the {role} command did not run: {cause}")
         self.role = role
         self.cause = cause
+
+    def __reduce__(self) -> "tuple[partial[AgentUnavailableError], tuple[str]]":
+        """Built again from its cause and role, so it can cross to another process."""
+        return partial(type(self), role=self.role), (self.cause,)
+
+
+class JudgeUnavailableError(AgentUnavailableError):
+    """The judge of an attempt did not run; told apart from an error of the checks' port."""
 
 
 class StepCancelledError(AiprError):

@@ -91,7 +91,7 @@ def test_route_fails_when_no_branch_matches() -> None:
 
 
 def test_script_keeps_only_the_produced_keys_and_sends_the_contract() -> None:
-    scripts = FakeScripts(ScriptResult(True, '{"ticket_id": 7, "extra": 1}'))
+    scripts = FakeScripts(ScriptResult(ok=True, output='{"ticket_id": 7, "extra": 1}'))
     outcome = ScriptExecutor(scripts)(SCRIPT, {"message": "hi", "other": 2})
     assert outcome.updates == {"ticket_id": 7}
     assert scripts.payloads == [
@@ -100,14 +100,14 @@ def test_script_keeps_only_the_produced_keys_and_sends_the_contract() -> None:
 
 
 def test_script_outcome_records_the_script_and_its_stdin() -> None:
-    scripts = FakeScripts(ScriptResult(True, '{"ticket_id": 7}'))
+    scripts = FakeScripts(ScriptResult(ok=True, output='{"ticket_id": 7}'))
     outcome = ScriptExecutor(scripts)(SCRIPT, {"message": "hi"})
     assert outcome.extra == {"script": SCRIPT.script, "stdin": scripts.payloads[0]}
 
 
 def test_script_gets_the_arguments_of_the_command_and_the_outcome_records_it() -> None:
     command = ("python", "scripts/escalate.py", "--times", "2")
-    scripts = FakeScripts(ScriptResult(True, '{"ticket_id": 7}'))
+    scripts = FakeScripts(ScriptResult(ok=True, output='{"ticket_id": 7}'))
     outcome = ScriptExecutor(scripts)(replace(SCRIPT, command=command), {"message": "hi"})
     assert scripts.arguments == [("--times", "2")]
     assert outcome.extra["command"] == list(command)
@@ -115,23 +115,33 @@ def test_script_gets_the_arguments_of_the_command_and_the_outcome_records_it() -
 
 def test_script_fails_when_it_exits_with_an_error() -> None:
     with pytest.raises(StepFailedError):
-        ScriptExecutor(FakeScripts(ScriptResult(False, "")))(SCRIPT, {})
+        ScriptExecutor(FakeScripts(ScriptResult(ok=False, output="")))(SCRIPT, {})
 
 
 @pytest.mark.parametrize(
     ("result", "reason"),
     [
         (
-            ScriptResult(False, '{"ticket_id": 7}', 3, "warming up\n  no reading \n\n"),
+            ScriptResult(
+                ok=False,
+                output='{"ticket_id": 7}',
+                exit_code=3,
+                stderr="warming up\n  no reading \n\n",
+            ),
             "scripts/escalate.py exited with code 3: no reading",
         ),
-        (ScriptResult(False, "", 1, " \n"), "scripts/escalate.py exited with code 1"),
         (
-            ScriptResult(False, "scripts/escalate.py did not run: no such file", -1),
+            ScriptResult(ok=False, output="", exit_code=1, stderr=" \n"),
+            "scripts/escalate.py exited with code 1",
+        ),
+        (
+            ScriptResult(
+                ok=False, output="scripts/escalate.py did not run: no such file", exit_code=-1
+            ),
             "scripts/escalate.py did not run: no such file",
         ),
         (
-            ScriptResult(True, "seven", 0, "slow today\n"),
+            ScriptResult(ok=True, output="seven", exit_code=0, stderr="slow today\n"),
             "scripts/escalate.py did not print a JSON object",
         ),
     ],
@@ -147,7 +157,7 @@ def test_a_script_failure_says_how_the_script_ended(result: ScriptResult, reason
     ("seconds", "written"), [(60, "60"), (0.2, "0.2")], ids=["whole", "fraction"]
 )
 def test_a_script_past_its_time_fails_with_timeout(seconds: float, written: str) -> None:
-    scripts = FakeScripts(ScriptResult(False, "", -1, timed_out=seconds))
+    scripts = FakeScripts(ScriptResult(ok=False, output="", exit_code=-1, timed_out=seconds))
 
     with pytest.raises(StepFailedError) as failure:
         ScriptExecutor(scripts)(SCRIPT, {})
@@ -163,20 +173,20 @@ def test_a_script_past_its_time_fails_with_timeout(seconds: float, written: str)
 
 def test_script_fails_when_a_value_has_the_wrong_type() -> None:
     with pytest.raises(StepFailedError, match="ticket_id: 'x' is not of type integer"):
-        ScriptExecutor(FakeScripts(ScriptResult(True, '{"ticket_id": "x"}')))(SCRIPT, {})
+        ScriptExecutor(FakeScripts(ScriptResult(ok=True, output='{"ticket_id": "x"}')))(SCRIPT, {})
 
 
 def test_script_fails_when_a_produced_key_is_missing() -> None:
     with pytest.raises(StepFailedError):
-        ScriptExecutor(FakeScripts(ScriptResult(True, "{}")))(SCRIPT, {})
+        ScriptExecutor(FakeScripts(ScriptResult(ok=True, output="{}")))(SCRIPT, {})
 
 
 @pytest.mark.parametrize(
     "result",
     [
-        ScriptResult(False, ""),
-        ScriptResult(True, "{}"),
-        ScriptResult(True, '{"ticket_id": "x"}'),
+        ScriptResult(ok=False, output=""),
+        ScriptResult(ok=True, output="{}"),
+        ScriptResult(ok=True, output='{"ticket_id": "x"}'),
     ],
     ids=["script_failed", "missing_key", "wrong_type"],
 )
@@ -189,12 +199,12 @@ def test_a_script_that_ran_and_failed_counts_one_attempt(result: ScriptResult) -
 def test_script_keeps_an_object_that_has_a_value_key() -> None:
     step = replace(SCRIPT, produces=(Field("measure", "object"),))
     printed = '{"measure": {"value": 3, "unit": "kg"}}'
-    outcome = ScriptExecutor(FakeScripts(ScriptResult(True, printed)))(step, {})
+    outcome = ScriptExecutor(FakeScripts(ScriptResult(ok=True, output=printed)))(step, {})
     assert outcome.updates == {"measure": {"value": 3, "unit": "kg"}}
 
 
 def test_script_output_shaped_like_an_agent_envelope_is_the_object_it_printed() -> None:
     step = replace(SCRIPT, produces=(Field("type", "string"), Field("result", "string")))
     printed = '{"type": "result", "result": "done"}'
-    outcome = ScriptExecutor(FakeScripts(ScriptResult(True, printed)))(step, {})
+    outcome = ScriptExecutor(FakeScripts(ScriptResult(ok=True, output=printed)))(step, {})
     assert outcome.updates == {"type": "result", "result": "done"}

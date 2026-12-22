@@ -20,7 +20,7 @@ STEP = Step(
 
 class FakeClient:
     def __init__(self, answer: JsonObject) -> None:
-        self.reply = HttpReply(200, json.dumps({"answers": {"urgency": answer}}))
+        self.reply = HttpReply(status=200, text=json.dumps({"answers": {"urgency": answer}}))
         self.posted: list[tuple[str, JsonObject]] = []
 
     def post(self, url: str, body: JsonObject) -> HttpReply:

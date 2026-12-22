@@ -18,7 +18,7 @@ class Scripts:
     def run(
         self, _script: str, _payload: JsonObject, _arguments: Sequence[str] = ()
     ) -> ScriptResult:
-        return ScriptResult(True, "")
+        return ScriptResult(ok=True, output="")
 
     def interpreter_version(self) -> tuple[int, ...]:
         return (3, 12, 0)
@@ -30,13 +30,13 @@ class Agent:
 
     def ask(self, _prompt: str) -> str:
         if not self.replies:
-            raise AgentUnavailableError("agent", "gone")
+            raise AgentUnavailableError("gone")
         return self.replies.pop(0)
 
 
 class Judge:
     def ask(self, _prompt: str) -> str:
-        raise AgentUnavailableError("judge", "no such command")
+        raise AgentUnavailableError("no such command", role="judge")
 
 
 def _failure(executor: AgentExecutor) -> StepFailedError:

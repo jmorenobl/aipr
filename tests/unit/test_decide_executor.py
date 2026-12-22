@@ -70,7 +70,7 @@ def failure(reply: HttpReply) -> str:
 
 
 def ok(body: object, status: int = 200) -> HttpReply:
-    return HttpReply(status, json.dumps(body))
+    return HttpReply(status=status, text=json.dumps(body))
 
 
 def test_request_interpolates_json_values_and_fills_choice_criteria() -> None:
@@ -128,15 +128,15 @@ def test_http_error_reports_the_error_field() -> None:
 
 
 def test_http_error_reports_plain_text() -> None:
-    assert failure(HttpReply(502, "bad gateway")).endswith("HTTP 502: bad gateway")
+    assert failure(HttpReply(status=502, text="bad gateway")).endswith("HTTP 502: bad gateway")
 
 
 def test_unreachable_model_fails() -> None:
-    assert failure(HttpReply(None, "refused")).endswith("unreachable: refused")
+    assert failure(HttpReply(status=None, text="refused")).endswith("unreachable: refused")
 
 
 def test_reply_that_is_not_an_object_fails() -> None:
-    assert failure(HttpReply(200, "nope")).endswith("the reply is not a JSON object")
+    assert failure(HttpReply(status=200, text="nope")).endswith("the reply is not a JSON object")
 
 
 def test_reply_without_answers_fails() -> None:
@@ -167,7 +167,7 @@ def test_noul_outside_zero_to_one_is_not_a_noul_answer(noul: float) -> None:
 @pytest.mark.parametrize("constant", ["NaN", "Infinity", "-Infinity", "1e400"])
 def test_reply_with_a_non_json_number_is_not_a_json_object(constant: str) -> None:
     text = '{"answers": {"billing": {"type": "noul", "noul": ' + constant + "}}}"
-    assert failure(HttpReply(200, text)).endswith("the reply is not a JSON object")
+    assert failure(HttpReply(status=200, text=text)).endswith("the reply is not a JSON object")
 
 
 @pytest.mark.parametrize("noul", [0, 1])

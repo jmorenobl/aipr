@@ -39,7 +39,7 @@ class FakeAgent:
 
 class FakeScripts:
     def __init__(self, ok: bool = True, output: str = "") -> None:
-        self.result = ScriptResult(ok, output)
+        self.result = ScriptResult(ok=ok, output=output)
         self.calls: list[tuple[str, JsonObject]] = []
 
     def run(self, script: str, payload: JsonObject, _arguments: Sequence[str] = ()) -> ScriptResult:

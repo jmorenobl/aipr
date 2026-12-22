@@ -28,7 +28,7 @@ class SubprocessPrompt:
     def ask(self, prompt: str) -> str:
         try:
             done = subprocess.run(
-                shlex.split(self.command),
+                _words(self.command),
                 input=prompt,
                 cwd=self.cwd,
                 capture_output=True,
@@ -38,8 +38,16 @@ class SubprocessPrompt:
                 check=False,
             )
         except (OSError, ValueError, subprocess.TimeoutExpired) as error:
-            raise AgentUnavailableError("agent", str(error)) from error
+            raise AgentUnavailableError(str(error)) from error
         return _answer_text(done)
+
+
+def _words(command: str) -> list[str]:
+    """The program of a command and its arguments; a ValueError when it names no program."""
+    words = shlex.split(command)
+    if not words:
+        raise ValueError("the command is empty")
+    return words
 
 
 def _answer_text(done: "subprocess.CompletedProcess[str]") -> str:
@@ -102,8 +110,18 @@ class SubprocessScripts:
                 check=False,
             )
         except (OSError, ValueError) as error:
-            return ScriptResult(False, f"{script} did not run: {error}", -1)
+            return ScriptResult(ok=False, output=f"{script} did not run: {error}", exit_code=-1)
         except subprocess.TimeoutExpired as error:
             # Not error.timeout: after the pipes close it holds only the time that was left.
-            return ScriptResult(False, f"{script} did not run: {error}", -1, timed_out=seconds)
-        return ScriptResult(done.returncode == 0, done.stdout, done.returncode, done.stderr)
+            return ScriptResult(
+                ok=False,
+                output=f"{script} did not run: {error}",
+                exit_code=-1,
+                timed_out=seconds,
+            )
+        return ScriptResult(
+            ok=done.returncode == 0,
+            output=done.stdout,
+            exit_code=done.returncode,
+            stderr=done.stderr,
+        )

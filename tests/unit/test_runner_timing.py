@@ -31,7 +31,7 @@ class NoScripts:
     def run(
         self, _script: str, _payload: JsonObject, _arguments: Sequence[str] = ()
     ) -> ScriptResult:
-        return ScriptResult(True, "{}")
+        return ScriptResult(ok=True, output="{}")
 
 
 class Store:

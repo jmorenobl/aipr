@@ -19,7 +19,7 @@ class NoScripts:
     def run(
         self, _script: str, _payload: JsonObject, _arguments: Sequence[str] = ()
     ) -> ScriptResult:
-        return ScriptResult(True, "")
+        return ScriptResult(ok=True, output="")
 
     def interpreter_version(self) -> tuple[int, ...]:
         return (3, 12, 0)
@@ -37,7 +37,7 @@ class Replies:
 
 class JudgeThatCannotStart:
     def ask(self, _request: AgentRequest) -> AgentReply:
-        raise AgentUnavailableError("judge", "no such command")
+        raise AgentUnavailableError("no such command", role="judge")
 
 
 def _reply(text: str, usage: Usage | None) -> AgentReply:
@@ -56,12 +56,12 @@ def _log(agent: Replies, judge: Replies | JudgeThatCannotStart, attempts: int) -
         return failure.attempt_log
 
 
-def test_usage_json_has_the_five_keys_and_a_null_cost_when_unknown() -> None:
+def test_usage_json_has_the_five_keys_and_null_for_what_is_unknown() -> None:
     assert usage_json(Usage(input_tokens=3)) == {
         "input_tokens": 3,
-        "output_tokens": 0,
-        "cache_read_input_tokens": 0,
-        "cache_creation_input_tokens": 0,
+        "output_tokens": None,
+        "cache_read_input_tokens": None,
+        "cache_creation_input_tokens": None,
         "cost_usd": None,
     }
 

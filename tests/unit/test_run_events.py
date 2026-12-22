@@ -50,7 +50,7 @@ class Agent:
 
 class Scripts:
     def __init__(self, ok: bool = True, output: str = "") -> None:
-        self.result = ScriptResult(ok, output)
+        self.result = ScriptResult(ok=ok, output=output)
 
     def run(
         self, _script: str, _payload: JsonObject, _arguments: Sequence[str] = ()
@@ -225,7 +225,7 @@ def test_an_agent_error_the_observer_raises_is_not_read_as_the_agents(answer: st
     observer = Observer(
         Store(),
         raises_at=(AttemptRejected, AttemptAccepted),
-        error=AgentUnavailableError("agent", "the observer's own"),
+        error=AgentUnavailableError("the observer's own"),
     )
 
     with pytest.raises(AgentUnavailableError, match="the observer's own"):

@@ -63,15 +63,15 @@ def test_total_usage_sums_the_calls() -> None:
 
 
 def test_check_reason_is_what_the_check_printed() -> None:
-    assert check_reason(ScriptResult(False, " bad \n", 1)) == "check: bad"
+    assert check_reason(ScriptResult(ok=False, output=" bad \n", exit_code=1)) == "check: bad"
 
 
 def test_check_reason_falls_back_to_the_exit_code() -> None:
-    assert check_reason(ScriptResult(False, "", 4)) == "check: exit code 4"
+    assert check_reason(ScriptResult(ok=False, output="", exit_code=4)) == "check: exit code 4"
 
 
 def test_check_reason_is_none_when_the_check_passes() -> None:
-    assert check_reason(ScriptResult(True, "")) is None
+    assert check_reason(ScriptResult(ok=True, output="")) is None
 
 
 def _fixed(run: ArmRun) -> Callable[[], ArmRun]:

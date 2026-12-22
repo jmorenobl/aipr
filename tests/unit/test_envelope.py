@@ -50,8 +50,19 @@ def test_an_envelope_without_a_numeric_cost_has_usage_with_an_unknown_cost() -> 
     )
 
 
-def test_a_missing_token_count_is_zero() -> None:
+def test_a_missing_token_count_is_not_known() -> None:
     assert usage_of(_envelope(usage={"input_tokens": 3})) == Usage(input_tokens=3, cost_usd=0.25)
+
+
+@pytest.mark.parametrize("count", [-1, None, 3.0, True])
+def test_a_token_count_that_is_no_whole_number_from_zero_is_not_known(count: object) -> None:
+    usage = usage_of(_envelope(usage={"input_tokens": count, "output_tokens": 0}))
+
+    assert usage == Usage(output_tokens=0, cost_usd=0.25)
+
+
+def test_an_envelope_that_measures_nothing_has_no_usage() -> None:
+    assert usage_of(_envelope(usage={}, total_cost_usd=-1)) is None
 
 
 @pytest.mark.parametrize(

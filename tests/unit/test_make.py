@@ -56,7 +56,7 @@ def test_answer_without_files_is_rejected() -> None:
 def test_an_agent_that_does_not_run_fails_make_with_the_attempts_made() -> None:
     class Unavailable:
         def ask(self, _prompt: str) -> str:
-            raise AgentUnavailableError("agent", "no such file")
+            raise AgentUnavailableError("no such file")
 
     with pytest.raises(MakeFailedError) as failure:
         make_procedure("d", [], Unavailable(), _accept, 3)

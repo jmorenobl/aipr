@@ -5,23 +5,32 @@ from aipr.model import JsonObject
 from aipr.ports import Usage
 
 
-def _whole(usage: JsonObject, key: str) -> int:
+def _count(usage: JsonObject, key: str) -> int | None:
+    """A token count, or None when the envelope gives no whole number from 0 up."""
     value = usage.get(key)
-    return value if isinstance(value, int) and not isinstance(value, bool) else 0
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        return None
+    return value
+
+
+def _cost(envelope: JsonObject) -> float | None:
+    cost = as_number(envelope.get("total_cost_usd"))
+    return cost if cost is not None and cost >= 0 else None
 
 
 def usage_of(text: str) -> Usage | None:
-    """The usage an envelope reports, or None when the text is no envelope with a usage object."""
+    """The usage an envelope reports, or None when the text is none or measures nothing."""
     envelope = parse_object(text)
     if envelope is None or envelope.get("type") != "result":
         return None
     usage = envelope.get("usage")
     if not isinstance(usage, dict):
         return None
-    return Usage(
-        input_tokens=_whole(usage, "input_tokens"),
-        output_tokens=_whole(usage, "output_tokens"),
-        cache_read_input_tokens=_whole(usage, "cache_read_input_tokens"),
-        cache_creation_input_tokens=_whole(usage, "cache_creation_input_tokens"),
-        cost_usd=as_number(envelope.get("total_cost_usd")),
+    found = Usage(
+        input_tokens=_count(usage, "input_tokens"),
+        output_tokens=_count(usage, "output_tokens"),
+        cache_read_input_tokens=_count(usage, "cache_read_input_tokens"),
+        cache_creation_input_tokens=_count(usage, "cache_creation_input_tokens"),
+        cost_usd=_cost(envelope),
     )
+    return None if found == Usage() else found

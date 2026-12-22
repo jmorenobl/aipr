@@ -3,9 +3,10 @@
 import hashlib
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import PurePosixPath
 
+from aipr.errors import UsageError
 from aipr.model import ANSWER_TYPES, KIND_NAMES, JsonObject, JsonValue, Procedure
 from aipr.resources import RESOURCE_DIRECTORIES
 from aipr.run_entries import pass_marks
@@ -47,7 +48,9 @@ def bundle_id(source: bytes, files: Mapping[str, bytes]) -> str:
 
 def format_instant(instant: datetime) -> str:
     """UTC with milliseconds (truncated) and +00:00, as the reference writes it."""
-    return instant.isoformat(timespec="milliseconds")
+    if instant.utcoffset() is None:
+        raise UsageError(f"the time {instant.isoformat()} has no zone")
+    return instant.astimezone(UTC).isoformat(timespec="milliseconds")
 
 
 def _pass_marks(entry: JsonObject) -> tuple[JsonValue, list[JsonValue]]:

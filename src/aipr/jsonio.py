@@ -31,6 +31,14 @@ def answer_value(value: JsonValue) -> JsonValue:
     return value["value"] if isinstance(value, dict) and "value" in value else value
 
 
+def is_json(value: object) -> bool:
+    """Whether a value a caller gives as JSON comes back from JSON as it was."""
+    try:
+        return bool(json.loads(json.dumps(value, allow_nan=False)) == value)
+    except (TypeError, ValueError, RecursionError):
+        return False
+
+
 def _reject_constant(name: str) -> JsonValue:
     raise ValueError(f"{name} is not JSON")
 
@@ -47,7 +55,7 @@ def _load_object(text: str) -> JsonObject | None:
         value: JsonValue = json.loads(
             text, parse_constant=_reject_constant, parse_float=_finite_float
         )
-    except ValueError:
+    except (ValueError, RecursionError):  # nested too deep to read is not an answer either
         return None
     return value if isinstance(value, dict) else None
 

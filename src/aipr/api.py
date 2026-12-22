@@ -28,8 +28,16 @@ from aipr.events import (
     StepFinished,
     StepStarted,
 )
-from aipr.executors import AgentExecutor, Executor, ScriptExecutor, as_written, build_registry
+from aipr.executors import (
+    AgentExecutor,
+    Executor,
+    ScriptExecutor,
+    as_written,
+    build_registry,
+    refuse_bad_inputs,
+)
 from aipr.graph import graph_data
+from aipr.jsonio import is_json
 from aipr.loader import LoadedFolder, read_folder, read_version
 from aipr.model import JsonObject, JsonValue
 from aipr.ports import (
@@ -118,6 +126,8 @@ class LoadedProcedure:
     warnings: tuple[Diagnostic, ...] = ()
     """What the folder has that is not an error."""
     _content: LoadedFolder = field(repr=False)
+    _target: str = field(repr=False)
+    """The full path of the folder when it was read: the program may change directory later."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -130,8 +140,9 @@ class RunPorts:
     clock: Clock
     decisions: DecisionPort | None = None
     """Needed when the procedure has a Decide step."""
-    judge_for: Callable[[str], AgentPort] | None = None
-    """Turns the `judge` text of aipr.toml into an agent. Needed when a step has a judge."""
+    judge_for: Callable[[str], AgentPort | None] | None = None
+    """Turns the `judge` text of aipr.toml into an agent, or None when it cannot: the run is then
+    refused. Needed when a step has a judge."""
     observer: RunObserver | None = None
     """Is told each event of the run, in order."""
     cancellation: Cancellation | None = None
@@ -172,6 +183,7 @@ def load(folder: Path) -> LoadedProcedure:
         ),
         warnings=procedure_warnings(content.procedure),
         _content=content,
+        _target=str(folder.resolve()),
     )
 
 
@@ -203,7 +215,10 @@ def _observer(ports: RunPorts) -> RunObserver:
 
 
 def _executors(
-    loaded: LoadedProcedure, ports: RunPorts, options: RunOptions
+    loaded: LoadedProcedure,
+    ports: RunPorts,
+    options: RunOptions,
+    judges: Mapping[str, AgentPort],
 ) -> Mapping[str, Executor]:
     """The one place where the executors of a run are put together."""
     content = content_of(loaded)
@@ -213,7 +228,7 @@ def _executors(
         ports.scripts,
         content.config,
         options.max_attempts,
-        ports.judge_for,
+        judges.__getitem__,
         options.agent_name,
         monotonic,
         _locator(loaded, options),
@@ -237,7 +252,7 @@ def aip_record(
 ) -> JsonObject:
     """The record of the AIP reference console for a done or failed run of this very version."""
     _require_exportable(loaded, run_file)
-    meta = RecordMeta(loaded.bundle_id, str(loaded.folder.resolve()), workdir, created, finished)
+    meta = RecordMeta(loaded.bundle_id, loaded._target, workdir, created, finished)
     return build_record(run_file, content_of(loaded).procedure, meta)
 
 
@@ -256,13 +271,37 @@ def _require_attempts(max_attempts: int) -> None:
         raise UsageError("max_attempts must be at least 1")
 
 
-def _require_judges(loaded: LoadedProcedure, ports: RunPorts) -> None:
+def _judged_steps(loaded: LoadedProcedure) -> list[tuple[str, str]]:
+    """The steps with a judge, each a (name, judge text) pair."""
+    steps = content_of(loaded).config.steps
+    return [(name, settings.judge) for name, settings in steps if settings.judge]
+
+
+def _require_judge_for(loaded: LoadedProcedure, ports: RunPorts) -> None:
     """A configured judge is never skipped: a caller that cannot build one is refused."""
-    if ports.judge_for is not None:
-        return
-    for name, settings in content_of(loaded).config.steps:
-        if settings.judge:
+    for name, _judge in _judged_steps(loaded):
+        if ports.judge_for is None:
             raise UsageError(f"step {name} has a judge and the run has no judge_for")
+
+
+def _judges(loaded: LoadedProcedure, ports: RunPorts) -> Mapping[str, AgentPort]:
+    """Every judge of the run by its text, built before the run so none is missed halfway."""
+    built: dict[str, AgentPort] = {}
+    for name, text in _judged_steps(loaded):
+        if text in built or ports.judge_for is None:
+            continue
+        judge = ports.judge_for(text)
+        if judge is None:
+            raise UsageError(f"step {name} has a judge and judge_for gave none")
+        built[text] = judge
+    return built
+
+
+def _require_json(inputs: JsonObject) -> None:
+    """The run file is JSON: refuse an input it could not hold as it was given."""
+    for name, value in inputs.items():
+        if not is_json(value):
+            raise UsageError(f"input {name} is not JSON")
 
 
 def _require_decisions(loaded: LoadedProcedure, ports: RunPorts) -> None:
@@ -280,14 +319,18 @@ def run(
     """Run to the end, blocking. A run that fails is a RunResult."""
     require_plain_run_id(options.run_id)
     _require_attempts(options.max_attempts)
-    _require_judges(loaded, ports)
+    _require_judge_for(loaded, ports)
     _require_decisions(loaded, ports)
+    procedure = content_of(loaded).procedure
+    refuse_bad_inputs(procedure.steps[0], inputs)
+    _require_json(inputs)
+    judges = _judges(loaded, ports)
     clock = ports.clock
     stamp = (lambda: format_instant(clock.now())) if options.record_times else None
     return run_procedure(
-        content_of(loaded).procedure,
+        procedure,
         inputs,
-        _executors(loaded, ports, options),
+        _executors(loaded, ports, options, judges),
         ports.store,
         RunIdentity(
             options.run_id,

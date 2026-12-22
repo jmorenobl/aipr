@@ -60,7 +60,7 @@ class PrintingScripts:
         self, _script: str, payload: JsonObject, _arguments: Sequence[str] = ()
     ) -> ScriptResult:
         self.payloads.append(payload)
-        return ScriptResult(True, '{"url": "u"}')
+        return ScriptResult(ok=True, output='{"url": "u"}')
 
 
 class FakeStore:

@@ -23,7 +23,7 @@ def write_json_atomically(path: Path, record: JsonObject) -> None:
     """Replace `path` with `record` in one step, so a failed write never leaves half a file."""
     try:
         text = json.dumps(record, indent=2, allow_nan=False)
-    except ValueError as error:
+    except (TypeError, ValueError, RecursionError) as error:
         raise StoreError(f"cannot write run file {path}: {error}") from error
     temporary: Path | None = None
     try:
@@ -33,7 +33,7 @@ def write_json_atomically(path: Path, record: JsonObject) -> None:
             temporary = Path(handle.name)
             handle.write(text)
         temporary.replace(path)
-    except OSError as error:
+    except (OSError, ValueError) as error:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
         raise StoreError(f"cannot write run file {path}: {error}") from error

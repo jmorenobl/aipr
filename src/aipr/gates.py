@@ -5,7 +5,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
-from aipr.errors import AgentUnavailableError
+from aipr.errors import AgentUnavailableError, JudgeUnavailableError
 from aipr.jsonio import answer_value, as_number, as_probability, parse_agent_answer
 from aipr.model import ANSWER_TYPES, LABELED_TYPES, Field, JsonObject, JsonValue
 from aipr.ports import PromptPort, ScriptPort
@@ -206,7 +206,7 @@ def judge_gate(judge: PromptPort, criteria: str) -> Gate:
         try:
             reply = judge.ask(prompt)
         except AgentUnavailableError as error:
-            raise AgentUnavailableError("judge", error.cause) from error
+            raise JudgeUnavailableError(error.cause, role="judge") from error
         verdict = parse_agent_answer(reply)
         if verdict is None:
             return "the judge answer is not a JSON object"
