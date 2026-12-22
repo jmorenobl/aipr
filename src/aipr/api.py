@@ -36,6 +36,7 @@ from aipr.ports import (
 from aipr.record import format_instant
 from aipr.run_ids import require_plain_run_id
 from aipr.runner import Clocks, RunFailure, RunIdentity, RunResult, run_procedure
+from aipr.validation.warnings import procedure_warnings
 from aipr.version import RunVersion
 
 __all__ = (
@@ -87,17 +88,11 @@ class LoadedProcedure:
     name: str
     bundle_id: str
     config_id: str | None
+    inputs: tuple[StartInput, ...]
+    """What Start declares, in its order."""
+    warnings: tuple[Diagnostic, ...] = ()
+    """What the folder has that is not an error."""
     _content: LoadedFolder = field(repr=False)
-
-    @property
-    def inputs(self) -> tuple[StartInput, ...]:
-        """What Start declares, in its order."""
-        raise NotImplementedError
-
-    @property
-    def warnings(self) -> tuple[Diagnostic, ...]:
-        """What the folder has that is not an error."""
-        raise NotImplementedError
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -137,6 +132,16 @@ def load(folder: Path) -> LoadedProcedure:
         name=content.procedure.name,
         bundle_id=version.bundle_id,
         config_id=version.config_id,
+        inputs=tuple(
+            StartInput(
+                name=item.name,
+                type=item.type,
+                labels=item.labels,
+                description=item.description,
+            )
+            for item in content.procedure.steps[0].produces
+        ),
+        warnings=procedure_warnings(content.procedure),
         _content=content,
     )
 

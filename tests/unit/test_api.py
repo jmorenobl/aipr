@@ -241,6 +241,33 @@ def test_a_decide_step_without_decisions_is_refused_before_any_port_is_used(
     assert (agent.requests, store.runs) == ([], {})
 
 
+def test_a_loaded_procedure_lists_the_inputs_start_declares(folder: Path) -> None:
+    loaded = api.load(folder)
+
+    assert loaded.inputs == (api.StartInput(name="text", type="string", description="A text."),)
+
+
+def test_a_loaded_procedure_carries_its_warnings_as_data(tmp_path: Path) -> None:
+    target = tmp_path / "tone"
+    target.mkdir()
+    (target / "procedure.aip").write_text(
+        DECIDING.replace("  Read message\n", ""), encoding="utf-8"
+    )
+
+    loaded = api.load(target)
+
+    assert [(w.severity, w.code, w.file, w.line) for w in loaded.warnings] == [
+        ("warning", "decide_reads_nothing", "procedure.aip", 8)
+    ]
+    assert loaded.warnings[0].message == (
+        "Decide classify has no Read, so the model judges nothing but its questions"
+    )
+
+
+def test_a_folder_without_warnings_loads_with_none(folder: Path) -> None:
+    assert api.load(folder).warnings == ()
+
+
 def test_the_command_agent_sends_the_prompt_of_the_question() -> None:
     agent = SubprocessAgent(f"{sys.executable} -c 'print(input().upper())'")
 
