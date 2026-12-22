@@ -59,10 +59,23 @@ class AgentRequest:
 
 
 @dataclass(frozen=True, kw_only=True)
+class Usage:
+    """The tokens and the cost of one call; `cost_usd` is None when the cost is not known."""
+
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cache_read_input_tokens: int = 0
+    cache_creation_input_tokens: int = 0
+    cost_usd: float | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
 class AgentReply:
     """What the agent printed."""
 
     text: str
+    usage: Usage | None = None
+    """What the call used, or None when it was not measured."""
 
 
 class AgentPort(Protocol):

@@ -32,6 +32,7 @@ from aipr.ports import (
     RunStore,
     ScriptPort,
     ScriptResult,
+    Usage,
 )
 from aipr.record import format_instant
 from aipr.run_ids import require_plain_run_id
@@ -64,6 +65,7 @@ __all__ = (
     "ScriptResult",
     "StartInput",
     "StoreError",
+    "Usage",
     "UsageError",
     "load",
     "run",
