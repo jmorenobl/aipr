@@ -169,11 +169,17 @@ def _executors(
     return build_registry(agent, script, decide)
 
 
+def _require_attempts(max_attempts: int) -> None:
+    if max_attempts < 1:
+        raise UsageError("max_attempts must be at least 1")
+
+
 def run(
     loaded: LoadedProcedure, inputs: JsonObject, ports: RunPorts, options: RunOptions
 ) -> RunResult:
     """Run to the end, blocking. A run that fails is a RunResult."""
     require_plain_run_id(options.run_id)
+    _require_attempts(options.max_attempts)
     clock = ports.clock
     stamp = (lambda: format_instant(clock.now())) if options.record_times else None
     return run_procedure(

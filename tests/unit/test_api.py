@@ -171,6 +171,23 @@ def test_a_failed_run_tells_its_step_and_keeps_no_result(folder: Path) -> None:
     )
 
 
+@pytest.mark.parametrize("attempts", [0, -1])
+def test_fewer_than_one_attempt_is_refused_before_any_port_is_used(
+    folder: Path, attempts: int
+) -> None:
+    agent = Agent('{"better": "Hi"}')
+    store = Store()
+    ports = api.RunPorts(
+        agent=agent, scripts=NoScripts(), store=store, clock=StoppedClock(), judge_for=None
+    )
+    options = api.RunOptions(run_id="case-1", max_attempts=attempts)
+
+    with pytest.raises(api.UsageError, match="max_attempts must be at least 1"):
+        api.run(api.load(folder), {"text": "Hello"}, ports, options)
+
+    assert (agent.requests, store.runs) == ([], {})
+
+
 def test_the_command_agent_sends_the_prompt_of_the_question() -> None:
     agent = SubprocessAgent(f"{sys.executable} -c 'print(input().upper())'")
 
