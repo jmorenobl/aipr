@@ -476,11 +476,25 @@ gates: do not trust the agent to follow instructions; make the harness enforce t
   weekly in CI), and line and branch coverage is 99 %.
 - **The suite is fast:** 2449 tests in about 20 seconds, with no model called.
 
-| Layer | Where | What it does |
-|---|---|---|
-| CLI (composition root) | [`src/aipr/cli.py`](src/aipr/cli.py) | parses arguments, wires adapters, prints |
-| Core | [`src/aipr/`](src/aipr/) | parser and validator, runner, step executors, gates |
-| Adapters | [`src/aipr/adapters/`](src/aipr/adapters/) | the only code that launches processes or touches the disk |
+### Map of the code
+
+| In `src/aipr/` | What it does |
+|---|---|
+| [`cli.py`](src/aipr/cli.py) | the command line: parses arguments, wires adapters, prints |
+| [`api.py`](src/aipr/api.py) | the library: load, run, check and export from another program |
+| [`language/`](src/aipr/language/) | the text of `procedure.aip` and `aipr.toml`, read into the model |
+| [`validation/`](src/aipr/validation/) | every check of a procedure, and its diagnostics |
+| [`loading/`](src/aipr/loading/) | a folder on disk, parsed, validated and versioned |
+| [`execution/`](src/aipr/execution/) | the state machine, the step executors and the gates |
+| [`runs/`](src/aipr/runs/) | what a run leaves behind: its id, version, entries and AIP record |
+| [`views/`](src/aipr/views/) | what `aipr graph` and `aipr trace` show |
+| [`authoring/`](src/aipr/authoring/) | `aipr make` |
+| [`benchmark/`](src/aipr/benchmark/) | `aipr bench` |
+| [`adapters/`](src/aipr/adapters/) | the only code that launches processes, speaks HTTP or touches the run files |
+
+The other modules at the root (`model.py`, `errors.py`, `ports.py`…) are the vocabulary every
+package shares. What each package may import is fixed by a test,
+[`test_package_dependencies.py`](tests/architecture/test_package_dependencies.py).
 
 ## Roadmap
 
