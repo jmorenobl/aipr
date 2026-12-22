@@ -94,6 +94,15 @@ class AgentUnavailableError(RunFailedError):
         self.cause = cause
 
 
+class StepCancelledError(AiprError):
+    """The caller asked to stop while a step was between two attempts; the step did not fail."""
+
+    def __init__(self, step: str, attempt_log: "list[JsonValue]") -> None:
+        super().__init__(f"step {step} cancelled after {len(attempt_log)} attempts")
+        self.step = step
+        self.attempt_log = attempt_log
+
+
 class StepFailedError(RunFailedError):
     """A step ran out of attempts or crashed."""
 

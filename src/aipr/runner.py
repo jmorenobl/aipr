@@ -5,7 +5,7 @@ from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from aipr.aggregate import resolve_answer
-from aipr.errors import StepFailedError
+from aipr.errors import StepCancelledError, StepFailedError
 from aipr.events import NullObserver, RunFinished, RunObserver, StepFinished, StepStarted
 from aipr.executors import Executor, StepOutcome, no_clock, read_state
 from aipr.history import run_history
@@ -143,7 +143,7 @@ class _Run:
     def _positions(self) -> tuple[LoopPosition, ...]:
         return tuple(LoopPosition(loop=each.loop, number=each.number) for each in self.passes)
 
-    def _finished(self, step: Step, status: Literal["ok", "failed"]) -> None:
+    def _finished(self, step: Step, status: Literal["ok", "failed", "cancelled"]) -> None:
         """Tell the observer a step ended; the run file already holds it."""
         self.observer.notify(
             StepFinished(
@@ -213,6 +213,17 @@ class _Run:
         self._save("failed", failure=told)
         self._finished(step, "failed")
         return self._failed(told)
+
+    def _record_cancelled(
+        self, step: Step, stopped: StepCancelledError, marks: JsonObject
+    ) -> RunResult:
+        """Trace the step cut between two attempts, with what it did, and save the cancelled run."""
+        entry = _entry(step.name, step.kind, "cancelled", len(stopped.attempt_log)) | marks
+        entry["log"] = stopped.attempt_log
+        self.trace.append(entry)
+        self._save("cancelled")
+        self._finished(step, "cancelled")
+        return RunResult(run_id=self.identity.run_id, status="cancelled")
 
     def _record_success(
         self,
@@ -299,6 +310,8 @@ class _Run:
             outcome = self.executors[step.kind](visible, state, context)
         except StepFailedError as failure:
             return self._record_failure(step, failure, marks)
+        except StepCancelledError as cut:
+            return self._record_cancelled(step, cut, marks)
         self.state.update(outcome.updates)
         # Start reads nothing from before it: its input is what it has just kept.
         step_input = _step_input(step, visible, self.state if step.kind == "start" else state)

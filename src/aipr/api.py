@@ -208,6 +208,7 @@ def _executors(
         monotonic,
         _locator(loaded, options),
         _observer(ports),
+        ports.cancellation,
     )
     script = ScriptExecutor(ports.scripts, content.procedure.requires)
     if ports.decisions is None:
