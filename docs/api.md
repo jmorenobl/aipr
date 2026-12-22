@@ -131,8 +131,8 @@ have no time if the run had `record_times` off.
 | The run was cancelled | `RunResult` with status `cancelled`, with no result and no failure |
 | The folder is not a valid procedure, or is not there, or `procedure.aip`, `aipr.toml`, a prompt file or an asset cannot be read (`missing_file`) | `ProcedureError` from `load`; its `diagnostics` are data (`Diagnostic`: `severity`, `code`, `message`, `file`, `line`) |
 | Another file of the folder cannot be read | `UsageError` from `load` |
-| The run cannot start: bad inputs (they must be JSON), options or ports | `UsageError`. No port was called, so there is no run file |
-| `clock.now()` gave a time with no zone | `UsageError` when the first step ends, so there is no run file |
+| The run cannot start: bad inputs (JSON, nested at most 200 deep), options or ports | `UsageError`. No port was called, so there is no run file |
+| `clock.now()` gave a time with no zone, with `record_times` on | `UsageError` when the first step ends, so there is no run file |
 | The run file could not be saved | `StoreError` from `FileRunStore`, or what your own store raises. The run stops there |
 | A port or the observer raised anything else | That same exception. The run file stays as it was last saved: with status `running`, unless the observer raised after the last save; if nothing was saved yet, there is none |
 
@@ -166,7 +166,8 @@ skipped. `judge_for` is called once for each different text, before the run star
   the agent printed in `AgentReply.text`: one JSON object, bare, in a code block or in the envelope
   of `claude -p --output-format json`. If you know what the call used, put it in `AgentReply.usage`
   (`Usage`: `input_tokens`, `output_tokens`, `cache_read_input_tokens`,
-  `cache_creation_input_tokens` and `cost_usd`; leave out the ones you do not know). A bad answer is not an error: the gates reject it
+  `cache_creation_input_tokens` and `cost_usd`; leave out the ones you do not know). A bad answer, or one nested
+  more than 200 deep, is not an error: the gates reject it
   and the agent is asked again. Raise `AgentUnavailableError(cause)` when the agent could not
   answer at all: the run fails at that step with code `server` and no other attempt.
 - **Scripts.** `script` is a path in the procedure folder. It gets `payload` as JSON on stdin, and
@@ -245,3 +246,5 @@ minor version; from 1.0 on, the major one. Pin the minor version until then.
 
 `format_version` is 1 in the run file and in the graph, each on its own count. It goes up only when
 a key is removed or changes its meaning. A run file without it was written before it existed.
+Before 1.0 one meaning changed without raising it: a token count that is not known is `null`, and the
+first run files with `usage` have a 0 there.

@@ -124,3 +124,16 @@ def test_an_answer_that_is_no_json_object_keeps_its_usage() -> None:
 @pytest.mark.parametrize("cost", [None, 0.25])
 def test_the_cost_of_a_call_is_kept_as_it_is(cost: float | None) -> None:
     assert usage_json(Usage(cost_usd=cost))["cost_usd"] == cost
+
+
+def test_an_amount_of_a_port_that_is_no_amount_is_not_known() -> None:
+    kept = usage_json(Usage(input_tokens=-1, output_tokens=0, cost_usd=float("nan")))
+
+    assert (kept["input_tokens"], kept["output_tokens"], kept["cost_usd"]) == (None, 0, None)
+
+
+def test_a_usage_that_says_nothing_leaves_no_usage_key() -> None:
+    log = _log(Replies(_reply('{"reply": "ok"}', Usage())), Replies(_verdict(True, Usage())), 1)
+
+    assert isinstance(log[0], dict)
+    assert {"usage", "judge_usage"}.isdisjoint(log[0])

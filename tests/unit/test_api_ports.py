@@ -93,6 +93,13 @@ def folder(tmp_path: Path) -> Path:
     return target
 
 
+def _nested(depth: int) -> api.JsonValue:
+    value: api.JsonValue = []
+    for _ in range(depth - 1):
+        value = [value]
+    return value
+
+
 def _run(
     folder: Path,
     agent: Agent,
@@ -100,6 +107,7 @@ def _run(
     *,
     tags: api.JsonValue = None,
     run_id: str = "case-1",
+    max_attempts: int = 3,
     clock: Clock | None = None,
     judge_for: Callable[[str], api.AgentPort | None] | None = None,
 ) -> api.RunResult:
@@ -111,7 +119,9 @@ def _run(
         judge_for=judge_for,
     )
     inputs: api.JsonObject = {"tags": ["new"] if tags is None else tags}
-    return api.run(api.load(folder), inputs, ports, api.RunOptions(run_id=run_id))
+    return api.run(
+        api.load(folder), inputs, ports, api.RunOptions(run_id=run_id, max_attempts=max_attempts)
+    )
 
 
 def test_a_judge_that_cannot_be_built_is_refused_before_anything_runs(folder: Path) -> None:
@@ -269,3 +279,62 @@ def test_the_target_of_a_record_is_where_the_folder_was_when_it_was_loaded(
     record = api.aip_record(loaded, store.saved[-1], workdir="/w", created=now, finished=now)
 
     assert record["target"] == str(folder.resolve())
+
+
+def test_an_input_as_deep_as_allowed_is_kept_by_the_file_store(
+    folder: Path, tmp_path: Path
+) -> None:
+    result = _run(folder, Agent(), FileRunStore(tmp_path), tags=_nested(200))
+
+    assert result.status == "done"
+    assert FileRunStore(tmp_path).load("case-1")["status"] == "done"
+
+
+def test_an_input_nested_deeper_is_refused_before_anything_runs(folder: Path) -> None:
+    agent, store = Agent(), Store()
+
+    with pytest.raises(api.UsageError, match="input tags is not JSON"):
+        _run(folder, agent, store, tags=_nested(202))
+
+    assert (agent.asked, store.saved) == (0, [])
+
+
+def test_an_answer_nested_too_deep_to_keep_is_asked_again(folder: Path, tmp_path: Path) -> None:
+    deep = json.dumps({"drawer": "top", "extra": _nested(300)})
+    agent = Agent(deep, ANSWER)
+
+    assert _run(folder, agent, FileRunStore(tmp_path)).status == "done"
+    assert agent.asked == 3
+
+
+def test_a_record_too_deep_to_write_is_a_store_error(tmp_path: Path) -> None:
+    with pytest.raises(api.StoreError, match="cannot write run file"):
+        FileRunStore(tmp_path).save("case-1", {"value": _nested(5000)})
+
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("run_id", [5, None])
+def test_a_run_id_that_is_no_text_is_refused(folder: Path, run_id: object) -> None:
+    with pytest.raises(api.UsageError, match="it must be a plain name"):
+        _run(folder, Agent(), Store(), run_id=run_id)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("attempts", [2.5, "3", True])
+def test_attempts_that_are_no_whole_number_are_refused_before_anything_runs(
+    folder: Path, attempts: object
+) -> None:
+    store = Store()
+
+    with pytest.raises(api.UsageError, match="max_attempts must be at least 1"):
+        _run(folder, Agent(), store, max_attempts=attempts)  # type: ignore[arg-type]
+
+    assert store.saved == []
+
+
+@pytest.mark.parametrize("inputs", [None, [], {"tags": [], 1: "x"}])
+def test_inputs_that_are_no_json_object_are_refused(folder: Path, inputs: object) -> None:
+    ports = api.RunPorts(agent=Agent(), scripts=Sandbox(), store=Store(), clock=Clock())
+
+    with pytest.raises(api.UsageError, match="inputs must be a JSON object"):
+        api.run(api.load(folder), inputs, ports, api.RunOptions(run_id="r"))  # type: ignore[arg-type]

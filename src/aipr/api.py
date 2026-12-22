@@ -266,8 +266,8 @@ def _require_exportable(loaded: LoadedProcedure, run_file: JsonObject) -> None:
         raise UsageError(f"run {run_id} is {status}: only a done or failed run can be exported")
 
 
-def _require_attempts(max_attempts: int) -> None:
-    if max_attempts < 1:
+def _require_attempts(max_attempts: object) -> None:
+    if isinstance(max_attempts, bool) or not isinstance(max_attempts, int) or max_attempts < 1:
         raise UsageError("max_attempts must be at least 1")
 
 
@@ -297,6 +297,11 @@ def _judges(loaded: LoadedProcedure, ports: RunPorts) -> Mapping[str, AgentPort]
     return built
 
 
+def _require_object(inputs: object) -> None:
+    if not isinstance(inputs, dict) or not all(isinstance(name, str) for name in inputs):
+        raise UsageError("inputs must be a JSON object")
+
+
 def _require_json(inputs: JsonObject) -> None:
     """The run file is JSON: refuse an input it could not hold as it was given."""
     for name, value in inputs.items():
@@ -322,6 +327,7 @@ def run(
     _require_judge_for(loaded, ports)
     _require_decisions(loaded, ports)
     procedure = content_of(loaded).procedure
+    _require_object(inputs)
     refuse_bad_inputs(procedure.steps[0], inputs)
     _require_json(inputs)
     judges = _judges(loaded, ports)

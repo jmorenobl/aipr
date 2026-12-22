@@ -25,7 +25,14 @@ from aipr.gates import (
     shape_gates,
     type_gates,
 )
-from aipr.jsonio import answer_value, as_number, parse_agent_answer, parse_object
+from aipr.jsonio import (
+    answer_value,
+    as_cost,
+    as_count,
+    as_number,
+    parse_agent_answer,
+    parse_kept_object,
+)
 from aipr.model import (
     ANSWER_TYPES,
     Config,
@@ -197,14 +204,20 @@ def _request(step: Step, context: StepContext) -> AgentRequest:
 
 
 def usage_json(usage: Usage) -> JsonObject:
-    """The five keys the run file keeps for one call; each is null when not known."""
+    """The five keys the run file keeps for one call; each is null when not known or no amount."""
     return {
-        "input_tokens": usage.input_tokens,
-        "output_tokens": usage.output_tokens,
-        "cache_read_input_tokens": usage.cache_read_input_tokens,
-        "cache_creation_input_tokens": usage.cache_creation_input_tokens,
-        "cost_usd": usage.cost_usd,
+        "input_tokens": as_count(usage.input_tokens),
+        "output_tokens": as_count(usage.output_tokens),
+        "cache_read_input_tokens": as_count(usage.cache_read_input_tokens),
+        "cache_creation_input_tokens": as_count(usage.cache_creation_input_tokens),
+        "cost_usd": as_cost(usage.cost_usd),
     }
+
+
+def _measured(key: str, usage: Usage | None) -> JsonObject:
+    """The usage of a call under `key`; no key at all when the call says nothing it used."""
+    kept: JsonObject = {} if usage is None else usage_json(usage)
+    return {key: kept} if any(amount is not None for amount in kept.values()) else {}
 
 
 def _attempt_entry(
@@ -224,11 +237,8 @@ def _attempt_entry(
         entry["gate"] = rejection.gate
     if unanswered is not None:
         entry["rejection"] = str(unanswered)
-    if usage is not None:
-        entry["usage"] = usage_json(usage)
-    if judge is not None and judge.usage is not None:
-        entry["judge_usage"] = usage_json(judge.usage)
-    return entry
+    judge_usage = None if judge is None else judge.usage
+    return entry | _measured("usage", usage) | _measured("judge_usage", judge_usage)
 
 
 def _unanswered(step: Step, error: AgentUnavailableError, log: list[JsonValue]) -> StepFailedError:
@@ -526,7 +536,7 @@ class ScriptExecutor:
         result = self.scripts.run(step.script, payload, step.command[2:])
         if result.timed_out is not None:
             raise _timed_out(step, result.timed_out)
-        printed = parse_object(result.output) if result.ok else None
+        printed = parse_kept_object(result.output) if result.ok else None
         if printed is None:
             raise _ran_and_failed(
                 step,
