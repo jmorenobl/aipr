@@ -6,6 +6,7 @@ ports of a run.
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 
 from aipr.decide import DecideExecutor
@@ -86,6 +87,7 @@ __all__ = (
     "StoreError",
     "Usage",
     "UsageError",
+    "aip_record",
     "load",
     "run",
 )
@@ -215,6 +217,19 @@ def _executors(
         return build_registry(agent, script)
     decide = DecideExecutor(ports.decisions, content.config.decision_model, monotonic)
     return build_registry(agent, script, decide)
+
+
+def aip_record(
+    loaded: LoadedProcedure,
+    run_file: JsonObject,
+    *,
+    workdir: str,
+    created: datetime,
+    finished: datetime,
+) -> JsonObject:
+    """The record of the AIP reference console for a done or failed run of this very version."""
+    del loaded, run_file, workdir, created, finished
+    raise NotImplementedError
 
 
 def _require_attempts(max_attempts: int) -> None:
