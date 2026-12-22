@@ -268,6 +268,27 @@ def test_a_folder_without_warnings_loads_with_none(folder: Path) -> None:
     assert api.load(folder).warnings == ()
 
 
+@pytest.mark.parametrize(
+    ("root", "shown"),
+    [
+        (None, "{folder}/references/style.md"),
+        ("", "references/style.md"),
+        ("/r", "/r/references/style.md"),
+    ],
+)
+def test_a_prompt_puts_the_reference_root_before_the_path_of_a_reference(
+    folder: Path, root: str | None, shown: str
+) -> None:
+    agent = Agent('{"better": "Hi"}')
+    ports = api.RunPorts(agent=agent, scripts=NoScripts(), store=Store(), clock=StoppedClock())
+    options = api.RunOptions(run_id="case-1", reference_root=root)
+
+    api.run(api.load(folder), {"text": "Hello"}, ports, options)
+
+    assert f"- {shown.format(folder=folder.as_posix())}: The style." in agent.requests[0].prompt
+    assert agent.requests[0].references == STYLE
+
+
 def test_the_command_agent_sends_the_prompt_of_the_question() -> None:
     agent = SubprocessAgent(f"{sys.executable} -c 'print(input().upper())'")
 

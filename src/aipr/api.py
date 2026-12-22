@@ -17,7 +17,7 @@ from aipr.errors import (
     StoreError,
     UsageError,
 )
-from aipr.executors import AgentExecutor, Executor, ScriptExecutor, build_registry
+from aipr.executors import AgentExecutor, Executor, ScriptExecutor, as_written, build_registry
 from aipr.loader import LoadedFolder, read_folder, read_version
 from aipr.model import JsonObject, JsonValue
 from aipr.ports import (
@@ -151,6 +151,17 @@ def content_of(loaded: LoadedProcedure) -> LoadedFolder:
     return loaded._content
 
 
+def _locator(loaded: LoadedProcedure, options: RunOptions) -> Callable[[str], str]:
+    """How a prompt names a reference: under the reference root, or as the procedure writes it."""
+    if options.reference_root is None:
+        root = loaded.folder
+    elif options.reference_root == "":
+        return as_written
+    else:
+        root = Path(options.reference_root)
+    return lambda path: (root / path).as_posix()
+
+
 def _executors(
     loaded: LoadedProcedure, ports: RunPorts, options: RunOptions
 ) -> Mapping[str, Executor]:
@@ -165,7 +176,7 @@ def _executors(
         ports.judge_for,
         options.agent_name,
         monotonic,
-        lambda path: (loaded.folder / path).as_posix(),
+        _locator(loaded, options),
     )
     script = ScriptExecutor(ports.scripts, content.procedure.requires)
     if ports.decisions is None:
