@@ -6,7 +6,7 @@ from dataclasses import replace
 import pytest
 
 from aipr.errors import ProcedureError, diagnostic_text
-from aipr.loop_view import loop_view
+from aipr.execution.loop_view import loop_view
 from aipr.model import Field, JsonObject, Loop, LoopPass, Procedure, Question, Step
 from aipr.validation.loop_keys import body_keys, exit_marks, keys_behind, name_problem
 from aipr.validation.reads import validate_reads, validate_reads_available

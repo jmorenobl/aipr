@@ -10,9 +10,9 @@ from aipr.errors import (
     StepCancelledError,
     StepFailedError,
 )
-from aipr.events import AttemptAccepted, AttemptRejected, NullObserver, RunObserver
-from aipr.executors import StepOutcome, kept_answers, no_clock, read_state
-from aipr.gates import (
+from aipr.execution.events import AttemptAccepted, AttemptRejected, NullObserver, RunObserver
+from aipr.execution.executors import StepOutcome, kept_answers, no_clock, read_state
+from aipr.execution.gates import (
     NamedGate,
     Rejection,
     checks_gate,

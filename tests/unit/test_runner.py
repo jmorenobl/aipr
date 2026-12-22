@@ -5,13 +5,13 @@ from dataclasses import replace
 
 import pytest
 
-from aipr.agent_step import build_prompt
 from aipr.errors import StepFailedError, UsageError
-from aipr.executors import execute_end, execute_start
+from aipr.execution.agent_step import build_prompt
+from aipr.execution.executors import execute_end, execute_start
+from aipr.execution.runner import Clocks, RunIdentity, RunResult, run_procedure
 from aipr.jsonio import parse_agent_answer, parse_object
 from aipr.model import Config, Field, JsonObject, JsonValue, Procedure, Step, StepConfig
 from aipr.ports import ScriptResult
-from aipr.runner import Clocks, RunIdentity, RunResult, run_procedure
 from aipr.runs.version import RunVersion
 from tests.unit.registries import IDENTITY, VERSION, failure_of, registry_for
 

@@ -3,9 +3,9 @@
 import pytest
 
 from aipr.errors import ProcedureError
+from aipr.execution.runner import run_procedure
 from aipr.language.parser import parse_procedure
 from aipr.model import Config, JsonObject, Procedure
-from aipr.runner import run_procedure
 from aipr.validation.aggregations import validate_aggregation_bars
 from aipr.validation.labels import validate_comparison_labels
 from aipr.validation.until import validate_loop_until

@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from aipr.decide import DecideExecutor, build_request
 from aipr.errors import StepFailedError
+from aipr.execution.decide import DecideExecutor, build_request
 from aipr.model import DecisionModelConfig, Field, JsonObject, JsonValue, Question, Step
 from aipr.ports import HttpReply
 

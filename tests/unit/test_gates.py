@@ -5,7 +5,7 @@ from collections.abc import Sequence
 import pytest
 
 from aipr.errors import AgentUnavailableError
-from aipr.gates import (
+from aipr.execution.gates import (
     checks_gate,
     judge_gate,
     mistyped,

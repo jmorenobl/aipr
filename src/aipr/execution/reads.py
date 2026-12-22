@@ -1,7 +1,7 @@
 """What a step reads must be in the state, with the type its Read writes, before it runs."""
 
 from aipr.errors import StepFailedError
-from aipr.gates import mistyped
+from aipr.execution.gates import mistyped
 from aipr.model import JsonObject, Step
 from aipr.paths import resolve_path
 

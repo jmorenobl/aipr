@@ -5,8 +5,8 @@ from dataclasses import replace
 import pytest
 
 from aipr.errors import StepFailedError
+from aipr.execution.reads import refuse_reads
 from aipr.model import Field, JsonObject, Step
-from aipr.reads import refuse_reads
 
 STEP = Step("send", "agent", reads=("summary", "urgent"))
 

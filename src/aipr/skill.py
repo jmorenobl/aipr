@@ -4,8 +4,8 @@ import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from aipr.agent_step import key_line
-from aipr.gates import mistyped, value_only_gate
+from aipr.execution.agent_step import key_line
+from aipr.execution.gates import mistyped, value_only_gate
 from aipr.jsonio import parse_agent_answer
 from aipr.model import Field, JsonObject, JsonValue, Procedure
 from aipr.validation.reads import required_end_keys

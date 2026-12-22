@@ -9,8 +9,6 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from aipr.agent_step import AgentExecutor, as_written
-from aipr.decide import DecideExecutor
 from aipr.errors import (
     AgentUnavailableError,
     AiprError,
@@ -19,7 +17,9 @@ from aipr.errors import (
     StoreError,
     UsageError,
 )
-from aipr.events import (
+from aipr.execution.agent_step import AgentExecutor, as_written
+from aipr.execution.decide import DecideExecutor
+from aipr.execution.events import (
     AttemptAccepted,
     AttemptRejected,
     NullObserver,
@@ -29,7 +29,8 @@ from aipr.events import (
     StepFinished,
     StepStarted,
 )
-from aipr.executors import Executor, ScriptExecutor, build_registry, refuse_bad_inputs
+from aipr.execution.executors import Executor, ScriptExecutor, build_registry, refuse_bad_inputs
+from aipr.execution.runner import Clocks, RunFailure, RunIdentity, RunResult, run_procedure
 from aipr.graph import graph_data
 from aipr.jsonio import is_json
 from aipr.loading.loader import LoadedFolder, read_folder, read_version
@@ -49,7 +50,6 @@ from aipr.ports import (
     ScriptResult,
     Usage,
 )
-from aipr.runner import Clocks, RunFailure, RunIdentity, RunResult, run_procedure
 from aipr.runs.record import RecordMeta, build_record, format_instant
 from aipr.runs.run_ids import require_plain_run_id
 from aipr.runs.version import RunVersion

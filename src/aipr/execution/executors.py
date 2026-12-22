@@ -5,13 +5,13 @@ from collections.abc import Container, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Protocol
 
-from aipr.aggregate import fold, resolve
 from aipr.errors import StepFailedError, UsageError
-from aipr.gates import run_gates, script_shape_gates, shape_gates
+from aipr.execution.aggregate import fold, resolve
+from aipr.execution.gates import run_gates, script_shape_gates, shape_gates
+from aipr.execution.requirements import unmet
 from aipr.jsonio import answer_value, as_number, parse_kept_object
 from aipr.model import ANSWER_TYPES, JsonObject, JsonValue, Step, StepContext
 from aipr.ports import ScriptPort, ScriptResult, exit_reason
-from aipr.requirements import unmet
 
 
 @dataclass(frozen=True)

@@ -1,5 +1,5 @@
-from aipr.aggregate import fold, resolve
-from aipr.executors import execute_aggregate
+from aipr.execution.aggregate import fold, resolve
+from aipr.execution.executors import execute_aggregate
 from aipr.model import Aggregation, Field, Step
 
 TONE = {"value": "calm", "probabilities": {"calm": 0.71, "angry": 0.25}}

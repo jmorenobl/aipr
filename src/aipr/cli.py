@@ -39,7 +39,7 @@ from aipr.errors import (
     UsageError,
     diagnostic_text,
 )
-from aipr.executors import refuse_missing_inputs
+from aipr.execution.executors import refuse_missing_inputs
 from aipr.graph import graph_data, render_mermaid_graph, render_text_graph
 from aipr.jsonio import parse_object
 from aipr.loading.loader import load_folder

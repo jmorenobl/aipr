@@ -1,7 +1,7 @@
 import pytest
 
 from aipr.errors import ProcedureError
-from aipr.executors import execute_route
+from aipr.execution.executors import execute_route
 from aipr.language.parser import parse_procedure
 from aipr.model import Step
 

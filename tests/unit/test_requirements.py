@@ -1,4 +1,4 @@
-from aipr.requirements import unmet
+from aipr.execution.requirements import unmet
 
 
 def test_a_newer_version_meets_the_requirement() -> None:

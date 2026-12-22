@@ -6,9 +6,9 @@ from dataclasses import replace
 import pytest
 
 from aipr.adapters.processes import PromptAgent
-from aipr.agent_step import AgentExecutor
 from aipr.errors import AgentUnavailableError
-from aipr.events import (
+from aipr.execution.agent_step import AgentExecutor
+from aipr.execution.events import (
     AttemptAccepted,
     AttemptRejected,
     NullObserver,
@@ -17,10 +17,10 @@ from aipr.events import (
     StepFinished,
     StepStarted,
 )
-from aipr.executors import ScriptExecutor, build_registry
+from aipr.execution.executors import ScriptExecutor, build_registry
+from aipr.execution.runner import RunResult, run_procedure
 from aipr.model import Config, Field, JsonObject, Procedure, Step, StepConfig
 from aipr.ports import ScriptResult
-from aipr.runner import RunResult, run_procedure
 from tests.unit.registries import IDENTITY
 
 START = Step("start", "start", produces=(Field("text", "string"),), next_step="summarise")

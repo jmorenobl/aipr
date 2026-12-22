@@ -1,4 +1,4 @@
-from aipr.history import run_history
+from aipr.execution.history import run_history
 from aipr.model import Field, JsonObject, LoopPass, Procedure, Step
 
 

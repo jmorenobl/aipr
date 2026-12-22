@@ -3,11 +3,11 @@
 from collections.abc import Mapping, Sequence
 
 from aipr.adapters.processes import PromptAgent
-from aipr.agent_step import AgentExecutor
-from aipr.executors import Executor, ScriptExecutor, build_registry
+from aipr.execution.agent_step import AgentExecutor
+from aipr.execution.executors import Executor, ScriptExecutor, build_registry
+from aipr.execution.runner import RunFailure, RunIdentity, RunResult
 from aipr.model import Config, JsonObject
 from aipr.ports import PromptPort, ScriptPort, ScriptResult
-from aipr.runner import RunFailure, RunIdentity, RunResult
 from aipr.runs.version import RunVersion
 
 VERSION = RunVersion("b" * 64, "c" * 64)
