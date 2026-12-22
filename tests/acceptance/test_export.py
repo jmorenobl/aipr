@@ -57,6 +57,10 @@ def test_exp_004() -> None: ...
 def test_exp_005() -> None: ...
 
 
+@scenario(FEATURE, "A time with no zone is refused")
+def test_exp_006() -> None: ...
+
+
 @when(parsers.re(r'^I add the line "(?P<line>[^"]+)" to "(?P<path>[^"]+)"$'))
 def _add_line(library: "Library", line: str, path: str) -> None:
     target = library.root / path

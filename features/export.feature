@@ -60,3 +60,12 @@ Feature: Export a run to the format of the AIP reference console
     And I export the run "case-1" through the library, created at "2026-01-02T12:00:00+02:00" and finished at "2026-01-02T12:05:00+02:00"
     Then the AIP record has "created" with "2026-01-02T10:00:00.000+00:00"
     And the AIP record has "run.finished" with "2026-01-02T10:05:00.000+00:00"
+
+  @EXP-006
+  Scenario: A time with no zone is refused
+    When I run "billing-support-agent" through the library as run "case-1" with inputs:
+      """
+      {"message": "I was charged twice"}
+      """
+    And I export the run "case-1" through the library, created at "2026-01-02T12:00:00" and finished at "2026-01-02T12:05:00+02:00"
+    Then the library raises UsageError containing "has no zone"

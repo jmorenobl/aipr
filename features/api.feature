@@ -460,3 +460,18 @@ Feature: Run a procedure from Python through aipr.api
       {"angry": {"value": true, "confidence": 0.8, "noul": 0.9}}
       """
     And the library decision port was asked 1 time, at "http://model.test/decide"
+    And the library decision port was sent model "d3" and state:
+      """
+      {"message": "I was charged twice"}
+      """
+
+  @API-024
+  Scenario: An answer nested too deep to keep is a bad answer
+    Given the library agent first answers step "triage" with an extra key nested 2000 deep
+    When I run "billing-support-agent" through the library as run "case-1" with inputs:
+      """
+      {"message": "I was charged twice"}
+      """
+    Then the library result has status "done" and run id "case-1"
+    And attempt 1 of step "triage" in the run file of "case-1" has "gate" with "type"
+    And attempt 2 of step "triage" in the run file of "case-1" has no "gate"

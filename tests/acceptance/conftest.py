@@ -1141,6 +1141,7 @@ class Library:
     judge_for_gives_none: bool = False
     decision_reply: str | None = None
     decision_urls: list[str] = field(default_factory=list)
+    decision_bodies: list[api.JsonObject] = field(default_factory=list)
     store_fails_at: str | None = None
     raises_at: tuple[str, str] | None = None
     barrier: threading.Barrier | None = None
@@ -1314,15 +1315,16 @@ class LibraryScripts:
 
 
 class LibraryDecisions:
-    """Gives the reply of the scenario to every request, and keeps the url of each."""
+    """Gives the reply of the scenario to every request, and keeps the url and the body of each."""
 
     def __init__(self, library: Library, reply: str) -> None:
         self.library = library
         self.reply = reply
 
-    def post(self, url: str, _body: api.JsonObject) -> api.HttpReply:
+    def post(self, url: str, body: api.JsonObject) -> api.HttpReply:
         with self.library.lock:
             self.library.decision_urls.append(url)
+            self.library.decision_bodies.append(body)
         return api.HttpReply(status=200, text=self.reply)
 
 
@@ -1451,9 +1453,26 @@ def _library_decisions(library: Library, docstring: str) -> None:
     )
 )
 def _library_agent_answers_brackets(library: Library, step: str, count: str) -> None:
+    _answer_first(library, step, "[" * int(count))
+
+
+@given(
+    parsers.re(
+        r'^the library agent first answers step "(?P<step>[^"]+)" with '
+        r"an extra key nested (?P<depth>\d+) deep$"
+    )
+)
+def _library_agent_answers_nested(library: Library, step: str, depth: str) -> None:
+    """The next answer of the step, a good one, with one more key."""
+    good = library.answers[step][0][0]
+    nested = "[" * int(depth) + "]" * int(depth)
+    _answer_first(library, step, good.rstrip().removesuffix("}") + f', "extra": {nested}}}')
+
+
+def _answer_first(library: Library, step: str, text: str) -> None:
     answers = library.answers.get(step)
     assert answers, f"the library agent has no answer for step {step} to give next"
-    answers.insert(0, ("[" * int(count), None))
+    answers.insert(0, (text, None))
 
 
 @given(parsers.re(r'^the library store fails when step "(?P<step>[^"]+)" is saved$'))
@@ -1792,6 +1811,12 @@ def _agent_asked_times(library: Library, count: str) -> None:
 )
 def _decisions_asked(library: Library, count: str, url: str) -> None:
     assert library.decision_urls == [url] * int(count)
+
+
+@then(parsers.re(r'^the library decision port was sent model "(?P<model>[^"]+)" and state:$'))
+def _decisions_sent(library: Library, model: str, docstring: str) -> None:
+    sent = [(body.get("model"), body.get("state")) for body in library.decision_bodies]
+    assert sent == [(model, json.loads(docstring))]
 
 
 @then("the library agent and judge were asked, in order:")
