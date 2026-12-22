@@ -31,7 +31,6 @@ from aipr.execution.events import (
 )
 from aipr.execution.executors import Executor, ScriptExecutor, build_registry, refuse_bad_inputs
 from aipr.execution.runner import Clocks, RunFailure, RunIdentity, RunResult, run_procedure
-from aipr.graph import graph_data
 from aipr.jsonio import is_json
 from aipr.loading.loader import LoadedFolder, read_folder, read_version
 from aipr.model import JsonObject, JsonValue
@@ -54,6 +53,7 @@ from aipr.runs.record import RecordMeta, build_record, format_instant
 from aipr.runs.run_ids import require_plain_run_id
 from aipr.runs.version import RunVersion
 from aipr.validation.warnings import procedure_warnings
+from aipr.views.graph import graph_data
 
 __all__ = (
     "AgentPort",

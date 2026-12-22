@@ -4,7 +4,7 @@ import hashlib
 
 from aipr.runs.record import bundle_id
 from aipr.runs.version import RunVersion, config_id, run_version
-from aipr.trace import version_fields, version_lines
+from aipr.views.trace import version_fields, version_lines
 
 BUNDLE = "b" * 64
 CONFIG = "c" * 64

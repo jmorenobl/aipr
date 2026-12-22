@@ -2,7 +2,7 @@ import pytest
 
 from aipr.errors import UsageError
 from aipr.model import JsonObject
-from aipr.trace import format_entry, trace_entries, trace_view
+from aipr.views.trace import format_entry, trace_entries, trace_view
 
 RECORD: JsonObject = {
     "trace": [

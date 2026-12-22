@@ -1,6 +1,6 @@
-from aipr.graph import graph_data, render_mermaid_graph, render_text_graph
 from aipr.language.parser import parse_procedure
 from aipr.model import Config, StepConfig
+from aipr.views.graph import graph_data, render_mermaid_graph, render_text_graph
 
 TRIAGE = """Procedure triage "Escalate."
 

@@ -10,7 +10,7 @@ from aipr.execution.agent_step import build_prompt
 from aipr.execution.runner import RunResult, run_procedure
 from aipr.model import Config, Field, JsonObject, JsonValue, Loop, LoopPass, Procedure, Step
 from aipr.ports import ScriptResult
-from aipr.trace import format_entry
+from aipr.views.trace import format_entry
 from tests.unit.registries import IDENTITY, FakeStore, failure_of, registry_for
 
 CHECK = Step(

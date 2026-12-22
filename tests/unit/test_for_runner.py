@@ -5,12 +5,12 @@ import pytest
 from aipr.errors import ProcedureError
 from aipr.execution.agent_step import build_prompt
 from aipr.execution.runner import RunResult, run_procedure
-from aipr.graph import loop_label, render_mermaid_graph, render_text_graph
 from aipr.language.parser import parse_procedure
 from aipr.model import Config, JsonObject, LoopPass, Procedure, Step
 from aipr.validation.producers import validate_duplicate_producers
 from aipr.validation.reads import validate_collect, validate_reads, validate_reads_available
 from aipr.validation.until import validate_loop_until
+from aipr.views.graph import loop_label, render_mermaid_graph, render_text_graph
 from tests.unit.registries import IDENTITY, FakeStore, NoScripts, failure_of, registry_for
 
 SOURCE = """Procedure batch "Reply."
