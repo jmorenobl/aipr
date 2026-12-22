@@ -29,7 +29,8 @@ from aipr.adapters.workspace import (
     write_files,
 )
 from aipr.authoring.make import make_procedure
-from aipr.bench import ArmExecutor, ArmRun, Check, check_reason, run_bench
+from aipr.benchmark.bench import ArmExecutor, ArmRun, Check, check_reason, run_bench
+from aipr.benchmark.skill import build_skill_prompt, read_skill_answer
 from aipr.errors import (
     AgentUnavailableError,
     AiprError,
@@ -45,7 +46,6 @@ from aipr.jsonio import parse_object
 from aipr.loading.loader import load_folder
 from aipr.loading.text import decode_text, not_text_reason
 from aipr.model import JsonObject, Procedure
-from aipr.skill import build_skill_prompt, read_skill_answer
 from aipr.validation.warnings import procedure_warnings
 from aipr.views.graph import graph_data, render_mermaid_graph, render_text_graph
 from aipr.views.trace import format_entry, trace_entries, trace_view, version_fields, version_lines

@@ -3,11 +3,11 @@ from collections.abc import Callable
 
 import pytest
 
-from aipr.bench import ArmRun, check_reason, measure, run_bench, total_usage
-from aipr.benchreport import ArmReport, RunReport, RunUsage
+from aipr.benchmark.bench import ArmRun, check_reason, measure, run_bench, total_usage
+from aipr.benchmark.benchreport import ArmReport, RunReport, RunUsage
+from aipr.benchmark.skill import build_skill_prompt, read_skill_answer
 from aipr.model import Field, Procedure, Step
 from aipr.ports import ScriptResult
-from aipr.skill import build_skill_prompt, read_skill_answer
 
 
 def _envelope(

@@ -3,7 +3,7 @@
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from aipr.benchreport import ArmReport, BenchReport, RunReport, RunUsage
+from aipr.benchmark.benchreport import ArmReport, BenchReport, RunReport, RunUsage
 from aipr.envelope import envelope_usage, read_envelope
 from aipr.model import JsonObject
 from aipr.ports import ScriptResult
