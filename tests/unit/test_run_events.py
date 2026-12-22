@@ -6,6 +6,7 @@ from dataclasses import replace
 import pytest
 
 from aipr.adapters.processes import PromptAgent
+from aipr.errors import AgentUnavailableError
 from aipr.events import (
     AttemptAccepted,
     AttemptRejected,
@@ -71,17 +72,23 @@ class Store:
 class Observer:
     """Keeps each event with how many run files had been saved when it came."""
 
-    def __init__(self, store: Store, raises_at: type[RunEvent] | None = None) -> None:
+    def __init__(
+        self,
+        store: Store,
+        raises_at: type[RunEvent] | tuple[type[RunEvent], ...] = (),
+        error: Exception | None = None,
+    ) -> None:
         self.store = store
         self.raises_at = raises_at
+        self.error = error or RuntimeError("queue full")
         self.events: list[RunEvent] = []
         self.saved_at: list[int] = []
 
     def notify(self, event: RunEvent) -> None:
         self.events.append(event)
         self.saved_at.append(self.store.saved)
-        if self.raises_at is not None and isinstance(event, self.raises_at):
-            raise RuntimeError("queue full")
+        if isinstance(event, self.raises_at):
+            raise self.error
 
 
 def _run(agent: Agent, scripts: Scripts, observer: Observer, config: Config = CHECKED) -> RunResult:
@@ -211,3 +218,15 @@ def test_the_observer_that_does_nothing_takes_every_event() -> None:
     told = NullObserver().notify(RunFinished(run_id="r1", status="done"))
 
     assert told is None
+
+
+@pytest.mark.parametrize("answer", ["sorry", '{"summary": 3}', '{"summary": "ok"}'])
+def test_an_agent_error_the_observer_raises_is_not_read_as_the_agents(answer: str) -> None:
+    observer = Observer(
+        Store(),
+        raises_at=(AttemptRejected, AttemptAccepted),
+        error=AgentUnavailableError("agent", "the observer's own"),
+    )
+
+    with pytest.raises(AgentUnavailableError, match="the observer's own"):
+        _run(Agent(answer), Scripts(), observer)

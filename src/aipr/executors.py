@@ -290,10 +290,12 @@ class AgentExecutor:
     def _judged(
         step: Step,
         reads: JsonObject,
-        answer: JsonObject,
+        answer: JsonObject | None,
         gates: list[NamedGate],
     ) -> tuple[JsonObject, Rejection | None]:
         """The answers to keep and the first gate that rejects the answer: type, then the rest."""
+        if answer is None:
+            return {}, Rejection("type", "the answer is not a JSON object")
         rejection = run_named_gates(type_gates(step.produces), reads, answer)
         if rejection is not None:
             return {}, rejection
@@ -352,16 +354,12 @@ class AgentExecutor:
                 waited += self.monotonic() - asked_at
                 usage = reply.usage
                 answer = parse_agent_answer(reply.text)
-                if answer is None:
-                    rejection = Rejection("type", "the answer is not a JSON object")
-                    log.append(_attempt_entry(reply.text, rejection, usage, attempt_judge))
-                    self._announce(asked, rejection)
-                    continue
                 kept, rejection = self._judged(step, reads, answer, gates)
             except AgentUnavailableError as error:
                 log.append(_attempt_entry(answer, None, usage, attempt_judge, error))
                 raise StepFailedError(step.name, str(error), log, code="server") from error
-            log.append(_attempt_entry(answer, rejection, usage, attempt_judge))
+            answered = reply.text if answer is None else answer
+            log.append(_attempt_entry(answered, rejection, usage, attempt_judge))
             self._announce(asked, rejection)
             if rejection is None:
                 return self._accepted(step, state, kept, attempt, log, waited)
