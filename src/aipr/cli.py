@@ -28,6 +28,7 @@ from aipr.adapters.workspace import (
     validate_in_temp_dir,
     write_files,
 )
+from aipr.authoring.make import make_procedure
 from aipr.bench import ArmExecutor, ArmRun, Check, check_reason, run_bench
 from aipr.errors import (
     AgentUnavailableError,
@@ -43,7 +44,6 @@ from aipr.execution.executors import refuse_missing_inputs
 from aipr.jsonio import parse_object
 from aipr.loading.loader import load_folder
 from aipr.loading.text import decode_text, not_text_reason
-from aipr.make import make_procedure
 from aipr.model import JsonObject, Procedure
 from aipr.skill import build_skill_prompt, read_skill_answer
 from aipr.validation.warnings import procedure_warnings

@@ -1,4 +1,4 @@
-"""Unit tests of aipr.make with in-memory fakes."""
+"""Unit tests of aipr.authoring.make with in-memory fakes."""
 
 import json
 from collections.abc import Mapping
@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 
 from aipr.adapters.workspace import validate_in_temp_dir, write_files
+from aipr.authoring.make import build_prompt, make_procedure, path_problem
 from aipr.errors import AgentUnavailableError, MakeFailedError
-from aipr.make import build_prompt, make_procedure, path_problem
 
 
 @dataclass

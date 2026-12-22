@@ -4,9 +4,9 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
+from aipr.authoring.language_reference import LANGUAGE_REFERENCE
 from aipr.errors import AgentUnavailableError, MakeFailedError
 from aipr.jsonio import parse_agent_answer
-from aipr.language_reference import LANGUAGE_REFERENCE
 from aipr.ports import PromptPort
 from aipr.resources import RESOURCE_DIRECTORIES, is_unsafe
 
