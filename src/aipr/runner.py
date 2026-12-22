@@ -10,7 +10,7 @@ from aipr.events import NullObserver, RunFinished, RunObserver, StepFinished, St
 from aipr.executors import Executor, StepOutcome, no_clock, read_state, refuse_bad_inputs
 from aipr.history import run_history
 from aipr.jsonio import as_number
-from aipr.loop_keys import loop_view
+from aipr.loop_view import loop_view
 from aipr.model import (
     CONTINUE_TARGET,
     JsonObject,

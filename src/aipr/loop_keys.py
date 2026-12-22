@@ -1,9 +1,9 @@
-"""The key every loop has, written by the runtime: what may be read of it and what it holds."""
+"""The key every loop has, written by the runtime: what may be read of it."""
 
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Iterator, Sequence
 
 from aipr.errors import Diagnostic, line_diagnostic
-from aipr.model import JsonObject, Loop, LoopPass, Procedure, Step
+from aipr.model import Loop, Procedure, Step
 
 RESERVED_KEYS = frozenset({"index", "iterations"})
 
@@ -110,19 +110,3 @@ def keys_behind(procedure: Procedure, marks: set[str]) -> set[str]:
     keys = exited_keys([loop for loop in procedure.loops if _exit_mark(loop.name) in marks])
     # Each path may have left a different loop, which is still enough for bare `iterations`.
     return keys | {"iterations"} if _SOME_EXIT in marks else keys
-
-
-def loop_view(passes: Sequence[LoopPass], exited: Mapping[str, int]) -> JsonObject:
-    """The loop keys at one point of a run.
-
-    `passes` are the ones running, outermost first; `exited` the passes each loop left behind
-    ran, in the order the loops exited.
-    """
-    view: JsonObject = {}
-    for name, count in exited.items():
-        view[name] = {"iterations": count}
-        view["iterations"] = count
-    for each in passes:
-        view[each.loop] = {"index": each.number - 1}
-        view["index"] = each.number - 1
-    return view
