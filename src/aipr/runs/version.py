@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from aipr.record import bundle_id, sha256_hex
+from aipr.runs.record import bundle_id, sha256_hex
 
 
 @dataclass(frozen=True)

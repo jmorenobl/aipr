@@ -2,9 +2,9 @@
 
 import hashlib
 
-from aipr.record import bundle_id
+from aipr.runs.record import bundle_id
+from aipr.runs.version import RunVersion, config_id, run_version
 from aipr.trace import version_fields, version_lines
-from aipr.version import RunVersion, config_id, run_version
 
 BUNDLE = "b" * 64
 CONFIG = "c" * 64

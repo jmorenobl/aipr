@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 
 from aipr.model import Field, JsonObject, Procedure, Step
-from aipr.record import RecordMeta, build_record
+from aipr.runs.record import RecordMeta, build_record
 
 _NOW = datetime(2026, 3, 1, 10, 0, tzinfo=UTC)
 _META = RecordMeta("b", "/t", "/w", _NOW, _NOW)

@@ -1,7 +1,7 @@
 import pytest
 
 from aipr.errors import UsageError
-from aipr.run_ids import require_plain_run_id
+from aipr.runs.run_ids import require_plain_run_id
 
 
 @pytest.mark.parametrize("run_id", ["", "..", "a/b", "a\\b", "../case"])

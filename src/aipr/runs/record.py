@@ -9,7 +9,7 @@ from pathlib import PurePosixPath
 from aipr.errors import UsageError
 from aipr.model import ANSWER_TYPES, KIND_NAMES, JsonObject, JsonValue, Procedure
 from aipr.resources import RESOURCE_DIRECTORIES
-from aipr.run_entries import pass_marks
+from aipr.runs.run_entries import pass_marks
 
 _IDENTITY: JsonObject = {"agent": "aipr", "session": None, "user": None}
 

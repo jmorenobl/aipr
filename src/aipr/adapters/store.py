@@ -8,7 +8,7 @@ from pathlib import Path
 from aipr.errors import StoreError, UsageError
 from aipr.jsonio import parse_object
 from aipr.model import JsonObject
-from aipr.run_ids import require_plain_run_id
+from aipr.runs.run_ids import require_plain_run_id
 
 
 def make_runs_folder(folder: Path) -> None:

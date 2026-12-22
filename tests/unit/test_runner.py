@@ -12,7 +12,7 @@ from aipr.jsonio import parse_agent_answer, parse_object
 from aipr.model import Config, Field, JsonObject, JsonValue, Procedure, Step, StepConfig
 from aipr.ports import ScriptResult
 from aipr.runner import Clocks, RunIdentity, RunResult, run_procedure
-from aipr.version import RunVersion
+from aipr.runs.version import RunVersion
 from tests.unit.registries import IDENTITY, VERSION, failure_of, registry_for
 
 START = Step("start", "start", produces=(Field("text", "string"),), next_step="summarise")

@@ -8,7 +8,7 @@ from aipr.executors import Executor, ScriptExecutor, build_registry
 from aipr.model import Config, JsonObject
 from aipr.ports import PromptPort, ScriptPort, ScriptResult
 from aipr.runner import RunFailure, RunIdentity, RunResult
-from aipr.version import RunVersion
+from aipr.runs.version import RunVersion
 
 VERSION = RunVersion("b" * 64, "c" * 64)
 IDENTITY = RunIdentity("r1", VERSION)

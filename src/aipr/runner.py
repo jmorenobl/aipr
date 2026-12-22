@@ -24,7 +24,7 @@ from aipr.model import (
 from aipr.paths import last_word, resolve_path
 from aipr.ports import Cancellation, RunStore, loop_positions
 from aipr.reads import refuse_reads
-from aipr.version import RunVersion
+from aipr.runs.version import RunVersion
 
 RUN_FILE_FORMAT_VERSION = 1
 """Raised when a key of the run file is removed or changes its meaning; a new key does not."""

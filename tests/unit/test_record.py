@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from pathlib import PurePosixPath
 
 from aipr.model import Field, JsonObject, Procedure, Step
-from aipr.record import RecordMeta, build_record, bundle_id, format_instant, is_bundled
+from aipr.runs.record import RecordMeta, build_record, bundle_id, format_instant, is_bundled
 
 META = RecordMeta(
     "b",

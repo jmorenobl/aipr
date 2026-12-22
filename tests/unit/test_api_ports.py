@@ -10,7 +10,7 @@ import pytest
 
 from aipr import api
 from aipr.adapters import FileRunStore, SubprocessAgent
-from aipr.record import format_instant
+from aipr.runs.record import format_instant
 
 PROCEDURE = """\
 Procedure note "Sort a note."

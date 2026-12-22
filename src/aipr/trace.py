@@ -4,7 +4,7 @@ import json
 
 from aipr.errors import UsageError
 from aipr.model import JsonObject, JsonValue
-from aipr.run_entries import pass_marks
+from aipr.runs.run_entries import pass_marks
 
 
 def trace_entries(record: JsonObject, step: str | None) -> list[JsonObject]:
