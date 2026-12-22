@@ -252,8 +252,10 @@ class AgentExecutor:
     observer: RunObserver = field(default_factory=NullObserver)
     cancellation: Cancellation | None = None
 
-    def _stop_requested(self) -> bool:
-        return self.cancellation is not None and self.cancellation.requested()
+    def _stop_before_retry(self, step: Step, attempt: int, log: list[JsonValue]) -> None:
+        """Cancel the step between two attempts, keeping the attempts already made."""
+        if attempt > 1 and self.cancellation is not None and self.cancellation.requested():
+            raise StepCancelledError(step.name, log)
 
     def _judge(self, settings: StepConfig) -> AgentPort | None:
         """The judge of a step that configures one, when a judge can be built."""
@@ -346,8 +348,7 @@ class AgentExecutor:
         log: list[JsonValue] = []
         waited = 0.0
         for attempt in range(1, limit + 1):
-            if attempt > 1 and self._stop_requested():
-                raise StepCancelledError(step.name, log)
+            self._stop_before_retry(step, attempt, log)
             reason = None if rejection is None else rejection.reason
             prompt = build_prompt(step, state, reason, context.loop_pass, self.locate)
             asked = replace(request, prompt=prompt, attempt=attempt)
