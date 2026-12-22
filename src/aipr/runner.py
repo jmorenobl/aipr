@@ -7,7 +7,7 @@ from typing import Literal
 from aipr.aggregate import resolve_answer
 from aipr.errors import StepCancelledError, StepFailedError
 from aipr.events import NullObserver, RunFinished, RunObserver, StepFinished, StepStarted
-from aipr.executors import Executor, StepOutcome, no_clock, read_state
+from aipr.executors import Executor, StepOutcome, no_clock, read_state, refuse_bad_inputs
 from aipr.history import run_history
 from aipr.jsonio import as_number
 from aipr.loop_keys import loop_view
@@ -274,19 +274,16 @@ class _Run:
     def _failed(self, failure: RunFailure) -> RunResult:
         return RunResult(run_id=self.identity.run_id, status="failed", failure=failure)
 
-    def _cancelled(self, step: Step) -> RunResult | None:
-        """Stop the run before `step` if the caller asked: it keeps what ran, and did not fail."""
+    def _cancelled(self) -> RunResult | None:
+        """Stop the run before a step if the caller asked: it keeps what ran, and did not fail."""
         cancellation = self.identity.cancellation
         if cancellation is None or not cancellation.requested():
             return None
-        if step.kind == "start":
-            # Bad inputs are refused even when the run is already cancelled.
-            self.executors[step.kind](step, self.state)
         self._save("cancelled")
         return RunResult(run_id=self.identity.run_id, status="cancelled")
 
     def _step(self, step: Step) -> StepOutcome | RunResult:
-        stopped = self._cancelled(step)
+        stopped = self._cancelled()
         if stopped is not None:
             return stopped
         visible, state = self._visible(step)
@@ -512,5 +509,9 @@ def run_procedure(
     identity: RunIdentity,
     clocks: Clocks = Clocks(),
 ) -> RunResult:
-    """Walk the procedure from Start to End; a failed step ends the run with its reason."""
+    """Walk the procedure from Start to End; a failed step ends the run with its reason.
+
+    Bad inputs are refused first: a run that cannot start calls no port, not even its observer.
+    """
+    refuse_bad_inputs(procedure.steps[0], inputs)
     return _Run(procedure, executors, store, identity, dict(inputs), clocks=clocks).execute()

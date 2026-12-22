@@ -84,16 +84,20 @@ def refuse_missing_inputs(start: Step, inputs: Container[str]) -> None:
     _refuse_inputs_outside("missing", [item.name for item in start.produces], inputs)
 
 
+def refuse_bad_inputs(start: Step, inputs: JsonObject) -> None:
+    """Refuse a run with a missing, undeclared or mistyped input."""
+    refuse_missing_inputs(start, inputs)
+    _refuse_inputs_outside("unknown", inputs, [item.name for item in start.produces])
+    rejection = run_gates(shape_gates(start.produces), {}, inputs)
+    if rejection:
+        raise UsageError(f"invalid input: {rejection}")
+
+
 def execute_start(
     step: Step, state: JsonObject, _context: StepContext | None = None
 ) -> StepOutcome:
-    """Refuse a missing, undeclared or mistyped input; keep answer inputs as answer objects."""
-    declared = [item.name for item in step.produces]
-    refuse_missing_inputs(step, state)
-    _refuse_inputs_outside("unknown", state, declared)
-    rejection = run_gates(shape_gates(step.produces), {}, state)
-    if rejection:
-        raise UsageError(f"invalid input: {rejection}")
+    """Refuse bad inputs; keep answer inputs as answer objects."""
+    refuse_bad_inputs(step, state)
     answers = {
         item.name: _answer_object(state[item.name])
         for item in step.produces

@@ -357,3 +357,57 @@ def test_the_command_agent_sends_the_prompt_of_the_question() -> None:
 
 def test_the_system_clock_gives_a_time_with_its_zone() -> None:
     assert SystemClock().now().tzinfo is UTC
+
+
+class AnyPort:
+    """Every port of a run in one object, which keeps the name of each call it gets."""
+
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+
+    def ask(self, _request: api.AgentRequest) -> api.AgentReply:
+        self.calls.append("ask")
+        return api.AgentReply(text="{}")
+
+    def run(
+        self, _script: str, _payload: api.JsonObject, _arguments: Sequence[str] = ()
+    ) -> api.ScriptResult:
+        self.calls.append("run")
+        return api.ScriptResult(ok=True, output="{}")
+
+    def interpreter_version(self) -> tuple[int, ...]:
+        self.calls.append("interpreter_version")
+        return (3, 12, 0)
+
+    def save(self, _run_id: str, _record: api.JsonObject) -> None:
+        self.calls.append("save")
+
+    def now(self) -> datetime:
+        self.calls.append("now")
+        return datetime(2026, 1, 2, tzinfo=UTC)
+
+    def monotonic(self) -> float:
+        self.calls.append("monotonic")
+        return 0.0
+
+    def notify(self, _event: api.RunEvent) -> None:
+        self.calls.append("notify")
+
+    def requested(self) -> bool:
+        self.calls.append("requested")
+        return False
+
+
+@pytest.mark.parametrize("inputs", [{}, {"text": "x", "other": "y"}, {"text": 3}])
+def test_bad_inputs_are_refused_before_any_port_is_called(
+    folder: Path, inputs: api.JsonObject
+) -> None:
+    port = AnyPort()
+    ports = api.RunPorts(
+        agent=port, scripts=port, store=port, clock=port, observer=port, cancellation=port
+    )
+
+    with pytest.raises(api.UsageError):
+        api.run(api.load(folder), inputs, ports, api.RunOptions(run_id="case-1"))
+
+    assert port.calls == []
