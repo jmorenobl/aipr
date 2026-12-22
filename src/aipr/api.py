@@ -224,16 +224,16 @@ def _executors(
     content = content_of(loaded)
     monotonic = ports.clock.monotonic
     agent = AgentExecutor(
-        ports.agent,
-        ports.scripts,
-        content.config,
-        options.max_attempts,
-        judges.__getitem__,
-        options.agent_name,
-        monotonic,
-        _locator(loaded, options),
-        _observer(ports),
-        ports.cancellation,
+        agent=ports.agent,
+        scripts=ports.scripts,
+        config=content.config,
+        default_attempts=options.max_attempts,
+        judges=judges.__getitem__,
+        agent_name=options.agent_name,
+        monotonic=monotonic,
+        locate=_locator(loaded, options),
+        observer=_observer(ports),
+        cancellation=ports.cancellation,
     )
     script = ScriptExecutor(ports.scripts, content.procedure.requires)
     if ports.decisions is None:
