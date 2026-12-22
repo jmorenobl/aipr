@@ -8,7 +8,7 @@ from aipr.model import JsonObject, JsonValue
 
 
 @dataclass(frozen=True)
-class Usage:
+class RunUsage:
     """The tokens, cost and turns of the agent calls of one run."""
 
     input_tokens: int = 0
@@ -18,8 +18,8 @@ class Usage:
     cost_usd: float = 0.0
     turns: int = 0
 
-    def plus(self, other: "Usage") -> "Usage":
-        return Usage(
+    def plus(self, other: "RunUsage") -> "RunUsage":
+        return RunUsage(
             self.input_tokens + other.input_tokens,
             self.output_tokens + other.output_tokens,
             self.cache_read_input_tokens + other.cache_read_input_tokens,
@@ -42,7 +42,7 @@ class RunReport:
     started_at: float
     seconds: float
     agent_calls: int
-    usage: Usage | None
+    usage: RunUsage | None
     result: JsonObject | None
     decisions: int | None = None
     run_id: str | None = None
@@ -100,7 +100,7 @@ class ArmReport:
         return float(statistics.mean(run.agent_calls for run in self.runs))
 
     @property
-    def measured(self) -> tuple[Usage, ...]:
+    def measured(self) -> tuple[RunUsage, ...]:
         return tuple(run.usage for run in self.runs if run.usage is not None)
 
     @property

@@ -4,7 +4,7 @@ from collections.abc import Callable
 import pytest
 
 from aipr.bench import ArmRun, check_reason, measure, run_bench, total_usage
-from aipr.benchreport import ArmReport, RunReport, Usage
+from aipr.benchreport import ArmReport, RunReport, RunUsage
 from aipr.model import Field, Procedure, Step
 from aipr.ports import ScriptResult
 from aipr.skill import build_skill_prompt, read_skill_answer
@@ -42,7 +42,7 @@ def _procedure() -> Procedure:
 
 
 def test_measure_reads_a_claude_envelope() -> None:
-    assert measure(_envelope()) == Usage(10, 5, 3, 0, 0.5, 2)
+    assert measure(_envelope()) == RunUsage(10, 5, 3, 0, 0.5, 2)
 
 
 @pytest.mark.parametrize("output", [None, "plain", '{"type": "result"}', _envelope(cost=True)])
@@ -51,7 +51,7 @@ def test_measure_refuses_what_is_not_a_measured_envelope(output: str | None) -> 
 
 
 def test_total_usage_of_no_calls_is_zero() -> None:
-    assert total_usage([]) == Usage()
+    assert total_usage([]) == RunUsage()
 
 
 def test_total_usage_is_none_when_one_call_is_not_measured() -> None:
@@ -59,7 +59,7 @@ def test_total_usage_is_none_when_one_call_is_not_measured() -> None:
 
 
 def test_total_usage_sums_the_calls() -> None:
-    assert total_usage([_envelope(), _envelope()]) == Usage(20, 10, 6, 0, 1.0, 4)
+    assert total_usage([_envelope(), _envelope()]) == RunUsage(20, 10, 6, 0, 1.0, 4)
 
 
 def test_check_reason_is_what_the_check_printed() -> None:
@@ -123,12 +123,12 @@ def test_bench_does_not_check_a_run_that_did_not_complete() -> None:
     assert report.skill.runs[0].result is None
 
 
-def _run(ok: bool, usage: Usage | None, decisions: int | None = None) -> RunReport:
+def _run(ok: bool, usage: RunUsage | None, decisions: int | None = None) -> RunReport:
     return RunReport(ok, None if ok else "why", 0.0, 2.0, 1, usage, None, decisions)
 
 
 def test_summary_line_with_every_run_measured() -> None:
-    arm = ArmReport("aipr", (_run(True, Usage(10, 4, 0, 0, 0.25, 1)),))
+    arm = ArmReport("aipr", (_run(True, RunUsage(10, 4, 0, 0, 0.25, 1)),))
     assert arm.summary_line() == (
         "aipr: 1/1 succeeded, time median 2.0s mean 2.0s, per run: 1.0 agent calls, "
         "tokens in 10 out 4, cost $0.2500"
@@ -136,7 +136,7 @@ def test_summary_line_with_every_run_measured() -> None:
 
 
 def test_summary_line_with_some_runs_measured_and_decisions() -> None:
-    arm = ArmReport("aipr", (_run(True, Usage(), 2), _run(False, None, 4)))
+    arm = ArmReport("aipr", (_run(True, RunUsage(), 2), _run(False, None, 4)))
     assert arm.summary_line().endswith(
         "1.0 agent calls, 3.0 decisions, tokens in 0 out 0, cost $0.0000 (measured in 1 of 2 runs)"
     )

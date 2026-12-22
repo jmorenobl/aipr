@@ -3,8 +3,9 @@
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from aipr.benchreport import ArmReport, BenchReport, RunReport, Usage
-from aipr.jsonio import as_number, parse_object
+from aipr.benchreport import ArmReport, BenchReport, RunReport, RunUsage
+from aipr.envelope import usage_of
+from aipr.jsonio import parse_object
 from aipr.model import JsonObject
 from aipr.ports import ScriptResult
 
@@ -26,39 +27,32 @@ type ArmExecutor = Callable[[], ArmRun]
 type Check = Callable[[JsonObject], str | None]
 
 
-def _whole(usage: JsonObject, key: str) -> int:
-    value = usage.get(key)
-    return value if isinstance(value, int) and not isinstance(value, bool) else 0
-
-
-def measure(output: str | None) -> Usage | None:
-    """The usage of one call if its output is a claude -p envelope that reports it."""
+def measure(output: str | None) -> RunUsage | None:
+    """The usage of one call if its output is a claude -p envelope that reports it, with its
+    cost and its turns."""
+    usage = usage_of(output) if output is not None else None
     envelope = parse_object(output) if output is not None else None
-    if envelope is None or envelope.get("type") != "result":
-        return None
-    usage = envelope.get("usage")
-    cost = envelope.get("total_cost_usd")
-    turns = envelope.get("num_turns")
+    turns = envelope.get("num_turns") if envelope is not None else None
     if (
-        not isinstance(usage, dict)
-        or (price := as_number(cost)) is None
+        usage is None
+        or usage.cost_usd is None
         or isinstance(turns, bool)
         or not isinstance(turns, int)
     ):
         return None
-    return Usage(
-        _whole(usage, "input_tokens"),
-        _whole(usage, "output_tokens"),
-        _whole(usage, "cache_read_input_tokens"),
-        _whole(usage, "cache_creation_input_tokens"),
-        price,
+    return RunUsage(
+        usage.input_tokens,
+        usage.output_tokens,
+        usage.cache_read_input_tokens,
+        usage.cache_creation_input_tokens,
+        usage.cost_usd,
         turns,
     )
 
 
-def total_usage(outputs: Sequence[str | None]) -> Usage | None:
+def total_usage(outputs: Sequence[str | None]) -> RunUsage | None:
     """The sum over every call, or None when any call is not measured."""
-    total = Usage()
+    total = RunUsage()
     for output in outputs:
         usage = measure(output)
         if usage is None:

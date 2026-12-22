@@ -2,7 +2,7 @@ import pytest
 
 from aipr.errors import UsageError
 from aipr.model import JsonObject
-from aipr.trace import format_entry, trace_entries
+from aipr.trace import format_entry, trace_entries, trace_view
 
 RECORD: JsonObject = {
     "trace": [
@@ -106,3 +106,47 @@ def test_a_loop_mark_without_its_pass_is_shown_as_none() -> None:
         "passes": [{"loop": "review"}],
     }
     assert format_entry(entry) == "fix agent ok attempts=1 pass=None"
+
+
+def _usage(tokens: int) -> JsonObject:
+    return {"input_tokens": tokens, "cost_usd": None}
+
+
+def test_the_json_trace_keeps_of_each_attempt_only_its_answer_and_its_rejection() -> None:
+    entry: JsonObject = {
+        "step": "reply",
+        "kind": "agent",
+        "log": [
+            {
+                "answer": {"reply": "no"},
+                "rejection": "too short",
+                "gate": "judge",
+                "usage": _usage(100),
+                "judge_usage": _usage(40),
+            },
+            {"answer": {"reply": "yes"}, "rejection": None, "usage": _usage(120)},
+        ],
+    }
+
+    assert trace_view(entry)["log"] == [
+        {"answer": {"reply": "no"}, "rejection": "too short"},
+        {"answer": {"reply": "yes"}, "rejection": None},
+    ]
+
+
+def test_the_json_trace_does_not_change_the_run_file_entry() -> None:
+    entry: JsonObject = {"log": [{"answer": 1, "rejection": None, "usage": _usage(1)}]}
+
+    trace_view(entry)
+
+    assert entry == {"log": [{"answer": 1, "rejection": None, "usage": _usage(1)}]}
+
+
+def test_an_entry_without_a_log_is_printed_as_it_is() -> None:
+    entry: JsonObject = {"step": "start", "kind": "start"}
+
+    assert trace_view(entry) == entry
+
+
+def test_an_attempt_that_is_no_object_is_printed_as_it_is() -> None:
+    assert trace_view({"log": ["odd"]}) == {"log": ["odd"]}

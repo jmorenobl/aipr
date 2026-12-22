@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from aipr.envelope import usage_of
 from aipr.errors import AgentUnavailableError
 from aipr.model import JsonObject
 from aipr.ports import AgentReply, AgentRequest, PromptPort, ScriptResult, exit_reason
@@ -56,7 +57,8 @@ class PromptAgent:
     prompts: PromptPort
 
     def ask(self, request: AgentRequest) -> AgentReply:
-        return AgentReply(text=self.prompts.ask(request.prompt))
+        text = self.prompts.ask(request.prompt)
+        return AgentReply(text=text, usage=usage_of(text))
 
 
 @dataclass(frozen=True)

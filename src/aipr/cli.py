@@ -44,11 +44,11 @@ from aipr.graph import render_mermaid_graph, render_text_graph
 from aipr.jsonio import parse_object
 from aipr.loader import load_folder
 from aipr.make import make_procedure
-from aipr.model import JsonObject, JsonValue, Procedure
+from aipr.model import JsonObject, Procedure
 from aipr.record import RecordMeta, build_record
 from aipr.skill import build_skill_prompt, read_skill_answer
 from aipr.text import decode_text, not_text_reason
-from aipr.trace import format_entry, trace_entries, version_fields, version_lines
+from aipr.trace import format_entry, trace_entries, trace_view, version_fields, version_lines
 from aipr.validation.warnings import procedure_warnings
 
 EXIT_OK = 0
@@ -144,7 +144,7 @@ def _trace(args: argparse.Namespace) -> int:
             "status": record.get("status"),
             "result": record.get("result"),
             "state": record.get("state"),
-            "trace": list[JsonValue](entries),
+            "trace": [trace_view(entry) for entry in entries],
         }
         if "failure" in record:
             report["failure"] = record["failure"]

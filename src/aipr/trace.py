@@ -19,6 +19,24 @@ def trace_entries(record: JsonObject, step: str | None) -> list[JsonObject]:
     return selected
 
 
+_ATTEMPT_KEYS = ("answer", "rejection")
+
+
+def _trimmed_attempt(attempt: JsonValue) -> JsonValue:
+    if not isinstance(attempt, dict):
+        return attempt
+    return {key: attempt[key] for key in _ATTEMPT_KEYS if key in attempt}
+
+
+def trace_view(entry: JsonObject) -> JsonObject:
+    """The entry as `trace --json` prints it: each attempt of its log keeps only its answer and
+    its rejection; the run file keeps the rest (the usage of the calls, for one)."""
+    log = entry.get("log")
+    if not isinstance(log, list):
+        return entry
+    return {**entry, "log": [_trimmed_attempt(attempt) for attempt in log]}
+
+
 _VERSION_KEYS: tuple[tuple[str, str], ...] = (("bundle_id", "bundle"), ("config_id", "config"))
 
 
