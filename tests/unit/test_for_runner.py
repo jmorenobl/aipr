@@ -2,8 +2,8 @@
 
 import pytest
 
+from aipr.agent_step import build_prompt
 from aipr.errors import ProcedureError
-from aipr.executors import build_prompt
 from aipr.graph import loop_label, render_mermaid_graph, render_text_graph
 from aipr.model import Config, JsonObject, LoopPass, Procedure, Step
 from aipr.parser import parse_procedure

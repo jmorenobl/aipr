@@ -1,7 +1,8 @@
 """The step's own seconds leave out the wait for the agent, with fake clocks."""
 
 from aipr.adapters.processes import PromptAgent
-from aipr.executors import AgentExecutor, ScriptExecutor, build_registry
+from aipr.agent_step import AgentExecutor
+from aipr.executors import ScriptExecutor, build_registry
 from aipr.model import Config, Field, JsonObject, Procedure, Step
 from aipr.runner import Clocks, run_procedure
 from tests.unit.registries import IDENTITY, NoScripts

@@ -5,8 +5,9 @@ from dataclasses import replace
 
 import pytest
 
+from aipr.agent_step import build_prompt
 from aipr.errors import StepFailedError, UsageError
-from aipr.executors import build_prompt, execute_end, execute_start
+from aipr.executors import execute_end, execute_start
 from aipr.jsonio import parse_agent_answer, parse_object
 from aipr.model import Config, Field, JsonObject, JsonValue, Procedure, Step, StepConfig
 from aipr.ports import ScriptResult

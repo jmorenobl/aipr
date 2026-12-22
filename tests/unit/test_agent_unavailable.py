@@ -5,8 +5,8 @@ from collections.abc import Sequence
 import pytest
 
 from aipr.adapters.processes import PromptAgent
+from aipr.agent_step import AgentExecutor
 from aipr.errors import AgentUnavailableError, StepFailedError
-from aipr.executors import AgentExecutor
 from aipr.model import Config, Field, JsonObject, Step, StepConfig
 from aipr.ports import ScriptResult
 

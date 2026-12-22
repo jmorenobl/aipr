@@ -1,4 +1,4 @@
-from aipr.executors import build_prompt
+from aipr.agent_step import build_prompt
 from aipr.model import Step
 
 

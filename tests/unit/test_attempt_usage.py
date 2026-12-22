@@ -2,8 +2,8 @@
 
 import pytest
 
+from aipr.agent_step import AgentExecutor, usage_json
 from aipr.errors import AgentUnavailableError, StepFailedError
-from aipr.executors import AgentExecutor, usage_json
 from aipr.model import Config, Field, JsonValue, Step, StepConfig
 from aipr.ports import AgentReply, AgentRequest, Usage
 from tests.unit.registries import NoScripts

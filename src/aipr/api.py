@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
+from aipr.agent_step import AgentExecutor, as_written
 from aipr.decide import DecideExecutor
 from aipr.errors import (
     AgentUnavailableError,
@@ -28,14 +29,7 @@ from aipr.events import (
     StepFinished,
     StepStarted,
 )
-from aipr.executors import (
-    AgentExecutor,
-    Executor,
-    ScriptExecutor,
-    as_written,
-    build_registry,
-    refuse_bad_inputs,
-)
+from aipr.executors import Executor, ScriptExecutor, build_registry, refuse_bad_inputs
 from aipr.graph import graph_data
 from aipr.jsonio import is_json
 from aipr.loader import LoadedFolder, read_folder, read_version

@@ -3,7 +3,7 @@ from dataclasses import dataclass
 import pytest
 
 from aipr.adapters.processes import PromptAgent
-from aipr.executors import AgentExecutor, build_prompt
+from aipr.agent_step import AgentExecutor, build_prompt
 from aipr.model import Config, Step
 from tests.unit.registries import NoScripts
 

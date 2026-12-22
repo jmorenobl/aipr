@@ -3,9 +3,10 @@
 import pytest
 
 from aipr.adapters.processes import PromptAgent
+from aipr.agent_step import AgentExecutor
 from aipr.errors import UsageError
 from aipr.events import AttemptRejected, RunEvent, RunFinished, StepFinished, StepStarted
-from aipr.executors import AgentExecutor, ScriptExecutor, build_registry
+from aipr.executors import ScriptExecutor, build_registry
 from aipr.model import Config, Field, JsonObject, Procedure, Step
 from aipr.runner import RunIdentity, RunResult, run_procedure
 from tests.unit.registries import IDENTITY, VERSION, FakeStore, NoScripts, failure_of, registry_for
