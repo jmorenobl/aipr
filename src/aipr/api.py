@@ -17,6 +17,15 @@ from aipr.errors import (
     StoreError,
     UsageError,
 )
+from aipr.events import (
+    AttemptAccepted,
+    AttemptRejected,
+    RunEvent,
+    RunFinished,
+    RunObserver,
+    StepFinished,
+    StepStarted,
+)
 from aipr.executors import AgentExecutor, Executor, ScriptExecutor, as_written, build_registry
 from aipr.loader import LoadedFolder, read_folder, read_version
 from aipr.model import JsonObject, JsonValue
@@ -46,6 +55,8 @@ __all__ = (
     "AgentRequest",
     "AgentUnavailableError",
     "AiprError",
+    "AttemptAccepted",
+    "AttemptRejected",
     "Clock",
     "DecisionPort",
     "Diagnostic",
@@ -56,7 +67,10 @@ __all__ = (
     "LoopPosition",
     "ProcedureError",
     "Reference",
+    "RunEvent",
     "RunFailure",
+    "RunFinished",
+    "RunObserver",
     "RunOptions",
     "RunPorts",
     "RunResult",
@@ -64,6 +78,8 @@ __all__ = (
     "ScriptPort",
     "ScriptResult",
     "StartInput",
+    "StepFinished",
+    "StepStarted",
     "StoreError",
     "Usage",
     "UsageError",
@@ -109,6 +125,8 @@ class RunPorts:
     """Needed when the procedure has a Decide step."""
     judge_for: Callable[[str], AgentPort] | None = None
     """Turns the `judge` text of aipr.toml into an agent. Needed when a step has a judge."""
+    observer: RunObserver | None = None
+    """Is told each event of the run, in order."""
 
 
 @dataclass(frozen=True, kw_only=True)

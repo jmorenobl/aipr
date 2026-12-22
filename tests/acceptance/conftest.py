@@ -1115,6 +1115,15 @@ def _skill_folder_gone(world: World) -> None:
 ERROR_TYPES: dict[str, type[Exception]] = {"RuntimeError": RuntimeError}
 
 
+@dataclass(frozen=True)
+class Observed:
+    """An event, with what the last saved run file said when the observer was told."""
+
+    event: api.RunEvent
+    last_step: object
+    status: object
+
+
 @dataclass
 class Library:
     """What the in-memory ports of a scenario hold, and what the last call came to."""
@@ -1136,6 +1145,12 @@ class Library:
     error: Exception | None = None
     loaded: api.LoadedProcedure | None = None
     thread_errors: dict[str, Exception] = field(default_factory=dict)
+    script_rejections: dict[str, str] = field(default_factory=dict)
+    script_calls: dict[str, int] = field(default_factory=dict)
+    unavailable_at: str | None = None
+    observed: list[Observed] = field(default_factory=list)
+    observer_raises: tuple[str, str, str] | None = None
+    observer_raised: bool = False
 
     @property
     def has_judge(self) -> bool:
@@ -1164,6 +1179,8 @@ class LibraryAgent:
             library.barrier.wait()
         if library.raises_at is not None and library.raises_at[0] == request.step:
             raise RuntimeError(library.raises_at[1])
+        if library.unavailable_at == request.step:
+            raise api.AgentUnavailableError("agent", "gone")
         answers = library.answers.get(request.step)
         assert answers, f"the library agent has no answer for step {request.step}"
         text, usage = answers[min(index, len(answers) - 1)]
@@ -1206,11 +1223,62 @@ class LibraryStore:
             self.library.saved[run_id] = copy
 
 
+def _event_name(event: api.RunEvent) -> str:
+    """The class of an event as its name in a table: StepStarted is step_started."""
+    return re.sub(r"(?<!^)(?=[A-Z])", "_", type(event).__name__).lower()
+
+
+def _step_of(event: api.RunEvent) -> str:
+    return "" if isinstance(event, api.RunFinished) else event.step
+
+
+class LibraryObserver:
+    """Keeps each event with what the last saved run file said at that moment."""
+
+    def __init__(self, library: Library) -> None:
+        self.library = library
+
+    def notify(self, event: api.RunEvent) -> None:
+        library = self.library
+        with library.lock:
+            record = library.saved.get(event.run_id)
+            library.observed.append(
+                Observed(
+                    event=event,
+                    last_step=_last_step(record) if record is not None else None,
+                    status=record.get("status") if record is not None else None,
+                )
+            )
+            raises = library.observer_raises
+            raising = (
+                raises is not None
+                and not library.observer_raised
+                and (raises[0], raises[1]) == (_event_name(event), _step_of(event))
+            )
+            if raising:
+                library.observer_raised = True
+        if raising and raises is not None:
+            raise RuntimeError(raises[2])
+
+
 class LibraryScripts:
+    """Rejects the first answer of each script the scenario names, accepts the next."""
+
+    def __init__(self, library: Library) -> None:
+        self.library = library
+
     def run(
         self, script: str, _payload: api.JsonObject, _arguments: Sequence[str] = ()
     ) -> api.ScriptResult:
-        raise AssertionError(f"the scenario says nothing about script {script}")
+        reason = self.library.script_rejections.get(script)
+        if reason is None:
+            raise AssertionError(f"the scenario says nothing about script {script}")
+        with self.library.lock:
+            before = self.library.script_calls.get(script, 0)
+            self.library.script_calls[script] = before + 1
+        if before == 0:
+            return api.ScriptResult(ok=False, output=reason, exit_code=1)
+        return api.ScriptResult(ok=True, output="")
 
     def interpreter_version(self) -> tuple[int, ...]:
         return (3, 12, 0)
@@ -1240,11 +1308,12 @@ def _ports(library: Library, *, judges: bool = True) -> api.RunPorts:
     judge = LibraryJudge(library) if library.has_judge else None
     return api.RunPorts(
         agent=LibraryAgent(library),
-        scripts=LibraryScripts(),
+        scripts=LibraryScripts(library),
         store=LibraryStore(library),
         clock=FixedClock(),
         decisions=None,
         judge_for=(lambda _text: judge) if judges and judge is not None else None,
+        observer=LibraryObserver(library),
     )
 
 
@@ -1329,6 +1398,31 @@ def _library_store_fails(library: Library, step: str) -> None:
 )
 def _library_agent_raises(library: Library, text: str, step: str) -> None:
     library.raises_at = (step, text)
+
+
+@given(parsers.re(r'^the library agent is unavailable at step "(?P<step>[^"]+)"$'))
+def _library_agent_unavailable(library: Library, step: str) -> None:
+    library.unavailable_at = step
+
+
+@given(
+    parsers.re(
+        r'^the library script "(?P<script>[^"]+)" rejects the first answer with '
+        r'"(?P<reason>[^"]+)" and accepts the next$'
+    )
+)
+def _library_script_rejects(library: Library, script: str, reason: str) -> None:
+    library.script_rejections[script] = reason
+
+
+@given(
+    parsers.re(
+        r'^the library observer raises RuntimeError "(?P<text>[^"]+)" at '
+        r'"(?P<event>[a-z_]+)" of step "(?P<step>[^"]+)"$'
+    )
+)
+def _library_observer_raises(library: Library, text: str, event: str, step: str) -> None:
+    library.observer_raises = (event, step, text)
 
 
 # ---------------------------------------------------------------- When: the library
@@ -1679,6 +1773,100 @@ def _run_file_steps(library: Library, run_id: str, steps: str) -> None:
     assert names == steps.split(", ")
 
 
+# ---------------------------------------------------------------- Then: what the observer saw
+
+
+def _observed(library: Library) -> list[Observed]:
+    _clean(library)
+    with library.lock:
+        return list(library.observed)
+
+
+def _detail_of(event: api.RunEvent) -> str:
+    match event:
+        case api.StepStarted():
+            return event.kind
+        case api.AttemptRejected():
+            return f"{event.attempt}, {event.gate}"
+        case api.AttemptAccepted():
+            return str(event.attempt)
+        case api.StepFinished() | api.RunFinished():
+            return event.status
+
+
+def _passes_of(event: api.RunEvent) -> str:
+    if isinstance(event, api.RunFinished):
+        return ""
+    return ", ".join(f"{each.loop} {each.number}" for each in event.passes)
+
+
+@then("the observer got these events, in order:")
+def _observer_got(library: Library, datatable: list[list[str]]) -> None:
+    _header, *rows = datatable
+    expected = [(row[0], row[1], row[2]) for row in rows]
+    actual = [
+        (_event_name(seen.event), _step_of(seen.event), _detail_of(seen.event))
+        for seen in _observed(library)
+    ]
+    assert actual == expected
+
+
+@then(parsers.re(r'^at each "(?P<name>[a-z_]+)" event the run file already held that step$'))
+def _run_file_held_the_step(library: Library, name: str) -> None:
+    seen = [each for each in _observed(library) if _event_name(each.event) == name]
+    assert seen, f"the observer got no {name} event"
+    assert [each.last_step for each in seen] == [_step_of(each.event) for each in seen]
+
+
+@then(
+    parsers.re(
+        r'^at the "(?P<name>[a-z_]+)" event the run file already had status "(?P<status>[a-z]+)"$'
+    )
+)
+def _run_file_had_status(library: Library, name: str, status: str) -> None:
+    seen = [each for each in _observed(library) if _event_name(each.event) == name]
+    assert seen, f"the observer got no {name} event"
+    assert [each.status for each in seen] == [status] * len(seen)
+
+
+@then(
+    parsers.re(
+        r'^the "(?P<name>[a-z_]+)" events of step "(?P<step>[^"]+)" had these passes, in order:$'
+    )
+)
+def _events_had_passes(library: Library, name: str, step: str, datatable: list[list[str]]) -> None:
+    _header, *rows = datatable
+    seen = [
+        each.event
+        for each in _observed(library)
+        if (_event_name(each.event), _step_of(each.event)) == (name, step)
+    ]
+    assert [_passes_of(event) for event in seen] == [row[0] for row in rows]
+
+
+@then(parsers.re(r'^the observer got no event of step "(?P<step>[^"]+)"$'))
+def _observer_got_none_of_step(library: Library, step: str) -> None:
+    seen = _observed(library)
+    assert seen, "the observer got no event at all"
+    assert [each for each in seen if _step_of(each.event) == step] == []
+
+
+@then(
+    parsers.re(
+        r'^attempt (?P<number>\d+) of step "(?P<step>[^"]+)" '
+        r'in the run file of "(?P<run_id>[^"]+)" '
+        r'has "(?P<key>[^"]+)" with (?P<value>' + _JSON_SCALAR + r")$"
+    )
+)
+def _attempt_has(
+    library: Library, number: str, step: str, run_id: str, key: str, value: str
+) -> None:
+    _clean(library)
+    attempt = _attempt_of(_run_file(library, run_id), step, int(number))
+    assert key in attempt, attempt
+    assert _same_json(attempt[key], json.loads(value)), attempt
+
+
 # ---------------------------------------------------------------- Then: the loaded procedure
 
 
@@ -1806,6 +1994,18 @@ def _run_attempt_has(world: World, number: str, step: str, key: str, docstring: 
     attempt = _attempt_of(_written_run_file(world), step, int(number))
     assert key in attempt, attempt
     assert attempt[key] == json.loads(docstring), attempt
+
+
+@then(
+    parsers.re(
+        r'^attempt (?P<number>\d+) of step "(?P<step>[^"]+)" in the run file of that run '
+        r'has "(?P<key>[^"]+)" with (?P<value>' + _JSON_SCALAR + r")$"
+    )
+)
+def _run_attempt_has_scalar(world: World, number: str, step: str, key: str, value: str) -> None:
+    attempt = _attempt_of(_written_run_file(world), step, int(number))
+    assert key in attempt, attempt
+    assert _same_json(attempt[key], json.loads(value)), attempt
 
 
 @then(
