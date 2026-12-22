@@ -173,6 +173,11 @@ class LoopPass:
     enclosing: tuple["LoopPass", ...] = ()
     """The passes of the loops around this one, outermost first."""
 
+    @property
+    def nest(self) -> tuple["LoopPass", ...]:
+        """Every pass under way, outermost first and this one last."""
+        return (*self.enclosing, self)
+
 
 @dataclass(frozen=True)
 class StepContext:

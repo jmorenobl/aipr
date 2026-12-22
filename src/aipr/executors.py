@@ -48,12 +48,12 @@ from aipr.ports import (
     AgentPort,
     AgentRequest,
     Cancellation,
-    LoopPosition,
     Reference,
     ScriptPort,
     ScriptResult,
     Usage,
     exit_reason,
+    loop_positions,
 )
 from aipr.requirements import unmet
 from aipr.templates import fill_paths
@@ -133,7 +133,7 @@ def _loop_lines(loop_pass: LoopPass | None) -> list[str]:
     if loop_pass is None:
         return []
     lines: list[str] = []
-    for each in (*loop_pass.enclosing, loop_pass):
+    for each in loop_pass.nest:
         lines.append(f"{each.word} {each.loop}: pass {each.number} of {each.at_most}")
         if each.number == each.at_most and each.word == "Loop":
             lines.append("This is the last pass: no pass follows it.")
@@ -191,14 +191,12 @@ def build_prompt(
 
 def _request(step: Step, context: StepContext) -> AgentRequest:
     """What every attempt of the step asks with, but for the prompt and the attempt number."""
-    inner = context.loop_pass
-    passes = (*inner.enclosing, inner) if inner is not None else ()
     return AgentRequest(
         prompt="",
         run_id=context.run_id,
         step=step.name,
         attempt=0,
-        passes=tuple(LoopPosition(loop=each.loop, number=each.number) for each in passes),
+        passes=loop_positions(context.loop_pass.nest if context.loop_pass is not None else ()),
         references=tuple(Reference(path=path, description=text) for path, text in step.references),
     )
 

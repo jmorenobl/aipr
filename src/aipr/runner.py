@@ -22,7 +22,7 @@ from aipr.model import (
     StepContext,
 )
 from aipr.paths import last_word, resolve_path
-from aipr.ports import Cancellation, LoopPosition, RunStore
+from aipr.ports import Cancellation, RunStore, loop_positions
 from aipr.reads import refuse_reads
 from aipr.version import RunVersion
 
@@ -140,9 +140,6 @@ class _Run:
         self.observer.notify(RunFinished(run_id=self.identity.run_id, status=result.status))
         return result
 
-    def _positions(self) -> tuple[LoopPosition, ...]:
-        return tuple(LoopPosition(loop=each.loop, number=each.number) for each in self.passes)
-
     def _finished(self, step: Step, status: Literal["ok", "failed", "cancelled"]) -> None:
         """Tell the observer a step ended; the run file already holds it."""
         self.observer.notify(
@@ -150,7 +147,7 @@ class _Run:
                 run_id=self.identity.run_id,
                 step=step.name,
                 status=status,
-                passes=self._positions(),
+                passes=loop_positions(self.passes),
             )
         )
 
@@ -297,7 +294,7 @@ class _Run:
                 run_id=self.identity.run_id,
                 step=step.name,
                 kind=step.kind,
-                passes=self._positions(),
+                passes=loop_positions(self.passes),
             )
         )
         began = self.clocks.monotonic()

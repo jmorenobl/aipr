@@ -1,11 +1,11 @@
 """Interfaces the core needs from the outside world; adapters implement them."""
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal, Protocol
 
-from aipr.model import JsonObject
+from aipr.model import JsonObject, LoopPass
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -33,6 +33,11 @@ class LoopPosition:
 
     loop: str
     number: int
+
+
+def loop_positions(passes: Iterable[LoopPass]) -> tuple[LoopPosition, ...]:
+    """The passes under way as the ports and the observer are told them."""
+    return tuple(LoopPosition(loop=each.loop, number=each.number) for each in passes)
 
 
 @dataclass(frozen=True, kw_only=True)
