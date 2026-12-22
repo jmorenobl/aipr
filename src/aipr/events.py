@@ -44,7 +44,7 @@ class StepFinished:
 
     run_id: str
     step: str
-    status: Literal["ok", "failed"]
+    status: Literal["ok", "failed", "cancelled"]
     passes: tuple[LoopPosition, ...] = ()
 
 
@@ -53,7 +53,7 @@ class RunFinished:
     """The run ended and its last run file is saved."""
 
     run_id: str
-    status: Literal["done", "failed"]
+    status: Literal["done", "failed", "cancelled"]
 
 
 type RunEvent = StepStarted | AttemptRejected | AttemptAccepted | StepFinished | RunFinished

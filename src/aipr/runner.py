@@ -22,7 +22,7 @@ from aipr.model import (
     StepContext,
 )
 from aipr.paths import last_word, resolve_path
-from aipr.ports import LoopPosition, RunStore
+from aipr.ports import Cancellation, LoopPosition, RunStore
 from aipr.reads import refuse_reads
 from aipr.version import RunVersion
 
@@ -46,7 +46,7 @@ class RunResult:
     """How a run ended: only "done" means it has a result."""
 
     run_id: str
-    status: Literal["done", "failed"]
+    status: Literal["done", "failed", "cancelled"]
     result: JsonObject | None = None
     failure: RunFailure | None = None
 
@@ -61,11 +61,12 @@ class Clocks:
 
 @dataclass(frozen=True)
 class RunIdentity:
-    """What a run is: its id, the version of the procedure it runs and who follows it."""
+    """What a run is: its id, its procedure version, who follows it and who may stop it."""
 
     run_id: str
     version: RunVersion
     observer: RunObserver = field(default_factory=NullObserver)
+    cancellation: Cancellation | None = None
 
 
 def _entry(step: str, kind: str, status: str, attempts: int) -> JsonObject:
@@ -262,7 +263,21 @@ class _Run:
     def _failed(self, failure: RunFailure) -> RunResult:
         return RunResult(run_id=self.identity.run_id, status="failed", failure=failure)
 
+    def _cancelled(self, step: Step) -> RunResult | None:
+        """Stop the run before `step` if the caller asked: it keeps what ran, and did not fail."""
+        cancellation = self.identity.cancellation
+        if cancellation is None or not cancellation.requested():
+            return None
+        if step.kind == "start":
+            # Bad inputs are refused even when the run is already cancelled.
+            self.executors[step.kind](step, self.state)
+        self._save("cancelled")
+        return RunResult(run_id=self.identity.run_id, status="cancelled")
+
     def _step(self, step: Step) -> StepOutcome | RunResult:
+        stopped = self._cancelled(step)
+        if stopped is not None:
+            return stopped
         visible, state = self._visible(step)
         marks = self._marks()
         loop_pass = (

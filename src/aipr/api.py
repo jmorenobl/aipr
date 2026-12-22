@@ -255,7 +255,10 @@ def run(
         _executors(loaded, ports, options),
         ports.store,
         RunIdentity(
-            options.run_id, RunVersion(loaded.bundle_id, loaded.config_id), _observer(ports)
+            options.run_id,
+            RunVersion(loaded.bundle_id, loaded.config_id),
+            _observer(ports),
+            ports.cancellation,
         ),
         Clocks(stamp, clock.monotonic),
     )
