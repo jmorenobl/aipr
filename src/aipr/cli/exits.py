@@ -1,0 +1,6 @@
+"""The exit codes of aipr."""
+
+EXIT_OK = 0
+EXIT_INVALID_PROCEDURE = 1
+EXIT_RUN_FAILED = 2
+EXIT_USAGE = 3

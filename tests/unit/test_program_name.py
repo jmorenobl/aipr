@@ -1,4 +1,4 @@
-from aipr.cli import _program_name
+from aipr.cli.wiring import _program_name
 
 
 def test_program_name_is_the_base_name_of_the_first_word() -> None:

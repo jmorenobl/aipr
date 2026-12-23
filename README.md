@@ -480,7 +480,7 @@ gates: do not trust the agent to follow instructions; make the harness enforce t
 
 | In `src/aipr/` | What it does |
 |---|---|
-| [`cli.py`](src/aipr/cli.py) | the command line: parses arguments, wires adapters, prints |
+| [`cli/`](src/aipr/cli/) | the command line, one module per command: parses arguments, wires adapters, prints |
 | [`api.py`](src/aipr/api.py) | the library: load, run, check and export from another program |
 | [`language/`](src/aipr/language/) | the text of `procedure.aip` and `aipr.toml`, read into the model |
 | [`validation/`](src/aipr/validation/) | every check of a procedure, and its diagnostics |
