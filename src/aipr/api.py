@@ -392,15 +392,12 @@ def _require_resumable_status(run_file: JsonObject) -> None:
         )
 
 
-def _resumption(procedure: Procedure, run_file: JsonObject) -> Resumption:
-    """What the run takes from its run file, copied: the caller's file is not changed."""
+def _read_resumption(procedure: Procedure, run_file: JsonObject) -> Resumption | None:
+    """What the run takes from its run file, copied; None if it does not say where it stopped."""
     position = read_position(run_file.get("position"), procedure)
     state, trace = run_file.get("state"), run_file.get("trace")
     if position is None or not isinstance(state, dict) or not isinstance(trace, list):
-        raise UsageError(
-            f"run {run_file.get('run_id')} cannot be resumed: "
-            "its run file does not say where it stopped"
-        )
+        return None
     entry: JsonObject = {
         "entries": len(trace),
         "status": run_file.get("status"),
@@ -412,6 +409,19 @@ def _resumption(procedure: Procedure, run_file: JsonObject) -> Resumption:
     earlier = run_file.get("resumes")
     resumes: list[JsonValue] = [*earlier, entry] if isinstance(earlier, list) else [entry]
     return deepcopy(Resumption(position, state, trace, resumes))
+
+
+def _resumption(procedure: Procedure, run_file: JsonObject) -> Resumption:
+    try:
+        found = _read_resumption(procedure, run_file)
+    except RecursionError:  # a damaged run file can nest deeper than a copy can go
+        found = None
+    if found is None:
+        raise UsageError(
+            f"run {run_file.get('run_id')} cannot be resumed: "
+            "its run file does not say where it stopped"
+        )
+    return found
 
 
 def resume(

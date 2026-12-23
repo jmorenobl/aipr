@@ -17,6 +17,9 @@ from tests.unit.resuming import (
     write_folder,
 )
 
+TOO_DEEP = 20_000
+"""More levels than copying a value can go down, whatever stack the tests run on."""
+
 
 @pytest.fixture
 def loaded(tmp_path: Path) -> api.LoadedProcedure:
@@ -50,6 +53,13 @@ def _refusal(loaded: api.LoadedProcedure, run_file: api.JsonObject) -> str:
         api.resume(loaded, run_file, ports_for(agent, store), options())
     assert (agent.asked, store.runs) == ([], {})
     return str(caught.value)
+
+
+def _nested(levels: int) -> api.JsonValue:
+    value: api.JsonValue = []
+    for _ in range(levels):
+        value = [value]
+    return value
 
 
 def _list(value: api.JsonValue) -> list[api.JsonValue]:
@@ -184,6 +194,24 @@ def test_a_run_file_without_its_state_or_its_trace_is_refused(
 ) -> None:
     run_file = _failed(loaded)
     del run_file[key]
+    assert "does not say where it stopped" in _refusal(loaded, run_file)
+
+
+@pytest.mark.parametrize("key", ["state", "failure"])
+def test_a_run_file_nested_too_deep_to_copy_is_refused(
+    loaded: api.LoadedProcedure, key: str
+) -> None:
+    refused = _refusal(loaded, {**_failed(loaded), key: {"deep": _nested(TOO_DEEP)}})
+    assert refused == "run case-1 cannot be resumed: its run file does not say where it stopped"
+
+
+def test_a_position_nested_too_deep_to_copy_is_refused(loaded: api.LoadedProcedure) -> None:
+    run_file = _failed(loaded)
+    position = run_file["position"]
+    assert isinstance(position, dict)
+    each = _list(position["loops"])[0]
+    assert isinstance(each, dict)
+    _list(each["items"])[0] = _nested(TOO_DEEP)
     assert "does not say where it stopped" in _refusal(loaded, run_file)
 
 
