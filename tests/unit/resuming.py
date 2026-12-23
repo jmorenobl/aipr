@@ -2,11 +2,12 @@
 
 import hashlib
 import json
-from datetime import UTC, datetime
+from copy import deepcopy
+from dataclasses import dataclass
 from pathlib import Path
 
 from aipr import api
-from tests.unit.registries import NoScripts
+from tests.unit.registries import NoScripts, StoppedClock, Store
 
 NESTED = """\
 Procedure nest "Loops inside loops."
@@ -108,22 +109,6 @@ class Agent:
         return api.AgentReply(text=answer(request.step, request.prompt))
 
 
-class Store:
-    def __init__(self) -> None:
-        self.runs: dict[str, api.JsonObject] = {}
-
-    def save(self, run_id: str, record: api.JsonObject) -> None:
-        self.runs[run_id] = record
-
-
-class StoppedClock:
-    def now(self) -> datetime:
-        return datetime(2026, 1, 2, tzinfo=UTC)
-
-    def monotonic(self) -> float:
-        return 0.0
-
-
 class CancelFrom:
     """Asks the run to stop once `asks` questions were asked of it, from the first if 0."""
 
@@ -154,3 +139,40 @@ def ports_for(agent: Agent, store: Store, cancellation: CancelFrom | None = None
 
 def options(run_id: str = "case-1") -> api.RunOptions:
     return api.RunOptions(run_id=run_id, max_attempts=1, record_times=False)
+
+
+@dataclass(frozen=True)
+class Ended:
+    """How a run or a resume of NESTED ended: a copy of the run file it left, and what it asked."""
+
+    result: api.RunResult
+    run_file: api.JsonObject
+    asked: list[tuple[str, str]]
+
+
+def run_nested(
+    loaded: api.LoadedProcedure, *, fail_at: int | None = None, cancel_at: int | None = None
+) -> Ended:
+    """Run it whole, or up to the question that fails or the one it is cancelled at."""
+    agent, store = Agent(fail_at), Store()
+    ports = ports_for(agent, store, None if cancel_at is None else CancelFrom(agent, cancel_at))
+    result = api.run(loaded, INPUTS, ports, options())
+    return Ended(result, deepcopy(store.runs["case-1"]), agent.asked)
+
+
+def resume_nested(
+    loaded: api.LoadedProcedure,
+    run_file: api.JsonObject,
+    *,
+    fail_at: int | None = None,
+    cancel_at: int | None = None,
+) -> Ended:
+    agent, store = Agent(fail_at), Store()
+    ports = ports_for(agent, store, None if cancel_at is None else CancelFrom(agent, cancel_at))
+    result = api.resume(loaded, run_file, ports, options())
+    return Ended(result, deepcopy(store.runs["case-1"]), agent.asked)
+
+
+def as_list(value: api.JsonValue) -> list[api.JsonValue]:
+    assert isinstance(value, list)
+    return value

@@ -1,5 +1,6 @@
 """What api.resume takes, refuses and records, with in-memory ports."""
 
+from collections.abc import Iterator
 from copy import deepcopy
 from dataclasses import replace
 from pathlib import Path
@@ -7,27 +8,22 @@ from pathlib import Path
 import pytest
 
 from aipr import api
+from tests.unit.registries import Observer, Store, nested
 from tests.unit.resuming import (
     CALLS,
     INPUTS,
     Agent,
     CancelFrom,
-    Store,
+    as_list,
     options,
     ports_for,
+    resume_nested,
+    run_nested,
     write_folder,
 )
 
 TOO_DEEP = 20_000
 """More levels than copying a value can go down, whatever stack the tests run on."""
-
-
-class Observer:
-    def __init__(self) -> None:
-        self.events: list[api.RunEvent] = []
-
-    def notify(self, event: api.RunEvent) -> None:
-        self.events.append(event)
 
 
 class Cancellation:
@@ -46,25 +42,9 @@ def loaded(tmp_path: Path) -> api.LoadedProcedure:
     return api.load(write_folder(tmp_path))
 
 
-def _failed(loaded: api.LoadedProcedure, question: int = 3) -> api.JsonObject:
-    store = Store()
-    api.run(loaded, INPUTS, ports_for(Agent(fail_at=question), store), options())
-    return deepcopy(store.runs["case-1"])
-
-
-def _cancelled(loaded: api.LoadedProcedure, asks: int) -> tuple[api.JsonObject, Agent]:
-    agent, store = Agent(), Store()
-    ports = ports_for(agent, store, CancelFrom(agent, asks))
-    assert api.run(loaded, INPUTS, ports, options()).status == "cancelled"
-    return deepcopy(store.runs["case-1"]), agent
-
-
-def _resume(
-    loaded: api.LoadedProcedure, run_file: api.JsonObject, agent: Agent | None = None
-) -> tuple[api.RunResult, Agent, api.JsonObject]:
-    resuming, store = Agent() if agent is None else agent, Store()
-    result = api.resume(loaded, run_file, ports_for(resuming, store), options())
-    return result, resuming, store.runs["case-1"]
+def _failed(loaded: api.LoadedProcedure) -> api.JsonObject:
+    """The run file of a run that failed in the first pass of its For."""
+    return run_nested(loaded, fail_at=3).run_file
 
 
 def _refusal(loaded: api.LoadedProcedure, run_file: api.JsonObject) -> str:
@@ -75,30 +55,35 @@ def _refusal(loaded: api.LoadedProcedure, run_file: api.JsonObject) -> str:
     return str(caught.value)
 
 
-def _nested(levels: int) -> api.JsonValue:
-    value: api.JsonValue = []
-    for _ in range(levels):
-        value = [value]
-    return value
-
-
-def _list(value: api.JsonValue) -> list[api.JsonValue]:
-    assert isinstance(value, list)
-    return value
+def _containers(value: api.JsonValue) -> Iterator[int]:
+    """The identity of every object and list in a value, itself included."""
+    if isinstance(value, dict | list):
+        yield id(value)
+        for held in value.values() if isinstance(value, dict) else value:
+            yield from _containers(held)
 
 
 def test_the_run_file_given_is_not_changed(loaded: api.LoadedProcedure) -> None:
     run_file = _failed(loaded)
     before = deepcopy(run_file)
-    _resume(loaded, run_file)
+    resume_nested(loaded, run_file)
     assert run_file == before
+
+
+def test_a_resumed_run_shares_nothing_with_the_run_file_given(loaded: api.LoadedProcedure) -> None:
+    run_file = _failed(loaded)
+    store, agent = Store(), Agent()
+    api.resume(loaded, run_file, ports_for(agent, store, CancelFrom(agent, 0)), options())
+    saved = store.runs["case-1"]
+    assert saved["position"] == run_file["position"]
+    assert set(_containers(saved)).isdisjoint(_containers(run_file))
 
 
 def test_a_failed_run_file_has_a_position_and_a_resumed_one_that_ends_has_none(
     loaded: api.LoadedProcedure,
 ) -> None:
     failed = _failed(loaded)
-    _result, _agent, resumed = _resume(loaded, failed)
+    resumed = resume_nested(loaded, failed).run_file
     assert ("position" in failed, "position" in resumed) == (True, False)
 
 
@@ -108,10 +93,9 @@ def test_a_run_file_nobody_resumed_has_no_resumes(loaded: api.LoadedProcedure) -
 
 def test_a_resumed_run_says_what_it_was_resumed_from(loaded: api.LoadedProcedure) -> None:
     failed = _failed(loaded)
-    _result, _agent, resumed = _resume(loaded, failed)
-    assert resumed["resumes"] == [
+    assert resume_nested(loaded, failed).run_file["resumes"] == [
         {
-            "entries": len(_list(failed["trace"])),
+            "entries": len(as_list(failed["trace"])),
             "status": "failed",
             "config_id": None,
             "failure": failed["failure"],
@@ -120,56 +104,52 @@ def test_a_resumed_run_says_what_it_was_resumed_from(loaded: api.LoadedProcedure
 
 
 def test_a_run_resumed_twice_says_both_resumes_it_went_through(loaded: api.LoadedProcedure) -> None:
-    _result, _agent, again = _resume(loaded, _failed(loaded), Agent(fail_at=0))
+    again = resume_nested(loaded, _failed(loaded), fail_at=0).run_file
     assert again["status"] == "failed"
-    _result, _agent, ended = _resume(loaded, again)
-    assert [entry["entries"] for entry in _list(ended["resumes"]) if isinstance(entry, dict)] == [
-        len(_list(again["trace"])) - 1,
-        len(_list(again["trace"])),
+    ended = resume_nested(loaded, again).run_file
+    assert [entry["entries"] for entry in as_list(ended["resumes"]) if isinstance(entry, dict)] == [
+        len(as_list(again["trace"])) - 1,
+        len(as_list(again["trace"])),
     ]
 
 
 def test_a_run_cancelled_in_the_middle_is_resumed_where_it_stopped(
     loaded: api.LoadedProcedure,
 ) -> None:
-    cancelled, first = _cancelled(loaded, 5)
-    result, second, resumed = _resume(loaded, cancelled)
-    _clean = Agent()
-    api.run(loaded, INPUTS, ports_for(_clean, Store()), options())
-    assert (result.status, first.asked + second.asked) == ("done", _clean.asked)
-    assert [entry for entry in _list(resumed["resumes"]) if isinstance(entry, dict)] == [
-        {"entries": len(_list(cancelled["trace"])), "status": "cancelled", "config_id": None}
+    cancelled = run_nested(loaded, cancel_at=5)
+    assert cancelled.result.status == "cancelled"
+    resumed = resume_nested(loaded, cancelled.run_file)
+    assert resumed.result.status == "done"
+    assert cancelled.asked + resumed.asked == run_nested(loaded).asked
+    assert resumed.run_file["resumes"] == [
+        {
+            "entries": len(as_list(cancelled.run_file["trace"])),
+            "status": "cancelled",
+            "config_id": None,
+        }
     ]
 
 
 def test_a_run_cancelled_before_start_is_resumed_at_start(loaded: api.LoadedProcedure) -> None:
-    cancelled, _first = _cancelled(loaded, 0)
-    result, agent, _resumed = _resume(loaded, cancelled)
-    assert (result.status, len(agent.asked)) == ("done", CALLS)
+    resumed = resume_nested(loaded, run_nested(loaded, cancel_at=0).run_file)
+    assert (resumed.result.status, len(resumed.asked)) == ("done", CALLS)
 
 
 def test_a_resume_cancelled_before_its_first_step_keeps_the_position(
     loaded: api.LoadedProcedure,
 ) -> None:
     failed = _failed(loaded)
-    store, agent = Store(), Agent()
-    ports = ports_for(agent, store, CancelFrom(agent, 0))
-    result = api.resume(loaded, deepcopy(failed), ports, options())
-    saved = store.runs["case-1"]
-    assert (result.status, agent.asked, saved["status"], saved["position"]) == (
-        "cancelled",
-        [],
-        "cancelled",
-        failed["position"],
-    )
-    assert saved["trace"] == failed["trace"]
+    cancelled = resume_nested(loaded, failed, cancel_at=0)
+    assert (cancelled.result.status, cancelled.asked) == ("cancelled", [])
+    assert cancelled.run_file["status"] == "cancelled"
+    assert cancelled.run_file["position"] == failed["position"]
+    assert cancelled.run_file["trace"] == failed["trace"]
 
 
 def test_a_cancelled_resume_can_be_resumed_again(loaded: api.LoadedProcedure) -> None:
-    store, agent = Store(), Agent()
-    api.resume(loaded, _failed(loaded), ports_for(agent, store, CancelFrom(agent, 0)), options())
-    result, _agent, resumed = _resume(loaded, store.runs["case-1"])
-    assert (result.status, len(_list(resumed["resumes"]))) == ("done", 2)
+    cancelled = resume_nested(loaded, _failed(loaded), cancel_at=0)
+    resumed = resume_nested(loaded, cancelled.run_file)
+    assert (resumed.result.status, len(as_list(resumed.run_file["resumes"]))) == ("done", 2)
 
 
 def test_the_run_file_of_another_run_is_refused(loaded: api.LoadedProcedure) -> None:
@@ -221,7 +201,7 @@ def test_a_run_file_without_its_state_or_its_trace_is_refused(
 def test_a_run_file_nested_too_deep_to_copy_is_refused(
     loaded: api.LoadedProcedure, key: str
 ) -> None:
-    refused = _refusal(loaded, {**_failed(loaded), key: {"deep": _nested(TOO_DEEP)}})
+    refused = _refusal(loaded, {**_failed(loaded), key: {"deep": nested(TOO_DEEP)}})
     assert refused == "run case-1 cannot be resumed: its run file does not say where it stopped"
 
 
@@ -229,9 +209,9 @@ def test_a_position_nested_too_deep_to_copy_is_refused(loaded: api.LoadedProcedu
     run_file = _failed(loaded)
     position = run_file["position"]
     assert isinstance(position, dict)
-    each = _list(position["loops"])[0]
+    each = as_list(position["loops"])[0]
     assert isinstance(each, dict)
-    _list(each["items"])[0] = _nested(TOO_DEEP)
+    as_list(each["items"])[0] = nested(TOO_DEEP)
     assert "does not say where it stopped" in _refusal(loaded, run_file)
 
 
@@ -247,7 +227,7 @@ def test_a_position_nested_too_deep_to_copy_is_refused(loaded: api.LoadedProcedu
 def test_bad_inputs_of_a_run_cancelled_before_start_are_refused_with_no_port_called(
     loaded: api.LoadedProcedure, state: api.JsonObject, reason: str
 ) -> None:
-    cancelled, _first = _cancelled(loaded, 0)
+    cancelled = run_nested(loaded, cancel_at=0).run_file
     agent, store, observer, cancellation = Agent(), Store(), Observer(), Cancellation()
     ports = replace(ports_for(agent, store), observer=observer, cancellation=cancellation)
     with pytest.raises(api.UsageError, match=reason):

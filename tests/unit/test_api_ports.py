@@ -11,6 +11,7 @@ import pytest
 from aipr import api
 from aipr.adapters import FileRunStore, SubprocessAgent
 from aipr.runs.record import format_instant
+from tests.unit.registries import nested
 
 PROCEDURE = """\
 Procedure note "Sort a note."
@@ -91,13 +92,6 @@ def folder(tmp_path: Path) -> Path:
     (target / "scripts" / "check.py").write_text("", encoding="utf-8")
     (target / "procedure.aip").write_text(PROCEDURE, encoding="utf-8")
     return target
-
-
-def _nested(depth: int) -> api.JsonValue:
-    value: api.JsonValue = []
-    for _ in range(depth - 1):
-        value = [value]
-    return value
 
 
 def _run(
@@ -284,7 +278,7 @@ def test_the_target_of_a_record_is_where_the_folder_was_when_it_was_loaded(
 def test_an_input_as_deep_as_allowed_is_kept_by_the_file_store(
     folder: Path, tmp_path: Path
 ) -> None:
-    result = _run(folder, Agent(), FileRunStore(tmp_path), tags=_nested(200))
+    result = _run(folder, Agent(), FileRunStore(tmp_path), tags=nested(200))
 
     assert result.status == "done"
     assert FileRunStore(tmp_path).load("case-1")["status"] == "done"
@@ -294,13 +288,13 @@ def test_an_input_nested_deeper_is_refused_before_anything_runs(folder: Path) ->
     agent, store = Agent(), Store()
 
     with pytest.raises(api.UsageError, match="input tags is not JSON"):
-        _run(folder, agent, store, tags=_nested(202))
+        _run(folder, agent, store, tags=nested(202))
 
     assert (agent.asked, store.saved) == (0, [])
 
 
 def test_an_answer_nested_too_deep_to_keep_is_asked_again(folder: Path, tmp_path: Path) -> None:
-    deep = json.dumps({"drawer": "top", "extra": _nested(300)})
+    deep = json.dumps({"drawer": "top", "extra": nested(300)})
     agent = Agent(deep, ANSWER)
 
     assert _run(folder, agent, FileRunStore(tmp_path)).status == "done"
@@ -309,7 +303,7 @@ def test_an_answer_nested_too_deep_to_keep_is_asked_again(folder: Path, tmp_path
 
 def test_a_record_too_deep_to_write_is_a_store_error(tmp_path: Path) -> None:
     with pytest.raises(api.StoreError, match="cannot write run file"):
-        FileRunStore(tmp_path).save("case-1", {"value": _nested(5000)})
+        FileRunStore(tmp_path).save("case-1", {"value": nested(5000)})
 
     assert list(tmp_path.iterdir()) == []
 
