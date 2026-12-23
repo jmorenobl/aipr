@@ -242,17 +242,23 @@ aipr trace <run_id>                              # what happened, step by step?
 aipr validate <folder> [--json]          # check a procedure; codes follow the AIP 0.9 spec
 aipr graph <folder> [--format mermaid|json]  # steps, their kind and their flow
 aipr run <folder> --inputs JSON --agent-cmd CMD [--runs-dir DIR] [--max-attempts N] [--aip-home DIR]
+aipr resume <folder> <run_id> --agent-cmd CMD [--runs-dir DIR] [--max-attempts N]
 aipr trace <run_id> [--runs-dir DIR] [--step NAME] [--json]
 aipr make "<description>" --out <folder> --agent-cmd CMD [--context FILE]... [--max-attempts N]
 aipr bench <folder> --inputs JSON --agent-cmd CMD [--skill-cmd CMD] [--repeat N] [--check SCRIPT] [--json]
 ```
+
+`aipr resume` goes on with a run that failed: the failed step runs again from the state before it, the
+steps before it do not, and the run keeps its id and its run file. The folder has to be the version
+the run started with; `aipr.toml` may have changed. A run that failed at the cap of a loop has no
+step to run again and is refused.
 
 Exit codes: `0` ok · `1` invalid procedure · `2` the run failed · `3` usage error or invalid input.
 
 ### 🐍 From Python
 
 `aipr.api` does the same from another program: load a procedure, run it with your own agent, follow
-it step by step, cancel it and export it. [`docs/api.md`](docs/api.md) has an example that works,
+it step by step, cancel it, resume it and export it. [`docs/api.md`](docs/api.md) has an example that works,
 the contract and the version policy.
 
 ### ✅ Verification gates
@@ -508,8 +514,9 @@ package shares. What each package may import is fixed by a test,
    measures.~~ Done.
 8. ~~A hash of the procedure in AIPR's own run file, so every run says which version it ran.~~
    Done: `bundle_id` and `config_id`.
-9. Resume a failed run: the failed step runs again from the state before it, as `runtime.md`
-   says (`loop_cap` is not resumable), and only on the procedure the run started with.
+9. ~~Resume a failed run: the failed step runs again from the state before it, as `runtime.md`
+   says (`loop_cap` is not resumable), and only on the procedure the run started with.~~ Done:
+   `aipr resume`.
 10. Pauses: a run that stops to wait for answers and goes on with `aipr resume`, the answers
     checked as strictly as inputs (`runtime.md`, "Pauses").
 11. A cache of steps, so a resumed or repeated run does not pay again for what it already has.

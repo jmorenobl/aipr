@@ -1,6 +1,6 @@
 # Using AIPR from Python
 
-`aipr.api` loads, checks, runs and exports procedures from another program. `aipr run` goes
+`aipr.api` loads, checks, runs, resumes and exports procedures from another program. `aipr run` goes
 through it too, so both behave the same. It needs Python 3.12 or
 later, adds no dependency and ships its types.
 
@@ -93,6 +93,7 @@ Everything else is internal and may change in any version: every other module, a
 |---|---|
 | `load(folder)` | Reads and checks a procedure folder, given as a `Path`. Returns a `LoadedProcedure`. |
 | `run(loaded, inputs, ports, options)` | Runs it to the end. Returns a `RunResult`. |
+| `resume(loaded, run_file, ports, options)` | Goes on with a run that failed or was cancelled. Returns a `RunResult`. |
 | `graph(loaded)` | The flow as data: what `aipr graph --format json` prints. |
 | `aip_record(loaded, run_file, *, workdir, created, finished)` | Turns the run file of a finished run into the record of the AIP reference console: what `aipr run --aip-home` writes. |
 
@@ -111,6 +112,20 @@ ended, both with their zone. It raises `UsageError` for a run that is neither do
 one that ran another version of the procedure, and for a time with no zone. The record names the
 full path of the procedure folder as it was when `load` read it, its times are in UTC, and its steps
 have no time if the run had `record_times` off.
+
+`resume` takes the run file as a JSON object, as `aip_record` does, and does not change it. The step
+the run failed at, or was cancelled at, runs again from the state before it, with all its attempts;
+the steps before it do not run, also inside loops. The run keeps its id: `options.run_id` must be the
+one in the run file. It raises `UsageError`, with no port called and nothing saved, for what `run`
+refuses in the options and the ports and for a run that:
+
+- ran another version of the procedure (another `bundle_id`). Another `aipr.toml` is accepted;
+- is `done`, or `running`: a run whose process died stays `running` and cannot be told from a live one;
+- failed at a loop and not at a step: at its cap (`loop_cap`), or because its list is not a list;
+- has a run file with no usable `position`, as one written before `resume` existed.
+
+Nothing is saved until the first resumed step ends, or until the resume is cancelled before it. Two
+resumes of one run at the same time are not detected: not doing it is up to you.
 
 ### RunOptions
 
@@ -132,6 +147,7 @@ have no time if the run had `record_times` off.
 | The folder is not a valid procedure, or is not there, or `procedure.aip`, `aipr.toml`, a prompt file or an asset cannot be read (`missing_file`) | `ProcedureError` from `load`; its `diagnostics` are data (`Diagnostic`: `severity`, `code`, `message`, `file`, `line`) |
 | Another file of the folder cannot be read | `UsageError` from `load` |
 | The run cannot start: bad inputs (JSON, nested at most 200 deep), options or ports | `UsageError`. No port was called, so there is no run file |
+| The run cannot be resumed | `UsageError`. No port was called, and the run file is as it was |
 | `clock.now()` gave a time with no zone, with `record_times` on | `UsageError` when the first step ends, so there is no run file |
 | The run file could not be saved | `StoreError` from `FileRunStore`, or what your own store raises. The run stops there |
 | A port or the observer raised anything else | That same exception. The run file stays as it was last saved: with status `running`, unless the observer raised after the last save; if nothing was saved yet, there is none |
@@ -196,7 +212,8 @@ The observer is called in the thread of the run, one event at a time:
 | `StepFinished` | after the run file with that step is saved | `step`, `status` (`ok`, `failed` or `cancelled`), `passes` |
 | `RunFinished` | last, after the last save | `status` (`done`, `failed` or `cancelled`) |
 
-A loop is not a step and has no events of its own. An exception of the observer stops the run.
+A resumed run tells only what happens from the resume on. A loop is not a step and has no events of
+its own. An exception of the observer stops the run.
 
 `cancellation.requested()` is asked before each step and before each new attempt of an agent step. A
 call under way is never cut, and one attempt is the agent, then its checks, then the judge. With the
@@ -208,9 +225,17 @@ or check, about 2 for a decision), so a cancelled run can take the sum of them t
 
 The store gets the whole run file after every step and every loop that ends: `format_version`,
 `run_id`, `bundle_id`, `config_id`, `status` (`running`, `done`, `failed` or `cancelled`), `done`,
-`result`, `state`, `trace` and, when the run failed, `failure`.
+`result`, `state`, `trace` and, when the run failed, `failure`. Two more keys are there only when
+they have something to say:
 
-`trace` has an entry for each step that ran (`step`, `kind`, `status`, `attempts` and more) and for
+- `position`: where `resume` goes on, in a run that was cancelled or failed at a step. Keep it as it
+  is: what it has inside is for `resume` and may change in any version.
+- `resumes`: one item per resume, in order: `entries` (how many entries `trace` had), and the
+  `status`, the `config_id` and the `failure` the run had, with no `failure` if it was cancelled.
+  `config_id` is always the `aipr.toml` of the last start or resume.
+
+`trace` has an entry for each step that ran (`step`, `kind`, `status`, `attempts` and more; one
+for each time, if a step failed and ran again) and for
 each loop that ended. The entry of an agent step has a `log` with one item per attempt: its `answer`
 and its `rejection` (`null` when it was accepted). An item may also have:
 
