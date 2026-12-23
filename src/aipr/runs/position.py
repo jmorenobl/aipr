@@ -6,6 +6,7 @@ exited and the loops that are open, outermost first, with what each needs to go 
 
 from copy import deepcopy
 from dataclasses import dataclass, replace
+from typing import TypeGuard
 
 from aipr.model import JsonObject, JsonValue, Loop, Procedure, Step
 
@@ -66,7 +67,7 @@ def position_json(position: Position) -> JsonObject:
     return {"step": position.step, "exited": _exited_json(position.exited), "loops": loops}
 
 
-def _is_count(value: object) -> bool:
+def _is_count(value: object) -> TypeGuard[int]:
     return isinstance(value, int) and not isinstance(value, bool) and value >= 0
 
 
@@ -80,7 +81,7 @@ def _read_exited(raw: JsonValue, procedure: Procedure) -> tuple[ExitedLoop, ...]
         name, count = each.get("loop"), each.get("iterations")
         if not isinstance(name, str) or procedure.find_loop(name) is None:
             return None
-        if not isinstance(count, int) or not _is_count(count):
+        if not _is_count(count):
             return None
         found.append(ExitedLoop(name, count))
     return tuple(found)
@@ -97,19 +98,26 @@ def _read_for(raw: JsonObject, over: OpenLoop, procedure: Procedure) -> OpenLoop
     return replace(over, state=deepcopy(state), exited=exited, collected=tuple(deepcopy(collected)))
 
 
-def _read_open_loop(raw: JsonValue, loop: Loop, procedure: Procedure) -> OpenLoop | None:
-    if not isinstance(raw, dict) or raw.get("loop") != loop.name:
-        return None
-    number = raw.get("pass")
-    if not isinstance(number, int) or not _is_count(number) or number < 1:
-        return None
-    if loop.form in ("times", "until"):
-        return OpenLoop(loop.name, number) if number <= loop.at_most else None
+def _read_listing_loop(
+    raw: JsonObject, loop: Loop, number: int, procedure: Procedure
+) -> OpenLoop | None:
+    """An Over or a For: its pass is one of the items it read when it began."""
     items = raw.get("items")
     if not isinstance(items, list) or number > len(items) or len(items) > loop.at_most:
         return None
     over = OpenLoop(loop.name, number, items=tuple(deepcopy(items)))
     return over if loop.form == "over" else _read_for(raw, over, procedure)
+
+
+def _read_open_loop(raw: JsonValue, loop: Loop, procedure: Procedure) -> OpenLoop | None:
+    if not isinstance(raw, dict) or raw.get("loop") != loop.name:
+        return None
+    number = raw.get("pass")
+    if not _is_count(number) or number < 1:
+        return None
+    if loop.form in ("times", "until"):
+        return OpenLoop(loop.name, number) if number <= loop.at_most else None
+    return _read_listing_loop(raw, loop, number, procedure)
 
 
 def _enclosing(procedure: Procedure, step: Step) -> list[Loop]:
@@ -123,6 +131,21 @@ def _enclosing(procedure: Procedure, step: Step) -> list[Loop]:
     return around
 
 
+def _read_open_loops(
+    listed: JsonValue, around: list[Loop], procedure: Procedure
+) -> tuple[OpenLoop, ...] | None:
+    """One open loop for each loop around the step, in order; None if any is not as it should be."""
+    if not isinstance(listed, list) or len(listed) != len(around):
+        return None
+    found: list[OpenLoop] = []
+    for each, loop in zip(listed, around, strict=True):
+        read = _read_open_loop(each, loop, procedure)
+        if read is None:
+            return None
+        found.append(read)
+    return tuple(found)
+
+
 def read_position(raw: JsonValue, procedure: Procedure) -> Position | None:
     """The position a run file holds, or None if it has none or it is not one of the procedure.
 
@@ -133,15 +156,9 @@ def read_position(raw: JsonValue, procedure: Procedure) -> Position | None:
     name = raw.get("step")
     step = next((each for each in procedure.steps if each.name == name), None)
     exited = _read_exited(raw.get("exited"), procedure)
-    listed = raw.get("loops")
-    if step is None or exited is None or not isinstance(listed, list):
+    if step is None or exited is None:
         return None
-    around = _enclosing(procedure, step)
-    if len(listed) != len(around):
+    loops = _read_open_loops(raw.get("loops"), _enclosing(procedure, step), procedure)
+    if loops is None:
         return None
-    loops = [
-        _read_open_loop(each, loop, procedure) for each, loop in zip(listed, around, strict=True)
-    ]
-    if any(each is None for each in loops):
-        return None
-    return Position(step.name, exited, tuple(each for each in loops if each is not None))
+    return Position(step.name, exited, loops)

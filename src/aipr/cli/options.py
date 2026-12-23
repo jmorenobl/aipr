@@ -53,14 +53,19 @@ def at_least_one(option: str) -> Callable[[str], int]:
     return parse
 
 
-def add_run_options(command: argparse.ArgumentParser) -> None:
-    command.add_argument("folder", type=Path)
-    command.add_argument("--inputs", default="{}")
+def add_agent_options(command: argparse.ArgumentParser) -> None:
+    """The options of a command that runs an agent: its command, the runs folder, the attempts."""
     command.add_argument("--agent-cmd", type=command_line, required=True)
     command.add_argument("--runs-dir", type=Path, default=Path(".aipr-runs"))
     command.add_argument(
         "--max-attempts", type=at_least_one("--max-attempts"), default=DEFAULT_MAX_ATTEMPTS
     )
+
+
+def add_run_options(command: argparse.ArgumentParser) -> None:
+    command.add_argument("folder", type=Path)
+    command.add_argument("--inputs", default="{}")
+    add_agent_options(command)
 
 
 def inputs_of(args: argparse.Namespace) -> JsonObject:

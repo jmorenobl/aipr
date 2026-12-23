@@ -491,18 +491,21 @@ class _Run:
         self.kept[loop.name] = _Kept(items)
         return self._each(loop, [{loop.item: item} for item in items], "items", back)
 
+    def _for_origin(
+        self, back: OpenLoop | None
+    ) -> tuple[JsonObject, dict[str, int], list[JsonValue]]:
+        """The state and exits each pass of a For starts from, and what it has collected."""
+        if back is None:
+            return dict(self.state), dict(self.exited), []
+        exited = {each.loop: each.iterations for each in back.exited or ()}
+        return dict(back.state or {}), exited, list(back.collected or ())
+
     def _for(self, loop: Loop, back: OpenLoop | None) -> str | RunResult:
         """Each pass starts from the state at the loop; only the collected values come out."""
         items = self._listed(loop, back)
         if isinstance(items, RunResult):
             return items
-        entry = dict(self.state if back is None else back.state or {})
-        behind = (
-            dict(self.exited)
-            if back is None
-            else {each.loop: each.iterations for each in back.exited or ()}
-        )
-        collected: list[JsonValue] = [] if back is None else list(back.collected or ())
+        entry, behind, collected = self._for_origin(back)
         self.kept[loop.name] = _Kept(items, entry, behind, collected)
         outer = self.scope
         for number in range(1 if back is None else back.number, len(items) + 1):

@@ -343,10 +343,15 @@ def run(
     _require_object(inputs)
     refuse_bad_inputs(procedure.steps[0], inputs)
     _require_json(inputs)
+    return run_procedure(procedure, inputs, *_run_parts(loaded, ports, options))
+
+
+def _run_parts(
+    loaded: LoadedProcedure, ports: RunPorts, options: RunOptions
+) -> tuple[Mapping[KindName, Executor], RunStore, RunIdentity, Clocks]:
+    """What the runner needs besides the procedure; the judges are built after every refusal."""
     judges = _judges(loaded, ports)
-    return run_procedure(
-        procedure,
-        inputs,
+    return (
         _executors(loaded, ports, options, judges),
         ports.store,
         _identity(loaded, ports, options),
@@ -425,12 +430,4 @@ def resume(
     _require_resumable_status(run_file)
     procedure = content_of(loaded).procedure
     resumption = _resumption(procedure, run_file)
-    judges = _judges(loaded, ports)
-    return resume_procedure(
-        procedure,
-        resumption,
-        _executors(loaded, ports, options, judges),
-        ports.store,
-        _identity(loaded, ports, options),
-        _clocks(ports, options),
-    )
+    return resume_procedure(procedure, resumption, *_run_parts(loaded, ports, options))
