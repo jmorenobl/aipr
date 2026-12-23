@@ -1,6 +1,7 @@
 """What api.resume takes, refuses and records, with in-memory ports."""
 
 from copy import deepcopy
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -19,6 +20,25 @@ from tests.unit.resuming import (
 
 TOO_DEEP = 20_000
 """More levels than copying a value can go down, whatever stack the tests run on."""
+
+
+class Observer:
+    def __init__(self) -> None:
+        self.events: list[api.RunEvent] = []
+
+    def notify(self, event: api.RunEvent) -> None:
+        self.events.append(event)
+
+
+class Cancellation:
+    """Never cancels, and counts how often it was asked."""
+
+    def __init__(self) -> None:
+        self.asked = 0
+
+    def requested(self) -> bool:
+        self.asked += 1
+        return False
 
 
 @pytest.fixture
@@ -213,6 +233,26 @@ def test_a_position_nested_too_deep_to_copy_is_refused(loaded: api.LoadedProcedu
     assert isinstance(each, dict)
     _list(each["items"])[0] = _nested(TOO_DEEP)
     assert "does not say where it stopped" in _refusal(loaded, run_file)
+
+
+@pytest.mark.parametrize(
+    ("state", "reason"),
+    [
+        ({}, "missing input: items"),
+        ({"items": "a"}, "invalid input"),
+        ({**INPUTS, "other": 1}, "unknown input: other"),
+    ],
+    ids=["missing", "mistyped", "unknown"],
+)
+def test_bad_inputs_of_a_run_cancelled_before_start_are_refused_with_no_port_called(
+    loaded: api.LoadedProcedure, state: api.JsonObject, reason: str
+) -> None:
+    cancelled, _first = _cancelled(loaded, 0)
+    agent, store, observer, cancellation = Agent(), Store(), Observer(), Cancellation()
+    ports = replace(ports_for(agent, store), observer=observer, cancellation=cancellation)
+    with pytest.raises(api.UsageError, match=reason):
+        api.resume(loaded, {**cancelled, "state": state}, ports, options())
+    assert (agent.asked, store.runs, observer.events, cancellation.asked) == ([], {}, [], 0)
 
 
 def test_what_run_refuses_in_the_options_resume_refuses_first(loaded: api.LoadedProcedure) -> None:
