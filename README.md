@@ -209,6 +209,7 @@ again on top of their protocol. AIPR keeps both halves of NL Compute:
 
 AIP is Zach Blumenfeld's and Jim Webber's work. If you want AIP itself, go there first:
 
+- **AIP website** (what it is, demo, benchmarks, blog): [aipgraph.org](https://aipgraph.org/)
 - **AIP repository** (language, compiler, reference runtime, console, MCP server):
   [github.com/zach-blumenfeld/aip](https://github.com/zach-blumenfeld/aip)
 - **Paper:** *AIP: A Graph Representation for Learning and Governing Agent Skills*,
