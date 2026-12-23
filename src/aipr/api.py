@@ -5,6 +5,7 @@ ports of a run.
 """
 
 from collections.abc import Callable, Mapping
+from copy import deepcopy
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -30,10 +31,18 @@ from aipr.execution.events import (
     StepStarted,
 )
 from aipr.execution.executors import Executor, ScriptExecutor, build_registry, refuse_bad_inputs
-from aipr.execution.runner import Clocks, RunFailure, RunIdentity, RunResult, run_procedure
+from aipr.execution.runner import (
+    Clocks,
+    Resumption,
+    RunFailure,
+    RunIdentity,
+    RunResult,
+    resume_procedure,
+    run_procedure,
+)
 from aipr.jsonio import is_json
 from aipr.loading.loader import LoadedFolder, read_folder, read_version
-from aipr.model import JsonObject, JsonValue, KindName
+from aipr.model import JsonObject, JsonValue, KindName, Procedure
 from aipr.ports import (
     AgentPort,
     AgentReply,
@@ -49,6 +58,7 @@ from aipr.ports import (
     ScriptResult,
     Usage,
 )
+from aipr.runs.position import read_position
 from aipr.runs.record import RecordMeta, build_record, format_instant
 from aipr.runs.run_ids import require_plain_run_id
 from aipr.runs.version import RunVersion
@@ -251,11 +261,17 @@ def aip_record(
     return build_record(run_file, content_of(loaded).procedure, meta)
 
 
+def _require_same_bundle(loaded: LoadedProcedure, run_file: JsonObject) -> None:
+    if run_file.get("bundle_id") != loaded.bundle_id:
+        raise UsageError(
+            f"run {run_file.get('run_id')} ran another bundle: load the version it ran"
+        )
+
+
 def _require_exportable(loaded: LoadedProcedure, run_file: JsonObject) -> None:
     """Refuse a run of another bundle, then one that is neither done nor failed."""
     run_id = run_file.get("run_id")
-    if run_file.get("bundle_id") != loaded.bundle_id:
-        raise UsageError(f"run {run_id} ran another bundle: load the version it ran")
+    _require_same_bundle(loaded, run_file)
     status = run_file.get("status")
     if status not in ("done", "failed"):
         raise UsageError(f"run {run_id} is {status}: only a done or failed run can be exported")
@@ -328,25 +344,93 @@ def run(
     refuse_bad_inputs(procedure.steps[0], inputs)
     _require_json(inputs)
     judges = _judges(loaded, ports)
-    clock = ports.clock
-    stamp = (lambda: format_instant(clock.now())) if options.record_times else None
     return run_procedure(
         procedure,
         inputs,
         _executors(loaded, ports, options, judges),
         ports.store,
-        RunIdentity(
-            options.run_id,
-            RunVersion(loaded.bundle_id, loaded.config_id),
-            _observer(ports),
-            ports.cancellation,
-        ),
-        Clocks(stamp, clock.monotonic),
+        _identity(loaded, ports, options),
+        _clocks(ports, options),
     )
+
+
+def _identity(loaded: LoadedProcedure, ports: RunPorts, options: RunOptions) -> RunIdentity:
+    return RunIdentity(
+        options.run_id,
+        RunVersion(loaded.bundle_id, loaded.config_id),
+        _observer(ports),
+        ports.cancellation,
+    )
+
+
+def _clocks(ports: RunPorts, options: RunOptions) -> Clocks:
+    clock = ports.clock
+    stamp = (lambda: format_instant(clock.now())) if options.record_times else None
+    return Clocks(stamp, clock.monotonic)
+
+
+def _require_run_file_of(run_file: JsonObject, options: RunOptions) -> None:
+    if run_file.get("run_id") != options.run_id:
+        raise UsageError(f"the run file is of run {run_file.get('run_id')}, not {options.run_id}")
+
+
+def _require_resumable_status(run_file: JsonObject) -> None:
+    """Only a run that stopped at a step has one to run again."""
+    run_id, status = run_file.get("run_id"), run_file.get("status")
+    if status not in ("failed", "cancelled"):
+        raise UsageError(f"run {run_id} is {status}: only a failed or cancelled run can be resumed")
+    failure = run_file.get("failure")
+    if isinstance(failure, dict) and "loop" in failure:
+        raise UsageError(
+            f"run {run_id} failed at loop {failure['loop']}, not at a step: "
+            "there is no step to run again"
+        )
+
+
+def _resumption(procedure: Procedure, run_file: JsonObject) -> Resumption:
+    """What the run takes from its run file, copied: the caller's file is not changed."""
+    position = read_position(run_file.get("position"), procedure)
+    state, trace = run_file.get("state"), run_file.get("trace")
+    if position is None or not isinstance(state, dict) or not isinstance(trace, list):
+        raise UsageError(
+            f"run {run_file.get('run_id')} cannot be resumed: "
+            "its run file does not say where it stopped"
+        )
+    entry: JsonObject = {
+        "entries": len(trace),
+        "status": run_file.get("status"),
+        "config_id": run_file.get("config_id"),
+    }
+    failure = run_file.get("failure")
+    if isinstance(failure, dict):
+        entry["failure"] = failure
+    earlier = run_file.get("resumes")
+    resumes: list[JsonValue] = [*earlier, entry] if isinstance(earlier, list) else [entry]
+    return deepcopy(Resumption(position, state, trace, resumes))
 
 
 def resume(
     loaded: LoadedProcedure, run_file: JsonObject, ports: RunPorts, options: RunOptions
 ) -> RunResult:
-    """Run again the step a failed or cancelled run stopped at, and go on to the end."""
-    raise NotImplementedError
+    """Run again the step a failed or cancelled run stopped at, and go on to the end.
+
+    Blocking, as run is. The run file is not changed: what the run needs from it is copied.
+    """
+    require_plain_run_id(options.run_id)
+    _require_attempts(options.max_attempts)
+    _require_judge_for(loaded, ports)
+    _require_decisions(loaded, ports)
+    _require_run_file_of(run_file, options)
+    _require_same_bundle(loaded, run_file)
+    _require_resumable_status(run_file)
+    procedure = content_of(loaded).procedure
+    resumption = _resumption(procedure, run_file)
+    judges = _judges(loaded, ports)
+    return resume_procedure(
+        procedure,
+        resumption,
+        _executors(loaded, ports, options, judges),
+        ports.store,
+        _identity(loaded, ports, options),
+        _clocks(ports, options),
+    )

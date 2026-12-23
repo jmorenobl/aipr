@@ -1,16 +1,14 @@
 """aipr run: run a procedure folder."""
 
 import argparse
-import json
 from pathlib import Path
 
 from aipr import api
 from aipr.adapters import clock
 from aipr.adapters.aiphome import AipHomeStore
-from aipr.cli.exits import EXIT_OK, EXIT_RUN_FAILED
 from aipr.cli.options import Command, add_run_options, inputs_of
+from aipr.cli.report import run_exit_code, run_report
 from aipr.cli.wiring import prepared_store, run_options, run_ports
-from aipr.model import JsonObject
 
 
 def _configure(parser: argparse.ArgumentParser) -> None:
@@ -40,25 +38,10 @@ def _run(args: argparse.Namespace) -> api.RunResult:
     return result
 
 
-def _report(result: api.RunResult) -> str:
-    done = result.status == "done"
-    report: JsonObject = {"run_id": result.run_id, "done": done}
-    if done:
-        report["result"] = result.result
-    elif result.failure is not None:
-        failure = result.failure
-        report |= {
-            "failed_step": failure.step or failure.loop or "",
-            "reason": failure.message,
-            "code": failure.code,
-        }
-    return json.dumps(report)
-
-
 def _execute(args: argparse.Namespace) -> int:
     result = _run(args)
-    print(_report(result))
-    return EXIT_OK if result.status == "done" else EXIT_RUN_FAILED
+    print(run_report(result))
+    return run_exit_code(result)
 
 
 COMMAND = Command("run a procedure folder", _configure, _execute)

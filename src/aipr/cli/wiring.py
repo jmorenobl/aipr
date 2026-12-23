@@ -35,9 +35,12 @@ def run_ports(args: argparse.Namespace, store: FileRunStore) -> api.RunPorts:
     )
 
 
-def run_options(args: argparse.Namespace, record_times: bool) -> api.RunOptions:
+def run_options(
+    args: argparse.Namespace, record_times: bool, run_id: str | None = None
+) -> api.RunOptions:
+    """The options of a run: a new run id unless it is the run being resumed."""
     return api.RunOptions(
-        run_id=uuid.uuid4().hex[:12],
+        run_id=uuid.uuid4().hex[:12] if run_id is None else run_id,
         max_attempts=args.max_attempts,
         agent_name=_program_name(args.agent_cmd),
         record_times=record_times,

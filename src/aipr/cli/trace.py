@@ -30,8 +30,9 @@ def _execute(args: argparse.Namespace) -> int:
             "state": record.get("state"),
             "trace": [trace_view(entry) for entry in entries],
         }
-        if "failure" in record:
-            report["failure"] = record["failure"]
+        for key in ("failure", "resumes"):
+            if key in record:
+                report[key] = record[key]
         print(json.dumps(report))
     else:
         for line in version_lines(record):
