@@ -1,8 +1,11 @@
+import json
 from pathlib import Path
 
 import pytest
 
+from aipr import api
 from aipr.cli import main
+from tests.unit.resuming import write_folder
 
 
 @pytest.mark.parametrize("command", [["run", "folder"], ["make", "describe", "--out", "out"]])
@@ -75,3 +78,26 @@ def test_make_exits_2_when_the_agent_command_does_not_run(tmp_path: Path) -> Non
         ["make", "describe", "--out", str(tmp_path / "o"), "--agent-cmd", "/nonexistent/agent"]
     )
     assert code == 2
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        {"run_id": "\ud800"},
+        {"status": "\ud800"},
+        {"status": "failed", "failure": {"loop": "\ud800"}},
+    ],
+    ids=["run_id", "status", "loop"],
+)
+def test_resume_escapes_text_of_a_damaged_run_file_that_utf8_cannot_write(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], damage: api.JsonObject
+) -> None:
+    folder, runs = write_folder(tmp_path), tmp_path / "runs"
+    runs.mkdir()
+    run_file = {"run_id": "old", "bundle_id": api.load(folder).bundle_id, **damage}
+    (runs / "old.json").write_text(json.dumps(run_file), encoding="utf-8")
+
+    code = main(["resume", str(folder), "old", "--agent-cmd", "x", "--runs-dir", str(runs)])
+
+    assert code == 3
+    assert "\\ud800" in capsys.readouterr().out

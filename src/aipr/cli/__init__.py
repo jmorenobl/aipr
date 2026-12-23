@@ -34,11 +34,16 @@ def _exit_code(error: AiprError) -> int:
     return EXIT_INVALID_PROCEDURE
 
 
+def _printable(error: AiprError) -> str:
+    """The message with what UTF-8 cannot write escaped: a damaged file can hold such text."""
+    return str(error).encode("utf-8", "backslashreplace").decode("utf-8")
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run aipr with the given arguments (without the program name) and return the exit code."""
     try:
         args = _build_parser().parse_args(argv)
         return _COMMANDS[args.command].execute(args)
     except AiprError as error:
-        print(error)
+        print(_printable(error))
         return _exit_code(error)
