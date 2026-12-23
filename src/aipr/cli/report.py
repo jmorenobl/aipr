@@ -7,7 +7,7 @@ from aipr.cli.exits import EXIT_OK, EXIT_RUN_FAILED
 from aipr.model import JsonObject
 
 
-def run_report(result: api.RunResult) -> str:
+def _report(result: api.RunResult) -> str:
     done = result.status == "done"
     report: JsonObject = {"run_id": result.run_id, "done": done}
     if done:
@@ -22,5 +22,7 @@ def run_report(result: api.RunResult) -> str:
     return json.dumps(report)
 
 
-def run_exit_code(result: api.RunResult) -> int:
+def report_run(result: api.RunResult) -> int:
+    """Print how the run ended and return the exit code of the command."""
+    print(_report(result))
     return EXIT_OK if result.status == "done" else EXIT_RUN_FAILED

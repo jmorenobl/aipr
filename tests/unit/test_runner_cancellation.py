@@ -5,11 +5,19 @@ import pytest
 from aipr.adapters.processes import PromptAgent
 from aipr.errors import UsageError
 from aipr.execution.agent_step import AgentExecutor
-from aipr.execution.events import AttemptRejected, RunEvent, RunFinished, StepFinished, StepStarted
+from aipr.execution.events import AttemptRejected, RunFinished, StepFinished, StepStarted
 from aipr.execution.executors import ScriptExecutor, build_registry
 from aipr.execution.runner import RunIdentity, RunResult, run_procedure
 from aipr.model import Config, Field, JsonObject, Procedure, Step
-from tests.unit.registries import IDENTITY, VERSION, FakeStore, NoScripts, failure_of, registry_for
+from tests.unit.registries import (
+    IDENTITY,
+    VERSION,
+    FakeStore,
+    NoScripts,
+    Observer,
+    failure_of,
+    registry_for,
+)
 
 START = Step("start", "start", produces=(Field("text", "string"),), next_step="summarise")
 SUMMARISE = Step(
@@ -31,14 +39,6 @@ class OneAnswerAgent:
     def ask(self, prompt: str) -> str:
         self.prompts.append(prompt)
         return '{"summary": "ok"}'
-
-
-class Observer:
-    def __init__(self) -> None:
-        self.events: list[RunEvent] = []
-
-    def notify(self, event: RunEvent) -> None:
-        self.events.append(event)
 
 
 class AskedFromStep:

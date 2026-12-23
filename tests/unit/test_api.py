@@ -10,7 +10,7 @@ import pytest
 
 from aipr import api
 from aipr.adapters import SubprocessAgent, SystemClock
-from tests.unit.registries import NoScripts
+from tests.unit.registries import NoScripts, StoppedClock, Store
 
 PROCEDURE = """\
 Procedure polish "Improve a text twice."
@@ -69,22 +69,6 @@ class Agent:
         self.requests.append(request)
         position = min(len(self.requests), len(self.answers)) - 1
         return api.AgentReply(text=self.answers[position])
-
-
-class Store:
-    def __init__(self) -> None:
-        self.runs: dict[str, api.JsonObject] = {}
-
-    def save(self, run_id: str, record: api.JsonObject) -> None:
-        self.runs[run_id] = record
-
-
-class StoppedClock:
-    def now(self) -> datetime:
-        return datetime(2026, 1, 2, tzinfo=UTC)
-
-    def monotonic(self) -> float:
-        return 0.0
 
 
 @pytest.fixture

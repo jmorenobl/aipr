@@ -8,6 +8,7 @@ import socket
 import sys
 import threading
 from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -1417,6 +1418,17 @@ def _ports(library: Library, *, judges: bool = True, decisions: bool = True) -> 
     )
 
 
+@contextmanager
+def _error_kept(library: Library) -> Iterator[None]:
+    """Keep what a call to the library raises, for the Then steps."""
+    try:
+        yield
+    except NotImplementedError:
+        raise
+    except Exception as error:
+        library.error = error
+
+
 def _run(
     library: Library,
     name: str,
@@ -1433,12 +1445,8 @@ def _run(
     options = api.RunOptions(
         run_id=run_id, max_attempts=max_attempts, reference_root=reference_root
     )
-    try:
+    with _error_kept(library):
         library.result = api.run(api.load(library.root / name), given_inputs, ports, options)
-    except NotImplementedError:
-        raise
-    except Exception as error:
-        library.error = error
 
 
 # ---------------------------------------------------------------- Given: the library
@@ -1659,19 +1667,14 @@ def _resume_through_library(
     library.cancel_from_start = cancelled_from_start
     library.cancel_at_step = None
     library.cancel_asked = False
-    saved = library.saved.get(run_id)
-    assert saved is not None, f"no run file was saved for {run_id}"
+    saved = _run_file(library, run_id)
     given_file: api.JsonObject = json.loads(json.dumps(saved))
     library.resumed_with = given_file
     library.resumed_before = json.loads(json.dumps(saved))
     ports = _ports(library, judges=judges)
     options = api.RunOptions(run_id=options_run_id or run_id)
-    try:
+    with _error_kept(library):
         library.result = api.resume(api.load(library.root / name), given_file, ports, options)
-    except NotImplementedError:
-        raise
-    except Exception as error:
-        library.error = error
 
 
 @when(
@@ -1713,12 +1716,8 @@ def _resume_as_other_run(library: Library, run_id: str, name: str, other: str) -
 
 @when(parsers.re(r'^I load "(?P<name>[^"]+)" through the library$'))
 def _load(library: Library, name: str) -> None:
-    try:
+    with _error_kept(library):
         library.loaded = api.load(library.root / name)
-    except NotImplementedError:
-        raise
-    except Exception as error:
-        library.error = error
 
 
 def _run_in_thread(
@@ -2136,19 +2135,13 @@ def _export(
 ) -> None:
     library.result = None
     library.error = None
-    with library.lock:
-        run_file = library.saved.get(run_id)
-    assert run_file is not None, f"no run file was saved for {run_id}"
+    run_file = _run_file(library, run_id)
     folder = _only_procedure_folder(library.root)
-    try:
+    with _error_kept(library):
         exported.loaded = api.load(folder)
         exported.record = api.aip_record(
             exported.loaded, run_file, workdir="/work", created=created, finished=finished
         )
-    except NotImplementedError:
-        raise
-    except Exception as error:
-        library.error = error
 
 
 def _record_of(library: Library, exported: Exported) -> api.JsonObject:
@@ -2169,9 +2162,7 @@ def _record_value_at(record: api.JsonObject, path: str) -> object:
 @then(parsers.re(rf'^the AIP record has "(?P<path>[^"]+)" with (?P<value>{_JSON_SCALAR})$'))
 def _record_has(library: Library, exported: Exported, path: str, value: str) -> None:
     held = _record_value_at(_record_of(library, exported), path)
-    expected = json.loads(value)
-    assert type(held) is type(expected), held
-    assert held == expected
+    assert _same_json(held, json.loads(value)), held
 
 
 @then("the AIP record has the bundle id of the loaded procedure")
@@ -2350,10 +2341,8 @@ def _attempt_of(record: object, step: str, number: int) -> dict[str, object]:
 
 
 def _written_run_file(world: World) -> object:
-    run_id = world.run_id()
-    assert run_id, "no run file was written"
-    path = world.runs_dir / f"{run_id}.json"
-    return json.loads(path.read_text(encoding="utf-8"))
+    assert world.run_id(), "no run file was written"
+    return json.loads(world.run_file_path().read_text(encoding="utf-8"))
 
 
 def _assert_used(attempt: dict[str, object], key: str, tokens: int, cost: float | None) -> None:

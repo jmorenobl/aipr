@@ -331,14 +331,19 @@ def _require_decisions(loaded: LoadedProcedure, ports: RunPorts) -> None:
             raise UsageError(f"step {step.name} is a decision and the run has no decisions port")
 
 
-def run(
-    loaded: LoadedProcedure, inputs: JsonObject, ports: RunPorts, options: RunOptions
-) -> RunResult:
-    """Run to the end, blocking. A run that fails is a RunResult."""
+def _require_startable(loaded: LoadedProcedure, ports: RunPorts, options: RunOptions) -> None:
+    """What run and resume refuse first, whatever they are given to go on with."""
     require_plain_run_id(options.run_id)
     _require_attempts(options.max_attempts)
     _require_judge_for(loaded, ports)
     _require_decisions(loaded, ports)
+
+
+def run(
+    loaded: LoadedProcedure, inputs: JsonObject, ports: RunPorts, options: RunOptions
+) -> RunResult:
+    """Run to the end, blocking. A run that fails is a RunResult."""
+    _require_startable(loaded, ports, options)
     procedure = content_of(loaded).procedure
     _require_object(inputs)
     refuse_bad_inputs(procedure.steps[0], inputs)
@@ -392,15 +397,12 @@ def _require_resumable_status(run_file: JsonObject) -> None:
         )
 
 
-def _resumption(procedure: Procedure, run_file: JsonObject) -> Resumption:
-    """What the run takes from its run file, copied: the caller's file is not changed."""
+def _read_resumption(procedure: Procedure, run_file: JsonObject) -> Resumption | None:
+    """What the run takes from its run file, copied; None if it does not say where it stopped."""
     position = read_position(run_file.get("position"), procedure)
     state, trace = run_file.get("state"), run_file.get("trace")
     if position is None or not isinstance(state, dict) or not isinstance(trace, list):
-        raise UsageError(
-            f"run {run_file.get('run_id')} cannot be resumed: "
-            "its run file does not say where it stopped"
-        )
+        return None
     entry: JsonObject = {
         "entries": len(trace),
         "status": run_file.get("status"),
@@ -414,6 +416,19 @@ def _resumption(procedure: Procedure, run_file: JsonObject) -> Resumption:
     return deepcopy(Resumption(position, state, trace, resumes))
 
 
+def _resumption(procedure: Procedure, run_file: JsonObject) -> Resumption:
+    try:
+        found = _read_resumption(procedure, run_file)
+    except RecursionError:  # a damaged run file can nest deeper than a copy can go
+        found = None
+    if found is None:
+        raise UsageError(
+            f"run {run_file.get('run_id')} cannot be resumed: "
+            "its run file does not say where it stopped"
+        )
+    return found
+
+
 def resume(
     loaded: LoadedProcedure, run_file: JsonObject, ports: RunPorts, options: RunOptions
 ) -> RunResult:
@@ -421,13 +436,13 @@ def resume(
 
     Blocking, as run is. The run file is not changed: what the run needs from it is copied.
     """
-    require_plain_run_id(options.run_id)
-    _require_attempts(options.max_attempts)
-    _require_judge_for(loaded, ports)
-    _require_decisions(loaded, ports)
+    _require_startable(loaded, ports, options)
     _require_run_file_of(run_file, options)
     _require_same_bundle(loaded, run_file)
     _require_resumable_status(run_file)
     procedure = content_of(loaded).procedure
     resumption = _resumption(procedure, run_file)
+    start = procedure.steps[0]
+    if resumption.position.step == start.name:  # its inputs are still to be checked, as in run
+        refuse_bad_inputs(start, resumption.state)
     return resume_procedure(procedure, resumption, *_run_parts(loaded, ports, options))

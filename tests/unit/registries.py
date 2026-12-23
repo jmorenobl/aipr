@@ -1,12 +1,14 @@
 """What several runner tests share: the fakes that are the same in all, and a registry on fakes."""
 
 from collections.abc import Mapping, Sequence
+from datetime import UTC, datetime
 
+from aipr import api
 from aipr.adapters.processes import PromptAgent
 from aipr.execution.agent_step import AgentExecutor
 from aipr.execution.executors import Executor, ScriptExecutor, build_registry
 from aipr.execution.runner import RunFailure, RunIdentity, RunResult
-from aipr.model import Config, JsonObject
+from aipr.model import Config, JsonObject, JsonValue
 from aipr.ports import PromptPort, ScriptPort, ScriptResult
 from aipr.runs.version import RunVersion
 
@@ -34,6 +36,40 @@ class FakeStore:
 
     def save(self, _run_id: str, record: JsonObject) -> None:
         self.saved.append(record)
+
+
+class Store:
+    """Keeps the last record of each run, live."""
+
+    def __init__(self) -> None:
+        self.runs: dict[str, api.JsonObject] = {}
+
+    def save(self, run_id: str, record: api.JsonObject) -> None:
+        self.runs[run_id] = record
+
+
+class StoppedClock:
+    def now(self) -> datetime:
+        return datetime(2026, 1, 2, tzinfo=UTC)
+
+    def monotonic(self) -> float:
+        return 0.0
+
+
+class Observer:
+    def __init__(self) -> None:
+        self.events: list[api.RunEvent] = []
+
+    def notify(self, event: api.RunEvent) -> None:
+        self.events.append(event)
+
+
+def nested(depth: int) -> JsonValue:
+    """A list inside a list, `depth` lists in all."""
+    value: JsonValue = []
+    for _ in range(depth - 1):
+        value = [value]
+    return value
 
 
 def registry_for(
