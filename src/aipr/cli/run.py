@@ -7,7 +7,7 @@ from aipr import api
 from aipr.adapters import clock
 from aipr.adapters.aiphome import AipHomeStore
 from aipr.cli.options import Command, add_run_options, inputs_of
-from aipr.cli.report import run_exit_code, run_report
+from aipr.cli.report import report_run
 from aipr.cli.wiring import prepared_store, run_options, run_ports
 
 
@@ -39,9 +39,7 @@ def _run(args: argparse.Namespace) -> api.RunResult:
 
 
 def _execute(args: argparse.Namespace) -> int:
-    result = _run(args)
-    print(run_report(result))
-    return run_exit_code(result)
+    return report_run(_run(args))
 
 
 COMMAND = Command("run a procedure folder", _configure, _execute)

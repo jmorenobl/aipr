@@ -331,14 +331,19 @@ def _require_decisions(loaded: LoadedProcedure, ports: RunPorts) -> None:
             raise UsageError(f"step {step.name} is a decision and the run has no decisions port")
 
 
-def run(
-    loaded: LoadedProcedure, inputs: JsonObject, ports: RunPorts, options: RunOptions
-) -> RunResult:
-    """Run to the end, blocking. A run that fails is a RunResult."""
+def _require_startable(loaded: LoadedProcedure, ports: RunPorts, options: RunOptions) -> None:
+    """What run and resume refuse first, whatever they are given to go on with."""
     require_plain_run_id(options.run_id)
     _require_attempts(options.max_attempts)
     _require_judge_for(loaded, ports)
     _require_decisions(loaded, ports)
+
+
+def run(
+    loaded: LoadedProcedure, inputs: JsonObject, ports: RunPorts, options: RunOptions
+) -> RunResult:
+    """Run to the end, blocking. A run that fails is a RunResult."""
+    _require_startable(loaded, ports, options)
     procedure = content_of(loaded).procedure
     _require_object(inputs)
     refuse_bad_inputs(procedure.steps[0], inputs)
@@ -431,10 +436,7 @@ def resume(
 
     Blocking, as run is. The run file is not changed: what the run needs from it is copied.
     """
-    require_plain_run_id(options.run_id)
-    _require_attempts(options.max_attempts)
-    _require_judge_for(loaded, ports)
-    _require_decisions(loaded, ports)
+    _require_startable(loaded, ports, options)
     _require_run_file_of(run_file, options)
     _require_same_bundle(loaded, run_file)
     _require_resumable_status(run_file)

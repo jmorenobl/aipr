@@ -6,7 +6,7 @@ from pathlib import Path
 from aipr import api
 from aipr.adapters import FileRunStore
 from aipr.cli.options import Command, add_agent_options
-from aipr.cli.report import run_exit_code, run_report
+from aipr.cli.report import report_run
 from aipr.cli.wiring import run_options, run_ports
 
 
@@ -20,10 +20,9 @@ def _execute(args: argparse.Namespace) -> int:
     loaded = api.load(args.folder)
     store = FileRunStore(args.runs_dir)
     run_file = store.load(args.run_id)
-    ports = run_ports(args, store)
-    result = api.resume(loaded, run_file, ports, run_options(args, False, args.run_id))
-    print(run_report(result))
-    return run_exit_code(result)
+    options = run_options(args, record_times=False, run_id=args.run_id)
+    result = api.resume(loaded, run_file, run_ports(args, store), options)
+    return report_run(result)
 
 
 COMMAND = Command("resume a failed or cancelled run", _configure, _execute)
