@@ -618,8 +618,11 @@ def test_continue_step_is_marked_and_belongs_to_its_loop() -> None:
 
 def test_continue_outside_a_loop_is_reported_on_its_own_line() -> None:
     text = 'Procedure p "d."\n\nTask_Agent a "A." {\n  Continue\n}\n'
-    with pytest.raises(ProcedureError, match=r"procedure\.aip:4: error continue_outside_loop"):
+    with pytest.raises(ProcedureError) as caught:
         parse_procedure(text)
+    assert str(caught.value) == (
+        "procedure.aip:4: error continue_outside_loop: Continue in step a is outside a loop body"
+    )
 
 
 @pytest.mark.parametrize(
@@ -734,6 +737,37 @@ def test_missing_loop_exit_names_the_loop_and_what_its_exit_may_be(
     with pytest.raises(ProcedureError) as caught:
         parse_procedure(text)
     assert str(caught.value) == f"procedure.aip:{message}"
+
+
+@pytest.mark.parametrize(
+    ("opening", "word"),
+    [
+        ("Loop again 2 Times {", "Loop"),
+        ("For again Over xs As x, At_Most 2 {", "For"),
+    ],
+)
+@pytest.mark.parametrize(
+    ("body", "message"),
+    [
+        ("  Next_Step end\n", "8: error empty_loop: {word} again has no steps"),
+        (
+            '  End "Done." {\n  }\n  Next_Step end\n',
+            "9: error end_in_loop: End is inside {word} again",
+        ),
+        (
+            '  Task_Agent fix "Fix." {\n    Continue\n  }\n  Continue\n',
+            "12: error continue_outside_loop: "
+            "Continue ends {word} again, which is not inside another loop",
+        ),
+    ],
+)
+def test_a_loop_diagnostic_names_the_loop_by_its_word(
+    opening: str, word: str, body: str, message: str
+) -> None:
+    start = 'Procedure p "P."\n\nStart "In." {\n  xs: list "Xs."\n  Next_Step again\n}\n\n'
+    with pytest.raises(ProcedureError) as caught:
+        parse_procedure(f"{start}{opening}\n{body}}}\n")
+    assert str(caught.value) == f"procedure.aip:{message.format(word=word)}"
 
 
 def test_word_between_loop_steps_is_a_syntax_error() -> None:

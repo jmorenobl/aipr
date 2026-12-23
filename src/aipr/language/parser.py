@@ -173,10 +173,8 @@ class _Reader:
                 keyword.line, f"start_in_loop: Start is inside {loop.noun} {loop.name}"
             )
         if self.open_loops and kind == "end":
-            raise diagnostic(
-                keyword.line,
-                f"end_in_loop: End {draft.name} is inside Loop {self.open_loops[-1].name}",
-            )
+            loop = self.open_loops[-1]
+            raise diagnostic(keyword.line, f"end_in_loop: End is inside {loop.noun} {loop.name}")
         card = card_of(kind, draft.name)
         while not self.cursor.accept("}"):
             self._clause(draft, card)
@@ -249,7 +247,7 @@ class _Reader:
     def _close_loop(self, loop: LoopDraft) -> None:
         body = self.steps[loop.first :]
         if not body:
-            raise diagnostic(loop.header_line, f"empty_loop: Loop {loop.name} has no steps")
+            raise diagnostic(loop.header_line, f"empty_loop: {loop.noun} {loop.name} has no steps")
         if not loop.exit:
             raise _missing_exit(loop)
         self.steps[loop.first :] = [
@@ -270,7 +268,7 @@ class _Reader:
             raise diagnostic(
                 keyword.line,
                 f"continue_outside_loop: "
-                f"Continue ends Loop {loop.name}, which is not inside another loop",
+                f"Continue ends {loop.noun} {loop.name}, which is not inside another loop",
             )
         loop.exit = CONTINUE_TARGET
         loop.exit_line = keyword.line
@@ -310,7 +308,7 @@ def _refuse_continue(draft: StepDraft) -> None:
     if lines:
         raise diagnostic(
             min(lines),
-            f"continue_outside_loop: Continue in step {draft.name} is outside a Loop body",
+            f"continue_outside_loop: Continue in step {draft.name} is outside a loop body",
         )
 
 
