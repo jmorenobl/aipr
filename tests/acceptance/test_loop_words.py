@@ -17,3 +17,18 @@ def test_lwd_001() -> None: ...
     FEATURE, "A nested Loop without an exit line is named Loop, and its exit line may be Continue"
 )
 def test_lwd_002() -> None: ...
+
+
+@scenario(FEATURE, "A For with no steps is empty_loop, named For")
+def test_lwd_003() -> None: ...
+
+
+@scenario(FEATURE, "An End inside the body of a For is end_in_loop, named For")
+def test_lwd_004() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "Continue as the exit line of a For that is not nested is continue_outside_loop, named For",
+)
+def test_lwd_005() -> None: ...

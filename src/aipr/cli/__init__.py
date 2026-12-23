@@ -2,13 +2,14 @@
 
 from collections.abc import Mapping
 
-from aipr.cli import bench, graph, make, run, trace, validate
+from aipr.cli import bench, graph, make, resume, run, trace, validate
 from aipr.cli.exits import EXIT_INVALID_PROCEDURE, EXIT_RUN_FAILED, EXIT_USAGE
 from aipr.cli.options import Command, Parser
 from aipr.errors import AiprError, RunFailedError, UsageError
 
 _COMMANDS: Mapping[str, Command] = {
     "run": run.COMMAND,
+    "resume": resume.COMMAND,
     "validate": validate.COMMAND,
     "graph": graph.COMMAND,
     "make": make.COMMAND,

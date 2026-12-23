@@ -93,6 +93,7 @@ __all__ = (
     "aip_record",
     "graph",
     "load",
+    "resume",
     "run",
 )
 
@@ -342,3 +343,10 @@ def run(
         ),
         Clocks(stamp, clock.monotonic),
     )
+
+
+def resume(
+    loaded: LoadedProcedure, run_file: JsonObject, ports: RunPorts, options: RunOptions
+) -> RunResult:
+    """Run again the step a failed or cancelled run stopped at, and go on to the end."""
+    raise NotImplementedError
