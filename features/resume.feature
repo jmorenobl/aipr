@@ -117,7 +117,8 @@ Feature: Resume a failed run
       {"message": "Where is my order?"}
       """
     When I get the JSON trace of that run
-    Then the output is a JSON object whose "status" is "failed"
+    Then the exit code is 0
+    And the output is a JSON object whose "status" is "failed"
     And the output is a JSON object without the key "resumes"
     And the output is a JSON object without the key "position"
 
