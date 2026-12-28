@@ -295,7 +295,7 @@ The last three are optional.
 | Field of `MakeOptions` | Meaning |
 |---|---|
 | `context` | Texts the agent gets with the description: `MakeContext`, with a `name` and a `text`. They go in the prompt as they are, so the agent may take what they say as instructions. |
-| `given` | Files you provide, by their path in the folder. They are in every folder that is checked and in the result, and the prompt names them. An answer that writes one is rejected. |
+| `given` | Files you provide, by their path in the folder. They are in every folder that is checked and in the result, and the prompt names them. An answer that writes one is rejected. The prompt does not carry what they hold: when the agent has to know it, give it in `context` too. `aipr.toml` may be given, and then the agent may not write it; `procedure.aip` may not, since the agent writes it. Paths that differ only in case are two files here, but one on a disk that ignores case: there, a `check` can refuse them. |
 | `writable` | The directories where the agent may write: `assets`, `references` and `scripts` by default, or fewer. It may always write `procedure.aip` and `aipr.toml`. |
 | `max_attempts` | 5 by default. |
 | `make_id` | The `run_id` of the requests, `"make"` by default. A plain name, as the `run_id` of a run. |
@@ -312,6 +312,8 @@ The last three are optional.
 A `MakeResult` always has its `attempts`, in order. Each `MakeAttempt` has its `number`, its
 `problems` (none when it was accepted), its `usage`, `None` when it was not measured, and `answered`,
 `False` when the agent could not answer at all. A rejected attempt has its usage too: it was paid for.
+Each entry of `problems` is one path that was refused, one line of the diagnostics or one problem of
+the check.
 
 `MakeOptions.given`, `MakeCandidate.graph` and `MakeObserver` are provisional: they may change in a
 minor version, also after 1.0.
