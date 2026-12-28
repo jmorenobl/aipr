@@ -30,7 +30,7 @@ MAY_IMPORT: dict[str, set[str]] = {
     "views": {"kernel", "runs"},
     "authoring": {"kernel", "language"},
     "benchmark": {"kernel", "execution", "validation"},
-    "api": {"kernel", "loading", "execution", "runs", "validation", "views"},
+    "api": {"kernel", "authoring", "loading", "execution", "runs", "validation", "views"},
     "adapters": {"kernel", "loading", "runs"},
 }
 # The composition root wires everything, so it has no line above.
