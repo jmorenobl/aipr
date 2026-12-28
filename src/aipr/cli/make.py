@@ -3,13 +3,16 @@
 import argparse
 from pathlib import Path
 
-from aipr.adapters.processes import SubprocessPrompt
-from aipr.adapters.workspace import require_free_folder, validate_in_temp_dir, write_files
-from aipr.authoring.make import make_procedure
+from aipr import api
+from aipr.adapters.processes import SubprocessAgent
+from aipr.adapters.workspace import require_free_folder
+from aipr.authoring.answer import Rejection
+from aipr.authoring.folder import write_files
 from aipr.cli.exits import EXIT_OK
 from aipr.cli.options import Command, at_least_one, command_line
 from aipr.errors import MakeFailedError, UsageError
 from aipr.loading.text import decode_text, not_text_reason
+from aipr.ports import MakeAttempt
 
 DEFAULT_MAKE_ATTEMPTS = 5
 
@@ -24,7 +27,7 @@ def _configure(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def _read_context(path: Path) -> str:
+def _read_context(path: Path) -> api.MakeContext:
     try:
         data = path.read_bytes()
     except OSError as error:
@@ -34,25 +37,39 @@ def _read_context(path: Path) -> str:
     except UnicodeDecodeError as error:
         reason = not_text_reason(data, error)
         raise UsageError(f"cannot read context file {path}: {reason}") from error
-    return f"Context {path}:\n{text}"
+    return api.MakeContext(name=str(path), text=text)
+
+
+def _log_line(attempt: MakeAttempt, rejection: Rejection | None) -> str:
+    if rejection is None:
+        return f"attempt {attempt.number}: ok"
+    if not attempt.answered:
+        return f"attempt {attempt.number}: {rejection.text}"
+    noun = "error" if rejection.count == 1 else "errors"
+    return f"attempt {attempt.number}: {rejection.count} {noun}: {rejection.text}"
 
 
 def _execute(args: argparse.Namespace) -> int:
     out: Path = args.out
     require_free_folder(out)
-    context = [_read_context(path) for path in args.context]
-    result = make_procedure(
+    context = tuple(_read_context(path) for path in args.context)
+    outcome = api.make_outcome(
         args.description,
-        context,
-        SubprocessPrompt(args.agent_cmd),
-        validate_in_temp_dir,
-        args.max_attempts,
+        api.MakePorts(agent=SubprocessAgent(args.agent_cmd)),
+        api.MakeOptions(context=context, max_attempts=args.max_attempts),
     )
+    result = outcome.result
+    log = [
+        _log_line(attempt, rejection)
+        for attempt, rejection in zip(result.attempts, outcome.rejections, strict=True)
+    ]
+    if result.status != "made":
+        raise MakeFailedError("\n".join(log))
     try:
         write_files(out, result.files)
     except OSError as error:
         raise MakeFailedError(f"cannot write {out}: {error}") from error
-    for line in result.log:
+    for line in log:
         print(line)
     for relative in result.files:
         print(f"wrote {out / relative}")

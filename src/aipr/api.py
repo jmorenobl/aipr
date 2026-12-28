@@ -9,8 +9,15 @@ from copy import deepcopy
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Literal
 
+from aipr.authoring.make import (
+    MakeContext,
+    MakeOptions,
+    MakePorts,
+    MakeResult,
+    Outcome,
+    make_folder,
+)
 from aipr.errors import (
     AgentUnavailableError,
     AiprError,
@@ -63,7 +70,6 @@ from aipr.ports import (
     ScriptResult,
     Usage,
 )
-from aipr.resources import RESOURCE_DIRECTORIES
 from aipr.runs.position import read_position
 from aipr.runs.record import RecordMeta, build_record, format_instant
 from aipr.runs.run_ids import require_plain_run_id
@@ -183,54 +189,24 @@ class RunOptions:
     """What a prompt puts before the path of a reference: None is the procedure folder."""
 
 
-@dataclass(frozen=True, kw_only=True)
-class MakePorts:
-    """What a make needs from outside."""
-
-    agent: AgentPort
-    """Writes the procedure."""
-    check: CandidateCheck | None = None
-    """The rules of the caller, after those of aipr."""
-    cancellation: Cancellation | None = None
-    """Asked before each attempt whether the make has to stop."""
-    observer: MakeObserver | None = None
-
-
-@dataclass(frozen=True, kw_only=True)
-class MakeContext:
-    """A text the agent gets with the description."""
-
-    name: str
-    text: str
-
-
-@dataclass(frozen=True, kw_only=True)
-class MakeOptions:
-    """How one make goes."""
-
-    context: tuple[MakeContext, ...] = ()
-    given: Mapping[str, str] = field(default_factory=dict)
-    """Files the caller provides, by their path in the folder: the agent may not write them."""
-    writable: frozenset[str] = frozenset(RESOURCE_DIRECTORIES)
-    """The directories where the agent may write, besides procedure.aip and aipr.toml."""
-    max_attempts: int = 5
-    make_id: str = "make"
-    """The run id of the requests the agent gets."""
-
-
-@dataclass(frozen=True, kw_only=True)
-class MakeResult:
-    """How a make ended. A make that fails is a result, not an exception."""
-
-    status: Literal["made", "failed", "cancelled"]
-    files: Mapping[str, str]
-    """The whole folder, given files included; empty unless it was made."""
-    attempts: tuple[MakeAttempt, ...]
-
-
 def make(description: str, ports: MakePorts, options: MakeOptions | None = None) -> MakeResult:
     """Ask the agent for a procedure folder until it is valid. Blocking; it writes nothing."""
-    raise NotImplementedError
+    return make_outcome(description, ports, options).result
+
+
+def make_outcome(description: str, ports: MakePorts, options: MakeOptions | None = None) -> Outcome:
+    """A make with what went back to the agent after each attempt, for aipr's own CLI: not
+    public."""
+    chosen = MakeOptions() if options is None else options
+    _require_attempts(chosen.max_attempts)
+    require_plain_run_id(chosen.make_id, "make")
+    return make_folder(description, ports, chosen, _graph_of_folder)
+
+
+def _graph_of_folder(folder: Path) -> JsonObject:
+    """The graph of a valid folder; what makes a folder invalid is raised."""
+    content = read_folder(folder)
+    return graph_data(content.procedure, content.config)
 
 
 def load(folder: Path) -> LoadedProcedure:
