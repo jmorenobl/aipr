@@ -257,3 +257,50 @@ Feature: Make a procedure from Python through aipr.api
     When I make "Greet a person by name" through the library with given "assets/a, assets/a/b"
     Then the library raises UsageError containing "the given files cannot be written"
     And the library agent was not called
+
+  @MKA-023
+  Scenario: An answer that writes one file under two paths is rejected
+    Given a library agent that makes the fixture "shout-valid" with its script also as "scripts/./shout.py"
+    And a library check that accepts every folder
+    When I make "Upper-case a name" through the library with at most 1 attempt
+    Then the make has status "failed" after 1 attempt
+    And attempt 1 of the make has 1 problem, containing "scripts/./shout.py: this file is written twice"
+    And the library check saw 0 folders
+
+  @MKA-024
+  Scenario: The caller's check and the result see each file under its plain path
+    Given a library agent that makes the fixture "shout-valid" with its script as "./scripts/shout.py"
+    And a library check that accepts every folder
+    When I make "Upper-case a name" through the library
+    Then the make has status "made" after 1 attempt
+    And the made files are "procedure.aip, scripts/shout.py"
+    And the library check saw 1 folder, with the files "procedure.aip, scripts/shout.py"
+
+  @MKA-025
+  Scenario: An answer with a backslash in a path is rejected
+    Given a library agent that makes the fixture "shout-valid" with its script as "scripts/lib\shout.py"
+    And a library check that accepts every folder
+    When I make "Upper-case a name" through the library with at most 1 attempt
+    Then the make has status "failed" after 1 attempt
+    And attempt 1 of the make has 1 problem, containing "scripts/lib\shout.py: write the path with /"
+    And the library check saw 0 folders
+
+  @MKA-026
+  Scenario: The observer is told what an attempt used when the caller's check breaks
+    Given a library agent that makes these fixtures:
+      | fixture     | input_tokens | cost_usd |
+      | greet-valid | 100          | 0.002    |
+    And a library check that breaks with "rules not loaded"
+    When I make "Greet a person by name" through the library
+    Then the library raises that same error, "rules not loaded"
+    And the make observer was told 1 attempt, which used 100 input tokens and 0.002 USD
+    And the make observer was told the problem "the answer could not be judged: RuntimeError: rules not loaded"
+
+  @MKA-027
+  Scenario: A given aipr.toml that cannot be read is refused before the agent is asked
+    Given a library agent that makes these fixtures:
+      | fixture     |
+      | greet-valid |
+    When I make "Greet a person by name" through the library with given "aipr.toml"
+    Then the library raises UsageError containing "aipr.toml: error syntax_error"
+    And the library agent was not called
