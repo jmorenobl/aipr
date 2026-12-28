@@ -148,6 +148,7 @@ Feature: Make a procedure from Python through aipr.api
     Then the make has status "failed" after 1 attempt
     And there are no made files
     And attempt 1 of the make has 1 problem, containing "no quota left"
+    And attempt 1 of the make was not answered and has no usage
     And the library agent was asked 1 time
 
   @MKA-011
@@ -237,3 +238,13 @@ Feature: Make a procedure from Python through aipr.api
       Context policy.md:
       Refunds are only possible within 30 days.
       """
+
+  @MKA-021
+  Scenario: An error of the caller's check comes out as it is
+    Given a library agent that makes these fixtures:
+      | fixture     |
+      | greet-valid |
+    And a library check that breaks with "rules not loaded"
+    When I make "Greet a person by name" through the library
+    Then the library raises that same error, "rules not loaded"
+    And the library agent was asked 1 time
