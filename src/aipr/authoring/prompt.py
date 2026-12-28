@@ -2,6 +2,7 @@
 
 from collections.abc import Collection, Sequence
 
+from aipr.authoring.answer import ALLOWED_FILES
 from aipr.authoring.language_reference import LANGUAGE_REFERENCE
 from aipr.resources import RESOURCE_DIRECTORIES
 
@@ -19,8 +20,8 @@ def _given_line(given: Collection[str]) -> list[str]:
 def _writable_line(writable: Collection[str]) -> list[str]:
     if set(writable) == set(RESOURCE_DIRECTORIES):
         return []
-    places = ["procedure.aip", "aipr.toml"]
-    places += [f"{name}/" for name in RESOURCE_DIRECTORIES if name in writable]
+    directories = [f"{name}/" for name in RESOURCE_DIRECTORIES if name in writable]
+    places = [*ALLOWED_FILES, *directories]
     return [f"Write only here, whatever is said above: {', '.join(places)}"]
 
 

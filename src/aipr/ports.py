@@ -90,8 +90,8 @@ class AgentPort(Protocol):
 
 
 class PromptPort(Protocol):
-    """Sends a bare prompt and returns the printed text: what `make` and the skill arm of the
-    bench use, whose calls belong to no run and no step."""
+    """Sends a bare prompt and returns the printed text, for calls that belong to no run and no
+    step, such as those of the skill arm of the bench."""
 
     def ask(self, prompt: str) -> str: ...
 
