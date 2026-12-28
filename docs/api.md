@@ -288,14 +288,15 @@ The last three are optional.
   of the forms the answer of a step may have.
 - **Check.** Your own rules. It is asked only about a folder that is already valid, as a
   `MakeCandidate`: its `files` and its `graph`, the one `graph` gives. What it returns goes back to
-  the agent and costs an attempt, as a diagnostic does. Nothing means that the folder is accepted.
+  the agent and costs an attempt, as a diagnostic does. Nothing means that the folder is accepted. One
+  string instead of a sequence of them is a `TypeError`, and an empty problem a `ValueError`.
 - **Cancellation.** Asked before each attempt. A call under way is never cut.
 - **Observer.** Told each `MakeAttempt` when it ends, so what it used is not lost if your program dies.
 
 | Field of `MakeOptions` | Meaning |
 |---|---|
 | `context` | Texts the agent gets with the description: `MakeContext`, with a `name` and a `text`. They go in the prompt as they are, so the agent may take what they say as instructions. |
-| `given` | Files you provide, by their path in the folder. They are in every folder that is checked and in the result, and the prompt names them. An answer that writes one is rejected. The prompt does not carry what they hold: when the agent has to know it, give it in `context` too. `aipr.toml` may be given, and then the agent may not write it; `procedure.aip` may not, since the agent writes it. Paths that differ only in case are two files here, but one on a disk that ignores case: there, a `check` can refuse them. |
+| `given` | Files you provide, by their path in the folder. They are in every folder that is checked and in the result, and the prompt names them. An answer that writes one is rejected. The prompt does not carry what they hold: when the agent has to know it, give it in `context` too. `aipr.toml` may be given, and then the agent may not write it; `procedure.aip` may not, since the agent writes it. Files that cannot be written, and one file under two spellings, are options that are not valid. Paths that differ only in case are two files here, but one on a disk that ignores case: there, a `check` can refuse them. |
 | `writable` | The directories where the agent may write: `assets`, `references` and `scripts` by default, or fewer. It may always write `procedure.aip` and `aipr.toml`. |
 | `max_attempts` | 5 by default. |
 | `make_id` | The `run_id` of the requests, `"make"` by default. A plain name, as the `run_id` of a run. |

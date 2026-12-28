@@ -248,3 +248,12 @@ Feature: Make a procedure from Python through aipr.api
     When I make "Greet a person by name" through the library
     Then the library raises that same error, "rules not loaded"
     And the library agent was asked 1 time
+
+  @MKA-022
+  Scenario: Given files that cannot be written together are refused before the agent is asked
+    Given a library agent that makes these fixtures:
+      | fixture     |
+      | greet-valid |
+    When I make "Greet a person by name" through the library with given "assets/a, assets/a/b"
+    Then the library raises UsageError containing "the given files cannot be written"
+    And the library agent was not called
