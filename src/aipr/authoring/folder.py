@@ -40,8 +40,8 @@ def read_in_temp_dir(files: Mapping[str, str], read: FolderReader) -> JsonObject
     with tempfile.TemporaryDirectory() as temp:
         try:
             write_files(Path(temp), files)
-        except (OSError, ValueError, TypeError) as error:
-            return f"the files cannot be written: {_reason(error, Path(temp))}"
+        except (OSError, ValueError) as error:
+            return f"the files cannot be written: {error}"
         try:
             return read(Path(temp))
         except AiprError as error:

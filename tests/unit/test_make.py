@@ -1,6 +1,7 @@
 """Unit tests of aipr.authoring.make with in-memory fakes of its ports."""
 
 import json
+import re
 import tempfile
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -382,3 +383,11 @@ def test_files_that_cannot_be_written_are_a_rejection_not_a_crash() -> None:
     found = read_in_temp_dir(files, _accepts)
     assert isinstance(found, str)
     assert found.startswith("the files cannot be written: ")
+
+
+def test_files_that_cannot_be_written_name_the_file_to_the_agent() -> None:
+    found = read_in_temp_dir({"assets/a": "x", "assets/a/b": "y"}, _accepts)
+    assert isinstance(found, str)
+    assert re.fullmatch(
+        r"the files cannot be written: \[Errno \d+\] File exists: '.*assets/a'", found
+    )
