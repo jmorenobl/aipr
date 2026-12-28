@@ -297,7 +297,7 @@ The last three are optional.
 |---|---|
 | `context` | Texts the agent gets with the description: `MakeContext`, with a `name` and a `text`. They go in the prompt as they are, so the agent may take what they say as instructions. |
 | `given` | Files you provide, by their path in the folder. They are in every folder that is checked and in the result, and the prompt names them. An answer that writes one is rejected. The prompt does not carry what they hold: when the agent has to know it, give it in `context` too. `aipr.toml` may be given, and then the agent may not write it; `procedure.aip` may not, since the agent writes it. Files that cannot be written, and one file under two spellings, are options that are not valid. Paths that differ only in case are two files here, but one on a disk that ignores case: there, a `check` can refuse them. |
-| `writable` | The directories where the agent may write: `assets`, `references` and `scripts` by default, or fewer. It may always write `procedure.aip` and `aipr.toml`. |
+| `writable` | The directories where the agent may write: `assets`, `references` and `scripts` by default, or fewer. It may always write `procedure.aip` and `aipr.toml`. When the description asks for a file outside them, give that file in `given`: otherwise the agent tends to name a file that does not exist, which costs an attempt. |
 | `max_attempts` | 5 by default. |
 | `make_id` | The `run_id` of the requests, `"make"` by default. A plain name, as the `run_id` of a run. |
 
