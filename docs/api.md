@@ -1,7 +1,7 @@
 # Using AIPR from Python
 
-`aipr.api` loads, checks, runs, resumes and exports procedures from another program. `aipr run` goes
-through it too, so both behave the same. It needs Python 3.12 or
+`aipr.api` makes, loads, checks, runs, resumes and exports procedures from another program.
+`aipr make` and `aipr run` go through it too, so both behave the same. It needs Python 3.12 or
 later, adds no dependency and ships its types.
 
 ## An example
@@ -85,12 +85,13 @@ result = await asyncio.to_thread(api.run, loaded, inputs, ports, options)
 - The run file and the graph, as far as their `format_version` goes.
 
 Everything else is internal and may change in any version: every other module, and every name of
-`aipr.api` that is not in `__all__`. `aipr make` and `aipr bench` exist only in the command line.
+`aipr.api` that is not in `__all__`. `aipr bench` exists only in the command line.
 
 ## Functions
 
 | Function | What it does |
 |---|---|
+| `make(description, ports, options)` | Has an agent write a procedure folder until it is valid. Returns a `MakeResult`. See [Making a procedure](#making-a-procedure). |
 | `load(folder)` | Reads and checks a procedure folder, given as a `Path`. Returns a `LoadedProcedure`. |
 | `run(loaded, inputs, ports, options)` | Runs it to the end. Returns a `RunResult`. |
 | `resume(loaded, run_file, ports, options)` | Goes on with a run that failed or was cancelled. Returns a `RunResult`. |
@@ -220,6 +221,103 @@ call under way is never cut, and one attempt is the agent, then its checks, then
 adapters each call has its own limit (10 minutes for the agent and for the judge, 1 for each script
 or check, about 2 for a decision), so a cancelled run can take the sum of them to stop. A run whose
 `End` finished is `done`, even if you cancelled it meanwhile.
+
+## Making a procedure
+
+`make` asks an agent for a procedure folder, checks it as `load` does and sends what is wrong back
+to the agent, up to a number of attempts. It checks in a temporary directory, deleted at once, and
+writes nothing else: you get the files and decide what to do with them.
+
+```python
+import json
+
+from aipr import api
+
+GREET = """\
+Procedure greet "Greet a person by name."
+
+Start "Who to greet." {
+  name: string "The person's name."
+  Next_Step hello
+}
+
+Task_Agent hello "Write a one-line greeting for {name}." {
+  Read name
+  Produce greeting: string "The greeting."
+  Next_Step end
+}
+
+End "The greeting." {
+  Read greeting
+}
+"""
+
+
+class ScriptedAuthor:
+    def ask(self, request: api.AgentRequest) -> api.AgentReply:
+        return api.AgentReply(text=json.dumps({"files": {"procedure.aip": GREET}}))
+
+
+class NoScripts:
+    def problems(self, candidate: api.MakeCandidate) -> list[str]:
+        return [f"{path}: no scripts here" for path in candidate.files if path.endswith(".py")]
+
+
+made = api.make(
+    "Greet a person by name",
+    api.MakePorts(agent=ScriptedAuthor(), check=NoScripts()),
+    api.MakeOptions(max_attempts=3),
+)
+print(made.status, sorted(made.files), len(made.attempts))
+```
+
+It prints `made ['procedure.aip'] 1`. A folder that is made is well formed; whether it does what the
+description meant is still for a person to review.
+
+| Field of `MakePorts` | Methods | Adapter |
+|---|---|---|
+| `agent` (`AgentPort`) | `ask(request: AgentRequest) -> AgentReply` | `SubprocessAgent(command)` |
+| `check` (`CandidateCheck`) | `problems(candidate: MakeCandidate) -> Sequence[str]` | |
+| `cancellation` (`Cancellation`) | `requested() -> bool` | |
+| `observer` (`MakeObserver`) | `notify(attempt: MakeAttempt)` | |
+
+The last three are optional.
+
+- **Agent.** Each request has `step` `"make"`, `role` `"agent"`, the `make_id` as its `run_id` and the
+  number of the attempt. The answer is one JSON object, `{"files": {"<path>": "<content>"}}`, in any
+  of the forms the answer of a step may have.
+- **Check.** Your own rules. It is asked only about a folder that is already valid, as a
+  `MakeCandidate`: its `files` and its `graph`, the one `graph` gives. What it returns goes back to
+  the agent and costs an attempt, as a diagnostic does. Nothing means that the folder is accepted. One
+  string instead of a sequence of them is a `TypeError`, and an empty problem a `ValueError`.
+- **Cancellation.** Asked before each attempt. A call under way is never cut.
+- **Observer.** Told each `MakeAttempt` when it ends, so what it used is not lost if your program dies.
+
+| Field of `MakeOptions` | Meaning |
+|---|---|
+| `context` | Texts the agent gets with the description: `MakeContext`, with a `name` and a `text`. They go in the prompt as they are, so the agent may take what they say as instructions. |
+| `given` | Files you provide, by their path in the folder. They are in every folder that is checked and in the result, and the prompt names them. An answer that writes one is rejected. The prompt does not carry what they hold: when the agent has to know it, give it in `context` too. `aipr.toml` may be given, and then the agent may not write it; `procedure.aip` may not, since the agent writes it. Files that cannot be written, and one file under two spellings, are options that are not valid. Paths that differ only in case are two files here, but one on a disk that ignores case: there, a `check` can refuse them. |
+| `writable` | The directories where the agent may write: `assets`, `references` and `scripts` by default, or fewer. It may always write `procedure.aip` and `aipr.toml`. |
+| `max_attempts` | 5 by default. |
+| `make_id` | The `run_id` of the requests, `"make"` by default. A plain name, as the `run_id` of a run. |
+
+| What happened | What you get |
+|---|---|
+| A folder was accepted | `MakeResult` with status `made` and its `files`: the whole folder, exactly as it was checked |
+| The attempts ran out | `MakeResult` with status `failed` and no files |
+| The agent could not answer (`AgentUnavailableError`) | `MakeResult` with status `failed`. The last attempt has the cause and `answered` `False`, and the agent is not asked again |
+| The make was cancelled | `MakeResult` with status `cancelled` and no files |
+| The options are not valid | `UsageError`. No port was called |
+| A port, the check or the observer raised anything else | That same exception |
+
+A `MakeResult` always has its `attempts`, in order. Each `MakeAttempt` has its `number`, its
+`problems` (none when it was accepted), its `usage`, `None` when it was not measured, and `answered`,
+`False` when the agent could not answer at all. A rejected attempt has its usage too: it was paid for.
+Each entry of `problems` is one path that was refused, one line of the diagnostics or one problem of
+the check.
+
+`MakeOptions.given`, `MakeCandidate.graph` and `MakeObserver` are provisional: they may change in a
+minor version, also after 1.0.
 
 ## The run file
 

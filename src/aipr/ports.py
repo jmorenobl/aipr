@@ -1,6 +1,6 @@
 """Interfaces the core needs from the outside world; adapters implement them."""
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal, Protocol
@@ -138,6 +138,42 @@ class Cancellation(Protocol):
     """Says whether the caller wants the run to stop."""
 
     def requested(self) -> bool: ...
+
+
+@dataclass(frozen=True, kw_only=True)
+class MakeCandidate:
+    """A valid folder that an agent wrote, before the caller accepts it."""
+
+    files: Mapping[str, str]
+    """The whole folder: the files of the agent and the given ones."""
+    graph: JsonObject
+
+
+class CandidateCheck(Protocol):
+    """The rules of the caller, asked only about a folder that is valid."""
+
+    def problems(self, candidate: MakeCandidate) -> Sequence[str]:
+        """What is wrong, as the agent is to read it; nothing when the folder is accepted."""
+        ...
+
+
+@dataclass(frozen=True, kw_only=True)
+class MakeAttempt:
+    """One question to the agent and what became of its answer."""
+
+    number: int
+    problems: tuple[str, ...] = ()
+    """Empty when the answer was accepted."""
+    usage: Usage | None = None
+    """What the call used, or None when it was not measured."""
+    answered: bool = True
+    """False when the agent could not answer at all: its cause is the only problem."""
+
+
+class MakeObserver(Protocol):
+    """Is told each attempt of a make when it ends."""
+
+    def notify(self, attempt: MakeAttempt) -> None: ...
 
 
 class RunStore(Protocol):

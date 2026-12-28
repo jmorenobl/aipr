@@ -1,102 +1,132 @@
-"""aipr make: ask an agent for a procedure folder until it validates."""
+"""aipr make: ask an agent for a procedure folder until it is valid and the caller accepts it."""
 
-from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
-from pathlib import PurePosixPath
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from typing import Literal
 
-from aipr.authoring.language_reference import LANGUAGE_REFERENCE
-from aipr.errors import AgentUnavailableError, MakeFailedError
-from aipr.jsonio import parse_agent_answer
-from aipr.ports import PromptPort
-from aipr.resources import RESOURCE_DIRECTORIES, is_unsafe
+from aipr.authoring.answer import Rejection, Reviewer, require_usable
+from aipr.authoring.folder import FolderReader
+from aipr.authoring.prompt import build_prompt
+from aipr.errors import AgentUnavailableError
+from aipr.ports import (
+    AgentPort,
+    AgentRequest,
+    Cancellation,
+    CandidateCheck,
+    MakeAttempt,
+    MakeObserver,
+)
+from aipr.resources import RESOURCE_DIRECTORIES
 
-ALLOWED_FILES = frozenset({"procedure.aip", "aipr.toml"})
-FolderValidator = Callable[[Mapping[str, str]], str | None]
-
-
-@dataclass(frozen=True)
-class MakeResult:
-    """The files that validated and one trace line per attempt."""
-
-    files: Mapping[str, str]
-    log: tuple[str, ...]
-
-
-def path_problem(path: str) -> str | None:
-    """Why `path` may not be written, or None when it may."""
-    parts = PurePosixPath(path).parts
-    if not parts or is_unsafe(path):
-        return f"{path}: path must be relative and stay inside the folder"
-    if path in ALLOWED_FILES or (len(parts) > 1 and parts[0] in RESOURCE_DIRECTORIES):
-        return None
-    return f"{path}: path is not allowed"
+MakeStatus = Literal["made", "failed", "cancelled"]
 
 
-def _answer_files(text: str) -> Mapping[str, str] | str:
-    answer = parse_agent_answer(text)
-    files = answer.get("files") if answer else None
-    if not isinstance(files, dict) or not all(isinstance(v, str) for v in files.values()):
-        return "the answer is not a JSON object with a files map of texts"
-    return {path: content for path, content in files.items() if isinstance(content, str)}
+@dataclass(frozen=True, kw_only=True)
+class MakePorts:
+    """What a make needs from outside."""
+
+    agent: AgentPort
+    """Writes the procedure."""
+    check: CandidateCheck | None = None
+    """The rules of the caller, after those of aipr."""
+    cancellation: Cancellation | None = None
+    """Asked before each attempt whether the make has to stop."""
+    observer: MakeObserver | None = None
 
 
-@dataclass(frozen=True)
-class Rejection:
-    """Why an attempt was refused: the number of problems and the text sent back."""
+@dataclass(frozen=True, kw_only=True)
+class MakeContext:
+    """A text the agent gets with the description."""
 
-    count: int
+    name: str
     text: str
 
 
-def _rejection(text: str, validate: FolderValidator) -> tuple[Mapping[str, str], Rejection | None]:
-    files = _answer_files(text)
-    if isinstance(files, str):
-        return {}, Rejection(1, files)
-    bad = [problem for path in files if (problem := path_problem(path))]
-    if bad:
-        return {}, Rejection(len(bad), "; ".join(bad))
-    diagnostics = validate(files)
-    if diagnostics is None:
-        return files, None
-    return files, Rejection(len(diagnostics.splitlines()), diagnostics)
+@dataclass(frozen=True, kw_only=True)
+class MakeOptions:
+    """How one make goes."""
+
+    context: tuple[MakeContext, ...] = ()
+    given: Mapping[str, str] = field(default_factory=dict)
+    """Files the caller provides, by their path in the folder: the agent may not write them."""
+    writable: frozenset[str] = frozenset(RESOURCE_DIRECTORIES)
+    """The directories where the agent may write, besides procedure.aip and aipr.toml."""
+    max_attempts: int = 5
+    make_id: str = "make"
+    """The run id of the requests the agent gets."""
 
 
-def build_prompt(description: str, context: Sequence[str], feedback: str | None) -> str:
-    """The prompt of one attempt; `feedback` carries the previous rejection."""
-    lines = [
-        "Step: make",
-        f"Description: {description}",
-        LANGUAGE_REFERENCE,
-        "",
-        'Answer with one JSON object: {"files": {"<relative path>": "<content>"}}.',
-        *context,
-    ]
-    if feedback:
-        lines.append(f"The previous attempt was rejected: {feedback}")
-    return "\n".join(lines)
+@dataclass(frozen=True, kw_only=True)
+class MakeResult:
+    """How a make ended. A make that fails is a result, not an exception."""
+
+    status: MakeStatus
+    files: Mapping[str, str]
+    """The whole folder, given files included; empty unless it was made."""
+    attempts: tuple[MakeAttempt, ...]
 
 
-def make_procedure(
-    description: str,
-    context: Sequence[str],
-    agent: PromptPort,
-    validate: FolderValidator,
-    max_attempts: int,
-) -> MakeResult:
-    """Ask the agent up to `max_attempts` times; return the first answer that validates."""
-    log: list[str] = []
+@dataclass(frozen=True)
+class Outcome:
+    """A make that ended: its result and what went back to the agent after each attempt."""
+
+    result: MakeResult
+    rejections: tuple[Rejection | None, ...]
+    """One per attempt, in order: None for the one that was accepted."""
+
+
+@dataclass
+class _Journal:
+    """The attempts of a make so far, told to the observer as each one ends."""
+
+    observer: MakeObserver | None
+    attempts: list[MakeAttempt] = field(default_factory=list)
+    rejections: list[Rejection | None] = field(default_factory=list)
+
+    def record(self, attempt: MakeAttempt, rejection: Rejection | None) -> None:
+        self.attempts.append(attempt)
+        self.rejections.append(rejection)
+        if self.observer is not None:
+            self.observer.notify(attempt)
+
+    def ended(self, status: MakeStatus, files: Mapping[str, str] | None = None) -> Outcome:
+        result = MakeResult(status=status, files=files or {}, attempts=tuple(self.attempts))
+        return Outcome(result, tuple(self.rejections))
+
+
+def _stopped(cancellation: Cancellation | None) -> bool:
+    return cancellation is not None and cancellation.requested()
+
+
+def make_folder(
+    description: str, ports: MakePorts, options: MakeOptions, read: FolderReader
+) -> Outcome:
+    """Ask the agent up to `max_attempts` times; `read` checks each folder it answers with."""
+    require_usable(options.given, options.writable)
+    reviewer = Reviewer(options.given, options.writable, read, ports.check)
+    context = [f"Context {each.name}:\n{each.text}" for each in options.context]
+    journal = _Journal(ports.observer)
     feedback: str | None = None
-    for attempt in range(1, max_attempts + 1):
+    for number in range(1, options.max_attempts + 1):
+        if _stopped(ports.cancellation):
+            return journal.ended("cancelled")
+        prompt = build_prompt(
+            description, context, feedback, given=list(options.given), writable=options.writable
+        )
+        request = AgentRequest(prompt=prompt, run_id=options.make_id, step="make", attempt=number)
         try:
-            reply = agent.ask(build_prompt(description, context, feedback))
+            reply = ports.agent.ask(request)
         except AgentUnavailableError as error:
-            log.append(f"attempt {attempt}: {error}")
-            raise MakeFailedError("\n".join(log)) from error
-        files, rejection = _rejection(reply, validate)
-        if rejection is None:
-            log.append(f"attempt {attempt}: ok")
-            return MakeResult(files, tuple(log))
-        feedback = rejection.text
-        noun = "error" if rejection.count == 1 else "errors"
-        log.append(f"attempt {attempt}: {rejection.count} {noun}: {feedback}")
-    raise MakeFailedError("\n".join(log))
+            cause = str(error)
+            attempt = MakeAttempt(number=number, problems=(cause,), answered=False)
+            journal.record(attempt, Rejection((cause,), cause))
+            return journal.ended("failed")
+        verdict = reviewer.review(reply.text)
+        if not isinstance(verdict, Rejection):
+            journal.record(MakeAttempt(number=number, usage=reply.usage), None)
+            return journal.ended("made", verdict)
+        journal.record(
+            MakeAttempt(number=number, problems=verdict.problems, usage=reply.usage), verdict
+        )
+        feedback = verdict.text
+    return journal.ended("failed")

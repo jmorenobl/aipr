@@ -1,4 +1,4 @@
-"""The public surface of aipr as a library: load a procedure folder and run it.
+"""The public surface of aipr as a library: make a procedure folder, load it and run it.
 
 What is in `__all__` is public and nothing else. It builds no adapter: the caller gives the
 ports of a run.
@@ -10,6 +10,14 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
+from aipr.authoring.make import (
+    MakeContext,
+    MakeOptions,
+    MakePorts,
+    MakeResult,
+    Outcome,
+    make_folder,
+)
 from aipr.errors import (
     AgentUnavailableError,
     AiprError,
@@ -48,10 +56,14 @@ from aipr.ports import (
     AgentReply,
     AgentRequest,
     Cancellation,
+    CandidateCheck,
     Clock,
     DecisionPort,
     HttpReply,
     LoopPosition,
+    MakeAttempt,
+    MakeCandidate,
+    MakeObserver,
     Reference,
     RunStore,
     ScriptPort,
@@ -74,6 +86,7 @@ __all__ = (
     "AttemptAccepted",
     "AttemptRejected",
     "Cancellation",
+    "CandidateCheck",
     "Clock",
     "DecisionPort",
     "Diagnostic",
@@ -82,6 +95,13 @@ __all__ = (
     "JsonValue",
     "LoadedProcedure",
     "LoopPosition",
+    "MakeAttempt",
+    "MakeCandidate",
+    "MakeContext",
+    "MakeObserver",
+    "MakeOptions",
+    "MakePorts",
+    "MakeResult",
     "ProcedureError",
     "Reference",
     "RunEvent",
@@ -103,6 +123,7 @@ __all__ = (
     "aip_record",
     "graph",
     "load",
+    "make",
     "resume",
     "run",
 )
@@ -166,6 +187,26 @@ class RunOptions:
     """Whether each trace entry says when its step ended."""
     reference_root: str | None = None
     """What a prompt puts before the path of a reference: None is the procedure folder."""
+
+
+def make(description: str, ports: MakePorts, options: MakeOptions | None = None) -> MakeResult:
+    """Ask the agent for a procedure folder until it is valid. Blocking; it writes nothing."""
+    return make_outcome(description, ports, options).result
+
+
+def make_outcome(description: str, ports: MakePorts, options: MakeOptions | None = None) -> Outcome:
+    """A make with what went back to the agent after each attempt, for aipr's own CLI: not
+    public."""
+    chosen = MakeOptions() if options is None else options
+    _require_attempts(chosen.max_attempts)
+    require_plain_run_id(chosen.make_id, "make")
+    return make_folder(description, ports, chosen, _graph_of_folder)
+
+
+def _graph_of_folder(folder: Path) -> JsonObject:
+    """The graph of a valid folder; what makes a folder invalid is raised."""
+    content = read_folder(folder)
+    return graph_data(content.procedure, content.config)
 
 
 def load(folder: Path) -> LoadedProcedure:

@@ -1,13 +1,12 @@
-"""Writing procedure folders to disk."""
+"""The procedure folders aipr copies and the output folders it writes into."""
 
 import shutil
 import tempfile
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from aipr.errors import AiprError, UsageError
-from aipr.loading.loader import load_folder
+from aipr.errors import UsageError
 
 
 def require_free_folder(folder: Path) -> None:
@@ -23,14 +22,6 @@ def require_free_folder(folder: Path) -> None:
         raise UsageError(f"cannot read {folder}: {error}") from error
     if occupied:
         raise UsageError(f"{folder} already exists and is not empty")
-
-
-def write_files(folder: Path, files: Mapping[str, str]) -> None:
-    """Write each relative path of `files` under `folder`."""
-    for relative, content in files.items():
-        target = folder / relative
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(content, encoding="utf-8")
 
 
 @contextmanager
@@ -53,17 +44,3 @@ def relative_files(folder: Path) -> list[str]:
     return sorted(
         path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file()
     )
-
-
-def validate_in_temp_dir(files: Mapping[str, str]) -> str | None:
-    """Write `files` to a temporary folder and return the diagnostics, or None when valid."""
-    with tempfile.TemporaryDirectory() as temp:
-        try:
-            write_files(Path(temp), files)
-        except (OSError, ValueError) as error:
-            return f"the files cannot be written: {error}"
-        try:
-            load_folder(Path(temp))
-        except AiprError as error:
-            return str(error)
-    return None

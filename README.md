@@ -310,7 +310,8 @@ With every attempt the agent gets a short reference of the language:
 
 A procedure that validates is well formed; whether it does what you meant is still for a person
 to review. `make` writes only inside the procedure folder and never overwrites a folder that is
-not empty.
+not empty. It can also be called [from Python](docs/api.md#making-a-procedure), with rules of your
+own for what is accepted.
 
 ### 🖥️ Runs in the AIP console
 

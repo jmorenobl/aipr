@@ -1,28 +1,38 @@
 """The reference aipr make hands its agent teaches only what aipr validates."""
 
 import re
+from pathlib import Path
 
 import pytest
 
-from aipr.adapters.workspace import validate_in_temp_dir
+from aipr.authoring.folder import read_in_temp_dir
 from aipr.authoring.language_reference import (
     EXAMPLES,
     LANGUAGE_REFERENCE,
     SORT_SCRIPT,
     TWEET_SCRIPT,
 )
-from aipr.authoring.make import build_prompt
+from aipr.authoring.prompt import build_prompt
 from aipr.language.clauses import KIND_CLAUSES, STEP_ORDER
 from aipr.language.grammar import STEP_KINDS
+from aipr.loading.loader import load_folder
+from aipr.model import JsonObject
+from aipr.views.graph import graph_data
 
 NAMED_FILE = re.compile(r"(?:assets|references|scripts)/\w+\.\w+")
 TAKES_LINE = re.compile(r"^- (\w+) takes ([^.:]*)", re.MULTILINE)
 
 
+def _load(folder: Path) -> JsonObject:
+    procedure, config = load_folder(folder)
+    return graph_data(procedure, config)
+
+
 @pytest.mark.parametrize("example", EXAMPLES)
 def test_example_validates(example: str) -> None:
     files = dict.fromkeys(NAMED_FILE.findall(example), "")
-    assert validate_in_temp_dir({**files, "procedure.aip": example}) is None
+    found = read_in_temp_dir({**files, "procedure.aip": example}, _load)
+    assert isinstance(found, dict)
 
 
 @pytest.mark.parametrize("example", EXAMPLES)
