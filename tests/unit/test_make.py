@@ -281,19 +281,20 @@ def test_options_that_no_folder_can_have_are_refused_before_the_agent_is_asked(
 @pytest.mark.parametrize(
     ("given", "reason"),
     [
-        ({"assets/a": "x", "assets/a/b": "y"}, "File exists"),
-        ({"assets/a\x00b": "x"}, "embedded null byte"),
-        ({"assets/a": "\ud800"}, "surrogates not allowed"),
-        ({"assets/" + "a" * 300: "x"}, "File name too long"),
+        ({"assets/a": "x", "assets/a/b": "y"}, "assets/a/b: File exists"),
+        ({"assets/a/b": "y", "assets/a": "x"}, "assets/a: Is a directory"),
+        ({"assets/ok": "x", "assets/a\x00b": "x"}, "assets/a\x00b: embedded null byte"),
+        ({"assets/ok": "x", "assets/a": "\ud800"}, "assets/a: 'utf-8' codec can't encode"),
+        ({"assets/" + "a" * 300: "x"}, "assets/" + "a" * 300 + ": File name too long"),
     ],
 )
 def test_given_files_that_cannot_be_written_are_refused_before_the_agent_is_asked(
     given: Mapping[str, str], reason: str
 ) -> None:
     agent = _one_file()
-    with pytest.raises(UsageError, match="the given files cannot be written: ") as raised:
+    with pytest.raises(UsageError) as raised:
         _make(agent, options=MakeOptions(given=given))
-    assert reason in str(raised.value)
+    assert str(raised.value).startswith(f"the given files cannot be written: {reason}")
     assert tempfile.gettempdir() not in str(raised.value)
     assert agent.requests == []
 
@@ -301,7 +302,7 @@ def test_given_files_that_cannot_be_written_are_refused_before_the_agent_is_aske
 def test_a_given_file_that_is_not_text_cannot_be_written() -> None:
     agent = _one_file()
     given = cast(Mapping[str, str], {"assets/a": 5})
-    with pytest.raises(UsageError, match="the given files cannot be written: data must be str"):
+    with pytest.raises(UsageError, match="the given files cannot be written: assets/a: data must"):
         _make(agent, options=MakeOptions(given=given))
     assert agent.requests == []
 

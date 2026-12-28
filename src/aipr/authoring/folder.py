@@ -26,12 +26,13 @@ def _reason(error: Exception, folder: Path) -> str:
 
 
 def unwritable_reason(files: Mapping[str, str]) -> str | None:
-    """Why `files` cannot be written together in a folder, or None when they can."""
+    """The first of `files` that cannot be written after the others, and why; None when all can."""
     with tempfile.TemporaryDirectory() as temp:
-        try:
-            write_files(Path(temp), files)
-        except (OSError, ValueError, TypeError) as error:
-            return _reason(error, Path(temp))
+        for path, content in files.items():
+            try:
+                write_files(Path(temp), {path: content})
+            except (OSError, ValueError, TypeError) as error:
+                return f"{path}: {_reason(error, Path(temp))}"
     return None
 
 
