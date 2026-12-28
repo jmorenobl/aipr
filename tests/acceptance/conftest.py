@@ -19,6 +19,7 @@ import pytest
 from pytest_bdd import given, parsers, then, when
 
 from aipr import api
+from aipr.authoring.language_reference import LANGUAGE_REFERENCE
 from aipr.cli import main
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
@@ -1213,6 +1214,17 @@ class Library:
     cancel_asked: bool = False
     resumed_with: api.JsonObject | None = None
     resumed_before: api.JsonObject | None = None
+    make_result: api.MakeResult | None = None
+    make_given: dict[str, str] = field(default_factory=dict)
+    make_writable: frozenset[str] | None = None
+    make_unavailable: str | None = None
+    make_cancel_after: int | None = None
+    make_check_kind: str | None = None
+    make_check_text: str = ""
+    make_check_error: Exception | None = None
+    make_checked: list[api.MakeCandidate] = field(default_factory=list)
+    make_told: list[api.MakeAttempt] = field(default_factory=list)
+    make_events: list[tuple[str, int]] = field(default_factory=list)
 
     @property
     def has_judge(self) -> bool:
@@ -2423,3 +2435,491 @@ def _run_attempt_has_scalar(world: World, number: str, step: str, key: str, valu
 def _run_attempt_has_no(world: World, number: str, step: str, key: str) -> None:
     attempt = _attempt_of(_written_run_file(world), step, int(number))
     assert key not in attempt, attempt
+
+
+# ---------------------------------------------------------------- make through the library
+
+
+class LibraryMakeAgent:
+    """Writes the files of the fixtures of the scenario, in order, repeating the last ones."""
+
+    def __init__(self, library: Library) -> None:
+        self.library = library
+
+    def ask(self, request: api.AgentRequest) -> api.AgentReply:
+        library = self.library
+        index = sum(1 for earlier in library.asked if earlier.role == "agent")
+        library.asked.append(request)
+        library.make_events.append(("asked", request.attempt))
+        if library.make_unavailable is not None:
+            raise api.AgentUnavailableError(library.make_unavailable)
+        answers = library.answers.get("make")
+        assert answers, "the library agent has no fixtures to make"
+        text, usage = answers[min(index, len(answers) - 1)]
+        return api.AgentReply(text=text, usage=usage)
+
+
+class LibraryMakeCheck:
+    """Remembers every folder it is shown, and answers as the scenario says."""
+
+    def __init__(self, library: Library) -> None:
+        self.library = library
+
+    def problems(self, candidate: api.MakeCandidate) -> list[str]:
+        library = self.library
+        library.make_checked.append(candidate)
+        if library.make_check_kind == "breaks" and library.make_check_error is not None:
+            raise library.make_check_error
+        if library.make_check_kind == "refuses" and not any(
+            path.startswith("scripts/") for path in candidate.files
+        ):
+            return [library.make_check_text]
+        return []
+
+
+class LibraryMakeCancellation:
+    """Asks for the stop once the agent has been asked as many times as the scenario says."""
+
+    def __init__(self, library: Library) -> None:
+        self.library = library
+
+    def requested(self) -> bool:
+        limit = self.library.make_cancel_after
+        asked = sum(1 for request in self.library.asked if request.role == "agent")
+        return limit is not None and asked >= limit
+
+
+class LibraryMakeObserver:
+    """Keeps each attempt it is told, and when."""
+
+    def __init__(self, library: Library) -> None:
+        self.library = library
+
+    def notify(self, attempt: api.MakeAttempt) -> None:
+        self.library.make_told.append(attempt)
+        self.library.make_events.append(("told", attempt.number))
+
+
+def _fixture_file_map(name: str) -> dict[str, str]:
+    files: dict[str, str] = json.loads(fixture_files(name))["files"]
+    return files
+
+
+def _make_answer(files: dict[str, str]) -> list[tuple[str, api.Usage | None]]:
+    return [(json.dumps({"files": files}), None)]
+
+
+@given("a library agent that makes these fixtures:")
+def _library_makes_fixtures(library: Library, datatable: list[list[str]]) -> None:
+    header, *rows = datatable
+    answers: list[tuple[str, api.Usage | None]] = []
+    for row in rows:
+        cells = dict(zip(header, row, strict=True))
+        answers.append((fixture_files(cells["fixture"]), _usage_of(cells)))
+    library.answers["make"] = answers
+
+
+@given(
+    parsers.re(
+        r'^a library agent that makes the fixture "(?P<name>[^"]+)" without "(?P<path>[^"]+)"$'
+    )
+)
+def _library_makes_without(library: Library, name: str, path: str) -> None:
+    files = _fixture_file_map(name)
+    files.pop(path)
+    library.answers["make"] = _make_answer(files)
+
+
+@given(
+    parsers.re(
+        r'^a library agent that makes the fixture "(?P<name>[^"]+)" '
+        r'with its script as "(?P<path>[^"]+)"$'
+    )
+)
+def _library_makes_script_as(library: Library, name: str, path: str) -> None:
+    files = _fixture_file_map(name)
+    script = next(each for each in files if each != "procedure.aip")
+    files[path] = files.pop(script)
+    library.answers["make"] = _make_answer(files)
+
+
+@given(
+    parsers.re(r'^a library agent that cannot answer a make because "(?P<cause>[^"]+)"$'),
+)
+def _library_cannot_make(library: Library, cause: str) -> None:
+    library.make_unavailable = cause
+
+
+@given(
+    parsers.re(r'^a library check that refuses a folder with no script, saying "(?P<text>[^"]+)"$')
+)
+def _library_check_refuses(library: Library, text: str) -> None:
+    library.make_check_kind = "refuses"
+    library.make_check_text = text
+
+
+@given("a library check that accepts every folder")
+def _library_check_accepts(library: Library) -> None:
+    library.make_check_kind = "accepts"
+
+
+@given(parsers.re(r'^a library check that breaks with "(?P<text>[^"]+)"$'))
+def _library_check_breaks(library: Library, text: str) -> None:
+    library.make_check_kind = "breaks"
+    library.make_check_error = RuntimeError(text)
+
+
+@given(
+    parsers.re(r'^the caller gives the file "(?P<path>[^"]+)" of the fixture "(?P<name>[^"]+)"$')
+)
+def _caller_gives_file(library: Library, path: str, name: str) -> None:
+    library.make_given[path] = _fixture_file_map(name)[path]
+
+
+@given(parsers.re(r'^the agent may write only in "(?P<names>[^"]+)"$'))
+def _agent_may_write_only(library: Library, names: str) -> None:
+    library.make_writable = frozenset(name.strip() for name in names.split(","))
+
+
+@given(
+    parsers.re(r"^the make is cancelled once the agent has been asked (?P<count>\d+) times?$"),
+    converters={"count": int},
+)
+def _make_cancelled_after(library: Library, count: int) -> None:
+    library.make_cancel_after = count
+
+
+def _make(
+    library: Library,
+    monkeypatch: pytest.MonkeyPatch,
+    description: str,
+    *,
+    max_attempts: int = 5,
+    make_id: str = "make",
+    context: tuple[api.MakeContext, ...] = (),
+    given: dict[str, str] | None = None,
+    writable: frozenset[str] | None = None,
+) -> None:
+    library.make_result = None
+    library.error = None
+    monkeypatch.chdir(library.root)
+    chosen_writable = library.make_writable if writable is None else writable
+    ports = api.MakePorts(
+        agent=LibraryMakeAgent(library),
+        check=LibraryMakeCheck(library) if library.make_check_kind is not None else None,
+        cancellation=(
+            LibraryMakeCancellation(library) if library.make_cancel_after is not None else None
+        ),
+        observer=LibraryMakeObserver(library),
+    )
+    options = api.MakeOptions(
+        context=context,
+        given=library.make_given if given is None else given,
+        writable=api.MakeOptions().writable if chosen_writable is None else chosen_writable,
+        max_attempts=max_attempts,
+        make_id=make_id,
+    )
+    with _error_kept(library):
+        library.make_result = api.make(description, ports, options)
+
+
+@when(parsers.re(r'^I make "(?P<description>[^"]+)" through the library$'))
+def _make_plain(library: Library, monkeypatch: pytest.MonkeyPatch, description: str) -> None:
+    _make(library, monkeypatch, description)
+
+
+@when(parsers.re(r'^I make "(?P<description>[^"]+)" through the library as "(?P<make_id>[^"]+)"$'))
+def _make_as(
+    library: Library, monkeypatch: pytest.MonkeyPatch, description: str, make_id: str
+) -> None:
+    _make(library, monkeypatch, description, make_id=make_id)
+
+
+@when(
+    parsers.re(
+        r'^I make "(?P<description>[^"]+)" through the library '
+        r"with at most (?P<count>\d+) attempts?$"
+    ),
+    converters={"count": int},
+)
+def _make_at_most(
+    library: Library, monkeypatch: pytest.MonkeyPatch, description: str, count: int
+) -> None:
+    _make(library, monkeypatch, description, max_attempts=count)
+
+
+@when(
+    parsers.re(
+        r'^I make "(?P<description>[^"]+)" through the library '
+        r'with max_attempts "(?P<count>-?\d+)"$'
+    ),
+    converters={"count": int},
+)
+def _make_with_max_attempts(
+    library: Library, monkeypatch: pytest.MonkeyPatch, description: str, count: int
+) -> None:
+    _make(library, monkeypatch, description, max_attempts=count)
+
+
+@when(
+    parsers.re(
+        r'^I make "(?P<description>[^"]+)" through the library with given "(?P<path>[^"]+)"$'
+    )
+)
+def _make_with_given(
+    library: Library, monkeypatch: pytest.MonkeyPatch, description: str, path: str
+) -> None:
+    _make(library, monkeypatch, description, given={path: "given text"})
+
+
+@when(
+    parsers.re(
+        r'^I make "(?P<description>[^"]+)" through the library with writable "(?P<name>[^"]+)"$'
+    )
+)
+def _make_with_writable(
+    library: Library, monkeypatch: pytest.MonkeyPatch, description: str, name: str
+) -> None:
+    _make(library, monkeypatch, description, writable=frozenset({name}))
+
+
+@when(
+    parsers.re(
+        r'^I make "(?P<description>[^"]+)" through the library '
+        r'with make_id "(?P<make_id>[^"]+)"$'
+    )
+)
+def _make_with_make_id(
+    library: Library, monkeypatch: pytest.MonkeyPatch, description: str, make_id: str
+) -> None:
+    _make(library, monkeypatch, description, make_id=make_id)
+
+
+@when(
+    parsers.re(
+        r'^I make "(?P<description>[^"]+)" through the library '
+        r'with the context file "(?P<name>[^"]+)"$'
+    )
+)
+def _make_with_context(
+    library: Library, monkeypatch: pytest.MonkeyPatch, description: str, name: str
+) -> None:
+    text = (library.root / name).read_text(encoding="utf-8")
+    _make(library, monkeypatch, description, context=(api.MakeContext(name=name, text=text),))
+
+
+# ---------------------------------------------------------------- Then: the make result
+
+
+def _made(library: Library) -> api.MakeResult:
+    _clean(library)
+    assert library.make_result is not None, "the make returned no result"
+    return library.make_result
+
+
+def _make_attempt(library: Library, number: str) -> api.MakeAttempt:
+    found = [each for each in _made(library).attempts if each.number == int(number)]
+    assert found, f"the make has no attempt {number}"
+    return found[0]
+
+
+def _make_prompt(library: Library, number: str) -> str:
+    _clean(library)
+    found = [r for r in _asked(library) if r.role == "agent" and r.attempt == int(number)]
+    assert found, f"the agent was never asked for attempt {number}"
+    return found[0].prompt
+
+
+def _names(text: str) -> list[str]:
+    return sorted(part.strip() for part in text.split(","))
+
+
+@then(
+    parsers.re(r'^the make has status "(?P<status>[a-z]+)" after (?P<count>\d+) attempts?$'),
+    converters={"count": int},
+)
+def _make_status(library: Library, status: str, count: int) -> None:
+    result = _made(library)
+    assert (result.status, len(result.attempts)) == (status, count)
+
+
+@then(parsers.re(r'^the made files are "(?P<names>[^"]+)"$'))
+def _made_files(library: Library, names: str) -> None:
+    assert sorted(_made(library).files) == _names(names)
+
+
+@then("there are no made files")
+def _no_made_files(library: Library) -> None:
+    assert dict(_made(library).files) == {}
+
+
+@then(parsers.re(r"^attempt (?P<number>\d+) of the make has no problems$"))
+def _make_attempt_has_no_problems(library: Library, number: str) -> None:
+    assert _make_attempt(library, number).problems == ()
+
+
+@then(
+    parsers.re(
+        r"^attempt (?P<number>\d+) of the make has (?P<count>\d+) problems?, "
+        r'containing "(?P<text>[^"]+)"$'
+    ),
+    converters={"count": int},
+)
+def _make_attempt_has_problems(library: Library, number: str, count: int, text: str) -> None:
+    problems = _make_attempt(library, number).problems
+    assert len(problems) == count, problems
+    assert any(text in problem for problem in problems), problems
+
+
+@then(
+    parsers.re(
+        r"^attempt (?P<number>\d+) of the make used (?P<tokens>\d+) input tokens "
+        r"and (?P<cost>\d+(?:\.\d+)?) USD$"
+    )
+)
+def _make_attempt_used(library: Library, number: str, tokens: str, cost: str) -> None:
+    usage = _make_attempt(library, number).usage
+    assert usage is not None, "the attempt has no usage"
+    assert usage.input_tokens == int(tokens)
+    assert usage.cost_usd == float(cost)
+
+
+@then(parsers.re(r"^attempt (?P<number>\d+) of the make has no usage$"))
+def _make_attempt_has_no_usage(library: Library, number: str) -> None:
+    assert _make_attempt(library, number).usage is None
+
+
+@then(parsers.re(r"^attempt (?P<number>\d+) of the make was not answered and has no usage$"))
+def _make_attempt_not_answered(library: Library, number: str) -> None:
+    attempt = _make_attempt(library, number)
+    assert attempt.answered is False
+    assert attempt.usage is None
+
+
+@then(parsers.re(r'^the prompt of make attempt (?P<number>\d+) contains "(?P<text>[^"]+)"$'))
+def _make_prompt_contains(library: Library, number: str, text: str) -> None:
+    assert text in _make_prompt(library, number)
+
+
+@then(
+    parsers.re(r'^the prompt of make attempt (?P<number>\d+) does not contain "(?P<text>[^"]+)"$')
+)
+def _make_prompt_does_not_contain(library: Library, number: str, text: str) -> None:
+    assert text not in _make_prompt(library, number)
+
+
+@then(
+    parsers.re(
+        r'^the requests of the make were attempts "(?P<numbers>[^"]+)" of step "(?P<step>[^"]+)", '
+        r'role "(?P<role>[^"]+)" and run id "(?P<run_id>[^"]+)"$'
+    )
+)
+def _make_requests(library: Library, numbers: str, step: str, role: str, run_id: str) -> None:
+    _clean(library)
+    requests = _asked(library)
+    assert [request.attempt for request in requests] == [int(n) for n in numbers.split(",")]
+    assert {(request.step, request.role, request.run_id) for request in requests} == {
+        (step, role, run_id)
+    }
+
+
+def _checked_folders(library: Library, count: int) -> list[api.MakeCandidate]:
+    _clean(library)
+    assert len(library.make_checked) == count, f"the check saw {len(library.make_checked)} folders"
+    return list(library.make_checked)
+
+
+@then(
+    parsers.re(r"^the library check saw (?P<count>\d+) folders?$"),
+    converters={"count": int},
+)
+def _check_saw(library: Library, count: int) -> None:
+    _checked_folders(library, count)
+
+
+@then(
+    parsers.re(
+        r"^the library check saw (?P<count>\d+) folders?, "
+        r'the last with the graph nodes "(?P<nodes>[^"]+)"$'
+    ),
+    converters={"count": int},
+)
+def _check_saw_nodes(library: Library, count: int, nodes: str) -> None:
+    folders = _checked_folders(library, count)
+    assert folders, "the check saw no folder"
+    listed = folders[-1].graph.get("nodes")
+    assert isinstance(listed, list), listed
+    ids = [node.get("id") for node in listed if isinstance(node, dict)]
+    assert ids == [part.strip() for part in nodes.split(",")]
+
+
+@then(
+    parsers.re(
+        r'^the library check saw (?P<count>\d+) folders?, with the files "(?P<names>[^"]+)"$'
+    ),
+    converters={"count": int},
+)
+def _check_saw_files(library: Library, count: int, names: str) -> None:
+    folders = _checked_folders(library, count)
+    assert [sorted(folder.files) for folder in folders] == [_names(names)] * count
+
+
+@then(
+    parsers.re(
+        r'^the make observer was told attempts "(?P<numbers>[^"]+)", the same as in the result$'
+    )
+)
+def _observer_told(library: Library, numbers: str) -> None:
+    result = _made(library)
+    assert [attempt.number for attempt in library.make_told] == [int(n) for n in numbers.split(",")]
+    assert tuple(library.make_told) == result.attempts
+
+
+@then(
+    parsers.re(
+        r"^the make observer was told attempt (?P<told>\d+) "
+        r"before the agent was asked for attempt (?P<asked>\d+)$"
+    ),
+    converters={"told": int, "asked": int},
+)
+def _observer_told_before_asked(library: Library, told: int, asked: int) -> None:
+    _clean(library)
+    events = library.make_events
+    assert ("told", told) in events, events
+    assert ("asked", asked) in events, events
+    assert events.index(("told", told)) < events.index(("asked", asked)), events
+
+
+@then("the working folder is empty")
+def _working_folder_is_empty(library: Library) -> None:
+    assert list(library.root.iterdir()) == []
+
+
+@then(parsers.re(r'^the library raises that same error, "(?P<text>[^"]+)"$'))
+def _raises_same_error(library: Library, text: str) -> None:
+    assert library.error is not None, f"nothing was raised, the result is {library.make_result!r}"
+    assert library.error is library.make_check_error
+    assert str(library.error) == text
+
+
+@then(
+    parsers.re(
+        r"^the prompt of make attempt (?P<number>\d+) is the prompt "
+        r'the test agent received for step "(?P<step>[^"]+)"$'
+    )
+)
+def _make_prompt_is_the_cli_prompt(world: World, library: Library, number: str, step: str) -> None:
+    prompts = world.agent.prompts(step)
+    assert prompts, f"the test agent never received a prompt for step {step}"
+    assert _make_prompt(library, number) == prompts[0]
+
+
+@then(
+    parsers.re(
+        r"^the prompt of make attempt (?P<number>\d+) is this, "
+        r"with the language reference in its place:$"
+    )
+)
+def _make_prompt_is(library: Library, number: str, docstring: str) -> None:
+    expected = docstring.replace("<the language reference>", LANGUAGE_REFERENCE)
+    assert _make_prompt(library, number).rstrip("\n") == expected.rstrip("\n")
