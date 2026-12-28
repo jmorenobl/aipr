@@ -1,12 +1,13 @@
 """What an answer of the agent to a make is worth: the paths it writes and the folder it makes."""
 
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
 from aipr.authoring.folder import FolderReader, read_in_temp_dir, unwritable_reason
-from aipr.errors import UsageError
+from aipr.errors import ProcedureError, UsageError
 from aipr.jsonio import parse_agent_answer
+from aipr.language.parser import parse_config
 from aipr.model import JsonObject
 from aipr.ports import CandidateCheck, MakeCandidate
 from aipr.resources import RESOURCE_DIRECTORIES, is_unsafe
@@ -42,23 +43,47 @@ def _normal(path: str) -> str:
     return PurePosixPath(path).as_posix()
 
 
+def plain_files(files: Mapping[str, str]) -> dict[str, str]:
+    """`files` under their plain paths."""
+    return {_normal(path): content for path, content in files.items()}
+
+
+def _backslash_problem(path: str) -> str | None:
+    return f"{path}: write the path with /" if "\\" in path else None
+
+
+def _require_readable_config(text: str) -> None:
+    try:
+        parse_config(text.replace("\r\n", "\n").replace("\r", "\n"))
+    except ProcedureError as error:
+        raise UsageError(str(error)) from error
+
+
+def _given_path_problem(path: str, seen: Collection[str]) -> str | None:
+    """Why the caller may not give `path`, after the paths in `seen`."""
+    problem = path_problem(path) or _backslash_problem(path)
+    if problem is None and _normal(path) == "procedure.aip":
+        return f"{path}: the agent writes it"
+    if problem is None and _normal(path) in seen:
+        return f"{path}: this file is given twice"
+    return problem
+
+
 def require_usable(given: Mapping[str, str], writable: Collection[str]) -> None:
     """Refuse given files and writable directories that no procedure folder can have."""
     if not set(writable) <= set(RESOURCE_DIRECTORIES):
         raise UsageError("writable may only name assets, references and scripts")
     seen: set[str] = set()
     for path in given:
-        problem = path_problem(path)
-        if problem is None and _normal(path) == "procedure.aip":
-            problem = f"{path}: the agent writes it"
-        if problem is None and _normal(path) in seen:
-            problem = f"{path}: this file is given twice"
+        problem = _given_path_problem(path, seen)
         if problem is not None:
             raise UsageError(problem)
         seen.add(_normal(path))
     reason = unwritable_reason(given)
     if reason is not None:
         raise UsageError(f"the given files cannot be written: {reason}")
+    if "aipr.toml" in given:
+        _require_readable_config(given["aipr.toml"])
 
 
 def _files_of(text: str) -> Mapping[str, str] | None:
@@ -83,10 +108,10 @@ class Reviewer:
         files = _files_of(text)
         if files is None:
             return Rejection((NOT_AN_ANSWER,), NOT_AN_ANSWER)
-        bad = [problem for path in files if (problem := self._path_problem(path))]
+        bad = self._path_problems(list(files))
         if bad:
             return Rejection(tuple(bad), "; ".join(bad))
-        folder = {**self.given, **files}
+        folder = {**self.given, **plain_files(files)}
         found = read_in_temp_dir(folder, self.read)
         if isinstance(found, str):
             return Rejection(tuple(found.splitlines()), found)
@@ -105,10 +130,22 @@ class Reviewer:
             raise ValueError("the check returned an empty problem")
         return Rejection(problems, "\n".join(problems)) if problems else folder
 
+    def _path_problems(self, paths: Sequence[str]) -> list[str]:
+        """One problem per rejected path, each judged as the agent wrote it."""
+        written: set[str] = set()
+        problems: list[str] = []
+        for path in paths:
+            problem = self._path_problem(path)
+            if problem is None and _normal(path) in written:
+                problem = f"{path}: this file is written twice"
+            if problem is None:
+                written.add(_normal(path))
+            else:
+                problems.append(problem)
+        return problems
+
     def _path_problem(self, path: str) -> str | None:
-        problem = path_problem(path, self.writable)
-        if problem is not None:
-            return problem
-        if _normal(path) in {_normal(each) for each in self.given}:
+        problem = path_problem(path, self.writable) or _backslash_problem(path)
+        if problem is None and _normal(path) in self.given:
             return f"{path}: this file is given"
-        return None
+        return problem

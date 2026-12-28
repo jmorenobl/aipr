@@ -110,3 +110,23 @@ def test_mka_021() -> None: ...
     FEATURE, "Given files that cannot be written together are refused before the agent is asked"
 )
 def test_mka_022() -> None: ...
+
+
+@scenario(FEATURE, "An answer that writes one file under two paths is rejected")
+def test_mka_023() -> None: ...
+
+
+@scenario(FEATURE, "The caller's check and the result see each file under its plain path")
+def test_mka_024() -> None: ...
+
+
+@scenario(FEATURE, "An answer with a backslash in a path is rejected")
+def test_mka_025() -> None: ...
+
+
+@scenario(FEATURE, "The observer is told what an attempt used when the caller's check breaks")
+def test_mka_026() -> None: ...
+
+
+@scenario(FEATURE, "A given aipr.toml that cannot be read is refused before the agent is asked")
+def test_mka_027() -> None: ...

@@ -2544,6 +2544,19 @@ def _library_makes_script_as(library: Library, name: str, path: str) -> None:
 
 
 @given(
+    parsers.re(
+        r'^a library agent that makes the fixture "(?P<name>[^"]+)" '
+        r'with its script also as "(?P<path>[^"]+)"$'
+    )
+)
+def _library_makes_script_also_as(library: Library, name: str, path: str) -> None:
+    files = _fixture_file_map(name)
+    script = next(each for each in files if each != "procedure.aip")
+    files[path] = files[script] + "\n# the same file, written again\n"
+    library.answers["make"] = _make_answer(files)
+
+
+@given(
     parsers.re(r'^a library agent that cannot answer a make because "(?P<cause>[^"]+)"$'),
 )
 def _library_cannot_make(library: Library, cause: str) -> None:
@@ -2875,6 +2888,28 @@ def _observer_told(library: Library, numbers: str) -> None:
     result = _made(library)
     assert [attempt.number for attempt in library.make_told] == [int(n) for n in numbers.split(",")]
     assert tuple(library.make_told) == result.attempts
+
+
+@then(
+    parsers.re(
+        r"^the make observer was told (?P<count>\d+) attempts?, which used "
+        r"(?P<tokens>\d+) input tokens and (?P<cost>\d+(?:\.\d+)?) USD$"
+    ),
+    converters={"count": int},
+)
+def _observer_told_with_usage(library: Library, count: int, tokens: str, cost: str) -> None:
+    told = library.make_told
+    assert len(told) == count, told
+    usage = told[-1].usage
+    assert usage is not None, "the attempt told has no usage"
+    assert usage.input_tokens == int(tokens)
+    assert usage.cost_usd == float(cost)
+
+
+@then(parsers.re(r'^the make observer was told the problem "(?P<text>[^"]+)"$'))
+def _observer_told_problem(library: Library, text: str) -> None:
+    assert library.make_told, "the make observer was told nothing"
+    assert list(library.make_told[-1].problems) == [text]
 
 
 @then(

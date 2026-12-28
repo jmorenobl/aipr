@@ -14,7 +14,8 @@ from aipr.authoring.answer import path_problem
 from aipr.authoring.folder import FolderReader, read_in_temp_dir, write_files
 from aipr.authoring.make import MakeContext, MakeOptions, MakePorts, Outcome, make_folder
 from aipr.authoring.prompt import build_prompt
-from aipr.errors import AgentUnavailableError, AiprError, UsageError
+from aipr.errors import AgentUnavailableError, AiprError, ProcedureError, UsageError
+from aipr.language.parser import parse_config
 from aipr.model import JsonObject
 from aipr.ports import AgentPort, AgentReply, AgentRequest, MakeAttempt, MakeCandidate, Usage
 
@@ -350,6 +351,156 @@ def test_unsafe_paths_are_rejected(path: str) -> None:
 @pytest.mark.parametrize("path", ["procedure.aip", "aipr.toml", "scripts/a.py", "assets/b.txt"])
 def test_allowed_paths_are_accepted(path: str) -> None:
     assert path_problem(path) is None
+
+
+def _rejected_problems(
+    files: Mapping[str, str], given: Mapping[str, str] | None = None
+) -> tuple[str, ...]:
+    agent = FakeAgent([_answer(files)])
+    options = MakeOptions(max_attempts=1, given=given or {})
+    return _make(agent, options=options).result.attempts[0].problems
+
+
+@pytest.mark.parametrize("second", ["scripts/./a.py", "scripts//a.py", "scripts/a.py/"])
+def test_a_file_written_under_two_paths_is_rejected_on_the_second(second: str) -> None:
+    problems = _rejected_problems({"scripts/a.py": "x", second: "y"})
+    assert problems == (f"{second}: this file is written twice",)
+
+
+def test_a_file_written_twice_goes_back_to_the_agent_joined_with_semicolons() -> None:
+    agent = FakeAgent([_answer({"scripts/a.py": "x", "scripts/./a.py": "y", "./aipr.toml": ""})])
+    _make(agent, options=MakeOptions(max_attempts=2))
+    assert agent.prompts[1].endswith(
+        "The previous attempt was rejected: scripts/./a.py: this file is written twice; "
+        "./aipr.toml: path is not allowed"
+    )
+
+
+def test_a_path_with_a_backslash_is_rejected_with_the_slash_to_use() -> None:
+    assert _rejected_problems({"scripts/lib\\a.py": "x"}) == (
+        "scripts/lib\\a.py: write the path with /",
+    )
+
+
+def test_a_path_that_is_already_unsafe_is_not_asked_for_a_slash() -> None:
+    assert _rejected_problems({"assets/..\\x": "x"}) == (
+        "assets/..\\x: path must be relative and stay inside the folder",
+    )
+
+
+def test_a_leading_dot_on_procedure_aip_is_still_not_allowed() -> None:
+    assert _rejected_problems({"./procedure.aip": "x"}) == ("./procedure.aip: path is not allowed",)
+
+
+@pytest.mark.parametrize(
+    "paths", [("./procedure.aip", "procedure.aip"), ("procedure.aip", "./procedure.aip")]
+)
+def test_a_path_that_is_rejected_does_not_count_as_written(paths: tuple[str, str]) -> None:
+    assert _rejected_problems(dict.fromkeys(paths, "x")) == (
+        "./procedure.aip: path is not allowed",
+    )
+
+
+def test_the_check_and_the_result_see_each_file_under_its_plain_path() -> None:
+    agent = FakeAgent([_answer({"procedure.aip": "x", "./scripts//a.py": "y"})])
+    check = FakeCheck([])
+    outcome = _make(agent, ports=MakePorts(agent=agent, check=check))
+    assert [list(c.files) for c in check.seen] == [["procedure.aip", "scripts/a.py"]]
+    assert list(outcome.result.files) == ["procedure.aip", "scripts/a.py"]
+
+
+def test_given_paths_are_plain_in_the_prompt_the_check_and_the_result() -> None:
+    agent = _one_file()
+    check = FakeCheck([])
+    options = MakeOptions(given={"assets/./a": "g"})
+    outcome = _make(agent, options=options, ports=MakePorts(agent=agent, check=check))
+    assert [list(c.files) for c in check.seen] == [["assets/a", "procedure.aip"]]
+    assert list(outcome.result.files) == ["assets/a", "procedure.aip"]
+    assert agent.prompts[0].endswith("leave them out of your answer: assets/a")
+
+
+def test_a_given_path_with_a_backslash_is_a_usage_error() -> None:
+    agent = _one_file()
+    with pytest.raises(UsageError) as raised:
+        _make(agent, options=MakeOptions(given={"assets/lib\\a": "g"}))
+    assert str(raised.value) == "assets/lib\\a: write the path with /"
+    assert agent.requests == []
+
+
+def test_an_answer_that_names_a_given_file_under_another_spelling_is_rejected() -> None:
+    problems = _rejected_problems({"assets/./a": "x"}, given={"assets/a": "g"})
+    assert problems == ("assets/./a: this file is given",)
+
+
+class BrokenCheck:
+    def __init__(self, error: Exception) -> None:
+        self.error = error
+
+    def problems(self, _candidate: MakeCandidate) -> Sequence[str]:
+        raise self.error
+
+
+@pytest.mark.parametrize(
+    "error",
+    [TypeError("not a sequence"), ValueError("empty"), RuntimeError("rules not loaded")],
+)
+def test_an_error_while_judging_is_told_to_the_observer_and_raised_as_it_is(
+    error: Exception,
+) -> None:
+    agent = _one_file()
+    told = Told()
+    ports = MakePorts(agent=agent, check=BrokenCheck(error), observer=told)
+    with pytest.raises(type(error)) as raised:
+        _make(agent, ports=ports)
+    assert raised.value is error
+    assert told.attempts == [
+        MakeAttempt(
+            number=1,
+            problems=(f"the answer could not be judged: {type(error).__name__}: {error}",),
+            usage=Usage(input_tokens=1),
+            answered=True,
+        )
+    ]
+
+
+def test_a_normal_rejection_is_told_once_and_does_not_raise() -> None:
+    agent = _one_file()
+    told = Told()
+    ports = MakePorts(agent=agent, observer=told)
+    _make(agent, read=_refuses("bad"), options=MakeOptions(max_attempts=1), ports=ports)
+    assert [attempt.problems for attempt in told.attempts] == [("bad",)]
+
+
+def _given_toml(text: str) -> str:
+    agent = _one_file()
+    with pytest.raises(UsageError) as raised:
+        _make(agent, options=MakeOptions(given={"aipr.toml": text}))
+    assert agent.requests == []
+    return str(raised.value)
+
+
+def test_a_given_aipr_toml_with_the_wrong_shape_is_a_usage_error() -> None:
+    with pytest.raises(ProcedureError) as expected:
+        parse_config("steps = 1")
+    assert _given_toml("steps = 1") == str(expected.value)
+
+
+def test_a_given_aipr_toml_that_is_not_toml_is_a_usage_error() -> None:
+    with pytest.raises(ProcedureError) as expected:
+        parse_config("[steps")
+    assert _given_toml("[steps") == str(expected.value)
+
+
+def test_a_given_aipr_toml_with_carriage_returns_is_read_as_the_file_is() -> None:
+    agent = _one_file()
+    options = MakeOptions(given={"aipr.toml": '[steps.a]\r\nchecks = ["scripts/c.py"]\r'})
+    assert _make(agent, options=options).result.status == "made"
+
+
+def test_a_given_aipr_toml_that_names_a_missing_step_is_left_to_the_folder() -> None:
+    agent = _one_file()
+    options = MakeOptions(given={"aipr.toml": "[steps.nowhere]\nmax_attempts = 2\n"})
+    assert _make(agent, options=options).result.status == "made"
 
 
 def test_prompt_carries_description_and_context() -> None:
