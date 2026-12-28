@@ -4,7 +4,7 @@ from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
-from aipr.authoring.folder import FolderReader, read_in_temp_dir
+from aipr.authoring.folder import FolderReader, read_in_temp_dir, unwritable_reason
 from aipr.errors import UsageError
 from aipr.jsonio import parse_agent_answer
 from aipr.model import JsonObject
@@ -46,12 +46,19 @@ def require_usable(given: Mapping[str, str], writable: Collection[str]) -> None:
     """Refuse given files and writable directories that no procedure folder can have."""
     if not set(writable) <= set(RESOURCE_DIRECTORIES):
         raise UsageError("writable may only name assets, references and scripts")
+    seen: set[str] = set()
     for path in given:
         problem = path_problem(path)
         if problem is None and _normal(path) == "procedure.aip":
             problem = f"{path}: the agent writes it"
+        if problem is None and _normal(path) in seen:
+            problem = f"{path}: this file is given twice"
         if problem is not None:
             raise UsageError(problem)
+        seen.add(_normal(path))
+    reason = unwritable_reason(given)
+    if reason is not None:
+        raise UsageError(f"the given files cannot be written: {reason}")
 
 
 def _files_of(text: str) -> Mapping[str, str] | None:
@@ -90,7 +97,12 @@ class Reviewer:
     ) -> Mapping[str, str] | Rejection:
         if self.check is None:
             return folder
-        problems = tuple(self.check.problems(MakeCandidate(files=dict(folder), graph=graph)))
+        given = self.check.problems(MakeCandidate(files=dict(folder), graph=graph))
+        if isinstance(given, str):
+            raise TypeError("the check must return a sequence of problems, not one string")
+        problems = tuple(given)
+        if not all(problems):
+            raise ValueError("the check returned an empty problem")
         return Rejection(problems, "\n".join(problems)) if problems else folder
 
     def _path_problem(self, path: str) -> str | None:

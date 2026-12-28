@@ -1,9 +1,11 @@
 """Unit tests of aipr.authoring.make with in-memory fakes of its ports."""
 
 import json
+import tempfile
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -273,6 +275,58 @@ def test_options_that_no_folder_can_have_are_refused_before_the_agent_is_asked(
     with pytest.raises(UsageError, match=message):
         _make(agent, options=options)
     assert agent.requests == []
+
+
+@pytest.mark.parametrize(
+    ("given", "reason"),
+    [
+        ({"assets/a": "x", "assets/a/b": "y"}, "File exists"),
+        ({"assets/a\x00b": "x"}, "embedded null byte"),
+        ({"assets/a": "\ud800"}, "surrogates not allowed"),
+        ({"assets/" + "a" * 300: "x"}, "File name too long"),
+    ],
+)
+def test_given_files_that_cannot_be_written_are_refused_before_the_agent_is_asked(
+    given: Mapping[str, str], reason: str
+) -> None:
+    agent = _one_file()
+    with pytest.raises(UsageError, match="the given files cannot be written: ") as raised:
+        _make(agent, options=MakeOptions(given=given))
+    assert reason in str(raised.value)
+    assert tempfile.gettempdir() not in str(raised.value)
+    assert agent.requests == []
+
+
+def test_a_given_file_that_is_not_text_cannot_be_written() -> None:
+    agent = _one_file()
+    given = cast(Mapping[str, str], {"assets/a": 5})
+    with pytest.raises(UsageError, match="the given files cannot be written: data must be str"):
+        _make(agent, options=MakeOptions(given=given))
+    assert agent.requests == []
+
+
+def test_the_same_file_given_with_two_paths_is_refused_before_the_agent_is_asked() -> None:
+    agent = _one_file()
+    options = MakeOptions(given={"assets/a": "x", "assets/./a": "y"})
+    with pytest.raises(UsageError) as raised:
+        _make(agent, options=options)
+    assert str(raised.value) == "assets/./a: this file is given twice"
+    assert agent.requests == []
+
+
+def test_a_check_that_returns_one_string_is_a_type_error_as_it_is() -> None:
+    agent = _one_file()
+    ports = MakePorts(agent=agent, check=FakeCheck(cast(list[str], "one")))
+    with pytest.raises(TypeError) as raised:
+        _make(agent, ports=ports)
+    assert str(raised.value) == "the check must return a sequence of problems, not one string"
+
+
+def test_a_check_that_returns_an_empty_problem_is_a_value_error_as_it_is() -> None:
+    agent = _one_file()
+    ports = MakePorts(agent=agent, check=FakeCheck(["first", ""]))
+    with pytest.raises(ValueError, match=r"^the check returned an empty problem$"):
+        _make(agent, ports=ports)
 
 
 @pytest.mark.parametrize(
