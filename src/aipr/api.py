@@ -1,4 +1,4 @@
-"""The public surface of aipr as a library: load a procedure folder and run it.
+"""The public surface of aipr as a library: make a procedure folder, load it and run it.
 
 What is in `__all__` is public and nothing else. It builds no adapter: the caller gives the
 ports of a run.
@@ -9,6 +9,7 @@ from copy import deepcopy
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+from typing import Literal
 
 from aipr.errors import (
     AgentUnavailableError,
@@ -48,16 +49,21 @@ from aipr.ports import (
     AgentReply,
     AgentRequest,
     Cancellation,
+    CandidateCheck,
     Clock,
     DecisionPort,
     HttpReply,
     LoopPosition,
+    MakeAttempt,
+    MakeCandidate,
+    MakeObserver,
     Reference,
     RunStore,
     ScriptPort,
     ScriptResult,
     Usage,
 )
+from aipr.resources import RESOURCE_DIRECTORIES
 from aipr.runs.position import read_position
 from aipr.runs.record import RecordMeta, build_record, format_instant
 from aipr.runs.run_ids import require_plain_run_id
@@ -74,6 +80,7 @@ __all__ = (
     "AttemptAccepted",
     "AttemptRejected",
     "Cancellation",
+    "CandidateCheck",
     "Clock",
     "DecisionPort",
     "Diagnostic",
@@ -82,6 +89,13 @@ __all__ = (
     "JsonValue",
     "LoadedProcedure",
     "LoopPosition",
+    "MakeAttempt",
+    "MakeCandidate",
+    "MakeContext",
+    "MakeObserver",
+    "MakeOptions",
+    "MakePorts",
+    "MakeResult",
     "ProcedureError",
     "Reference",
     "RunEvent",
@@ -103,6 +117,7 @@ __all__ = (
     "aip_record",
     "graph",
     "load",
+    "make",
     "resume",
     "run",
 )
@@ -166,6 +181,56 @@ class RunOptions:
     """Whether each trace entry says when its step ended."""
     reference_root: str | None = None
     """What a prompt puts before the path of a reference: None is the procedure folder."""
+
+
+@dataclass(frozen=True, kw_only=True)
+class MakePorts:
+    """What a make needs from outside."""
+
+    agent: AgentPort
+    """Writes the procedure."""
+    check: CandidateCheck | None = None
+    """The rules of the caller, after those of aipr."""
+    cancellation: Cancellation | None = None
+    """Asked before each attempt whether the make has to stop."""
+    observer: MakeObserver | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class MakeContext:
+    """A text the agent gets with the description."""
+
+    name: str
+    text: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class MakeOptions:
+    """How one make goes."""
+
+    context: tuple[MakeContext, ...] = ()
+    given: Mapping[str, str] = field(default_factory=dict)
+    """Files the caller provides, by their path in the folder: the agent may not write them."""
+    writable: frozenset[str] = frozenset(RESOURCE_DIRECTORIES)
+    """The directories where the agent may write, besides procedure.aip and aipr.toml."""
+    max_attempts: int = 5
+    make_id: str = "make"
+    """The run id of the requests the agent gets."""
+
+
+@dataclass(frozen=True, kw_only=True)
+class MakeResult:
+    """How a make ended. A make that fails is a result, not an exception."""
+
+    status: Literal["made", "failed", "cancelled"]
+    files: Mapping[str, str]
+    """The whole folder, given files included; empty unless it was made."""
+    attempts: tuple[MakeAttempt, ...]
+
+
+def make(description: str, ports: MakePorts, options: MakeOptions | None = None) -> MakeResult:
+    """Ask the agent for a procedure folder until it is valid. Blocking; it writes nothing."""
+    raise NotImplementedError
 
 
 def load(folder: Path) -> LoadedProcedure:
