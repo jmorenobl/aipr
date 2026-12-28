@@ -4,12 +4,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Literal
 
-from aipr.authoring.answer import Rejection, Reviewer, require_usable
+from aipr.authoring.answer import Rejection, Reviewer, plain_files, require_usable
 from aipr.authoring.folder import FolderReader
 from aipr.authoring.prompt import build_prompt
 from aipr.errors import AgentUnavailableError
 from aipr.ports import (
     AgentPort,
+    AgentReply,
     AgentRequest,
     Cancellation,
     CandidateCheck,
@@ -98,12 +99,26 @@ def _stopped(cancellation: Cancellation | None) -> bool:
     return cancellation is not None and cancellation.requested()
 
 
+def _judged(
+    reviewer: Reviewer, reply: AgentReply, number: int, journal: _Journal
+) -> Mapping[str, str] | Rejection:
+    """The verdict on an answer; when judging it raises, the observer hears of it first."""
+    try:
+        return reviewer.review(reply.text)
+    except Exception as error:
+        problem = f"the answer could not be judged: {type(error).__name__}: {error}"
+        attempt = MakeAttempt(number=number, problems=(problem,), usage=reply.usage)
+        journal.record(attempt, Rejection((problem,), problem))
+        raise
+
+
 def make_folder(
     description: str, ports: MakePorts, options: MakeOptions, read: FolderReader
 ) -> Outcome:
     """Ask the agent up to `max_attempts` times; `read` checks each folder it answers with."""
     require_usable(options.given, options.writable)
-    reviewer = Reviewer(options.given, options.writable, read, ports.check)
+    given = plain_files(options.given)
+    reviewer = Reviewer(given, options.writable, read, ports.check)
     context = [f"Context {each.name}:\n{each.text}" for each in options.context]
     journal = _Journal(ports.observer)
     feedback: str | None = None
@@ -111,7 +126,7 @@ def make_folder(
         if _stopped(ports.cancellation):
             return journal.ended("cancelled")
         prompt = build_prompt(
-            description, context, feedback, given=list(options.given), writable=options.writable
+            description, context, feedback, given=list(given), writable=options.writable
         )
         request = AgentRequest(prompt=prompt, run_id=options.make_id, step="make", attempt=number)
         try:
@@ -121,7 +136,7 @@ def make_folder(
             attempt = MakeAttempt(number=number, problems=(cause,), answered=False)
             journal.record(attempt, Rejection((cause,), cause))
             return journal.ended("failed")
-        verdict = reviewer.review(reply.text)
+        verdict = _judged(reviewer, reply, number, journal)
         if not isinstance(verdict, Rejection):
             journal.record(MakeAttempt(number=number, usage=reply.usage), None)
             return journal.ended("made", verdict)
