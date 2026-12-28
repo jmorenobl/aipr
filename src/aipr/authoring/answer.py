@@ -59,17 +59,23 @@ def _require_readable_config(text: str) -> None:
         raise UsageError(str(error)) from error
 
 
+def _given_path_problem(path: str, seen: Collection[str]) -> str | None:
+    """Why the caller may not give `path`, after the paths in `seen`."""
+    problem = path_problem(path) or _backslash_problem(path)
+    if problem is None and _normal(path) == "procedure.aip":
+        return f"{path}: the agent writes it"
+    if problem is None and _normal(path) in seen:
+        return f"{path}: this file is given twice"
+    return problem
+
+
 def require_usable(given: Mapping[str, str], writable: Collection[str]) -> None:
     """Refuse given files and writable directories that no procedure folder can have."""
     if not set(writable) <= set(RESOURCE_DIRECTORIES):
         raise UsageError("writable may only name assets, references and scripts")
     seen: set[str] = set()
     for path in given:
-        problem = path_problem(path) or _backslash_problem(path)
-        if problem is None and _normal(path) == "procedure.aip":
-            problem = f"{path}: the agent writes it"
-        if problem is None and _normal(path) in seen:
-            problem = f"{path}: this file is given twice"
+        problem = _given_path_problem(path, seen)
         if problem is not None:
             raise UsageError(problem)
         seen.add(_normal(path))
