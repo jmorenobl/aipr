@@ -250,6 +250,15 @@ def test_an_answer_that_writes_outside_the_writable_directories_is_rejected() ->
     assert attempt.problems == ("assets/a.md: path is not allowed",)
 
 
+def test_a_given_file_may_be_where_the_agent_may_not_write() -> None:
+    options = MakeOptions(given={"assets/x.md": "g"}, writable=frozenset({"scripts"}))
+    result = _make(_one_file(), options=options).result
+    assert (result.status, dict(result.files)) == (
+        "made",
+        {"assets/x.md": "g", "procedure.aip": "x"},
+    )
+
+
 def test_the_prompt_names_the_given_files_and_where_to_write() -> None:
     agent = _one_file()
     options = MakeOptions(
