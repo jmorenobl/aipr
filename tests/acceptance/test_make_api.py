@@ -104,3 +104,9 @@ def test_mka_013() -> None: ...
 
 @scenario(FEATURE, "An error of the caller's check comes out as it is")
 def test_mka_021() -> None: ...
+
+
+@scenario(
+    FEATURE, "Given files that cannot be written together are refused before the agent is asked"
+)
+def test_mka_022() -> None: ...

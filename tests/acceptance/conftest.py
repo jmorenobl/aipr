@@ -2669,7 +2669,9 @@ def _make_with_max_attempts(
 def _make_with_given(
     library: Library, monkeypatch: pytest.MonkeyPatch, description: str, path: str
 ) -> None:
-    _make(library, monkeypatch, description, given={path: "given text"})
+    paths = [each.strip() for each in path.split(",")]
+    given = {each: "given text" if len(paths) == 1 else f"text of {each}" for each in paths}
+    _make(library, monkeypatch, description, given=given)
 
 
 @when(
