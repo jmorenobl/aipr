@@ -138,8 +138,9 @@ class Reviewer:
             problem = self._path_problem(path)
             if problem is None and _normal(path) in written:
                 problem = f"{path}: this file is written twice"
-            written.add(_normal(path))
-            if problem is not None:
+            if problem is None:
+                written.add(_normal(path))
+            else:
                 problems.append(problem)
         return problems
 

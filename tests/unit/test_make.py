@@ -392,6 +392,15 @@ def test_a_leading_dot_on_procedure_aip_is_still_not_allowed() -> None:
     assert _rejected_problems({"./procedure.aip": "x"}) == ("./procedure.aip: path is not allowed",)
 
 
+@pytest.mark.parametrize(
+    "paths", [("./procedure.aip", "procedure.aip"), ("procedure.aip", "./procedure.aip")]
+)
+def test_a_path_that_is_rejected_does_not_count_as_written(paths: tuple[str, str]) -> None:
+    assert _rejected_problems(dict.fromkeys(paths, "x")) == (
+        "./procedure.aip: path is not allowed",
+    )
+
+
 def test_the_check_and_the_result_see_each_file_under_its_plain_path() -> None:
     agent = FakeAgent([_answer({"procedure.aip": "x", "./scripts//a.py": "y"})])
     check = FakeCheck([])
