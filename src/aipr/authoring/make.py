@@ -16,6 +16,7 @@ from aipr.ports import (
     CandidateCheck,
     MakeAttempt,
     MakeObserver,
+    Usage,
 )
 from aipr.resources import RESOURCE_DIRECTORIES
 
@@ -84,7 +85,16 @@ class _Journal:
     attempts: list[MakeAttempt] = field(default_factory=list)
     rejections: list[Rejection | None] = field(default_factory=list)
 
-    def record(self, attempt: MakeAttempt, rejection: Rejection | None) -> None:
+    def record(
+        self,
+        number: int,
+        rejection: Rejection | None,
+        usage: Usage | None = None,
+        *,
+        answered: bool = True,
+    ) -> None:
+        problems = () if rejection is None else rejection.problems
+        attempt = MakeAttempt(number=number, problems=problems, usage=usage, answered=answered)
         self.attempts.append(attempt)
         self.rejections.append(rejection)
         if self.observer is not None:
@@ -107,8 +117,7 @@ def _judged(
         return reviewer.review(reply.text)
     except Exception as error:
         problem = f"the answer could not be judged: {type(error).__name__}: {error}"
-        attempt = MakeAttempt(number=number, problems=(problem,), usage=reply.usage)
-        journal.record(attempt, Rejection((problem,), problem))
+        journal.record(number, Rejection((problem,), problem), reply.usage)
         raise
 
 
@@ -133,15 +142,12 @@ def make_folder(
             reply = ports.agent.ask(request)
         except AgentUnavailableError as error:
             cause = str(error)
-            attempt = MakeAttempt(number=number, problems=(cause,), answered=False)
-            journal.record(attempt, Rejection((cause,), cause))
+            journal.record(number, Rejection((cause,), cause), answered=False)
             return journal.ended("failed")
         verdict = _judged(reviewer, reply, number, journal)
         if not isinstance(verdict, Rejection):
-            journal.record(MakeAttempt(number=number, usage=reply.usage), None)
+            journal.record(number, None, reply.usage)
             return journal.ended("made", verdict)
-        journal.record(
-            MakeAttempt(number=number, problems=verdict.problems, usage=reply.usage), verdict
-        )
+        journal.record(number, verdict, reply.usage)
         feedback = verdict.text
     return journal.ended("failed")

@@ -100,6 +100,15 @@ def _one_file() -> FakeAgent:
     return FakeAgent([_answer({"procedure.aip": "x"})])
 
 
+def _refused(options: MakeOptions) -> str:
+    """The message of a make refused before the agent is asked."""
+    agent = _one_file()
+    with pytest.raises(UsageError) as raised:
+        _make(agent, options=options)
+    assert agent.requests == []
+    return str(raised.value)
+
+
 def test_first_valid_answer_is_made_with_its_files() -> None:
     result = _make(_one_file(), options=MakeOptions(max_attempts=3)).result
     assert (result.status, dict(result.files), len(result.attempts)) == (
@@ -273,10 +282,7 @@ def test_the_prompt_has_the_context_as_the_command_line_writes_it() -> None:
 def test_options_that_no_folder_can_have_are_refused_before_the_agent_is_asked(
     options: MakeOptions, message: str
 ) -> None:
-    agent = _one_file()
-    with pytest.raises(UsageError, match=message):
-        _make(agent, options=options)
-    assert agent.requests == []
+    assert message in _refused(options)
 
 
 @pytest.mark.parametrize(
@@ -292,29 +298,21 @@ def test_options_that_no_folder_can_have_are_refused_before_the_agent_is_asked(
 def test_given_files_that_cannot_be_written_are_refused_before_the_agent_is_asked(
     given: Mapping[str, str], reason: str
 ) -> None:
-    agent = _one_file()
-    with pytest.raises(UsageError) as raised:
-        _make(agent, options=MakeOptions(given=given))
-    assert str(raised.value).startswith(f"the given files cannot be written: {reason}")
-    assert tempfile.gettempdir() not in str(raised.value)
-    assert agent.requests == []
+    refusal = _refused(MakeOptions(given=given))
+    assert refusal.startswith(f"the given files cannot be written: {reason}")
+    assert tempfile.gettempdir() not in refusal
 
 
 def test_a_given_file_that_is_not_text_cannot_be_written() -> None:
-    agent = _one_file()
     given = cast(Mapping[str, str], {"assets/a": 5})
-    with pytest.raises(UsageError, match="the given files cannot be written: assets/a: data must"):
-        _make(agent, options=MakeOptions(given=given))
-    assert agent.requests == []
+    assert "the given files cannot be written: assets/a: data must" in _refused(
+        MakeOptions(given=given)
+    )
 
 
 def test_the_same_file_given_with_two_paths_is_refused_before_the_agent_is_asked() -> None:
-    agent = _one_file()
     options = MakeOptions(given={"assets/a": "x", "assets/./a": "y"})
-    with pytest.raises(UsageError) as raised:
-        _make(agent, options=options)
-    assert str(raised.value) == "assets/./a: this file is given twice"
-    assert agent.requests == []
+    assert _refused(options) == "assets/./a: this file is given twice"
 
 
 def test_a_check_that_returns_one_string_is_a_type_error_as_it_is() -> None:
@@ -420,11 +418,8 @@ def test_given_paths_are_plain_in_the_prompt_the_check_and_the_result() -> None:
 
 
 def test_a_given_path_with_a_backslash_is_a_usage_error() -> None:
-    agent = _one_file()
-    with pytest.raises(UsageError) as raised:
-        _make(agent, options=MakeOptions(given={"assets/lib\\a": "g"}))
-    assert str(raised.value) == "assets/lib\\a: write the path with /"
-    assert agent.requests == []
+    options = MakeOptions(given={"assets/lib\\a": "g"})
+    assert _refused(options) == "assets/lib\\a: write the path with /"
 
 
 def test_an_answer_that_names_a_given_file_under_another_spelling_is_rejected() -> None:
@@ -472,11 +467,7 @@ def test_a_normal_rejection_is_told_once_and_does_not_raise() -> None:
 
 
 def _given_toml(text: str) -> str:
-    agent = _one_file()
-    with pytest.raises(UsageError) as raised:
-        _make(agent, options=MakeOptions(given={"aipr.toml": text}))
-    assert agent.requests == []
-    return str(raised.value)
+    return _refused(MakeOptions(given={"aipr.toml": text}))
 
 
 def test_a_given_aipr_toml_with_the_wrong_shape_is_a_usage_error() -> None:

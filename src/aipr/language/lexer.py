@@ -131,6 +131,11 @@ class _Scanner:
         return -1, ""
 
 
+def plain_newlines(text: str) -> str:
+    """The text with universal newlines, as `Path.read_text` gives it."""
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
 def tokenize(text: str) -> tuple[Token, ...]:
     """The tokens of the whole file; a lexical error is a syntax_error at its own line."""
     return _Scanner(text).scan()
