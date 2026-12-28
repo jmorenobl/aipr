@@ -86,7 +86,8 @@ the spec is silent.
 
 - `aipr make` writes only `procedure.aip`, `aipr.toml` and files under `assets/`,
   `references/` and `scripts/`. Reject absolute paths and `..`. Validate in a temporary
-  directory and copy to `--out` only when the folder validates.
+  directory and copy to `--out` only when the folder validates. A caller of the library can
+  narrow those directories.
 - Never overwrite a non-empty `--out` folder.
 - Agent and judge commands are split with `shlex` and run without a shell.
 
