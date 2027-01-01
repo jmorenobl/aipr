@@ -10,6 +10,7 @@ from aipr.execution.events import NullObserver, RunFinished, RunObserver, StepFi
 from aipr.execution.executors import Executor, StepOutcome, no_clock, read_state, refuse_bad_inputs
 from aipr.execution.history import run_history
 from aipr.execution.loop_view import loop_view
+from aipr.execution.pausing import pause_object, pause_task
 from aipr.execution.reads import refuse_reads
 from aipr.jsonio import as_number
 from aipr.model import (
@@ -54,12 +55,19 @@ class RunResult:
     pause: JsonObject | None = None
 
 
+def no_instant() -> str:
+    """The instant of a run nobody dates."""
+    return ""
+
+
 @dataclass(frozen=True)
 class Clocks:
-    """The clocks of a run: when a step ended (None: not recorded) and a monotonic one."""
+    """The clocks of a run: when a step ended (None: not recorded), a monotonic one, and the
+    instant a pause began, which is always told."""
 
     stamp: Callable[[], str] | None = None
     monotonic: Callable[[], float] = no_clock
+    instant: Callable[[], str] = no_instant
 
 
 @dataclass(frozen=True)
@@ -70,6 +78,8 @@ class RunIdentity:
     version: RunVersion
     observer: RunObserver = field(default_factory=NullObserver)
     cancellation: Cancellation | None = None
+    pausing: frozenset[str] = frozenset()
+    """The steps at which the run stops for whoever drives it to answer."""
 
 
 def _entry(step: str, kind: str, status: str, attempts: int) -> JsonObject:
@@ -289,6 +299,7 @@ class _Run:
         result: JsonObject | None = None,
         failure: RunFailure | None = None,
         stopped_at: Step | None = None,
+        pause: JsonObject | None = None,
     ) -> None:
         """Write the run file as the run stands now; `stopped_at` is the step to run next."""
         record: JsonObject = {
@@ -304,6 +315,8 @@ class _Run:
         }
         if failure is not None:
             record["failure"] = _failure_record(failure)
+        if pause is not None:
+            record["pause"] = pause
         if self.resumes:
             record["resumes"] = self.resumes
         if stopped_at is not None:
@@ -321,11 +334,20 @@ class _Run:
         self._save("cancelled", stopped_at=step)
         return RunResult(run_id=self.identity.run_id, status="cancelled")
 
+    def _pause(self, step: Step, visible: Step, state: JsonObject) -> RunResult:
+        """Stop the run at a step that waits for an answer from outside, and save it so."""
+        task = pause_task(self.procedure, step, visible, state, self.passes)
+        pause = pause_object(len(self.resumes) + 1, step.name, self.clocks.instant(), [task])
+        self._save("paused", stopped_at=step, pause=pause)
+        return RunResult(run_id=self.identity.run_id, status="paused", pause=pause)
+
     def _step(self, step: Step) -> StepOutcome | RunResult:
         stopped = self._cancelled(step)
         if stopped is not None:
             return stopped
         visible, state = self._visible(step)
+        if step.name in self.identity.pausing:
+            return self._pause(step, visible, state)
         marks = self._marks()
         loop_pass = (
             replace(self.passes[-1], enclosing=tuple(self.passes[:-1])) if self.passes else None

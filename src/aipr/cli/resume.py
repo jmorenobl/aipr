@@ -13,7 +13,7 @@ from aipr.cli.wiring import run_options, run_ports
 def _configure(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("folder", type=Path)
     parser.add_argument("run_id")
-    add_agent_options(parser)
+    add_agent_options(parser, agent_required=True)
 
 
 def _execute(args: argparse.Namespace) -> int:

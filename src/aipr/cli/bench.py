@@ -23,7 +23,7 @@ DEFAULT_REPEAT = 5
 
 
 def _configure(parser: argparse.ArgumentParser) -> None:
-    add_run_options(parser)
+    add_run_options(parser, agent_required=True)
     parser.add_argument("--skill-cmd", type=command_line)
     parser.add_argument("--repeat", type=at_least_one("--repeat"), default=DEFAULT_REPEAT)
     parser.add_argument("--check")

@@ -66,6 +66,7 @@ from aipr.ports import (
     MakeAttempt,
     MakeCandidate,
     MakeObserver,
+    PauseStore,
     Reference,
     RunStore,
     ScriptPort,
@@ -107,6 +108,7 @@ __all__ = (
     "MakePorts",
     "MakeResult",
     "PauseAnswers",
+    "PauseStore",
     "ProcedureError",
     "Reference",
     "RunEvent",
@@ -166,7 +168,8 @@ class LoadedProcedure:
 class RunPorts:
     """What a run needs from outside. Ports shared by several runs must be thread-safe."""
 
-    agent: AgentPort
+    agent: AgentPort | None
+    """Answers the steps that do not pause; None pauses the run at every Task_Agent."""
     scripts: ScriptPort
     store: RunStore
     clock: Clock
@@ -266,6 +269,32 @@ def _observer(ports: RunPorts) -> RunObserver:
     return NullObserver() if ports.observer is None else ports.observer
 
 
+class _NoAgent:
+    """The agent of a run given none: every Task_Agent pauses, so nothing asks it."""
+
+    def ask(self, request: AgentRequest) -> AgentReply:
+        raise AgentUnavailableError(f"no agent to ask at step {request.step}")
+
+
+def _pausing(loaded: LoadedProcedure, ports: RunPorts) -> frozenset[str]:
+    """The Task_Agent steps at which the run stops for an answer from outside."""
+    content = content_of(loaded)
+    return frozenset(
+        step.name
+        for step in content.procedure.steps
+        if step.kind == "agent"
+        and (ports.agent is None or content.config.for_step(step.name).pause)
+    )
+
+
+def _require_pause_store(pausing: frozenset[str], loaded: LoadedProcedure, ports: RunPorts) -> None:
+    """A step that can pause needs a store that saves only a run still paused."""
+    if not pausing or isinstance(ports.store, PauseStore):
+        return
+    first = next(step.name for step in content_of(loaded).procedure.steps if step.name in pausing)
+    raise UsageError(f"step {first} can pause and the store has no save_if_paused")
+
+
 def _executors(
     loaded: LoadedProcedure,
     ports: RunPorts,
@@ -276,7 +305,7 @@ def _executors(
     content = content_of(loaded)
     monotonic = ports.clock.monotonic
     agent = AgentExecutor(
-        agent=ports.agent,
+        agent=_NoAgent() if ports.agent is None else ports.agent,
         scripts=ports.scripts,
         config=content.config,
         default_attempts=options.max_attempts,
@@ -384,6 +413,7 @@ def _require_startable(loaded: LoadedProcedure, ports: RunPorts, options: RunOpt
     _require_attempts(options.max_attempts)
     _require_judge_for(loaded, ports)
     _require_decisions(loaded, ports)
+    _require_pause_store(_pausing(loaded, ports), loaded, ports)
 
 
 def run(
@@ -417,13 +447,17 @@ def _identity(loaded: LoadedProcedure, ports: RunPorts, options: RunOptions) -> 
         RunVersion(loaded.bundle_id, loaded.config_id),
         _observer(ports),
         ports.cancellation,
+        _pausing(loaded, ports),
     )
 
 
 def _clocks(ports: RunPorts, options: RunOptions) -> Clocks:
     clock = ports.clock
-    stamp = (lambda: format_instant(clock.now())) if options.record_times else None
-    return Clocks(stamp, clock.monotonic)
+
+    def instant() -> str:
+        return format_instant(clock.now())
+
+    return Clocks(instant if options.record_times else None, clock.monotonic, instant)
 
 
 def _require_run_file_of(run_file: JsonObject, options: RunOptions) -> None:

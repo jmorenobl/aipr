@@ -360,6 +360,8 @@ class StepConfig:
     max_attempts: int | None = None
     judge: str | None = None
     criteria: str = ""
+    pause: bool = False
+    """Whether the run stops at this step for whoever drives it to answer."""
 
 
 @dataclass(frozen=True)

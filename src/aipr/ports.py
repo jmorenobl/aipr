@@ -3,7 +3,7 @@
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Literal, Protocol
+from typing import Literal, Protocol, runtime_checkable
 
 from aipr.model import JsonObject, LoopPass
 
@@ -180,3 +180,12 @@ class RunStore(Protocol):
     """Persists the run file."""
 
     def save(self, run_id: str, record: JsonObject) -> None: ...
+
+
+@runtime_checkable
+class PauseStore(RunStore, Protocol):
+    """A store that can also save in one step, only while the run is still paused at a pause."""
+
+    def save_if_paused(self, run_id: str, record: JsonObject, pause_id: int) -> bool:
+        """Save `record` if the stored run is paused at pause `pause_id`; say whether it did."""
+        ...
