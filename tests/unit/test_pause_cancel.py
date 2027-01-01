@@ -103,3 +103,27 @@ def test_the_cancel_command_refuses_a_run_that_is_not_paused(
         3,
         True,
     )
+
+
+def test_a_cancelled_run_without_an_agent_pauses_again_with_a_new_id(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    folder = tmp_path / "asks"
+    folder.mkdir()
+    (folder / "procedure.aip").write_text(
+        'Procedure asks "Ask."\n'
+        'Start "In." {\n  text: string "Text."\n  Next_Step approve\n}\n'
+        'Task_Agent approve "Approve {text}." {\n  Read text\n'
+        '  Produce approved: string "Yes or no."\n  Next_Step end\n}\n'
+        'End "Out." {\n  Read approved\n}\n',
+        encoding="utf-8",
+    )
+    main(["run", "asks", "--inputs", '{"text": "Hi"}'])
+    run_id = json.loads(capsys.readouterr().out)["run_id"]
+    main(["cancel", run_id])
+    capsys.readouterr()
+
+    code = main(["resume", "asks", run_id])
+
+    assert (code, json.loads(capsys.readouterr().out)["pause"]["id"]) == (4, 2)

@@ -36,8 +36,6 @@ def _answers_of(args: argparse.Namespace) -> api.PauseAnswers | None:
 
 def _execute(args: argparse.Namespace) -> int:
     answers = _answers_of(args)
-    if answers is None and args.agent_cmd is None:
-        raise UsageError("resume needs --agent-cmd, unless it gives the --answers to a --pause")
     loaded = api.load(args.folder)
     store = FileRunStore(args.runs_dir)
     run_file = store.load(args.run_id)

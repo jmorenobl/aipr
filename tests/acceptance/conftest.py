@@ -642,13 +642,12 @@ def _trace_json(world: World) -> None:
     world.invoke(_trace_argv(world, "--json"))
 
 
-def _resume_argv(world: World, folder: str, options: str) -> list[str]:
+def _resume_argv(world: World, folder: str, options: str, *, agent: bool = True) -> list[str]:
     return [
         "resume",
         folder,
         world.run_id(),
-        "--agent-cmd",
-        world.agent.command,
+        *_agent_options(world, agent=agent),
         "--runs-dir",
         str(world.runs_dir),
         *shlex.split(options),
@@ -746,6 +745,11 @@ def _cancel_that_run(world: World) -> None:
 @when(parsers.re(r'^I resume that run of "(?P<folder>[^"]+)"$'))
 def _resume_that_run(world: World, folder: str) -> None:
     _resume(world, folder, "")
+
+
+@when(parsers.re(r'^I resume that run of "(?P<folder>[^"]+)" without an agent$'))
+def _resume_that_run_without_agent(world: World, folder: str) -> None:
+    _invoke_keeping_run_file(world, _resume_argv(world, folder, "", agent=False))
 
 
 @given(parsers.re(r'^I have resumed, with "(?P<options>[^"]+)", that run of "(?P<folder>[^"]+)"$'))

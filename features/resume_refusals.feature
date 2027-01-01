@@ -200,12 +200,6 @@ Feature: Runs that cannot be resumed
     And the output contains "error missing_end: the procedure has no End"
     And the refused resume left the run file of that run as it was, with status "failed"
 
-  @RSM-050
-  Scenario: resume needs an agent command
-    When I run "aipr resume billing-support-agent old --runs-dir .runs"
-    Then the exit code is 3
-    And the output contains "--agent-cmd"
-
   @RSM-051
   Scenario: resume takes no inputs, which the run already has
     When I run "aipr resume billing-support-agent old --agent-cmd unused --inputs {}"
