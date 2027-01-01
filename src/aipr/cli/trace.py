@@ -8,7 +8,15 @@ from aipr.adapters import FileRunStore
 from aipr.cli.exits import EXIT_OK
 from aipr.cli.options import Command
 from aipr.model import JsonObject
-from aipr.views.trace import format_entry, trace_entries, trace_view, version_fields, version_lines
+from aipr.views.trace import (
+    format_entry,
+    pause_lines,
+    trace_entries,
+    trace_view,
+    version_fields,
+    version_lines,
+    waits_at,
+)
 
 
 def _configure(parser: argparse.ArgumentParser) -> None:
@@ -20,7 +28,7 @@ def _configure(parser: argparse.ArgumentParser) -> None:
 
 def _execute(args: argparse.Namespace) -> int:
     record = FileRunStore(args.runs_dir).load(args.run_id)
-    entries = trace_entries(record, args.step)
+    entries = trace_entries(record, args.step, allow_empty=waits_at(record, args.step))
     if args.json:
         report: JsonObject = {
             "run_id": args.run_id,
@@ -30,7 +38,7 @@ def _execute(args: argparse.Namespace) -> int:
             "state": record.get("state"),
             "trace": [trace_view(entry) for entry in entries],
         }
-        for key in ("failure", "resumes"):
+        for key in ("failure", "resumes", "pause"):
             if key in record:
                 report[key] = record[key]
         print(json.dumps(report))
@@ -39,6 +47,8 @@ def _execute(args: argparse.Namespace) -> int:
             print(line)
         for entry in entries:
             print(format_entry(entry, detailed=args.step is not None))
+        for line in pause_lines(record, args.step):
+            print(line)
     return EXIT_OK
 
 
