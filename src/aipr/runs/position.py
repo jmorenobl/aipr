@@ -157,7 +157,7 @@ def _read_element(raw: JsonObject, procedure: Procedure) -> Step | Loop | None:
     if after is None:
         return step
     if step is not None:
-        return step if after in (step.next_step, *step.targets) else None
+        return step if after in step.targets or (after == "" and step.continues) else None
     loop = procedure.find_loop(name) if isinstance(name, str) else None
     return loop if loop is not None and after == loop.exit else None
 

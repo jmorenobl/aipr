@@ -123,7 +123,8 @@ refuses in the options and the ports and for a run that:
 
 - ran another version of the procedure (another `bundle_id`). Another `aipr.toml` is accepted;
 - is paused, and no `answers` are given; or is not, and they are;
-- is `done`, or `running`, unless you say that it was `interrupted`;
+- is `done`;
+- is `running`, unless you say that it was `interrupted`;
 - failed at a loop and not at a step: at its cap (`loop_cap`), or because its list is not a list;
 - has a run file with no usable `position`, as one written before `resume` existed.
 

@@ -264,6 +264,7 @@ def test_a_run_cut_after_any_save_goes_on_to_the_same_end(tmp_path: Path) -> Non
         cut = drive(loaded, inputs, cuts_at={save})
 
         assert cut.run_file["result"] == whole.run_file["result"], save
+        assert cut.run_file["state"] == whole.run_file["state"], save
         assert _ran(cut.run_file) == _ran(whole.run_file), save
         assert cut.asked == whole.asked, save
         assert cut.saves == whole.saves, save

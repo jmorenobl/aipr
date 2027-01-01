@@ -540,6 +540,8 @@ def _read_resumption(procedure: Procedure, run_file: JsonObject) -> Resumption |
     state, trace = run_file.get("state"), run_file.get("trace")
     if position is None or not isinstance(state, dict) or not isinstance(trace, list):
         return None
+    if position.next is not None and run_file.get("status") != "running":
+        return None  # a run that stopped names the step it is to run, never one that ended
     entry: JsonObject = {
         "entries": len(trace),
         "status": run_file.get("status"),
