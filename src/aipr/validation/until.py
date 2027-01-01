@@ -6,7 +6,7 @@ from typing import NoReturn
 from aipr.errors import ProcedureError, diagnostic
 from aipr.model import ANSWER_TYPES, LABELED_TYPES, Loop, Procedure
 from aipr.validation.availability import guaranteed_keys, produced_names
-from aipr.validation.declarations import no_such_field
+from aipr.validation.declarations import no_such_field, outer_items
 from aipr.validation.keys import (
     labeled_decision_answers,
     loop_keys_behind,
@@ -16,7 +16,6 @@ from aipr.validation.keys import (
 from aipr.validation.loop_keys import body_keys, is_loop_path, unavailable, unknown_field
 from aipr.validation.loop_reads import (
     ANSWER_FIELDS,
-    outer_items,
     over_problem,
     plain_until_problem,
     until_field_problem,

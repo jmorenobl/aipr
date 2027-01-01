@@ -9,8 +9,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 from aipr.model import CONTINUE_TARGET, Loop, Procedure, Step
+from aipr.validation.declarations import outer_items
 from aipr.validation.loop_keys import exit_marks
-from aipr.validation.loop_reads import outer_items
 
 _EVERY_PATH = ""
 """The name of the table of every path; every other table is named by an Until's answer."""

@@ -98,3 +98,11 @@ def test_ity_013() -> None: ...
     "After the loop the name is the later key: a field of it is unknown_field",
 )
 def test_ity_014() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "The item of a loop over another item has no type, "
+    "even when a list collected elsewhere has that name",
+)
+def test_ity_015() -> None: ...

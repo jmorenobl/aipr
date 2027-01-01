@@ -650,3 +650,49 @@ Feature: The item of a loop over a collected list has the type of the key that w
     When I run "aipr validate batch"
     Then the exit code is 1
     And the output contains the line "procedure.aip:25: error unknown_field: ticket is a string and has no field value"
+
+  @ITY-015
+  Scenario: The item of a loop over another item has no type, even when a list collected elsewhere has that name
+    Given a procedure folder "shadow" with procedure.aip:
+      """
+      Procedure shadow "Judge groups of moods."
+
+      Start "Input." {
+        groups: list "Groups of moods."
+        batches: list "Batches."
+        Next_Step outer
+      }
+
+      For outer Over groups As x, At_Most 3, Collect notes Into all_notes {
+        For inner Over x As one, At_Most 3, Collect note Into notes {
+          Route by_mood "By mood." {
+            Read one
+            angry -> write
+            calm -> write
+          }
+          Task_Agent write "Write." {
+            Read one
+            Produce note: string "Note."
+            Continue
+          }
+          Continue
+        }
+        Next_Step later
+      }
+
+      For later Over batches As batch, At_Most 3, Collect mood Into x {
+        Task_Agent feel "Feel {batch}." {
+          Read batch
+          Produce mood: choice [angry, calm] "Mood."
+          Continue
+        }
+        Next_Step end
+      }
+
+      End "Out." {
+        Read all_notes, x
+      }
+      """
+    When I run "aipr validate shadow"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:12: error condition_on_plain_value: one is not an answer and a Route cannot branch on it"
