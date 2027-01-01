@@ -60,3 +60,9 @@ def test_a_for_stops_at_the_first_pass_that_waits_with_the_tasks_of_all_of_them(
     (opened,) = stopped.loops
     assert opened.number == 1
     assert [each.number for each in opened.others] == [2, 3]
+
+
+def test_a_for_whose_later_passes_ended_keeps_them_by_pass_though_no_other_waits() -> None:
+    opened = open_pass(OpenLoop("each", 1, ("a", "b")), 1, {2: FinishedPass(2, "done")})
+
+    assert (opened.collected, opened.others) == ((), (FinishedPass(2, "done"),))

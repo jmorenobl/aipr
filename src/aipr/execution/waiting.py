@@ -38,13 +38,13 @@ def as_waiting_pass(number: int, waiting: Waiting, depth: int) -> WaitingPass:
 def open_pass(opened: OpenLoop, number: int, others: Mapping[int, OtherPass]) -> OpenLoop:
     """A For in its pass `number`: what its other passes hold, as its position keeps it.
 
-    The finished passes are collected values as long as no pass waits.
+    They are collected values as long as they are the passes before it, all finished.
     """
     ordered = [others[each] for each in sorted(others)]
-    if any(isinstance(each, WaitingPass) for each in ordered):
-        return replace(opened, number=number, collected=(), others=tuple(ordered))
     values = tuple(each.value for each in ordered if isinstance(each, FinishedPass))
-    return replace(opened, number=number, collected=values, others=())
+    if len(values) == len(ordered) and sorted(others) == list(range(1, number)):
+        return replace(opened, number=number, collected=values, others=())
+    return replace(opened, number=number, collected=(), others=tuple(ordered))
 
 
 def stop_for(
