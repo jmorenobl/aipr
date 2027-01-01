@@ -6,7 +6,7 @@ ports of a run.
 
 from collections.abc import Callable, Mapping
 from copy import deepcopy
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 
@@ -29,6 +29,15 @@ from aipr.errors import (
     UsageError,
 )
 from aipr.execution.agent_step import AgentExecutor, as_written
+from aipr.execution.answering import (
+    AnswerGates,
+    Arrival,
+    PausedAt,
+    accepted_answers,
+    answers_by_task,
+    check_answers,
+    read_pause,
+)
 from aipr.execution.decide import DecideExecutor
 from aipr.execution.events import (
     AttemptAccepted,
@@ -42,6 +51,7 @@ from aipr.execution.events import (
 )
 from aipr.execution.executors import Executor, ScriptExecutor, build_registry, refuse_bad_inputs
 from aipr.execution.runner import (
+    Answering,
     Clocks,
     Resumption,
     RunFailure,
@@ -468,6 +478,10 @@ def _require_run_file_of(run_file: JsonObject, options: RunOptions) -> None:
 def _require_resumable_status(run_file: JsonObject) -> None:
     """Only a run that stopped at a step has one to run again."""
     run_id, status = run_file.get("run_id"), run_file.get("status")
+    pause = run_file.get("pause")
+    if status == "paused" and isinstance(pause, dict):
+        where = pause.get("step")
+        raise UsageError(f"run {run_id} is paused at {where}: give its answers, or cancel it")
     if status not in ("failed", "cancelled"):
         raise UsageError(f"run {run_id} is {status}: only a failed or cancelled run can be resumed")
     failure = run_file.get("failure")
@@ -510,6 +524,52 @@ def _resumption(procedure: Procedure, run_file: JsonObject) -> Resumption:
     return found
 
 
+def _require_open_pause(run_file: JsonObject, answers: PauseAnswers) -> PausedAt:
+    """The pause the answers are for: the run must be paused, and at that very pause."""
+    run_id, status = run_file.get("run_id"), run_file.get("status")
+    if status != "paused":
+        raise UsageError(f"run {run_id} is {status}: only a paused run takes answers")
+    pause = read_pause(run_file.get("pause"))
+    if pause is None:
+        raise UsageError(f"run {run_id} cannot be resumed: its run file does not say its pause")
+    if pause.id != answers.pause_id:
+        raise UsageError(f"run {run_id} is at pause {pause.id}, not {answers.pause_id}")
+    return pause
+
+
+def _resume_answered(
+    loaded: LoadedProcedure,
+    run_file: JsonObject,
+    ports: RunPorts,
+    options: RunOptions,
+    answers: PauseAnswers,
+) -> RunResult:
+    """Check the answers to the pause of a run, save them and go on from there."""
+    pause = _require_open_pause(run_file, answers)
+    if not isinstance(ports.store, PauseStore):
+        raise UsageError(f"step {pause.step} is paused and the store has no save_if_paused")
+    content = content_of(loaded)
+    procedure = content.procedure
+    resumption = _resumption(procedure, run_file)
+    step = procedure.step(pause.step)
+    judges = _judges(loaded, ports)
+    settings = content.config.for_step(step.name)
+    judge = judges.get(settings.judge) if settings.judge else None
+    gates = AnswerGates(ports.scripts, settings, options.run_id, judge)
+    by_task = answers_by_task(pause, answers.answers)
+    began = ports.clock.monotonic()
+    kept = check_answers(step, pause, by_task, gates)
+    seconds = round(ports.clock.monotonic() - began, 3)
+    now = ports.clock.now()
+    stamp = format_instant(now) if options.record_times else None
+    arrival = Arrival(answers.answered_by, now, seconds, stamp)
+    accepted = accepted_answers(step, pause, by_task, kept, arrival)
+    answering = Answering(pause.id, accepted.entries, accepted.given, ports.store)
+    return resume_procedure(
+        procedure, replace(resumption, answering=answering), *_run_parts(loaded, ports, options)
+    )
+
+
 def cancel(run_file: JsonObject, store: RunStore) -> RunResult:
     """Cancel a paused run from outside; a late answer to its pause is then refused."""
     raise NotImplementedError
@@ -526,11 +586,11 @@ def resume(
 
     Blocking, as run is. The run file is not changed: what the run needs from it is copied.
     """
-    if answers is not None:
-        raise NotImplementedError
     _require_startable(loaded, ports, options)
     _require_run_file_of(run_file, options)
     _require_same_bundle(loaded, run_file)
+    if answers is not None:
+        return _resume_answered(loaded, run_file, ports, options, answers)
     _require_resumable_status(run_file)
     procedure = content_of(loaded).procedure
     resumption = _resumption(procedure, run_file)

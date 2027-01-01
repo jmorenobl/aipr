@@ -128,7 +128,7 @@ def _attempt_entry(
     answer: JsonValue,
     refusal: Rejection | AgentUnavailableError | None,
     usage: Usage | None = None,
-    judge: "_AttemptJudge | None" = None,
+    judge: "AttemptJudge | None" = None,
 ) -> JsonObject:
     """One entry of the attempt log; a call that was not measured has no usage key.
 
@@ -150,7 +150,7 @@ def _unanswered(step: Step, error: AgentUnavailableError, log: list[JsonValue]) 
 
 
 @dataclass
-class _AttemptJudge:
+class AttemptJudge:
     """The judge of one attempt: its prompts go out as questions about that attempt, and
     what its call used is kept for the attempt's log."""
 
@@ -190,7 +190,7 @@ class AgentExecutor:
         return self.judges(settings.judge) if settings.judge and self.judges else None
 
     def _answer_gates(
-        self, settings: StepConfig, attempt_judge: _AttemptJudge | None
+        self, settings: StepConfig, attempt_judge: AttemptJudge | None
     ) -> list[NamedGate]:
         """The checks, then the judge if there is one."""
         gates: list[NamedGate] = [("check", checks_gate(self.scripts, settings.checks))]
@@ -280,7 +280,7 @@ class AgentExecutor:
             reason = None if rejection is None else rejection.reason
             prompt = build_prompt(step, state, reason, context.loop_pass, self.locate)
             asked = replace(request, prompt=prompt, attempt=attempt)
-            attempt_judge = _AttemptJudge(judge, asked) if judge is not None else None
+            attempt_judge = AttemptJudge(judge, asked) if judge is not None else None
             gates = self._answer_gates(settings, attempt_judge)
             asked_at = self.monotonic()
             try:

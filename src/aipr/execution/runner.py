@@ -4,9 +4,16 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Literal
 
-from aipr.errors import StepCancelledError, StepFailedError
+from aipr.errors import StepCancelledError, StepFailedError, UsageError
 from aipr.execution.aggregate import resolve_answer
-from aipr.execution.events import NullObserver, RunFinished, RunObserver, StepFinished, StepStarted
+from aipr.execution.events import (
+    AttemptAccepted,
+    NullObserver,
+    RunFinished,
+    RunObserver,
+    StepFinished,
+    StepStarted,
+)
 from aipr.execution.executors import Executor, StepOutcome, no_clock, read_state, refuse_bad_inputs
 from aipr.execution.history import run_history
 from aipr.execution.loop_view import loop_view
@@ -25,8 +32,8 @@ from aipr.model import (
     StepContext,
 )
 from aipr.paths import last_word, resolve_path
-from aipr.ports import Cancellation, RunStore, loop_positions
-from aipr.runs.position import OpenLoop, Position, position_json
+from aipr.ports import Cancellation, PauseStore, RunStore, loop_positions
+from aipr.runs.position import GivenAnswer, OpenLoop, Position, position_json
 from aipr.runs.version import RunVersion
 
 RUN_FILE_FORMAT_VERSION = 1
@@ -124,6 +131,17 @@ def _failure_record(failure: RunFailure) -> JsonObject:
 
 
 @dataclass(frozen=True)
+class Answering:
+    """The accepted answers to a pause that a resume saves before anything runs."""
+
+    pause_id: int
+    entries: list[JsonValue]
+    """The trace entry of each answered task."""
+    given: tuple[GivenAnswer, ...]
+    store: PauseStore
+
+
+@dataclass(frozen=True)
 class Resumption:
     """What a run takes from the run file it goes on from, already copied."""
 
@@ -132,6 +150,8 @@ class Resumption:
     trace: list[JsonValue]
     resumes: list[JsonValue]
     """The earlier resumes, and the one that this resume adds."""
+    answering: Answering | None = None
+    """The answers to its pause that the run was given, if it is paused."""
 
 
 @dataclass
@@ -158,6 +178,8 @@ class _Run:
     resumes: list[JsonValue] = field(default_factory=list)
     pending: Position | None = None
     """Where a resumed run goes back in; None for a run that starts, or once it is back."""
+    answers: list[GivenAnswer] = field(default_factory=list)
+    """The accepted answers to pauses that their steps have not used yet."""
 
     @property
     def observer(self) -> RunObserver:
@@ -291,17 +313,19 @@ class _Run:
 
     def _position(self, step: Step) -> JsonObject:
         """Where the run goes on if it is resumed: at `step`, in the loops it is in."""
-        return position_json(Position(step.name, self.exited, tuple(self.opened)))
+        return position_json(
+            Position(step.name, self.exited, tuple(self.opened), tuple(self.answers))
+        )
 
-    def _save(
+    def _record(
         self,
         status: str,
         result: JsonObject | None = None,
         failure: RunFailure | None = None,
         stopped_at: Step | None = None,
         pause: JsonObject | None = None,
-    ) -> None:
-        """Write the run file as the run stands now; `stopped_at` is the step to run next."""
+    ) -> JsonObject:
+        """The run file as the run stands now; `stopped_at` is the step to run next."""
         record: JsonObject = {
             "format_version": RUN_FILE_FORMAT_VERSION,
             "run_id": self.identity.run_id,
@@ -321,7 +345,38 @@ class _Run:
             record["resumes"] = self.resumes
         if stopped_at is not None:
             record["position"] = self._position(stopped_at)
+        return record
+
+    def _save(
+        self,
+        status: str,
+        result: JsonObject | None = None,
+        failure: RunFailure | None = None,
+        stopped_at: Step | None = None,
+        pause: JsonObject | None = None,
+    ) -> None:
+        """Write the run file as the run stands now."""
+        record = self._record(status, result, failure, stopped_at, pause)
         self.store.save(self.identity.run_id, record)
+
+    def commit(self, answering: Answering) -> None:
+        """Save the accepted answers before any step runs, if their pause is still open.
+
+        The run file says the run is running, has the entries of the answers and, in its
+        position, the answers not used yet: a run cut from here can be recovered.
+        """
+        pending = self.pending
+        if pending is None:
+            raise UsageError("a run given answers goes back in where it paused")
+        self.trace.extend(answering.entries)
+        self.answers.extend(answering.given)
+        record = self._record("running")
+        record["position"] = position_json(replace(pending, answers=tuple(self.answers)))
+        if not answering.store.save_if_paused(self.identity.run_id, record, answering.pause_id):
+            raise UsageError(
+                f"pause {answering.pause_id} of run {self.identity.run_id} is over: "
+                "it was answered or cancelled"
+            )
 
     def _failed(self, failure: RunFailure) -> RunResult:
         return RunResult(run_id=self.identity.run_id, status="failed", failure=failure)
@@ -341,7 +396,34 @@ class _Run:
         self._save("paused", stopped_at=step, pause=pause)
         return RunResult(run_id=self.identity.run_id, status="paused", pause=pause)
 
+    def _take_answer(self, step: Step) -> GivenAnswer | None:
+        """The accepted answer for this step at the passes running now, taken out of the run."""
+        marks = tuple((each.loop, each.number) for each in self.passes)
+        for given in self.answers:
+            if given.step == step.name and given.passes == marks:
+                self.answers.remove(given)
+                return given
+        return None
+
+    def _answered(self, step: Step, given: GivenAnswer) -> StepOutcome:
+        """Use an answer taken from outside: its entry is in the trace since it was accepted."""
+        where = loop_positions(self.passes)
+        run_id = self.identity.run_id
+        self.observer.notify(
+            StepStarted(run_id=run_id, step=step.name, kind=step.kind, passes=where)
+        )
+        self.observer.notify(
+            AttemptAccepted(run_id=run_id, step=step.name, attempt=1, passes=where)
+        )
+        self.state.update(given.updates)
+        self._save("running")
+        self._finished(step, "ok")
+        return StepOutcome(given.updates, step.next_step)
+
     def _step(self, step: Step) -> StepOutcome | RunResult:
+        given = self._take_answer(step)
+        if given is not None:
+            return self._answered(step, given)
         stopped = self._cancelled(step)
         if stopped is not None:
             return stopped
@@ -600,11 +682,12 @@ def resume_procedure(
     identity: RunIdentity,
     clocks: Clocks = Clocks(),
 ) -> RunResult:
-    """Walk on from the position of a run that failed at a step or was cancelled.
+    """Walk on from the position of a run that failed at a step, was cancelled or is paused.
 
-    The step starts over, from the state before it; nothing is saved until it has ended.
+    The step starts over, from the state before it; nothing is saved until it has ended. Given
+    the accepted answers to its pause, the run saves them first and the step uses its answer.
     """
-    return _Run(
+    run = _Run(
         procedure,
         executors,
         store,
@@ -615,4 +698,8 @@ def resume_procedure(
         clocks=clocks,
         resumes=resumption.resumes,
         pending=resumption.position,
-    ).execute()
+        answers=list(resumption.position.answers),
+    )
+    if resumption.answering is not None:
+        run.commit(resumption.answering)
+    return run.execute()

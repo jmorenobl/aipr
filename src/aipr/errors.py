@@ -94,7 +94,16 @@ class AnswersRefusedError(UsageError):
     problems: tuple[AnswerProblem, ...]
 
     def __init__(self, pause_id: int, problems: tuple[AnswerProblem, ...]) -> None:
-        raise NotImplementedError
+        lines = [f"task {each.task}: {each.message}" for each in problems]
+        super().__init__("\n".join([f"the answers to pause {pause_id} were refused:", *lines]))
+        self.pause_id = pause_id
+        self.problems = problems
+
+    def __reduce__(
+        self,
+    ) -> "tuple[type[AnswersRefusedError], tuple[int, tuple[AnswerProblem, ...]]]":
+        """Built again from its pause and problems, so it can be copied and cross processes."""
+        return type(self), (self.pause_id, self.problems)
 
 
 class RunFailedError(AiprError):

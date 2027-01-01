@@ -27,6 +27,17 @@ class OpenLoop:
 
 
 @dataclass(frozen=True)
+class GivenAnswer:
+    """An accepted answer to a pause that its step has not used yet."""
+
+    step: str
+    passes: tuple[tuple[str, int], ...]
+    """Each loop around the step and its pass from 1, outermost first."""
+    updates: JsonObject
+    """What the answer adds to the state."""
+
+
+@dataclass(frozen=True)
 class Position:
     """The step to run next, the loops that exited before it and the loops open around it."""
 
@@ -34,6 +45,8 @@ class Position:
     exited: dict[str, int] = field(default_factory=dict)
     """The passes each loop ran, in the order the loops exited."""
     loops: tuple[OpenLoop, ...] = ()
+    answers: tuple[GivenAnswer, ...] = ()
+    """Answers accepted and not used yet, as when the run was cut after an answer."""
 
 
 def _exited_json(exited: dict[str, int]) -> list[JsonValue]:
@@ -52,10 +65,22 @@ def _loop_json(each: OpenLoop) -> JsonObject:
     return data
 
 
+def _answer_json(given: GivenAnswer) -> JsonObject:
+    marks: list[JsonValue] = [{"loop": name, "pass": number} for name, number in given.passes]
+    return {"step": given.step, "passes": marks, "updates": dict(given.updates)}
+
+
 def position_json(position: Position) -> JsonObject:
     """The position as the run file keeps it."""
     loops: list[JsonValue] = [_loop_json(each) for each in position.loops]
-    return {"step": position.step, "exited": _exited_json(position.exited), "loops": loops}
+    data: JsonObject = {
+        "step": position.step,
+        "exited": _exited_json(position.exited),
+        "loops": loops,
+    }
+    if position.answers:
+        data["answers"] = [_answer_json(each) for each in position.answers]
+    return data
 
 
 def _read_exited(raw: JsonValue, procedure: Procedure) -> dict[str, int] | None:
@@ -131,6 +156,36 @@ def _read_open_loops(
     return tuple(found)
 
 
+def _read_marks(raw: JsonValue) -> tuple[tuple[str, int], ...] | None:
+    if not isinstance(raw, list):
+        return None
+    marks: list[tuple[str, int]] = []
+    for each in raw:
+        name = each.get("loop") if isinstance(each, dict) else None
+        number = as_count(each.get("pass")) if isinstance(each, dict) else None
+        if not isinstance(name, str) or not number:
+            return None
+        marks.append((name, number))
+    return tuple(marks)
+
+
+def _read_answers(raw: JsonValue) -> tuple[GivenAnswer, ...] | None:
+    """The answers a run file holds, none when it has no key for them; None if damaged."""
+    if raw is None:
+        return ()
+    if not isinstance(raw, list):
+        return None
+    found: list[GivenAnswer] = []
+    for each in raw:
+        held = each if isinstance(each, dict) else {}
+        step, updates = held.get("step"), held.get("updates")
+        marks = _read_marks(held.get("passes"))
+        if not isinstance(step, str) or marks is None or not isinstance(updates, dict):
+            return None
+        found.append(GivenAnswer(step, marks, updates))
+    return tuple(found)
+
+
 def read_position(raw: JsonValue, procedure: Procedure) -> Position | None:
     """The position a run file holds, or None if it has none or it is not one of the procedure.
 
@@ -144,6 +199,7 @@ def read_position(raw: JsonValue, procedure: Procedure) -> Position | None:
     if step is None or exited is None:
         return None
     loops = _read_open_loops(raw.get("loops"), _enclosing(procedure, step), procedure)
-    if loops is None:
+    answers = _read_answers(raw.get("answers"))
+    if loops is None or answers is None:
         return None
-    return Position(step.name, exited, loops)
+    return Position(step.name, exited, loops, answers)
