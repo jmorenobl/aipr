@@ -132,6 +132,11 @@ def _loop_failure(
     return RunFailure(code=code, message=reason, loop=loop.name, details=details or {})
 
 
+def _collected_values(passes: Mapping[int, OtherPass]) -> list[JsonValue]:
+    """The values the finished passes collected, in pass order."""
+    return [each.value for _, each in sorted(passes.items()) if isinstance(each, FinishedPass)]
+
+
 def _failure_record(failure: RunFailure) -> JsonObject:
     """The failure as the run file keeps it; only the failure of a loop has the key "loop"."""
     loop: JsonObject = {} if failure.loop is None else {"loop": failure.loop}
@@ -639,9 +644,7 @@ class _Run:
         if waited:
             return stop_for(opened, tuple(self.opened), others, waited)
         if loop.into:
-            ordered = [others[number] for number in sorted(others)]
-            collected = [each.value for each in ordered if isinstance(each, FinishedPass)]
-            self.state = {**self.state, loop.into: collected}
+            self.state = {**self.state, loop.into: _collected_values(others)}
         return self._leave(loop, total, "items")
 
     def _pass(self, loop: Loop, opened: OpenLoop, total: int) -> bool | Halt:
