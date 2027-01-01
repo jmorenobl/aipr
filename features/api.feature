@@ -475,3 +475,117 @@ Feature: Run a procedure from Python through aipr.api
     Then the library result has status "done" and run id "case-1"
     And attempt 1 of step "triage" in the run file of "case-1" has "gate" with "type"
     And attempt 2 of step "triage" in the run file of "case-1" has no "gate"
+
+  @API-025
+  Scenario: The decision model given for a run is asked instead of the one in aipr.toml
+    Given a procedure folder "tone" with procedure.aip:
+      """
+      Procedure tone "Judge a message."
+
+      Start "Input." {
+        message: string "A message."
+        Next_Step classify
+      }
+
+      Decide classify "Judge the message." {
+        Read message
+        Answer_Questions {
+          angry: true_or_false "Is the customer angry?"
+        }
+        Produce verdict
+        Next_Step end
+      }
+
+      End "The output." {
+        Read verdict
+      }
+      """
+    And the procedure "tone" has aipr.toml:
+      """
+      decision_model = {url = "http://model.test/decide", model = "d3"}
+      """
+    And a library decision port that answers:
+      """
+      {"model": "d3", "answers": {"angry": {"type": "noul", "noul": 0.9}}}
+      """
+    When I run "tone" through the library, with the decision model "d4" at "http://other.test/decide", as run "case-1" with inputs:
+      """
+      {"message": "I was charged twice"}
+      """
+    Then the library result has status "done" and run id "case-1"
+    And the library decision port was asked 1 time, at "http://other.test/decide"
+    And the library decision port was sent model "d4" and state:
+      """
+      {"message": "I was charged twice"}
+      """
+
+  @API-026
+  Scenario: A run that had no decision model goes on with the one given to resume it
+    Given a procedure folder "tone" with procedure.aip:
+      """
+      Procedure tone "Judge a message."
+
+      Start "Input." {
+        message: string "A message."
+        Next_Step classify
+      }
+
+      Decide classify "Judge the message." {
+        Read message
+        Answer_Questions {
+          angry: true_or_false "Is the customer angry?"
+        }
+        Produce verdict
+        Next_Step end
+      }
+
+      End "The output." {
+        Read verdict
+      }
+      """
+    And a library decision port that answers:
+      """
+      {"model": "d3", "answers": {"angry": {"type": "noul", "noul": 0.9}}}
+      """
+    When I run "tone" through the library as run "case-1" with inputs:
+      """
+      {"message": "I was charged twice"}
+      """
+    And I resume the run "case-1" of "tone" through the library, with the decision model "d4" at "http://other.test/decide"
+    Then the library result has status "done" and run id "case-1"
+    And the library decision port was asked 1 time, at "http://other.test/decide"
+
+  @API-027
+  Scenario: A decision model with no address is refused before the run starts
+    Given a procedure folder "tone" with procedure.aip:
+      """
+      Procedure tone "Judge a message."
+
+      Start "Input." {
+        message: string "A message."
+        Next_Step classify
+      }
+
+      Decide classify "Judge the message." {
+        Read message
+        Answer_Questions {
+          angry: true_or_false "Is the customer angry?"
+        }
+        Produce verdict
+        Next_Step end
+      }
+
+      End "The output." {
+        Read verdict
+      }
+      """
+    And a library decision port that answers:
+      """
+      {"model": "d3", "answers": {"angry": {"type": "noul", "noul": 0.9}}}
+      """
+    When I run "tone" through the library, with the decision model "d4" at "", as run "case-1" with inputs:
+      """
+      {"message": "I was charged twice"}
+      """
+    Then the library raises UsageError containing "decision_model must be a DecisionModel with a url and a model"
+    And the library store holds no run

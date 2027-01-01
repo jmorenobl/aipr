@@ -181,9 +181,25 @@ def _gates(config: Config, step: Step) -> list[JsonValue]:
 
 
 def _json_node(config: Config, step: Step) -> JsonObject:
-    node: JsonObject = {"id": step.name, "kind": step.kind, "loop": step.loop or None}
+    """A step as written: paths and templates are not filled in, since nothing has run."""
+    node: JsonObject = {
+        "id": step.name,
+        "kind": step.kind,
+        "loop": step.loop or None,
+        "instruction": step.instruction,
+        "reads": list(step.reads),
+        "produces": [item.name for item in step.produces],
+    }
+    if step.kind == "script":
+        node |= {"script": step.script, "arguments": list(step.arguments)}
     if step.kind == "agent":
-        node["gates"] = _gates(config, step)
+        settings = config.for_step(step.name)
+        node |= {
+            "gates": _gates(config, step),
+            "checks": list(settings.checks),
+            "judge": settings.judge or None,
+            "criteria": settings.criteria or None,
+        }
     return node
 
 
@@ -196,12 +212,18 @@ def _loops_as_written(procedure: Procedure) -> list[Loop]:
 
 
 def _json_loop(loop: Loop) -> JsonObject:
+    """A loop, with each key it reads, gives to its passes or writes; null for what it lacks."""
     return {
         "id": loop.name,
         "form": loop.form,
         "label": loop_label(loop),
         "at_most": loop.at_most,
         "parent": loop.parent or None,
+        "until": loop.until or None,
+        "items": loop.items or None,
+        "item": loop.item or None,
+        "collect": loop.collect or None,
+        "into": loop.into or None,
     }
 
 

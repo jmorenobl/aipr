@@ -4,10 +4,10 @@ import pytest
 
 from aipr.errors import StepFailedError
 from aipr.execution.decide import DecideExecutor, build_request
-from aipr.model import DecisionModelConfig, Field, JsonObject, Question, Step
+from aipr.model import DecisionModel, Field, JsonObject, Question, Step
 from aipr.ports import HttpReply
 
-MODEL = DecisionModelConfig("http://model/v1", "d3")
+MODEL = DecisionModel("http://model/v1", "d3")
 
 STEP = Step(
     "classify",
@@ -57,7 +57,7 @@ class FakeClient:
         return self.reply
 
 
-def run(reply: HttpReply, model: DecisionModelConfig | None = MODEL) -> FakeClient:
+def run(reply: HttpReply, model: DecisionModel | None = MODEL) -> FakeClient:
     client = FakeClient(reply)
     DecideExecutor(client, model)(DECISION_STEP, {"message": "hi", "topic": {"a": 1}})
     return client

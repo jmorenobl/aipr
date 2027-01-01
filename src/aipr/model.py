@@ -169,6 +169,11 @@ class Step:
         return KINDS[self.kind].keyword
 
     @property
+    def arguments(self) -> tuple[str, ...]:
+        """What the script of an Execute is given, as written after its path in the Command."""
+        return self.command[2:]
+
+    @property
     def groups_answers(self) -> bool:
         """Whether its answers are the fields of its one key, which it declares without a type."""
         return bool(KINDS[self.kind].group_type)
@@ -365,7 +370,7 @@ class StepConfig:
 
 
 @dataclass(frozen=True)
-class DecisionModelConfig:
+class DecisionModel:
     """Where the decision model of a Decide listens and what it is called."""
 
     url: str
@@ -377,7 +382,7 @@ class Config:
     """The whole aipr.toml."""
 
     steps: tuple[tuple[str, StepConfig], ...] = ()
-    decision_model: DecisionModelConfig | None = None
+    decision_model: DecisionModel | None = None
 
     def for_step(self, name: str) -> StepConfig:
         return dict(self.steps).get(name, StepConfig())

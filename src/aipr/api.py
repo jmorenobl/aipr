@@ -63,7 +63,7 @@ from aipr.execution.runner import (
 )
 from aipr.jsonio import is_json
 from aipr.loading.loader import LoadedFolder, read_folder, read_version
-from aipr.model import JsonObject, JsonValue, KindName, PauseAnswers, Procedure
+from aipr.model import DecisionModel, JsonObject, JsonValue, KindName, PauseAnswers, Procedure
 from aipr.ports import (
     AgentPort,
     AgentReply,
@@ -104,6 +104,7 @@ __all__ = (
     "Cancellation",
     "CandidateCheck",
     "Clock",
+    "DecisionModel",
     "DecisionPort",
     "Diagnostic",
     "HttpReply",
@@ -207,6 +208,8 @@ class RunOptions:
     """Whether each trace entry says when its step ended."""
     reference_root: str | None = None
     """What a prompt puts before the path of a reference: None is the procedure folder."""
+    decision_model: DecisionModel | None = None
+    """The model every Decide asks, whatever aipr.toml names; None is the one it names."""
 
 
 def make(description: str, ports: MakePorts, options: MakeOptions | None = None) -> MakeResult:
@@ -346,7 +349,8 @@ def _executors(
     script = ScriptExecutor(ports.scripts, content.procedure.requires)
     if ports.decisions is None:
         return build_registry(agent, script)
-    decide = DecideExecutor(ports.decisions, content.config.decision_model, monotonic)
+    model = options.decision_model or content.config.decision_model
+    decide = DecideExecutor(ports.decisions, model, monotonic)
     return build_registry(agent, script, decide)
 
 
@@ -383,6 +387,16 @@ def _require_exportable(loaded: LoadedProcedure, run_file: JsonObject) -> None:
 def _require_attempts(max_attempts: object) -> None:
     if isinstance(max_attempts, bool) or not isinstance(max_attempts, int) or max_attempts < 1:
         raise UsageError("max_attempts must be at least 1")
+
+
+def _require_decision_model(model: DecisionModel | None) -> None:
+    """A model given for the run is held to what aipr.toml asks of one."""
+    if model is None:
+        return
+    if not isinstance(model, DecisionModel) or not all(
+        isinstance(each, str) and each for each in (model.url, model.model)
+    ):
+        raise UsageError("decision_model must be a DecisionModel with a url and a model")
 
 
 def _judged_steps(loaded: LoadedProcedure) -> list[tuple[str, str]]:
@@ -438,6 +452,7 @@ def _require_startable(loaded: LoadedProcedure, ports: RunPorts, options: RunOpt
     """What run and resume refuse first, whatever they are given to go on with."""
     require_plain_run_id(options.run_id)
     _require_attempts(options.max_attempts)
+    _require_decision_model(options.decision_model)
     _require_judge_for(loaded, ports)
     _require_decisions(loaded, ports)
     _require_pause_store(loaded, ports)
