@@ -209,7 +209,11 @@ def test_graph_data_lists_checks_and_judge_gates_in_the_order_they_run() -> None
     settings = StepConfig(checks=("scripts/c.py",), judge="judge-model", criteria="Polite.")
     node = _node("classify", Config(steps=(("classify", settings),)))
     assert node["gates"] == ["type", "check", "judge"]
-    assert (node["checks"], node["judge"]) == (["scripts/c.py"], "judge-model")
+    assert (node["checks"], node["judge"], node["criteria"]) == (
+        ["scripts/c.py"],
+        "judge-model",
+        "Polite.",
+    )
 
 
 def test_graph_data_gives_a_script_step_its_script_and_no_gates() -> None:
@@ -231,6 +235,7 @@ def test_graph_data_points_a_nested_continue_exit_at_the_parent_loop() -> None:
 def test_graph_data_names_the_parent_of_a_nested_loop() -> None:
     loops = graph_data(parse_procedure(NESTED), Config())["loops"]
     inner = {"id": "inner", "form": "times", "label": "2 Times", "at_most": 2, "parent": "outer"}
+    inner |= dict.fromkeys(("until", "items", "item", "collect", "into"))
     assert inner in loops
 
 

@@ -139,7 +139,7 @@ resumes of one run at the same time are not detected: not doing it is up to you.
 | `agent_name` | The name the run file gives the agent. |
 | `record_times` | Whether the trace entry of a step that ended `ok` says when, in UTC. Yes by default. The other entries have no time. |
 | `reference_root` | What a prompt puts before the path of a reference. `None` is the procedure folder; `""` leaves the path as the procedure writes it, so the prompt shows no path of your server. |
-| `decision_model` | The `DecisionModel(url, model)` that every `Decide` asks, instead of the one in `aipr.toml`. `None` is the one in `aipr.toml`. Give it again to `resume`. The run file says which model answered each `Decide`, in the `answered_by` of its entry; `config_id` is still that of `aipr.toml`. |
+| `decision_model` | The `DecisionModel(url, model)` that every `Decide` asks, instead of the one in `aipr.toml`. `None` is the one in `aipr.toml`. It wins because the server is the choice of whoever runs it, as the judge is with `judge_for`. Give it again to `resume`. The run file says which model answered each `Decide`, in the `answered_by` of its entry; `config_id` is still that of `aipr.toml`. |
 
 ## How a run ends
 
@@ -414,11 +414,14 @@ The run file has the inputs, the prompts and every answer. Store it as you would
   path (`verdict.angry`); in `end` they are what the procedure returns. The `instruction` has its
   `{keys}` not filled in, and is the text of the file when the step has a `Prompt`. A script step adds
   `script` and `arguments`, what its `Command` gives the script. An agent step adds `gates`, in the order
-  they run, `checks`, their paths, and `judge`, its text in `aipr.toml` or `null`.
+  they run, `checks`, their paths, and the `judge` and `criteria` of `aipr.toml`, or `null`.
 - `edges`: `from`, `to`, `kind` (`next`, `branch`, `confidence`, `body` or `exit`) and `label`.
   `from` and `to` are each the `id` of a step or of a loop; `label` is the answer of a branch, the
   `Confidence_Below` of a `Route`, or `null`.
-- `loops`: `id`, `form` (`until`, `times`, `over` or `for`), `label`, `at_most` and `parent`.
+- `loops`: `id`, `form` (`until`, `times`, `over` or `for`), `label`, `at_most` and `parent`;
+  and the keys it uses, `null` for what the loop does not have: `until`, the path of the answer it
+  watches; `items`, the list it goes over; `item`, the name each pass gives its element; `collect`, what
+  each pass hands over; and `into`, the list that gathers it.
 
 ## Versions
 

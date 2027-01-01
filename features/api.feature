@@ -587,5 +587,5 @@ Feature: Run a procedure from Python through aipr.api
       """
       {"message": "I was charged twice"}
       """
-    Then the library raises UsageError containing "decision_model must have a url and a model"
+    Then the library raises UsageError containing "decision_model must be a DecisionModel with a url and a model"
     And the library store holds no run

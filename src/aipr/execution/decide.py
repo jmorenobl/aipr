@@ -156,7 +156,7 @@ class DecideExecutor:
             raise StepFailedError(
                 step.name,
                 f"no_decision_model: {step.name} is a decision and no decision model is "
-                "configured; set decision_model in aipr.toml",
+                "configured; set decision_model in aipr.toml or in the options of the run",
                 code="no_decision_model",
             )
         asked_at = self.monotonic()

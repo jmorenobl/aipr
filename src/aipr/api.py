@@ -393,8 +393,10 @@ def _require_decision_model(model: DecisionModel | None) -> None:
     """A model given for the run is held to what aipr.toml asks of one."""
     if model is None:
         return
-    if not all(isinstance(each, str) and each for each in (model.url, model.model)):
-        raise UsageError("decision_model must have a url and a model, both text")
+    if not isinstance(model, DecisionModel) or not all(
+        isinstance(each, str) and each for each in (model.url, model.model)
+    ):
+        raise UsageError("decision_model must be a DecisionModel with a url and a model")
 
 
 def _judged_steps(loaded: LoadedProcedure) -> list[tuple[str, str]]:

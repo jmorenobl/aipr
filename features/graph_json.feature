@@ -5,8 +5,9 @@ Feature: The flow graph as JSON
   "branch" (the label is the answer), "confidence" (the Confidence_Below of a Route),
   "body" (from a loop to its first step) or "exit" (from a loop to what follows). An
   agent step lists its gates in the order they run, with its checks and its judge. Every step
-  says what it reads, what it produces and its instruction, as they are written, and a script
-  step its script and its arguments: nobody has to read procedure.aip again to draw it.
+  says what it reads, what it produces and its instruction, as they are written, a script step
+  its script and its arguments, and a loop the keys it goes over, gives, collects and writes:
+  nobody has to read procedure.aip again to follow the data.
 
   @GRJ-001
   Scenario: Steps, branches and gates
@@ -32,7 +33,7 @@ Feature: The flow graph as JSON
           {"id": "triage", "kind": "agent", "loop": null,
            "instruction": "Read the customer's message and classify it.\n\nCustomer message:\n{message}\n\nAnswer `billing` with true when the message is about a charge, invoice, refund, or\nsubscription payment, and `tone` with `angry` for explicit frustration, threats to cancel,\nor demands, else `calm`.",
            "reads": ["message"], "produces": ["billing", "tone"],
-           "gates": ["type"], "checks": [], "judge": null},
+           "gates": ["type"], "checks": [], "judge": null, "criteria": null},
           {"id": "by_tone", "kind": "route", "loop": null,
            "instruction": "Angry customers go to a human queue; calm ones get a drafted reply.",
            "reads": ["tone"], "produces": []},
@@ -43,7 +44,8 @@ Feature: The flow graph as JSON
           {"id": "reply", "kind": "agent", "loop": null,
            "instruction": "# Draft a reply\n\nWrite a short, calm reply to the customer below. Apply the policy exactly; do not\npromise anything the policy does not cover.\n\nCustomer message:\n{message}\n\nPolicy:\n{assets[policy]}\n\nReturn JSON with `reply` (your reply text).\n",
            "reads": ["message", "tone"], "produces": ["reply"],
-           "gates": ["type", "check", "judge"], "checks": ["scripts/escalate.py"], "judge": "judge-model"},
+           "gates": ["type", "check", "judge"], "checks": ["scripts/escalate.py"], "judge": "judge-model",
+           "criteria": "The reply is polite."},
           {"id": "end", "kind": "end", "loop": null,
            "instruction": "The original message plus either a ticket or a drafted reply.",
            "reads": ["message", "ticket_id", "queue", "reply"], "produces": []}
@@ -97,7 +99,7 @@ Feature: The flow graph as JSON
            "instruction": "Input.", "reads": [], "produces": ["text"]},
           {"id": "improve", "kind": "agent", "loop": "rounds",
            "instruction": "Improve this text: {text}", "reads": ["text"], "produces": ["better"],
-           "gates": ["type"], "checks": [], "judge": null},
+           "gates": ["type"], "checks": [], "judge": null, "criteria": null},
           {"id": "end", "kind": "end", "loop": null,
            "instruction": "The output.", "reads": ["text"], "produces": []}
         ],
@@ -108,7 +110,8 @@ Feature: The flow graph as JSON
           {"from": "improve", "to": "rounds", "kind": "next", "label": null}
         ],
         "loops": [
-          {"id": "rounds", "form": "times", "label": "2 Times", "at_most": 2, "parent": null}
+          {"id": "rounds", "form": "times", "label": "2 Times", "at_most": 2, "parent": null,
+           "until": null, "items": null, "item": null, "collect": null, "into": null}
         ]
       }
       """
@@ -170,7 +173,7 @@ Feature: The flow graph as JSON
            "instruction": "Calm messages need nothing else.", "reads": ["verdict.tone"], "produces": []},
           {"id": "review", "kind": "agent", "loop": "rounds",
            "instruction": "Review the message: {message}", "reads": ["message"], "produces": ["settled"],
-           "gates": ["type"], "checks": [], "judge": null},
+           "gates": ["type"], "checks": [], "judge": null, "criteria": null},
           {"id": "end", "kind": "end", "loop": null,
            "instruction": "The output.", "reads": ["message"], "produces": []}
         ],
@@ -185,7 +188,8 @@ Feature: The flow graph as JSON
           {"from": "review", "to": "rounds", "kind": "next", "label": null}
         ],
         "loops": [
-          {"id": "rounds", "form": "until", "label": "Until settled, At_Most 3, Else_Exit", "at_most": 3, "parent": null}
+          {"id": "rounds", "form": "until", "label": "Until settled, At_Most 3, Else_Exit", "at_most": 3, "parent": null,
+           "until": "settled", "items": null, "item": null, "collect": null, "into": null}
         ]
       }
       """
@@ -250,10 +254,10 @@ Feature: The flow graph as JSON
            "instruction": "Input.", "reads": [], "produces": ["tickets"]},
           {"id": "draft", "kind": "agent", "loop": "each",
            "instruction": "Reply to this ticket: {ticket}", "reads": ["ticket"], "produces": ["reply"],
-           "gates": ["type"], "checks": [], "judge": null},
+           "gates": ["type"], "checks": [], "judge": null, "criteria": null},
           {"id": "improve", "kind": "agent", "loop": "revise",
            "instruction": "Improve this reply: {reply}", "reads": ["reply"], "produces": ["reply"],
-           "gates": ["type"], "checks": [], "judge": null},
+           "gates": ["type"], "checks": [], "judge": null, "criteria": null},
           {"id": "end", "kind": "end", "loop": null,
            "instruction": "The replies.", "reads": ["replies"], "produces": []}
         ],
@@ -267,8 +271,10 @@ Feature: The flow graph as JSON
           {"from": "improve", "to": "revise", "kind": "next", "label": null}
         ],
         "loops": [
-          {"id": "each", "form": "for", "label": "Over tickets As ticket, At_Most 3, Collect reply Into replies", "at_most": 3, "parent": null},
-          {"id": "revise", "form": "times", "label": "2 Times", "at_most": 2, "parent": "each"}
+          {"id": "each", "form": "for", "label": "Over tickets As ticket, At_Most 3, Collect reply Into replies", "at_most": 3, "parent": null,
+           "until": null, "items": "tickets", "item": "ticket", "collect": "reply", "into": "replies"},
+          {"id": "revise", "form": "times", "label": "2 Times", "at_most": 2, "parent": "each",
+           "until": null, "items": null, "item": null, "collect": null, "into": null}
         ]
       }
       """

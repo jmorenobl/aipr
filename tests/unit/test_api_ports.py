@@ -102,6 +102,7 @@ def _run(
     tags: api.JsonValue = None,
     run_id: str = "case-1",
     max_attempts: int = 3,
+    decision_model: api.DecisionModel | None = None,
     clock: Clock | None = None,
     judge_for: Callable[[str], api.AgentPort | None] | None = None,
 ) -> api.RunResult:
@@ -114,7 +115,10 @@ def _run(
     )
     inputs: api.JsonObject = {"tags": ["new"] if tags is None else tags}
     return api.run(
-        api.load(folder), inputs, ports, api.RunOptions(run_id=run_id, max_attempts=max_attempts)
+        api.load(folder),
+        inputs,
+        ports,
+        api.RunOptions(run_id=run_id, max_attempts=max_attempts, decision_model=decision_model),
     )
 
 
@@ -312,6 +316,21 @@ def test_a_record_too_deep_to_write_is_a_store_error(tmp_path: Path) -> None:
 def test_a_run_id_that_is_no_text_is_refused(folder: Path, run_id: object) -> None:
     with pytest.raises(api.UsageError, match="it must be a plain name"):
         _run(folder, Agent(), Store(), run_id=run_id)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "model",
+    [{"url": "http://m", "model": "d"}, api.DecisionModel("http://m", 7)],  # type: ignore[arg-type]
+)
+def test_a_decision_model_that_is_not_one_is_refused_before_anything_runs(
+    folder: Path, model: object
+) -> None:
+    store = Store()
+
+    with pytest.raises(api.UsageError, match="decision_model must be a DecisionModel"):
+        _run(folder, Agent(), store, decision_model=model)  # type: ignore[arg-type]
+
+    assert store.saved == []
 
 
 @pytest.mark.parametrize("attempts", [2.5, "3", True])
