@@ -94,7 +94,8 @@ Everything else is internal and may change in any version: every other module, a
 | `make(description, ports, options)` | Has an agent write a procedure folder until it is valid. Returns a `MakeResult`. See [Making a procedure](#making-a-procedure). |
 | `load(folder)` | Reads and checks a procedure folder, given as a `Path`. Returns a `LoadedProcedure`. |
 | `run(loaded, inputs, ports, options)` | Runs it to the end. Returns a `RunResult`. |
-| `resume(loaded, run_file, ports, options)` | Goes on with a run that failed or was cancelled. Returns a `RunResult`. |
+| `resume(loaded, run_file, ports, options, answers=None)` | Goes on with a run that failed or was cancelled, or with one that is paused, given its answers. Returns a `RunResult`. |
+| `cancel(run_file, store)` | Cancels a paused run. Returns a `RunResult`. See [Pauses](#pauses). |
 | `graph(loaded)` | The flow as data: what `aipr graph --format json` prints. |
 | `aip_record(loaded, run_file, *, workdir, created, finished)` | Turns the run file of a finished run into the record of the AIP reference console: what `aipr run --aip-home` writes. |
 
@@ -121,6 +122,7 @@ one in the run file. It raises `UsageError`, with no port called and nothing sav
 refuses in the options and the ports and for a run that:
 
 - ran another version of the procedure (another `bundle_id`). Another `aipr.toml` is accepted;
+- is paused, and no `answers` are given; or is not, and they are;
 - is `done`, or `running`: a run whose process died stays `running` and cannot be told from a live one;
 - failed at a loop and not at a step: at its cap (`loop_cap`), or because its list is not a list;
 - has a run file with no usable `position`, as one written before `resume` existed.
@@ -145,11 +147,16 @@ resumes of one run at the same time are not detected: not doing it is up to you.
 | The run finished | `RunResult` with status `done` and its `result` |
 | The run failed | `RunResult` with status `failed` and a `RunFailure`: `code`, `message`, `step` or `loop`, `details` |
 | The run was cancelled | `RunResult` with status `cancelled`, with no result and no failure |
+| The run is waiting for answers | `RunResult` with status `paused` and its `pause` |
+| The answers to a pause are refused | `AnswersRefusedError`, a `UsageError`. The pause stands |
+| The pause was answered or cancelled meanwhile | `UsageError`. The run file is as the other left it |
+| The judge could not run on the answers to a pause | `AgentUnavailableError`. The pause stands |
 | The folder is not a valid procedure, or is not there, or `procedure.aip`, `aipr.toml`, a prompt file or an asset cannot be read (`missing_file`) | `ProcedureError` from `load`; its `diagnostics` are data (`Diagnostic`: `severity`, `code`, `message`, `file`, `line`) |
 | Another file of the folder cannot be read | `UsageError` from `load` |
 | The run cannot start: bad inputs (JSON, nested at most 200 deep), options or ports | `UsageError`. No port was called, so there is no run file |
 | The run cannot be resumed | `UsageError`. No port was called, and the run file is as it was |
 | `clock.now()` gave a time with no zone, with `record_times` on | `UsageError` when the first step ends, so there is no run file |
+| The same, in a run with a step that can pause, or given answers | `UsageError` before any step runs, whatever `record_times` says |
 | The run file could not be saved | `StoreError` from `FileRunStore`, or what your own store raises. The run stops there |
 | A port or the observer raised anything else | That same exception. The run file stays as it was last saved: with status `running`, unless the observer raised after the last save; if nothing was saved yet, there is none |
 
@@ -163,9 +170,9 @@ A port is an object of yours, or one of the adapters. It needs the methods below
 
 | Field of `RunPorts` | Methods | Adapter |
 |---|---|---|
-| `agent` (`AgentPort`) | `ask(request: AgentRequest) -> AgentReply` | `SubprocessAgent(command)` |
+| `agent` (`AgentPort`) | `ask(request: AgentRequest) -> AgentReply`; `None` if the run has no agent | `SubprocessAgent(command)` |
 | `scripts` (`ScriptPort`) | `run(script, payload, arguments=()) -> ScriptResult`, `interpreter_version() -> tuple[int, ...]` | `SubprocessScripts(folder)` |
-| `store` (`RunStore`) | `save(run_id, record)` | `FileRunStore(directory)`; the directory must exist |
+| `store` (`RunStore`) | `save(run_id, record)`; also `save_if_paused(run_id, record, pause_id) -> bool` if a step can pause (`PauseStore`) | `FileRunStore(directory)`; the directory must exist |
 | `clock` (`Clock`) | `now() -> datetime` with its zone, `monotonic() -> float` | `SystemClock()` |
 | `decisions` (`DecisionPort`) | `post(url, body) -> HttpReply` | `UrllibDecisionClient()` |
 | `judge_for` | a function from the `judge` text of `aipr.toml` to an `AgentPort`, or `None` if it cannot give one | the class itself: `judge_for=SubprocessAgent` |
@@ -198,6 +205,9 @@ skipped. `judge_for` is called once for each different text, before the run star
 - **Decisions.** Return `HttpReply(status=..., text=...)`: the HTTP status and the body, or `status=None`
   and the reason in `text` when nobody answered.
 - **Store.** `save` gets the live record of the run. Serialise it or copy it before returning.
+  `save_if_paused` saves it only if the stored run is `paused` and the `id` of its `pause` is
+  `pause_id`, and says whether it did. It has to be one step, such as an `UPDATE … WHERE`: it is what
+  tells two answers apart. `FileRunStore` needs Linux or macOS and a local disk for it.
 - **Threads.** Each `run` has its own state, so several may go at once, also with one
   `LoadedProcedure`. The ports they share must be thread-safe.
 
@@ -211,9 +221,9 @@ The observer is called in the thread of the run, one event at a time:
 | `AttemptRejected` | a gate rejected an answer | `step`, `attempt`, `gate` (`type`, `check` or `judge`), `reason`, `passes` |
 | `AttemptAccepted` | every gate accepted an answer | `step`, `attempt`, `passes` |
 | `StepFinished` | after the run file with that step is saved | `step`, `status` (`ok`, `failed` or `cancelled`), `passes` |
-| `RunFinished` | last, after the last save | `status` (`done`, `failed` or `cancelled`) |
+| `RunFinished` | last, after the last save | `status` (`done`, `failed`, `cancelled` or `paused`) |
 
-A resumed run tells only what happens from the resume on. A loop is not a step and has no events of
+A step that waits has no events until it is answered. A resumed run tells only what happens from the resume on. A loop is not a step and has no events of
 its own. An exception of the observer stops the run.
 
 `cancellation.requested()` is asked before each step and before each new attempt of an agent step. A
@@ -221,6 +231,43 @@ call under way is never cut, and one attempt is the agent, then its checks, then
 adapters each call has its own limit (10 minutes for the agent and for the judge, 1 for each script
 or check, about 2 for a decision), so a cancelled run can take the sum of them to stop. A run whose
 `End` finished is `done`, even if you cancelled it meanwhile.
+
+## Pauses
+
+A run pauses at a `Task_Agent` that `aipr.toml` marks with `pause = true`, and at every one when
+`RunPorts.agent` is `None`. `run` and `resume` then return, with status `paused`: nothing waits, and
+whoever goes on needs only the run file. `RunResult.pause` is what the run file has under `pause`:
+
+- `id`: the number that the answers have to name. It never repeats in a run.
+- `kind`, always `task`; `step`; and `since`, when the pause began.
+- `tasks`: one, or in a `For` one for each pass that waits at that step. Each has its `index` and, from
+  0 and not from 1 as in `trace`, its `pass` and `passes`; the `prompt`, the `state` the step reads and its
+  `references`; `answer_with`, the type of each key to answer, `labels` and `descriptions`. In a `Loop`
+  with a cap, also `pass_of`, the cap, and `last_pass`.
+
+```python
+answers = api.PauseAnswers(pause_id=1, answers={"approved": True}, answered_by="ana")
+result = api.resume(loaded, run_file, ports, options, answers)
+```
+
+`answers` is the object of the only task, or one object per task by its index: `{"0": {...}, "1":
+{...}}`. Every task is answered at once. `answered_by` goes in the run file as you give it: AIPR does not
+check who it is. Give the same `agent` as before: with `None` the steps that follow pause too.
+
+The answers are checked as strictly as inputs, then by the checks and the judge of the step. If
+something is wrong, they are all refused with `AnswersRefusedError`, nothing is saved and the pause
+stands, with no limit of attempts. Its `problems` are data (`AnswerProblem`: `task`, `key` or `None`,
+`gate` and `message`). Each attempt that reaches the judge pays for it, and a refused one leaves no record.
+
+An accepted answer is saved before any other step runs, and nobody is asked for it again, also if
+another pass of the `For` then fails. `cancel` leaves the run `cancelled`; resumed, it asks again. An
+answer and a cancel, or two answers, at the same time: the first counts and the other gets a `UsageError`.
+
+If your program dies after an answer and before the run stops again, the run stays `running`, as any
+other, and cannot be resumed: the answer is in its `trace`, but the run has to start again.
+
+`aipr.toml` may change while a run waits, and the new one counts. Another version of the procedure is
+refused and the pause stands.
 
 ## Making a procedure
 
@@ -330,15 +377,16 @@ minor version, also after 1.0.
 ## The run file
 
 The store gets the whole run file after every step and every loop that ends: `format_version`,
-`run_id`, `bundle_id`, `config_id`, `status` (`running`, `done`, `failed` or `cancelled`), `done`,
-`result`, `state`, `trace` and, when the run failed, `failure`. Two more keys are there only when
+`run_id`, `bundle_id`, `config_id`, `status` (`running`, `done`, `failed`, `cancelled` or `paused`), `done`,
+`result`, `state`, `trace` and, when the run failed, `failure`; when it is paused, `pause`. Two more keys are there only when
 they have something to say:
 
-- `position`: where `resume` goes on, in a run that was cancelled or failed at a step. Keep it as it
+- `position`: where `resume` goes on, in a run that is paused, was cancelled or failed at a step. Keep it as it
   is: what it has inside is for `resume` and may change in any version.
 - `resumes`: one item per resume, in order: `entries` (how many entries `trace` had), and the
   `status`, the `config_id` and the `failure` the run had, with no `failure` if it was cancelled.
-  `config_id` is always the `aipr.toml` of the last start or resume.
+  `config_id` is always the `aipr.toml` of the last start or resume. When passes of a `For` waited, what
+  they do next goes in `trace` in the order of the list, so `entries` does not say where it begins.
 
 `trace` has an entry for each step that ran (`step`, `kind`, `status`, `attempts` and more; one
 for each time, if a step failed and ran again) and for
@@ -349,6 +397,10 @@ and its `rejection` (`null` when it was accepted). An item may also have:
 - `usage` and `judge_usage`: the tokens and the cost of the agent's call and of the judge's. No key
   means it was not measured, and a count or a `cost_usd` that is `null` is not known; neither is a
   zero.
+
+An answer to a pause has an entry like those of the agent, with `pause`, the `id` of its pause. Its
+`waited_seconds` is what the run waited for it, and `seconds` the work. In an entry without `pause`,
+`waited_seconds` is what the agent took.
 
 The run file has the inputs, the prompts and every answer. Store it as you would store those.
 

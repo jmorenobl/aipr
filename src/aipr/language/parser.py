@@ -387,7 +387,7 @@ def parse_config(text: str) -> Config:
     if not isinstance(steps, dict) or not all(isinstance(table, dict) for table in steps.values()):
         raise _invalid_config("steps must be a table of step tables")
     return Config(
-        tuple((name, _step_config(table)) for name, table in steps.items()),
+        tuple((name, _step_config(name, table)) for name, table in steps.items()),
         _decision_model(data.get("decision_model")),
     )
 
@@ -438,7 +438,24 @@ def _criteria(table: dict[str, object]) -> str:
     return criteria
 
 
-def _step_config(table: dict[str, object]) -> StepConfig:
+def _pause(table: dict[str, object]) -> bool:
+    pause = table.get("pause", False)
+    if not isinstance(pause, bool):
+        raise _invalid_config("pause must be true or false")
+    return pause
+
+
+_STEP_KEYS = frozenset({"checks", "max_attempts", "judge", "criteria", "pause"})
+
+
+def _refuse_unknown_keys(name: str, table: dict[str, object]) -> None:
+    for key in table:
+        if key not in _STEP_KEYS:
+            raise _invalid_config(f"{name} has an unknown key: {key}")
+
+
+def _step_config(name: str, table: dict[str, object]) -> StepConfig:
+    _refuse_unknown_keys(name, table)
     checks = table.get("checks", [])
     if not isinstance(checks, list) or not all(isinstance(item, str) for item in checks):
         raise _invalid_config("checks must be a list of paths")
@@ -447,4 +464,5 @@ def _step_config(table: dict[str, object]) -> StepConfig:
         max_attempts=_max_attempts(table),
         judge=_judge_command(table),
         criteria=_criteria(table),
+        pause=_pause(table),
     )

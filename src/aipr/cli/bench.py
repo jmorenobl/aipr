@@ -23,7 +23,7 @@ DEFAULT_REPEAT = 5
 
 
 def _configure(parser: argparse.ArgumentParser) -> None:
-    add_run_options(parser)
+    add_run_options(parser, agent_required=True)
     parser.add_argument("--skill-cmd", type=command_line)
     parser.add_argument("--repeat", type=at_least_one("--repeat"), default=DEFAULT_REPEAT)
     parser.add_argument("--check")
@@ -34,10 +34,20 @@ def _failure_reason(result: api.RunResult) -> str:
     return result.failure.message if result.failure is not None else ""
 
 
+def _refuse_pausing(loaded: api.LoadedProcedure, ports: api.RunPorts) -> None:
+    pausing = api.first_pausing_step(loaded, ports)
+    if pausing is not None:
+        raise UsageError(
+            f"aipr bench runs only procedures that cannot pause: step {pausing} pauses"
+        )
+
+
 def _aipr_arm(
-    args: argparse.Namespace, loaded: api.LoadedProcedure, inputs: JsonObject
+    args: argparse.Namespace,
+    loaded: api.LoadedProcedure,
+    inputs: JsonObject,
+    ports: api.RunPorts,
 ) -> ArmExecutor:
-    ports = run_ports(args, prepared_store(args))
     has_decide = any(step.kind == "decide" for step in api.content_of(loaded).procedure.steps)
 
     def execute() -> ArmRun:
@@ -103,6 +113,8 @@ def _execute(args: argparse.Namespace) -> int:
     inputs = inputs_of(args)
     loaded = api.load(args.folder)
     procedure = api.content_of(loaded).procedure
+    ports = run_ports(args, prepared_store(args))
+    _refuse_pausing(loaded, ports)
     refuse_missing_inputs(procedure.steps[0], inputs)
     check = _check(args.check, inputs)
     report = run_bench(
@@ -110,7 +122,7 @@ def _execute(args: argparse.Namespace) -> int:
         args.repeat,
         args.check,
         (
-            _aipr_arm(args, loaded, inputs),
+            _aipr_arm(args, loaded, inputs, ports),
             _skill_arm(args, procedure, inputs),
         ),
         clock.monotonic,

@@ -8,6 +8,15 @@ from dataclasses import dataclass, field, replace
 
 from aipr.jsonio import as_count
 from aipr.model import JsonObject, JsonValue, Loop, Procedure, Step
+from aipr.runs.objectlist import read_objects
+
+
+@dataclass(frozen=True)
+class FinishedPass:
+    """A pass of a For that ended, and what it collected."""
+
+    number: int
+    value: JsonValue
 
 
 @dataclass(frozen=True)
@@ -23,7 +32,35 @@ class OpenLoop:
     exited: dict[str, int] = field(default_factory=dict)
     """The loops that had exited when a For began, as in `Position`."""
     collected: tuple[JsonValue, ...] = ()
-    """What a For had collected from its finished passes."""
+    """What a For had collected from its finished passes, when none of its passes is open."""
+    others: "tuple[OtherPass, ...]" = ()
+    """The other passes of a For that has one waiting, by pass, instead of `collected`."""
+
+
+@dataclass(frozen=True)
+class WaitingPass:
+    """A pass of a For that is left where it stopped while the others go on."""
+
+    number: int
+    state: JsonObject
+    step: str
+    exited: dict[str, int]
+    loops: tuple[OpenLoop, ...]
+    """The loops open inside the pass, around its step, outermost first."""
+
+
+type OtherPass = FinishedPass | WaitingPass
+
+
+@dataclass(frozen=True)
+class GivenAnswer:
+    """An accepted answer to a pause that its step has not used yet."""
+
+    step: str
+    passes: tuple[tuple[str, int], ...]
+    """Each loop around the step and its pass from 1, outermost first."""
+    updates: JsonObject
+    """What the answer adds to the state."""
 
 
 @dataclass(frozen=True)
@@ -34,11 +71,25 @@ class Position:
     exited: dict[str, int] = field(default_factory=dict)
     """The passes each loop ran, in the order the loops exited."""
     loops: tuple[OpenLoop, ...] = ()
+    answers: tuple[GivenAnswer, ...] = ()
+    """Answers accepted and not used yet, as when the run was cut after an answer."""
 
 
 def _exited_json(exited: dict[str, int]) -> list[JsonValue]:
     """A list: a store may order the keys of an object again."""
     return [{"loop": name, "iterations": count} for name, count in exited.items()]
+
+
+def _other_json(each: OtherPass) -> JsonObject:
+    if isinstance(each, FinishedPass):
+        return {"pass": each.number, "value": each.value}
+    return {
+        "pass": each.number,
+        "state": dict(each.state),
+        "step": each.step,
+        "exited": _exited_json(each.exited),
+        "loops": [_loop_json(inner) for inner in each.loops],
+    }
 
 
 def _loop_json(each: OpenLoop) -> JsonObject:
@@ -48,37 +99,103 @@ def _loop_json(each: OpenLoop) -> JsonObject:
     if each.state is not None:
         data["state"] = dict(each.state)
         data["exited"] = _exited_json(each.exited)
-        data["collected"] = list(each.collected)
+        if each.others:
+            data["passes"] = [_other_json(other) for other in each.others]
+        else:
+            data["collected"] = list(each.collected)
     return data
+
+
+def _answer_json(given: GivenAnswer) -> JsonObject:
+    marks: list[JsonValue] = [{"loop": name, "pass": number} for name, number in given.passes]
+    return {"step": given.step, "passes": marks, "updates": dict(given.updates)}
 
 
 def position_json(position: Position) -> JsonObject:
     """The position as the run file keeps it."""
     loops: list[JsonValue] = [_loop_json(each) for each in position.loops]
-    return {"step": position.step, "exited": _exited_json(position.exited), "loops": loops}
+    data: JsonObject = {
+        "step": position.step,
+        "exited": _exited_json(position.exited),
+        "loops": loops,
+    }
+    if position.answers:
+        data["answers"] = [_answer_json(each) for each in position.answers]
+    return data
+
+
+def _read_exit(held: JsonObject) -> tuple[str, int] | None:
+    name, count = held.get("loop"), as_count(held.get("iterations"))
+    if not isinstance(name, str) or count is None:
+        return None
+    return name, count
 
 
 def _read_exited(raw: JsonValue, procedure: Procedure) -> dict[str, int] | None:
-    if not isinstance(raw, list):
+    found = read_objects(raw, _read_exit)
+    if found is None or any(procedure.find_loop(name) is None for name, _ in found):
         return None
-    found: dict[str, int] = {}
-    for each in raw:
-        if not isinstance(each, dict):
-            return None
-        name, count = each.get("loop"), as_count(each.get("iterations"))
-        if not isinstance(name, str) or procedure.find_loop(name) is None or count is None:
-            return None
-        found[name] = count
-    return found
+    return dict(found)
 
 
-def _read_for(raw: JsonObject, over: OpenLoop, procedure: Procedure) -> OpenLoop | None:
+def _read_waiting(
+    held: JsonObject, number: int, loop: Loop, procedure: Procedure
+) -> WaitingPass | None:
+    """A waiting pass: its step is inside the loop, and its loops are those between them."""
+    state, name = held.get("state"), held.get("step")
+    exited = _read_exited(held.get("exited"), procedure)
+    step = next((each for each in procedure.steps if each.name == name), None)
+    if not isinstance(state, dict) or exited is None or step is None:
+        return None
+    around = _enclosing(procedure, step)
+    names = [each.name for each in around]
+    if loop.name not in names:
+        return None
+    inside = around[names.index(loop.name) + 1 :]
+    loops = _read_open_loops(held.get("loops"), inside, procedure)
+    return None if loops is None else WaitingPass(number, state, step.name, exited, loops)
+
+
+def _read_other(held: JsonObject, loop: Loop, total: int, procedure: Procedure) -> OtherPass | None:
+    """A pass of a For that is not the one the run is in: finished, or waiting."""
+    number = as_count(held.get("pass"))
+    if not number or number > total:  # passes count from 1
+        return None
+    if "step" in held:
+        return _read_waiting(held, number, loop, procedure)
+    return FinishedPass(number, held["value"]) if "value" in held else None
+
+
+def _read_others(
+    raw: JsonObject, over: OpenLoop, loop: Loop, procedure: Procedure
+) -> tuple[OtherPass, ...] | None:
+    """The other passes of a For: each once, with the pass the run is in there are no gaps."""
+
+    def read(held: JsonObject) -> FinishedPass | WaitingPass | None:
+        return _read_other(held, loop, len(over.items), procedure)
+
+    found: tuple[FinishedPass | WaitingPass, ...] | None = read_objects(raw.get("passes"), read)
+    if not found:
+        return None
+    numbers = sorted([*(each.number for each in found), over.number])
+    if numbers != list(range(1, numbers[-1] + 1)):
+        return None
+    return tuple(sorted(found, key=lambda each: each.number))
+
+
+def _read_for(raw: JsonObject, over: OpenLoop, loop: Loop, procedure: Procedure) -> OpenLoop | None:
     """A For is an Over that also keeps its state, its exits and what it collected."""
-    state, collected = raw.get("state"), raw.get("collected")
+    state = raw.get("state")
     exited = _read_exited(raw.get("exited"), procedure)
-    if not isinstance(state, dict) or exited is None or not isinstance(collected, list):
+    if not isinstance(state, dict) or exited is None:
         return None
-    if len(collected) != over.number - 1:
+    if "passes" in raw:
+        others = _read_others(raw, over, loop, procedure)
+        if others is None:
+            return None
+        return replace(over, state=state, exited=exited, others=others)
+    collected = raw.get("collected")
+    if not isinstance(collected, list) or len(collected) != over.number - 1:
         return None
     return replace(over, state=state, exited=exited, collected=tuple(collected))
 
@@ -91,7 +208,7 @@ def _read_listing_loop(
     if not isinstance(items, list) or number > len(items) or len(items) > loop.at_most:
         return None
     over = OpenLoop(loop.name, number, items=tuple(items))
-    return over if loop.form == "over" else _read_for(raw, over, procedure)
+    return over if loop.form == "over" else _read_for(raw, over, loop, procedure)
 
 
 def _read_open_loop(raw: JsonValue, loop: Loop, procedure: Procedure) -> OpenLoop | None:
@@ -131,6 +248,26 @@ def _read_open_loops(
     return tuple(found)
 
 
+def _read_mark(held: JsonObject) -> tuple[str, int] | None:
+    name, number = held.get("loop"), as_count(held.get("pass"))
+    if not isinstance(name, str) or not number:
+        return None
+    return name, number
+
+
+def _read_answer(held: JsonObject) -> GivenAnswer | None:
+    marks = read_objects(held.get("passes"), _read_mark)
+    step, updates = held.get("step"), held.get("updates")
+    if isinstance(step, str) and isinstance(updates, dict) and marks is not None:
+        return GivenAnswer(step, marks, updates)
+    return None
+
+
+def _read_answers(raw: JsonValue) -> tuple[GivenAnswer, ...] | None:
+    """The answers a run file holds, none when it has no key for them; None if damaged."""
+    return () if raw is None else read_objects(raw, _read_answer)
+
+
 def read_position(raw: JsonValue, procedure: Procedure) -> Position | None:
     """The position a run file holds, or None if it has none or it is not one of the procedure.
 
@@ -144,6 +281,7 @@ def read_position(raw: JsonValue, procedure: Procedure) -> Position | None:
     if step is None or exited is None:
         return None
     loops = _read_open_loops(raw.get("loops"), _enclosing(procedure, step), procedure)
-    if loops is None:
+    answers = _read_answers(raw.get("answers"))
+    if loops is None or answers is None:
         return None
-    return Position(step.name, exited, loops)
+    return Position(step.name, exited, loops, answers)

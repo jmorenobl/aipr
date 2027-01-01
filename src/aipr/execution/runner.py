@@ -4,13 +4,22 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Literal
 
-from aipr.errors import StepCancelledError, StepFailedError
+from aipr.errors import StepCancelledError, StepFailedError, UsageError
 from aipr.execution.aggregate import resolve_answer
-from aipr.execution.events import NullObserver, RunFinished, RunObserver, StepFinished, StepStarted
+from aipr.execution.events import (
+    AttemptAccepted,
+    NullObserver,
+    RunFinished,
+    RunObserver,
+    StepFinished,
+    StepStarted,
+)
 from aipr.execution.executors import Executor, StepOutcome, no_clock, read_state, refuse_bad_inputs
 from aipr.execution.history import run_history
 from aipr.execution.loop_view import loop_view
+from aipr.execution.pausing import pause_is_over, pause_object, pause_task
 from aipr.execution.reads import refuse_reads
+from aipr.execution.waiting import Waiting, as_waiting_pass, open_pass, pause_tasks, stop_for
 from aipr.jsonio import as_number
 from aipr.model import (
     CONTINUE_TARGET,
@@ -24,8 +33,17 @@ from aipr.model import (
     StepContext,
 )
 from aipr.paths import last_word, resolve_path
-from aipr.ports import Cancellation, RunStore, loop_positions
-from aipr.runs.position import OpenLoop, Position, position_json
+from aipr.ports import Cancellation, PauseStore, RunStore, loop_positions
+from aipr.runs.position import (
+    FinishedPass,
+    GivenAnswer,
+    OpenLoop,
+    OtherPass,
+    Position,
+    WaitingPass,
+    position_json,
+)
+from aipr.runs.run_entries import add_entry
 from aipr.runs.version import RunVersion
 
 RUN_FILE_FORMAT_VERSION = 1
@@ -48,17 +66,29 @@ class RunResult:
     """How a run ended: only "done" means it has a result."""
 
     run_id: str
-    status: Literal["done", "failed", "cancelled"]
+    status: Literal["done", "failed", "cancelled", "paused"]
     result: JsonObject | None = None
     failure: RunFailure | None = None
+    pause: JsonObject | None = None
+
+
+type Halt = RunResult | Waiting
+"""Why a walk stops before its end: the run ended, or a pass waits for an answer."""
+
+
+def no_instant() -> str:
+    """The instant of a run nobody dates."""
+    return ""
 
 
 @dataclass(frozen=True)
 class Clocks:
-    """The clocks of a run: when a step ended (None: not recorded) and a monotonic one."""
+    """The clocks of a run: when a step ended (None: not recorded), a monotonic one, and the
+    instant a pause began, which is always told."""
 
     stamp: Callable[[], str] | None = None
     monotonic: Callable[[], float] = no_clock
+    instant: Callable[[], str] = no_instant
 
 
 @dataclass(frozen=True)
@@ -69,6 +99,8 @@ class RunIdentity:
     version: RunVersion
     observer: RunObserver = field(default_factory=NullObserver)
     cancellation: Cancellation | None = None
+    pausing: frozenset[str] = frozenset()
+    """The steps at which the run stops for whoever drives it to answer."""
 
 
 def _entry(step: str, kind: str, status: str, attempts: int) -> JsonObject:
@@ -100,6 +132,20 @@ def _loop_failure(
     return RunFailure(code=code, message=reason, loop=loop.name, details=details or {})
 
 
+def _reads_fit(step: Step, visible: Step, state: JsonObject) -> bool:
+    """Whether a step could run: nobody is asked at one whose reads fail it."""
+    try:
+        refuse_reads(step, visible, state)
+    except StepFailedError:
+        return False
+    return True
+
+
+def _collected_values(passes: Mapping[int, OtherPass]) -> list[JsonValue]:
+    """The values the finished passes collected, in pass order."""
+    return [each.value for _, each in sorted(passes.items()) if isinstance(each, FinishedPass)]
+
+
 def _failure_record(failure: RunFailure) -> JsonObject:
     """The failure as the run file keeps it; only the failure of a loop has the key "loop"."""
     loop: JsonObject = {} if failure.loop is None else {"loop": failure.loop}
@@ -113,6 +159,17 @@ def _failure_record(failure: RunFailure) -> JsonObject:
 
 
 @dataclass(frozen=True)
+class Answering:
+    """The accepted answers to a pause that a resume saves before anything runs."""
+
+    pause_id: int
+    entries: list[JsonValue]
+    """The trace entry of each answered task."""
+    given: tuple[GivenAnswer, ...]
+    store: PauseStore
+
+
+@dataclass(frozen=True)
 class Resumption:
     """What a run takes from the run file it goes on from, already copied."""
 
@@ -121,6 +178,8 @@ class Resumption:
     trace: list[JsonValue]
     resumes: list[JsonValue]
     """The earlier resumes, and the one that this resume adds."""
+    answering: Answering | None = None
+    """The answers to its pause that the run was given, if it is paused."""
 
 
 @dataclass
@@ -147,6 +206,8 @@ class _Run:
     resumes: list[JsonValue] = field(default_factory=list)
     pending: Position | None = None
     """Where a resumed run goes back in; None for a run that starts, or once it is back."""
+    answers: list[GivenAnswer] = field(default_factory=list)
+    """The accepted answers to pauses that their steps have not used yet."""
 
     @property
     def observer(self) -> RunObserver:
@@ -188,17 +249,21 @@ class _Run:
             loop = self.procedure.find_loop(name)
             if loop is not None:
                 after = self._loop(loop)
-                if isinstance(after, RunResult):
-                    return after
+                if not isinstance(after, str):
+                    return self._settled(after)
                 name = after
                 continue
             outcome = self._step(self.procedure.step(name))
-            if isinstance(outcome, RunResult):
-                return outcome
+            if not isinstance(outcome, StepOutcome):
+                return self._settled(outcome)
             if outcome.result is not None:
                 return RunResult(run_id=self.identity.run_id, status="done", result=outcome.result)
             name = outcome.next_step
         return self._failed(RunFailure(code="", message=""))
+
+    def _settled(self, halt: Halt) -> RunResult:
+        """The result of a walk that stopped: a pass that waits pauses the whole run."""
+        return halt if isinstance(halt, RunResult) else self._pause(halt)
 
     def _visible(self, step: Step) -> tuple[Step, JsonObject]:
         """The step and state as the step sees them, loop keys included."""
@@ -234,7 +299,7 @@ class _Run:
         failed = _entry(step.name, step.kind, "failed", attempts) | marks
         if failure.attempt_log:
             failed["log"] = failure.attempt_log
-        self.trace.append(failed)
+        add_entry(self.trace, failed)
         told = RunFailure(
             code=failure.code, message=failure.reason, step=step.name, details=failure.details
         )
@@ -248,7 +313,7 @@ class _Run:
         """Trace the step cut between two attempts, with what it did, and save the cancelled run."""
         entry = _entry(step.name, step.kind, "cancelled", len(stopped.attempt_log)) | marks
         entry["log"] = stopped.attempt_log
-        self.trace.append(entry)
+        add_entry(self.trace, entry)
         self._save("cancelled", stopped_at=step)
         self._finished(step, "cancelled")
         return RunResult(run_id=self.identity.run_id, status="cancelled")
@@ -274,22 +339,25 @@ class _Run:
             entry["at"] = self.clocks.stamp()
         if outcome.attempt_log:
             entry["log"] = outcome.attempt_log
-        self.trace.append(entry)
+        add_entry(self.trace, entry)
         self._save("running" if outcome.result is None else "done", outcome.result)
         self._finished(step, "ok")
 
     def _position(self, step: Step) -> JsonObject:
         """Where the run goes on if it is resumed: at `step`, in the loops it is in."""
-        return position_json(Position(step.name, self.exited, tuple(self.opened)))
+        return position_json(
+            Position(step.name, self.exited, tuple(self.opened), tuple(self.answers))
+        )
 
-    def _save(
+    def _record(
         self,
         status: str,
         result: JsonObject | None = None,
         failure: RunFailure | None = None,
         stopped_at: Step | None = None,
-    ) -> None:
-        """Write the run file as the run stands now; `stopped_at` is the step to run next."""
+        pause: JsonObject | None = None,
+    ) -> JsonObject:
+        """The run file as the run stands now; `stopped_at` is the step to run next."""
         record: JsonObject = {
             "format_version": RUN_FILE_FORMAT_VERSION,
             "run_id": self.identity.run_id,
@@ -303,11 +371,43 @@ class _Run:
         }
         if failure is not None:
             record["failure"] = _failure_record(failure)
+        if pause is not None:
+            record["pause"] = pause
         if self.resumes:
             record["resumes"] = self.resumes
         if stopped_at is not None:
             record["position"] = self._position(stopped_at)
+        return record
+
+    def _save(
+        self,
+        status: str,
+        result: JsonObject | None = None,
+        failure: RunFailure | None = None,
+        stopped_at: Step | None = None,
+        pause: JsonObject | None = None,
+    ) -> None:
+        """Write the run file as the run stands now."""
+        record = self._record(status, result, failure, stopped_at, pause)
         self.store.save(self.identity.run_id, record)
+
+    def commit(self, answering: Answering) -> None:
+        """Save the accepted answers before any step runs, if their pause is still open.
+
+        The run file says the run is running, has the entries of the answers and, in its
+        position, the answers not used yet: a run cut from here can be recovered.
+        """
+        pending = self.pending
+        if pending is None:
+            raise UsageError("a run given answers goes back in where it paused")
+        for entry in answering.entries:
+            if isinstance(entry, dict):
+                add_entry(self.trace, entry)
+        self.answers.extend(answering.given)
+        record = self._record("running")
+        record["position"] = position_json(replace(pending, answers=tuple(self.answers)))
+        if not answering.store.save_if_paused(self.identity.run_id, record, answering.pause_id):
+            raise pause_is_over(self.identity.run_id, answering.pause_id)
 
     def _failed(self, failure: RunFailure) -> RunResult:
         return RunResult(run_id=self.identity.run_id, status="failed", failure=failure)
@@ -320,11 +420,56 @@ class _Run:
         self._save("cancelled", stopped_at=step)
         return RunResult(run_id=self.identity.run_id, status="cancelled")
 
-    def _step(self, step: Step) -> StepOutcome | RunResult:
+    def _waits(self, step: Step, visible: Step, state: JsonObject) -> Waiting:
+        """The flow stopped at a step that waits for an answer from outside."""
+        task = pause_task(self.procedure, step, visible, state, self.passes)
+        return Waiting(
+            step.name, dict(self.state), dict(self.exited), tuple(self.opened), ((step.name, task),)
+        )
+
+    def _pause(self, waiting: Waiting) -> RunResult:
+        """Stop the run where its first pass waits, with a task for each pass waiting there."""
+        self.state, self.exited = dict(waiting.state), dict(waiting.exited)
+        self.opened = list(waiting.loops)
+        tasks = pause_tasks(waiting)
+        pause = pause_object(len(self.resumes) + 1, waiting.step, self.clocks.instant(), tasks)
+        self._save("paused", stopped_at=self.procedure.step(waiting.step), pause=pause)
+        return RunResult(run_id=self.identity.run_id, status="paused", pause=pause)
+
+    def _take_answer(self, step: Step) -> GivenAnswer | None:
+        """The accepted answer for this step at the passes running now, taken out of the run."""
+        marks = tuple((each.loop, each.number) for each in self.passes)
+        for given in self.answers:
+            if given.step == step.name and given.passes == marks:
+                self.answers.remove(given)
+                return given
+        return None
+
+    def _answered(self, step: Step, given: GivenAnswer) -> StepOutcome:
+        """Use an answer taken from outside: its entry is in the trace since it was accepted."""
+        where = loop_positions(self.passes)
+        run_id = self.identity.run_id
+        self.observer.notify(
+            StepStarted(run_id=run_id, step=step.name, kind=step.kind, passes=where)
+        )
+        self.observer.notify(
+            AttemptAccepted(run_id=run_id, step=step.name, attempt=1, passes=where)
+        )
+        self.state.update(given.updates)
+        self._save("running")
+        self._finished(step, "ok")
+        return StepOutcome(given.updates, step.next_step)
+
+    def _step(self, step: Step) -> StepOutcome | Halt:
+        given = self._take_answer(step)
+        if given is not None:
+            return self._answered(step, given)
         stopped = self._cancelled(step)
         if stopped is not None:
             return stopped
         visible, state = self._visible(step)
+        if step.name in self.identity.pausing and _reads_fit(step, visible, state):
+            return self._waits(step, visible, state)
         marks = self._marks()
         loop_pass = (
             replace(self.passes[-1], enclosing=tuple(self.passes[:-1])) if self.passes else None
@@ -374,8 +519,8 @@ class _Run:
         }
         return resolved["holds"] is True
 
-    def _loop(self, loop: Loop) -> str | RunResult:
-        """Run the passes of a loop; returns where the flow goes next or the failed run."""
+    def _loop(self, loop: Loop) -> str | Halt:
+        """Run the passes of a loop; returns where the flow goes next or why the walk stopped."""
         opened = self._open(loop)
         if isinstance(opened, RunResult):
             return opened
@@ -402,13 +547,13 @@ class _Run:
             return opened
         return replace(opened, state=dict(self.state), exited=dict(self.exited))
 
-    def _until(self, loop: Loop, opened: OpenLoop) -> str | RunResult:
+    def _until(self, loop: Loop, opened: OpenLoop) -> str | Halt:
         if self.pending is None and self._holds(loop):
             return self._leave(loop, 0, "until")
         number = opened.number
         while True:
             ended = self._pass(loop, replace(opened, number=number), loop.at_most)
-            if isinstance(ended, RunResult):
+            if not isinstance(ended, bool):
                 return ended
             if ended or self._holds(loop):
                 return self._leave(loop, number, "until")
@@ -420,7 +565,7 @@ class _Run:
 
     def _each(
         self, loop: Loop, opened: OpenLoop, scopes: list[JsonObject], reason: str
-    ) -> str | RunResult:
+    ) -> str | Halt:
         """One pass per scope, in order; no answer is checked and no cap can be hit.
 
         An Over is a fold: the item of the pass is kept out of the state.
@@ -429,7 +574,7 @@ class _Run:
         for number in range(opened.number, len(scopes) + 1):
             self.scope = {**outer, **scopes[number - 1]}
             ended = self._pass(loop, replace(opened, number=number), len(scopes))
-            if isinstance(ended, RunResult):
+            if not isinstance(ended, bool):
                 return ended
         self.scope = outer
         return self._leave(loop, len(scopes), reason)
@@ -450,26 +595,68 @@ class _Run:
         self._save("failed", failure=failure)
         return self._failed(failure)
 
-    def _for(self, loop: Loop, opened: OpenLoop) -> str | RunResult:
-        """Each pass starts from the state at the loop; only the collected values come out."""
+    def _carried(self, opened: OpenLoop, around: int) -> dict[int, OtherPass]:
+        """The passes of a For the run goes back into, by pass; `around` loops are outside it.
+
+        When a pass of the For waits, the pass the run is in is one more that waits its turn.
+        """
+        known: dict[int, OtherPass] = {
+            number: FinishedPass(number, value)
+            for number, value in enumerate(opened.collected, start=1)
+        }
+        known.update((each.number, each) for each in opened.others)
+        pending = self.pending
+        if pending is not None and opened.others:
+            inside = pending.loops[around + 1 :]
+            known[opened.number] = WaitingPass(
+                opened.number, dict(self.state), pending.step, dict(pending.exited), inside
+            )
+            self.pending = None
+        return known
+
+    def _go_back_into(self, waiting: WaitingPass, opened: OpenLoop) -> None:
+        """Set up the walk of a pass that was left waiting: its state and where it goes in."""
+        self.state, self.exited = dict(waiting.state), dict(waiting.exited)
+        loops = (*self.opened, opened, *waiting.loops)
+        self.pending = Position(waiting.step, dict(waiting.exited), loops)
+
+    def _for(self, loop: Loop, opened: OpenLoop) -> str | Halt:
+        """Each pass starts from the state at the loop; only the collected values come out.
+
+        A pass that reaches a step that pauses is left there and the next one goes on; the run
+        stops when every pass has ended or waits.
+        """
         entry = opened.state or {}
-        collected = list(opened.collected)
         outer = self.scope
         total = len(opened.items)
-        for number in range(opened.number, total + 1):
+        around = len(self.opened)
+        others = self._carried(opened, around)
+        waited: dict[int, Waiting] = {}
+        for number in range(1, total + 1):
+            carried = others.pop(number, None)
+            if isinstance(carried, FinishedPass):
+                others[number] = carried
+                continue
             self.scope = {**outer, loop.item: opened.items[number - 1]}
-            now = replace(opened, number=number, collected=tuple(collected))
-            ended = self._pass(loop, now, total)
+            if carried is not None:
+                self._go_back_into(carried, opened)
+            ended = self._pass(loop, open_pass(opened, number, others), total)
             if isinstance(ended, RunResult):
                 return ended
-            collected.append(self.state.get(loop.collect))
+            if isinstance(ended, Waiting):
+                waited[number] = ended
+                others[number] = as_waiting_pass(number, ended, around)
+            else:
+                others[number] = FinishedPass(number, self.state.get(loop.collect))
             self.state, self.exited = dict(entry), dict(opened.exited)
         self.scope = outer
+        if waited:
+            return stop_for(opened, tuple(self.opened), others, waited)
         if loop.into:
-            self.state = {**self.state, loop.into: collected}
+            self.state = {**self.state, loop.into: _collected_values(others)}
         return self._leave(loop, total, "items")
 
-    def _pass(self, loop: Loop, opened: OpenLoop, total: int) -> bool | RunResult:
+    def _pass(self, loop: Loop, opened: OpenLoop, total: int) -> bool | Halt:
         """One pass from the first body element; True when the Until key held inside the body."""
         self.passes.append(LoopPass(loop.name, opened.number, total, loop.word))
         self.opened.append(opened)
@@ -479,7 +666,7 @@ class _Run:
             self.passes.pop()
             self.opened.pop()
 
-    def _walk_body(self, loop: Loop) -> bool | RunResult:
+    def _walk_body(self, loop: Loop) -> bool | Halt:
         name = self._begin(self.procedure.first_element(loop))
         while name:
             nested = self.procedure.find_loop(name)
@@ -493,20 +680,20 @@ class _Run:
             name = moved
         return False
 
-    def _after_nested(self, loop: Loop, nested: Loop) -> str | bool | RunResult:
+    def _after_nested(self, loop: Loop, nested: Loop) -> str | bool | Halt:
         """Run a nested loop: the next element name ("" ends the pass), or how the pass ended."""
         after = self._loop(nested)
-        if isinstance(after, RunResult):
+        if not isinstance(after, str):
             return after
         if loop.form == "until" and self._holds(loop):
             return True
         return "" if after == CONTINUE_TARGET else after
 
-    def _after_step(self, loop: Loop, name: str) -> str | bool | RunResult:
+    def _after_step(self, loop: Loop, name: str) -> str | bool | Halt:
         """Run a body step: the next element name ("" ends the pass), or how the pass ended."""
         step = self.procedure.step(name)
         outcome = self._step(step)
-        if isinstance(outcome, RunResult):
+        if not isinstance(outcome, StepOutcome):
             return outcome
         if any(item.name == loop.until_key for item in step.produces) and self._holds(loop):
             return True
@@ -531,7 +718,7 @@ class _Run:
         }
         if loop.form == "until":
             closing["resolution"] = self.resolutions.get(loop.name)
-        self.trace.append(closing)
+        add_entry(self.trace, closing)
         self._save("failed" if status == "failed" else "running", failure=failure)
 
     def _leave(self, loop: Loop, passes: int, reason: str) -> str:
@@ -577,11 +764,12 @@ def resume_procedure(
     identity: RunIdentity,
     clocks: Clocks = Clocks(),
 ) -> RunResult:
-    """Walk on from the position of a run that failed at a step or was cancelled.
+    """Walk on from the position of a run that failed at a step, was cancelled or is paused.
 
-    The step starts over, from the state before it; nothing is saved until it has ended.
+    The step starts over, from the state before it; nothing is saved until it has ended. Given
+    the accepted answers to its pause, the run saves them first and the step uses its answer.
     """
-    return _Run(
+    run = _Run(
         procedure,
         executors,
         store,
@@ -592,4 +780,8 @@ def resume_procedure(
         clocks=clocks,
         resumes=resumption.resumes,
         pending=resumption.position,
-    ).execute()
+        answers=list(resumption.position.answers),
+    )
+    if resumption.answering is not None:
+        run.commit(resumption.answering)
+    return run.execute()

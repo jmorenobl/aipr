@@ -339,3 +339,16 @@ Feature: Resume a failed run
     When I get the JSON trace of that run
     Then the value at "resumes.0.failure.code" is "no_decision_model"
     And the value at "result.rating.kind.value" is true
+
+  @RSM-050
+  Scenario: A run resumed with no agent command pauses at the step it stopped at
+    Given I have run the procedure "letters" with inputs and "--max-attempts 1":
+      """
+      {"message": "Where is my order?"}
+      """
+    When I resume that run of "letters" without an agent
+    Then the exit code is 4
+    And the output is a JSON object whose "done" is false
+    And the value at "pause.id" is 2
+    And the value at "pause.step" is "reply"
+    And the test agent was called 1 times for step "reply"

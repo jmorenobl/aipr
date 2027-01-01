@@ -10,6 +10,15 @@ type JsonValue = str | int | float | bool | list[JsonValue] | dict[str, JsonValu
 type JsonObject = dict[str, JsonValue]
 
 
+@dataclass(frozen=True)
+class PauseAnswers:
+    """The answers of whoever drives a run to one of its pauses."""
+
+    pause_id: int
+    answers: JsonObject
+    answered_by: str | None = None
+
+
 ANSWER_TYPES = ("true_or_false", "choice", "score")
 """The types whose values are answer objects."""
 LIST_TYPES = frozenset({"list", "array"})
@@ -351,6 +360,8 @@ class StepConfig:
     max_attempts: int | None = None
     judge: str | None = None
     criteria: str = ""
+    pause: bool = False
+    """Whether the run stops at this step for whoever drives it to answer."""
 
 
 @dataclass(frozen=True)

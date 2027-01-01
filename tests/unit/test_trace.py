@@ -1,8 +1,8 @@
 import pytest
 
 from aipr.errors import UsageError
-from aipr.model import JsonObject
-from aipr.views.trace import format_entry, trace_entries, trace_view
+from aipr.model import JsonObject, JsonValue
+from aipr.views.trace import format_entry, pause_lines, trace_entries, trace_view, waits_at
 
 RECORD: JsonObject = {
     "trace": [
@@ -106,6 +106,65 @@ def test_a_loop_mark_without_its_pass_is_shown_as_none() -> None:
         "passes": [{"loop": "review"}],
     }
     assert format_entry(entry) == "fix agent ok attempts=1 pass=None"
+
+
+def _task(index: int, passes: list[JsonValue]) -> JsonObject:
+    return {"index": index, "pass": None, "passes": passes}
+
+
+PAUSED: JsonObject = {
+    "trace": RECORD["trace"],
+    "pause": {
+        "id": 1,
+        "step": "approve",
+        "tasks": [
+            _task(0, []),
+            _task(1, [{"loop": "each", "pass": 0}, {"loop": "inner", "pass": 2}]),
+            "odd",
+        ],
+    },
+}
+
+
+def test_a_paused_run_has_one_line_per_task_that_waits() -> None:
+    assert pause_lines(PAUSED, None) == [
+        "approve agent paused attempts=0",
+        "approve agent paused attempts=0 pass=1.3",
+    ]
+
+
+def test_the_pause_lines_of_another_step_are_none() -> None:
+    assert pause_lines(PAUSED, "start") == []
+
+
+def test_the_pause_lines_of_the_step_it_waits_at_are_all_its_tasks() -> None:
+    assert len(pause_lines(PAUSED, "approve")) == 2
+
+
+def test_a_run_that_is_not_paused_has_no_pause_lines() -> None:
+    assert pause_lines(RECORD, None) == []
+
+
+def test_a_pause_without_tasks_has_no_pause_lines() -> None:
+    assert pause_lines({"pause": {"id": 1, "step": "s", "tasks": "odd"}}, None) == []
+
+
+def test_a_task_pass_that_is_no_number_is_left_out_of_the_pause_line() -> None:
+    record: JsonObject = {
+        "pause": {"id": 1, "step": "s", "tasks": [_task(0, [{"loop": "l"}, "odd"])]}
+    }
+    assert pause_lines(record, None) == ["s agent paused attempts=0"]
+
+
+def test_a_paused_run_waits_at_its_step_only() -> None:
+    assert waits_at(PAUSED, "approve")
+    assert not waits_at(PAUSED, "start")
+
+
+def test_the_step_a_run_only_waits_at_can_be_asked_for() -> None:
+    with pytest.raises(UsageError):
+        trace_entries(PAUSED, "approve")
+    assert trace_entries(PAUSED, "approve", allow_empty=True) == []
 
 
 def _usage(tokens: int) -> JsonObject:

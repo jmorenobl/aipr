@@ -15,8 +15,11 @@ from aipr.adapters import (
 )
 
 
-def _program_name(command: str) -> str:
-    """The base name of the program an agent command starts, or "" if it cannot be split."""
+def _program_name(command: str | None) -> str:
+    """The base name of the program an agent command starts, or "" if there is none or it
+    cannot be split."""
+    if command is None:
+        return ""
     try:
         words = shlex.split(command)
     except ValueError:
@@ -26,7 +29,7 @@ def _program_name(command: str) -> str:
 
 def run_ports(args: argparse.Namespace, store: FileRunStore) -> api.RunPorts:
     return api.RunPorts(
-        agent=SubprocessAgent(args.agent_cmd),
+        agent=None if args.agent_cmd is None else SubprocessAgent(args.agent_cmd),
         scripts=SubprocessScripts(args.folder),
         store=store,
         clock=SystemClock(),
