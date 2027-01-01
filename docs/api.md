@@ -408,8 +408,12 @@ The run file has the inputs, the prompts and every answer. Store it as you would
 
 `graph(loaded)` returns `format_version`, `name` and three lists:
 
-- `nodes`, one per step: `id`, `kind`, `loop` (the innermost loop around it, or `null`) and, in an
-  agent step, `gates` in the order they run.
+- `nodes`, one per step: `id`, `kind`, `loop` (the innermost loop around it, or `null`),
+  `instruction`, `reads` and `produces`. `reads` has the keys as the step writes them, with the whole
+  path (`verdict.angry`); in `end` they are what the procedure returns. The `instruction` has its
+  `{keys}` not filled in, and is the text of the file when the step has a `Prompt`. A script step adds
+  `script` and `arguments`, what its `Command` gives the script. An agent step adds `gates`, in the order
+  they run, `checks`, their paths, and `judge`, its text in `aipr.toml` or `null`.
 - `edges`: `from`, `to`, `kind` (`next`, `branch`, `confidence`, `body` or `exit`) and `label`.
   `from` and `to` are each the `id` of a step or of a loop; `label` is the answer of a branch, the
   `Confidence_Below` of a `Route`, or `null`.

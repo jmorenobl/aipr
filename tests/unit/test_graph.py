@@ -1,5 +1,5 @@
 from aipr.language.parser import parse_procedure
-from aipr.model import Config, StepConfig
+from aipr.model import Config, JsonObject, StepConfig
 from aipr.views.graph import graph_data, render_mermaid_graph, render_text_graph
 
 TRIAGE = """Procedure triage "Escalate."
@@ -194,26 +194,28 @@ def test_graph_data_names_the_procedure_and_its_format_version() -> None:
     assert (data["format_version"], data["name"]) == (1, "triage")
 
 
+def _node(step: str, config: Config) -> JsonObject:
+    nodes = graph_data(parse_procedure(TRIAGE), config)["nodes"]
+    assert isinstance(nodes, list)
+    return next(each for each in nodes if isinstance(each, dict) and each["id"] == step)
+
+
 def test_graph_data_gives_an_agent_step_only_the_type_gate_without_config() -> None:
-    nodes = graph_data(parse_procedure(TRIAGE), Config())["nodes"]
-    assert {"id": "classify", "kind": "agent", "loop": None, "gates": ["type"]} in nodes
+    node = _node("classify", Config())
+    assert (node["gates"], node["checks"], node["judge"]) == (["type"], [], None)
 
 
 def test_graph_data_lists_checks_and_judge_gates_in_the_order_they_run() -> None:
-    config = Config(steps=(("classify", StepConfig(checks=("scripts/c.py",), judge="j")),))
-    nodes = graph_data(parse_procedure(TRIAGE), config)["nodes"]
-    expected = {
-        "id": "classify",
-        "kind": "agent",
-        "loop": None,
-        "gates": ["type", "check", "judge"],
-    }
-    assert expected in nodes
+    settings = StepConfig(checks=("scripts/c.py",), judge="judge-model", criteria="Polite.")
+    node = _node("classify", Config(steps=(("classify", settings),)))
+    assert node["gates"] == ["type", "check", "judge"]
+    assert (node["checks"], node["judge"]) == (["scripts/c.py"], "judge-model")
 
 
-def test_graph_data_gives_a_script_step_no_gates() -> None:
-    nodes = graph_data(parse_procedure(TRIAGE), Config())["nodes"]
-    assert {"id": "escalate", "kind": "script", "loop": None} in nodes
+def test_graph_data_gives_a_script_step_its_script_and_no_gates() -> None:
+    node = _node("escalate", Config())
+    assert (node["script"], node["arguments"]) == ("scripts/escalate.py", [])
+    assert "gates" not in node
 
 
 def test_graph_data_labels_a_branch_edge_with_its_answer() -> None:

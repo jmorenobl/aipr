@@ -211,7 +211,7 @@ class ScriptExecutor:
             "assets": dict(step.assets),
             "expects": {item.name: item.type for item in step.produces},
         }
-        result = self.scripts.run(step.script, payload, step.command[2:])
+        result = self.scripts.run(step.script, payload, step.arguments)
         if result.timed_out is not None:
             raise _timed_out(step, result.timed_out)
         printed = parse_kept_object(result.output) if result.ok else None

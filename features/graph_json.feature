@@ -4,7 +4,9 @@ Feature: The flow graph as JSON
   same order. An edge ends at a step or at a loop, by its name. Its kind is "next",
   "branch" (the label is the answer), "confidence" (the Confidence_Below of a Route),
   "body" (from a loop to its first step) or "exit" (from a loop to what follows). An
-  agent step lists its gates in the order they run.
+  agent step lists its gates in the order they run, with its checks and its judge. Every step
+  says what it reads, what it produces and its instruction, as they are written, and a script
+  step its script and its arguments: nobody has to read procedure.aip again to draw it.
 
   @GRJ-001
   Scenario: Steps, branches and gates
@@ -24,12 +26,27 @@ Feature: The flow graph as JSON
         "format_version": 1,
         "name": "billing_support_agent",
         "nodes": [
-          {"id": "start", "kind": "start", "loop": null},
-          {"id": "triage", "kind": "agent", "loop": null, "gates": ["type"]},
-          {"id": "by_tone", "kind": "route", "loop": null},
-          {"id": "escalate", "kind": "script", "loop": null},
-          {"id": "reply", "kind": "agent", "loop": null, "gates": ["type", "check", "judge"]},
-          {"id": "end", "kind": "end", "loop": null}
+          {"id": "start", "kind": "start", "loop": null,
+           "instruction": "The customer's message, as support received it.",
+           "reads": [], "produces": ["message"]},
+          {"id": "triage", "kind": "agent", "loop": null,
+           "instruction": "Read the customer's message and classify it.\n\nCustomer message:\n{message}\n\nAnswer `billing` with true when the message is about a charge, invoice, refund, or\nsubscription payment, and `tone` with `angry` for explicit frustration, threats to cancel,\nor demands, else `calm`.",
+           "reads": ["message"], "produces": ["billing", "tone"],
+           "gates": ["type"], "checks": [], "judge": null},
+          {"id": "by_tone", "kind": "route", "loop": null,
+           "instruction": "Angry customers go to a human queue; calm ones get a drafted reply.",
+           "reads": ["tone"], "produces": []},
+          {"id": "escalate", "kind": "script", "loop": null,
+           "instruction": "Open a tier-2 ticket for the message.",
+           "reads": ["message", "tone"], "produces": ["ticket_id", "queue"],
+           "script": "scripts/escalate.py", "arguments": []},
+          {"id": "reply", "kind": "agent", "loop": null,
+           "instruction": "# Draft a reply\n\nWrite a short, calm reply to the customer below. Apply the policy exactly; do not\npromise anything the policy does not cover.\n\nCustomer message:\n{message}\n\nPolicy:\n{assets[policy]}\n\nReturn JSON with `reply` (your reply text).\n",
+           "reads": ["message", "tone"], "produces": ["reply"],
+           "gates": ["type", "check", "judge"], "checks": ["scripts/escalate.py"], "judge": "judge-model"},
+          {"id": "end", "kind": "end", "loop": null,
+           "instruction": "The original message plus either a ticket or a drafted reply.",
+           "reads": ["message", "ticket_id", "queue", "reply"], "produces": []}
         ],
         "edges": [
           {"from": "start", "to": "triage", "kind": "next", "label": null},
@@ -76,9 +93,13 @@ Feature: The flow graph as JSON
         "format_version": 1,
         "name": "polish",
         "nodes": [
-          {"id": "start", "kind": "start", "loop": null},
-          {"id": "improve", "kind": "agent", "loop": "rounds", "gates": ["type"]},
-          {"id": "end", "kind": "end", "loop": null}
+          {"id": "start", "kind": "start", "loop": null,
+           "instruction": "Input.", "reads": [], "produces": ["text"]},
+          {"id": "improve", "kind": "agent", "loop": "rounds",
+           "instruction": "Improve this text: {text}", "reads": ["text"], "produces": ["better"],
+           "gates": ["type"], "checks": [], "judge": null},
+          {"id": "end", "kind": "end", "loop": null,
+           "instruction": "The output.", "reads": ["text"], "produces": []}
         ],
         "edges": [
           {"from": "start", "to": "rounds", "kind": "next", "label": null},
@@ -141,11 +162,17 @@ Feature: The flow graph as JSON
         "format_version": 1,
         "name": "mood",
         "nodes": [
-          {"id": "start", "kind": "start", "loop": null},
-          {"id": "classify", "kind": "decide", "loop": "rounds"},
-          {"id": "by_tone", "kind": "route", "loop": "rounds"},
-          {"id": "review", "kind": "agent", "loop": "rounds", "gates": ["type"]},
-          {"id": "end", "kind": "end", "loop": null}
+          {"id": "start", "kind": "start", "loop": null,
+           "instruction": "Input.", "reads": [], "produces": ["message"]},
+          {"id": "classify", "kind": "decide", "loop": "rounds",
+           "instruction": "Judge the message.", "reads": ["message"], "produces": ["verdict"]},
+          {"id": "by_tone", "kind": "route", "loop": "rounds",
+           "instruction": "Calm messages need nothing else.", "reads": ["verdict.tone"], "produces": []},
+          {"id": "review", "kind": "agent", "loop": "rounds",
+           "instruction": "Review the message: {message}", "reads": ["message"], "produces": ["settled"],
+           "gates": ["type"], "checks": [], "judge": null},
+          {"id": "end", "kind": "end", "loop": null,
+           "instruction": "The output.", "reads": ["message"], "produces": []}
         ],
         "edges": [
           {"from": "start", "to": "rounds", "kind": "next", "label": null},
@@ -219,10 +246,16 @@ Feature: The flow graph as JSON
         "format_version": 1,
         "name": "batch",
         "nodes": [
-          {"id": "start", "kind": "start", "loop": null},
-          {"id": "draft", "kind": "agent", "loop": "each", "gates": ["type"]},
-          {"id": "improve", "kind": "agent", "loop": "revise", "gates": ["type"]},
-          {"id": "end", "kind": "end", "loop": null}
+          {"id": "start", "kind": "start", "loop": null,
+           "instruction": "Input.", "reads": [], "produces": ["tickets"]},
+          {"id": "draft", "kind": "agent", "loop": "each",
+           "instruction": "Reply to this ticket: {ticket}", "reads": ["ticket"], "produces": ["reply"],
+           "gates": ["type"], "checks": [], "judge": null},
+          {"id": "improve", "kind": "agent", "loop": "revise",
+           "instruction": "Improve this reply: {reply}", "reads": ["reply"], "produces": ["reply"],
+           "gates": ["type"], "checks": [], "judge": null},
+          {"id": "end", "kind": "end", "loop": null,
+           "instruction": "The replies.", "reads": ["replies"], "produces": []}
         ],
         "edges": [
           {"from": "start", "to": "each", "kind": "next", "label": null},
@@ -237,5 +270,69 @@ Feature: The flow graph as JSON
           {"id": "each", "form": "for", "label": "Over tickets As ticket, At_Most 3, Collect reply Into replies", "at_most": 3, "parent": null},
           {"id": "revise", "form": "times", "label": "2 Times", "at_most": 2, "parent": "each"}
         ]
+      }
+      """
+
+  @GRJ-006
+  Scenario: A script says its arguments, and a read is the whole path as written
+    Given a procedure folder "audit" with procedure.aip:
+      """
+      Procedure audit "Judge a message and file it."
+        Requires python 3.10
+
+      Start "Input." {
+        message: string "A message."
+        Next_Step classify
+      }
+
+      Decide classify "Judge the message." {
+        Read message
+        Answer_Questions {
+          angry: true_or_false "Is the customer angry?"
+        }
+        Produce verdict
+        Next_Step file
+      }
+
+      Execute file "File it." {
+        Read message, verdict.angry
+        Run_Script scripts/file.py
+        Command "python scripts/file.py --queue 'tier 2'"
+        Produce ticket: string "The ticket."
+        Next_Step end
+      }
+
+      End "The output." {
+        Read ticket
+      }
+      """
+    And a file "audit/scripts/file.py" with:
+      """
+      print("{}")
+      """
+    When I run "aipr graph audit --format json"
+    Then the exit code is 0
+    And the output is this JSON object:
+      """
+      {
+        "format_version": 1,
+        "name": "audit",
+        "nodes": [
+          {"id": "start", "kind": "start", "loop": null,
+           "instruction": "Input.", "reads": [], "produces": ["message"]},
+          {"id": "classify", "kind": "decide", "loop": null,
+           "instruction": "Judge the message.", "reads": ["message"], "produces": ["verdict"]},
+          {"id": "file", "kind": "script", "loop": null,
+           "instruction": "File it.", "reads": ["message", "verdict.angry"], "produces": ["ticket"],
+           "script": "scripts/file.py", "arguments": ["--queue", "tier 2"]},
+          {"id": "end", "kind": "end", "loop": null,
+           "instruction": "The output.", "reads": ["ticket"], "produces": []}
+        ],
+        "edges": [
+          {"from": "start", "to": "classify", "kind": "next", "label": null},
+          {"from": "classify", "to": "file", "kind": "next", "label": null},
+          {"from": "file", "to": "end", "kind": "next", "label": null}
+        ],
+        "loops": []
       }
       """

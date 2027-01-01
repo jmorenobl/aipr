@@ -181,9 +181,24 @@ def _gates(config: Config, step: Step) -> list[JsonValue]:
 
 
 def _json_node(config: Config, step: Step) -> JsonObject:
-    node: JsonObject = {"id": step.name, "kind": step.kind, "loop": step.loop or None}
+    """A step as written: paths and templates are not filled in, since nothing has run."""
+    node: JsonObject = {
+        "id": step.name,
+        "kind": step.kind,
+        "loop": step.loop or None,
+        "instruction": step.instruction,
+        "reads": list(step.reads),
+        "produces": [item.name for item in step.produces],
+    }
+    if step.kind == "script":
+        node |= {"script": step.script, "arguments": list(step.arguments)}
     if step.kind == "agent":
-        node["gates"] = _gates(config, step)
+        settings = config.for_step(step.name)
+        node |= {
+            "gates": _gates(config, step),
+            "checks": list(settings.checks),
+            "judge": settings.judge or None,
+        }
     return node
 
 

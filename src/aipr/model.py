@@ -169,6 +169,11 @@ class Step:
         return KINDS[self.kind].keyword
 
     @property
+    def arguments(self) -> tuple[str, ...]:
+        """What the script of an Execute is given, as written after its path in the Command."""
+        return self.command[2:]
+
+    @property
     def groups_answers(self) -> bool:
         """Whether its answers are the fields of its one key, which it declares without a type."""
         return bool(KINDS[self.kind].group_type)
