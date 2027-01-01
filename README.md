@@ -242,8 +242,10 @@ aipr trace <run_id>                              # what happened, step by step?
 ```bash
 aipr validate <folder> [--json]          # check a procedure; codes follow the AIP 0.9 spec
 aipr graph <folder> [--format mermaid|json]  # steps, their kind and their flow
-aipr run <folder> --inputs JSON --agent-cmd CMD [--runs-dir DIR] [--max-attempts N] [--aip-home DIR]
-aipr resume <folder> <run_id> --agent-cmd CMD [--runs-dir DIR] [--max-attempts N]
+aipr run <folder> --inputs JSON [--agent-cmd CMD] [--runs-dir DIR] [--max-attempts N] [--aip-home DIR]
+aipr resume <folder> <run_id> [--agent-cmd CMD] [--runs-dir DIR] [--max-attempts N]
+aipr resume <folder> <run_id> --pause N --answers JSON [--answered-by NAME] [--agent-cmd CMD] ...
+aipr cancel <run_id> [--runs-dir DIR]    # a run that is paused
 aipr trace <run_id> [--runs-dir DIR] [--step NAME] [--json]
 aipr make "<description>" --out <folder> --agent-cmd CMD [--context FILE]... [--max-attempts N]
 aipr bench <folder> --inputs JSON --agent-cmd CMD [--skill-cmd CMD] [--repeat N] [--check SCRIPT] [--json]
@@ -254,7 +256,29 @@ steps before it do not, and the run keeps its id and its run file. The folder ha
 the run started with; `aipr.toml` may have changed. A run that failed at the cap of a loop has no
 step to run again and is refused.
 
-Exit codes: `0` ok · `1` invalid procedure · `2` the run failed · `3` usage error or invalid input.
+Exit codes: `0` ok · `1` invalid procedure · `2` the run failed · `3` usage error or invalid input ·
+`4` the run is paused.
+
+### ⏸️ Pauses
+
+A step can wait for a person, another agent or a program. Say so in `aipr.toml`:
+
+```toml
+[steps.approve]
+pause = true
+```
+
+The run stops there, prints what it asks and exits with `4`. Nothing stays running: answer it now or
+in a week, from any process that has the run file.
+
+```bash
+aipr resume refund 4f1c9a2e7b3d --pause 1 --answers '{"approved": "yes"}' --agent-cmd "claude -p"
+```
+
+Answers are as strict as inputs, and go through the checks and the judge of the step. In a `For` the
+passes that wait at one step are asked together, and answered by task: `{"0": {...}, "1": {...}}`. A
+run with no `--agent-cmd` pauses at every `Task_Agent`. The agent never answers a pause: to hand it the
+step, cancel the run, take `pause` out of `aipr.toml` and resume it.
 
 ### 🐍 From Python
 
@@ -276,6 +300,7 @@ max_attempts = 3
 ```
 
 A check that fails prints its reason, and that reason goes back to the agent like a type error.
+A key that a step of `aipr.toml` does not have is an error, so a misspelt gate is never skipped in silence.
 
 ### ⚖️ The decision model
 
@@ -519,8 +544,8 @@ package shares. What each package may import is fixed by a test,
 9. ~~Resume a failed run: the failed step runs again from the state before it, as `runtime.md`
    says (`loop_cap` is not resumable), and only on the procedure the run started with.~~ Done:
    `aipr resume`.
-10. Pauses: a run that stops to wait for answers and goes on with `aipr resume`, the answers
-    checked as strictly as inputs (`runtime.md`, "Pauses").
+10. ~~Pauses: a run that stops to wait for answers and goes on with `aipr resume`, the answers
+    checked as strictly as inputs (`runtime.md`, "Pauses").~~ Done.
 11. A cache of steps, so a resumed or repeated run does not pay again for what it already has.
 12. Scripts in other interpreters than Python, and every shape of `Command`.
 

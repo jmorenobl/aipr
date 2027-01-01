@@ -35,7 +35,7 @@ with verification gates before the run moves on. See [README.md](README.md) for 
   `subprocess`, `shlex`, `pathlib`, `urllib`). No LangGraph: a procedure is a finite state machine and the
   runner is a plain loop that writes the run file after every step.
 - **CLI:** `aipr.cli:main(argv: list[str] | None = None) -> int`. Tests call it in-process.
-- **Exit codes:** 0 ok · 1 invalid procedure · 2 run failed · 3 usage or invalid input.
+- **Exit codes:** 0 ok · 1 invalid procedure · 2 run failed · 3 usage or invalid input · 4 run paused.
 - **Code lives in `src/aipr/`.** Keep the layers apart:
   - parsing and validation of `procedure.aip` and `aipr.toml` (no I/O beyond reading files)
   - the runner (state machine, run file)
