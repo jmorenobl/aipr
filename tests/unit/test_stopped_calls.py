@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 from copy import deepcopy
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -96,8 +97,9 @@ class Ports:
         self.saved.append(deepcopy(record))
         return True
 
-    def all(self) -> api.RunPorts:
+    def all(self, observer: api.RunObserver | None = None) -> api.RunPorts:
         return api.RunPorts(
+            observer=observer,
             agent=self,
             scripts=self,
             store=self,
@@ -176,3 +178,41 @@ def test_a_judge_stopped_on_the_answers_to_a_pause_leaves_the_pause(tmp_path: Pa
 
     assert len(ports.saved) == saves
     assert api.resume(loaded, ports.saved[-1], ports.all(), OPTIONS, answers).status == "done"
+
+
+class StoppingObserver:
+    def notify(self, event: api.RunEvent) -> None:
+        if isinstance(event, api.AttemptAccepted):
+            raise api.CallCancelledError("not a port")
+
+
+def test_an_observer_that_raises_it_is_no_port_and_the_error_comes_out(tmp_path: Path) -> None:
+    ports = Ports("")
+
+    with pytest.raises(api.CallCancelledError, match="not a port"):
+        api.run(_folder(tmp_path), {"text": "Hi"}, ports.all(StoppingObserver()), OPTIONS)
+
+    assert ports.saved[-1]["status"] == "running"
+
+
+class StoppedAtTheSecond:
+    """An agent whose first answer is no good and whose second call the caller stops."""
+
+    def ask(self, request: api.AgentRequest) -> api.AgentReply:
+        if request.attempt > 1:
+            raise api.CallCancelledError("stopped")
+        return api.AgentReply(text="no JSON")
+
+
+def test_a_second_attempt_that_is_stopped_keeps_the_first(tmp_path: Path) -> None:
+    ports = Ports("")
+
+    cut = api.run(
+        _folder(tmp_path),
+        {"text": "Hi"},
+        replace(ports.all(), agent=StoppedAtTheSecond()),
+        OPTIONS,
+    )
+
+    entry = _last_entry(ports.saved[-1])
+    assert (cut.status, entry["status"], entry["attempts"]) == ("cancelled", "cancelled", 1)

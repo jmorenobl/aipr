@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from http import HTTPStatus
 
 from aipr.errors import StepFailedError
-from aipr.execution.executors import StepOutcome, no_clock, read_state
+from aipr.execution.executors import StepOutcome, no_clock, port_call, read_state
 from aipr.jsonio import as_number, as_probability, parse_object
 from aipr.model import DecisionModel, JsonObject, JsonValue, Question, Step, StepContext
 from aipr.ports import DecisionPort
@@ -161,7 +161,8 @@ class DecideExecutor:
             )
         asked_at = self.monotonic()
         request = build_request(step, state, model.model, history)
-        reply = self.port.post(model.url, request)
+        with port_call(step):
+            reply = self.port.post(model.url, request)
         model_seconds = round(self.monotonic() - asked_at, 3)
         answers, answered = _read_reply(model, step, reply.status, reply.text)
         try:

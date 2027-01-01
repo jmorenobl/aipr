@@ -348,6 +348,7 @@ The last three are optional.
   string instead of a sequence of them is a `TypeError`, and an empty problem a `ValueError`.
 - **Cancellation.** Asked before each attempt. aipr never cuts a call under way: to stop sooner, your
   agent can raise `CallCancelledError`. The make is then cancelled, and that question is no attempt.
+  Raised by your `check`, it comes out as any other error.
 - **Observer.** Told each `MakeAttempt` when it ends, so what it used is not lost if your program dies.
   When the answer could not be judged, because your check raised, it is told that attempt, with the
   error as its problem, before the error comes out. An error of the observer itself comes out too, and

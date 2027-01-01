@@ -12,7 +12,7 @@ from aipr.errors import (
     StepFailedError,
 )
 from aipr.execution.events import AttemptAccepted, AttemptRejected, NullObserver, RunObserver
-from aipr.execution.executors import StepOutcome, kept_answers, no_clock, read_state
+from aipr.execution.executors import StepOutcome, kept_answers, no_clock, port_call, read_state
 from aipr.execution.gates import (
     NamedGate,
     Rejection,
@@ -277,12 +277,11 @@ class AgentExecutor:
         """
         asked_at = self.monotonic()
         try:
-            reply = self.agent.ask(asked)
+            with port_call(step, log):
+                reply = self.agent.ask(asked)
         except AgentUnavailableError as error:
             log.append(attempt_entry(None, error))
             raise _unanswered(step, error, log) from error
-        except CallCancelledError as stopped:
-            raise StepCancelledError(step.name, log) from stopped
         return reply, self.monotonic() - asked_at
 
     def __call__(

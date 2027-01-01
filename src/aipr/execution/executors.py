@@ -1,11 +1,12 @@
 """Step executors, chosen from a registry keyed by step kind."""
 
 import json
-from collections.abc import Container, Iterable, Mapping
+from collections.abc import Container, Iterable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Protocol
 
-from aipr.errors import StepFailedError, UsageError
+from aipr.errors import CallCancelledError, StepCancelledError, StepFailedError, UsageError
 from aipr.execution.aggregate import fold, resolve
 from aipr.execution.gates import run_gates, script_shape_gates, shape_gates
 from aipr.execution.requirements import unmet
@@ -30,6 +31,15 @@ class StepOutcome:
 def no_clock() -> float:
     """The clock of a run nobody times: it never moves."""
     return 0.0
+
+
+@contextmanager
+def port_call(step: Step, attempt_log: list[JsonValue] | None = None) -> Iterator[None]:
+    """A call of a port that the caller may stop: the step is then cancelled, and did not fail."""
+    try:
+        yield
+    except CallCancelledError as stopped:
+        raise StepCancelledError(step.name, attempt_log or []) from stopped
 
 
 class Executor(Protocol):
@@ -182,7 +192,11 @@ class ScriptExecutor:
     requires: tuple[tuple[str, str], ...] = ()
 
     def _check_requires(self, step: Step) -> None:
-        lacking = unmet(self.requires, self.scripts.interpreter_version()) if self.requires else []
+        if not self.requires:
+            return
+        with port_call(step):
+            version = self.scripts.interpreter_version()
+        lacking = unmet(self.requires, version)
         if lacking:
             raise StepFailedError(
                 step.name,
@@ -211,7 +225,8 @@ class ScriptExecutor:
             "assets": dict(step.assets),
             "expects": {item.name: item.type for item in step.produces},
         }
-        result = self.scripts.run(step.script, payload, step.arguments)
+        with port_call(step):
+            result = self.scripts.run(step.script, payload, step.arguments)
         if result.timed_out is not None:
             raise _timed_out(step, result.timed_out)
         printed = parse_kept_object(result.output) if result.ok else None
