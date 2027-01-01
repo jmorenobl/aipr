@@ -53,7 +53,7 @@ class RunFinished:
     """The run ended and its last run file is saved."""
 
     run_id: str
-    status: Literal["done", "failed", "cancelled"]
+    status: Literal["done", "failed", "cancelled", "paused"]
 
 
 type RunEvent = StepStarted | AttemptRejected | AttemptAccepted | StepFinished | RunFinished

@@ -19,6 +19,7 @@ import pytest
 from pytest_bdd import given, parsers, then, when
 
 from aipr import api
+from aipr.adapters.store import FileRunStore
 from aipr.authoring.language_reference import LANGUAGE_REFERENCE
 from aipr.cli import main
 
@@ -341,14 +342,20 @@ def _argv_of(command: str) -> list[str]:
     return shlex.split(command)
 
 
-def _run_argv(world: World, folder: str, inputs: str, options: str) -> list[str]:
+def _agent_options(world: World, *, agent: bool) -> list[str]:
+    """`--agent-cmd` with the test agent, or nothing when the scenario gives no agent."""
+    return ["--agent-cmd", world.agent.command] if agent else []
+
+
+def _run_argv(
+    world: World, folder: str, inputs: str, options: str, *, agent: bool = True
+) -> list[str]:
     return [
         "run",
         folder,
         "--inputs",
         inputs,
-        "--agent-cmd",
-        world.agent.command,
+        *_agent_options(world, agent=agent),
         "--runs-dir",
         str(world.runs_dir),
         *shlex.split(options),
@@ -648,10 +655,91 @@ def _resume_argv(world: World, folder: str, options: str) -> list[str]:
     ]
 
 
-def _resume(world: World, folder: str, options: str) -> None:
+def _invoke_keeping_run_file(world: World, argv: list[str]) -> None:
+    """Run the command, after keeping the bytes of the run file as it was."""
     path = world.run_file_path()
     world.run_file_before_resume = path.read_bytes() if path.is_file() else b""
-    world.invoke(_resume_argv(world, folder, options))
+    world.invoke(argv)
+
+
+def _resume(world: World, folder: str, options: str) -> None:
+    _invoke_keeping_run_file(world, _resume_argv(world, folder, options))
+
+
+_WITHOUT_AGENT = r"(?P<bare>, without an agent,)?"
+_WITH_OPTIONS = r'(?:, with "(?P<options>[^"]+)",)?'
+
+
+@given(
+    parsers.re(r'^I have run the procedure "(?P<name>[^"]+)" without an agent, with inputs:$'),
+)
+@when(parsers.re(r'^I run the procedure "(?P<name>[^"]+)" without an agent, with inputs:$'))
+def _run_without_agent(world: World, name: str, docstring: str) -> None:
+    world.invoke(_run_argv(world, name, docstring, "", agent=False))
+
+
+def _answer_argv(
+    world: World, folder: str, pause: str, answers: str, *, agent: bool, options: str
+) -> list[str]:
+    return [
+        "resume",
+        folder,
+        world.run_id(),
+        "--pause",
+        pause,
+        "--answers",
+        answers,
+        *_agent_options(world, agent=agent),
+        "--runs-dir",
+        str(world.runs_dir),
+        *shlex.split(options),
+    ]
+
+
+def _answer(
+    world: World, folder: str, pause: str, answers: str, bare: str | None, options: str | None
+) -> None:
+    argv = _answer_argv(world, folder, pause, answers, agent=bare is None, options=options or "")
+    _invoke_keeping_run_file(world, argv)
+
+
+@given(
+    parsers.re(
+        r"^I have answered pause (?P<pause>\d+) of that run of "
+        rf'"(?P<folder>[^"]+)"{_WITHOUT_AGENT}{_WITH_OPTIONS} with:$'
+    )
+)
+def _have_answered(
+    world: World,
+    pause: str,
+    folder: str,
+    docstring: str,
+    bare: str | None,
+    options: str | None,
+) -> None:
+    _answer(world, folder, pause, docstring, bare, options)
+
+
+@when(
+    parsers.re(
+        r"^I answer pause (?P<pause>\d+) of that run of "
+        rf'"(?P<folder>[^"]+)"{_WITHOUT_AGENT}{_WITH_OPTIONS} with:$'
+    )
+)
+def _answer_pause(
+    world: World,
+    pause: str,
+    folder: str,
+    docstring: str,
+    bare: str | None,
+    options: str | None,
+) -> None:
+    _answer(world, folder, pause, docstring, bare, options)
+
+
+@when("I cancel that run")
+def _cancel_that_run(world: World) -> None:
+    world.invoke(["cancel", world.run_id(), "--runs-dir", str(world.runs_dir)])
 
 
 @given(parsers.re(r'^I have resumed that run of "(?P<folder>[^"]+)"$'))
@@ -1225,6 +1313,12 @@ class Library:
     make_checked: list[api.MakeCandidate] = field(default_factory=list)
     make_told: list[api.MakeAttempt] = field(default_factory=list)
     make_events: list[tuple[str, int]] = field(default_factory=list)
+    paused: dict[str, api.JsonObject] = field(default_factory=dict)
+    """The last run file each run had while it was paused."""
+    store_only_saves: bool = False
+    file_store: FileRunStore | None = None
+    clock_readings: tuple[datetime, datetime] | None = None
+    """What the clock reads when the run pauses and when it is answered."""
 
     @property
     def has_judge(self) -> bool:
@@ -1299,6 +1393,40 @@ class LibraryStore:
             raise api.StoreError(f"cannot save run {run_id}")
         with self.library.lock:
             self.library.saved[run_id] = copy
+            if copy.get("status") == "paused":
+                self.library.paused[run_id] = json.loads(json.dumps(copy))
+        if self.library.file_store is not None:
+            self.library.file_store.save(run_id, copy)
+
+    def save_if_paused(self, run_id: str, record: api.JsonObject, pause_id: int) -> bool:
+        """Save only while the last run file saved is still paused at that pause."""
+        copy = json.loads(json.dumps(record))
+        files = self.library.file_store
+        if files is not None:
+            accepted = files.save_if_paused(run_id, copy, pause_id)
+            if accepted:
+                with self.library.lock:
+                    self.library.saved[run_id] = copy
+            return accepted
+        with self.library.lock:
+            held = self.library.saved.get(run_id)
+            pause = held.get("pause") if held is not None else None
+            if held is None or held.get("status") != "paused" or not isinstance(pause, dict):
+                return False
+            if pause.get("id") != pause_id:
+                return False
+            self.library.saved[run_id] = copy
+        return True
+
+
+class SaveOnlyStore:
+    """A store that can only save: it has no save_if_paused."""
+
+    def __init__(self, library: Library) -> None:
+        self.inner = LibraryStore(library)
+
+    def save(self, run_id: str, record: api.JsonObject) -> None:
+        self.inner.save(run_id, record)
 
 
 def _event_name(event: api.RunEvent) -> str:
@@ -1394,9 +1522,18 @@ class LibraryDecisions:
         return api.HttpReply(status=200, text=self.reply)
 
 
-class FixedClock:
+class LibraryClock:
+    """Reads the fixed instant, or what the scenario says for a run and for an answer."""
+
+    def __init__(self, library: Library, *, answering: bool) -> None:
+        self.library = library
+        self.answering = answering
+
     def now(self) -> datetime:
-        return datetime(2026, 1, 2, tzinfo=UTC)
+        readings = self.library.clock_readings
+        if readings is None:
+            return datetime(2026, 1, 2, tzinfo=UTC)
+        return readings[1] if self.answering else readings[0]
 
     def monotonic(self) -> float:
         return 0.0
@@ -1414,15 +1551,22 @@ def library(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> Library:
     return Library(root=tmp_path, capsys=capsys)
 
 
-def _ports(library: Library, *, judges: bool = True, decisions: bool = True) -> api.RunPorts:
+def _store_of(library: Library) -> api.RunStore:
+    """The store of the scenario: one that can only save, or one that can tell answers apart."""
+    return SaveOnlyStore(library) if library.store_only_saves else LibraryStore(library)
+
+
+def _ports(
+    library: Library, *, judges: bool = True, decisions: bool = True, answering: bool = False
+) -> api.RunPorts:
     judge = LibraryJudge(library) if library.has_judge else None
     gives_judges = judge is not None or library.judge_for_gives_none
     reply = library.decision_reply if decisions else None
     return api.RunPorts(
         agent=LibraryAgent(library),
         scripts=LibraryScripts(library),
-        store=LibraryStore(library),
-        clock=FixedClock(),
+        store=_store_of(library),
+        clock=LibraryClock(library, answering=answering),
         decisions=LibraryDecisions(library, reply) if reply is not None else None,
         judge_for=(lambda _text: judge) if judges and gives_judges else None,
         observer=LibraryObserver(library),
@@ -1607,6 +1751,28 @@ def _library_observer_raises(library: Library, text: str, event: str, step: str)
     library.observer_raises = (event, step, text)
 
 
+@given("a library store that can only save")
+def _library_store_only_saves(library: Library) -> None:
+    library.store_only_saves = True
+
+
+@given("the library store is the file store of aipr")
+def _library_file_store(library: Library) -> None:
+    store = FileRunStore(library.root / ".library-runs")
+    store.prepare()
+    library.file_store = store
+
+
+@given(
+    parsers.re(
+        r'^the library clock reads "(?P<paused>[^"]+)" when the run pauses '
+        r'and "(?P<answered>[^"]+)" when it is answered$'
+    )
+)
+def _library_clock_reads(library: Library, paused: str, answered: str) -> None:
+    library.clock_readings = (datetime.fromisoformat(paused), datetime.fromisoformat(answered))
+
+
 # ---------------------------------------------------------------- When: the library
 
 
@@ -1671,22 +1837,126 @@ def _resume_through_library(
     options_run_id: str | None = None,
     judges: bool = True,
     cancelled_from_start: bool = False,
+    answers: api.PauseAnswers | None = None,
+    max_attempts: int = 3,
+    as_paused: bool = False,
 ) -> None:
-    """Resume with a copy of the last run file saved for `run_id`, whoever the options name."""
+    """Resume with a copy of the last run file saved for `run_id`, whoever the options name.
+
+    With answers, the run file may be the one the run had when it paused. One that was never
+    saved is given as an empty one: the call is then the one to say what is wrong.
+    """
     library.result = None
     library.error = None
     library.observed.clear()
     library.cancel_from_start = cancelled_from_start
     library.cancel_at_step = None
     library.cancel_asked = False
-    saved = _run_file(library, run_id)
+    saved = _file_to_give(library, run_id, answering=answers is not None, as_paused=as_paused)
     given_file: api.JsonObject = json.loads(json.dumps(saved))
     library.resumed_with = given_file
     library.resumed_before = json.loads(json.dumps(saved))
-    ports = _ports(library, judges=judges)
-    options = api.RunOptions(run_id=options_run_id or run_id)
+    ports = _ports(library, judges=judges, answering=True)
+    options = api.RunOptions(run_id=options_run_id or run_id, max_attempts=max_attempts)
     with _error_kept(library):
-        library.result = api.resume(api.load(library.root / name), given_file, ports, options)
+        loaded = api.load(library.root / name)
+        library.result = api.resume(loaded, given_file, ports, options, answers)
+
+
+def _file_to_give(
+    library: Library, run_id: str, *, answering: bool, as_paused: bool
+) -> api.JsonObject:
+    """The run file a caller gives: the last saved, or the one it had when it paused."""
+    if as_paused:
+        return library.paused.get(run_id, {})
+    if answering:
+        return _saved_run_file(library, run_id) or {}
+    return _run_file(library, run_id)
+
+
+def _answers_through_library(
+    library: Library,
+    name: str,
+    run_id: str,
+    pause: str,
+    text: str,
+    *,
+    max_attempts: int = 3,
+    as_paused: bool = False,
+) -> None:
+    given = json.loads(text)
+    assert isinstance(given, dict), text
+    _resume_through_library(
+        library,
+        name,
+        run_id,
+        answers=api.PauseAnswers(int(pause), given),
+        max_attempts=max_attempts,
+        as_paused=as_paused,
+    )
+
+
+@when(
+    parsers.re(
+        r"^I answer pause (?P<pause>\d+) of the run "
+        r'"(?P<run_id>[^"]+)" of "(?P<name>[^"]+)" through the library with:$'
+    )
+)
+def _answer_through_library(
+    library: Library, pause: str, run_id: str, name: str, docstring: str
+) -> None:
+    _answers_through_library(library, name, run_id, pause, docstring)
+
+
+@when(
+    parsers.re(
+        r"^I answer pause (?P<pause>\d+) of the run "
+        r'"(?P<run_id>[^"]+)" of "(?P<name>[^"]+)" through the library, '
+        r"with at most (?P<attempts>\d+) attempts, with:$"
+    )
+)
+def _answer_through_library_with_attempts(
+    library: Library, pause: str, run_id: str, name: str, attempts: str, docstring: str
+) -> None:
+    _answers_through_library(library, name, run_id, pause, docstring, max_attempts=int(attempts))
+
+
+@when(
+    parsers.re(
+        r"^I answer pause (?P<pause>\d+) of the run "
+        r'"(?P<run_id>[^"]+)" of "(?P<name>[^"]+)" through the library, '
+        r"with the run file it had when it paused, with:$"
+    )
+)
+def _answer_through_library_from_paused_file(
+    library: Library, pause: str, run_id: str, name: str, docstring: str
+) -> None:
+    _answers_through_library(library, name, run_id, pause, docstring, as_paused=True)
+
+
+def _cancel_through_library(library: Library, run_id: str, *, as_paused: bool) -> None:
+    library.result = None
+    library.error = None
+    given_file = json.loads(
+        json.dumps(_file_to_give(library, run_id, answering=True, as_paused=as_paused))
+    )
+    with _error_kept(library):
+        library.result = api.cancel(given_file, _store_of(library))
+
+
+@when(parsers.re(r'^I cancel the run "(?P<run_id>[^"]+)" through the library$'))
+def _cancel_run_through_library(library: Library, run_id: str) -> None:
+    _cancel_through_library(library, run_id, as_paused=False)
+
+
+@when(
+    parsers.re(
+        r'^I cancel the run "(?P<run_id>[^"]+)" through the library, '
+        r"with the run file it had when it paused$"
+    )
+)
+def _cancel_run_from_paused_file(library: Library, run_id: str) -> None:
+    _cancel_through_library(library, run_id, as_paused=True)
 
 
 @when(
@@ -1993,10 +2263,19 @@ def _prompt_has_line(library: Library, step: str, docstring: str) -> None:
 # ---------------------------------------------------------------- Then: the library run file
 
 
+def _saved_run_file(library: Library, run_id: str) -> api.JsonObject | None:
+    """The last run file saved for the run, from the file store when the scenario has one."""
+    files = library.file_store
+    if files is not None:
+        path = files.directory / f"{run_id}.json"
+        return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+    with library.lock:
+        return library.saved.get(run_id)
+
+
 def _run_file(library: Library, run_id: str) -> api.JsonObject:
     assert not library.thread_errors, f"a thread raised {library.thread_errors!r}"
-    with library.lock:
-        record = library.saved.get(run_id)
+    record = _saved_run_file(library, run_id)
     assert record is not None, f"no run file was saved for {run_id}"
     return record
 
@@ -2092,6 +2371,128 @@ def _run_file_given_to_resume(library: Library, status: str, count: str) -> None
 @then(parsers.re(r'^the run file of "(?P<run_id>[^"]+)" was resumed from:$'))
 def _run_file_resumed_from(library: Library, run_id: str, docstring: str) -> None:
     assert _run_file(library, run_id).get("resumes") == json.loads(docstring)
+
+
+# ---------------------------------------------------------------- Then: pauses through the library
+
+
+def _pause_of(library: Library) -> api.JsonObject:
+    pause = _result_of(library).pause
+    assert pause is not None, "the run did not pause"
+    return pause
+
+
+def _passes_text(listed: object) -> str:
+    """The passes of a task or of a trace entry as a table writes them: `loop n, loop n`."""
+    assert isinstance(listed, list), repr(listed)
+    assert all(isinstance(each, dict) for each in listed), repr(listed)
+    return ", ".join(f"{each.get('loop')} {each.get('pass')}" for each in listed)
+
+
+def _assert_task_cells(task: object, cells: dict[str, str]) -> None:
+    assert isinstance(task, dict), repr(task)
+    if "index" in cells:
+        assert task.get("index") == int(cells["index"]), task
+    if "passes" in cells:
+        assert _passes_text(task.get("passes")) == cells["passes"], task
+    if "prompt" in cells:
+        assert task.get("prompt") == cells["prompt"], task
+    if "state" in cells:
+        assert task.get("state") == json.loads(cells["state"]), task
+
+
+@then("the pause of the library result has these tasks, in order:")
+def _pause_has_tasks(library: Library, datatable: list[list[str]]) -> None:
+    tasks = _pause_of(library).get("tasks")
+    assert isinstance(tasks, list), repr(tasks)
+    header, *rows = datatable
+    assert len(tasks) == len(rows), tasks
+    for task, row in zip(tasks, rows, strict=True):
+        _assert_task_cells(task, dict(zip(header, row, strict=True)))
+
+
+@then(parsers.re(r"^the pause of the library result has id (?P<pause_id>\d+)$"))
+def _pause_has_id(library: Library, pause_id: str) -> None:
+    assert _pause_of(library).get("id") == int(pause_id)
+
+
+@then(
+    parsers.re(
+        r'^the pause of the library result is the one in the run file of "(?P<run_id>[^"]+)"$'
+    )
+)
+def _pause_is_the_run_files(library: Library, run_id: str) -> None:
+    held = _run_file(library, run_id).get("pause")
+    assert isinstance(held, dict), repr(held)
+    assert _pause_of(library) == held
+
+
+@then(parsers.re(r'^the trace of "(?P<run_id>[^"]+)" has these entries, in order:$'))
+def _trace_has_entries(library: Library, run_id: str, datatable: list[list[str]]) -> None:
+    trace = _run_file(library, run_id).get("trace")
+    assert isinstance(trace, list), repr(trace)
+    _header, *rows = datatable
+    actual = [
+        (entry.get("step"), _passes_text(entry.get("passes", [])))
+        for entry in trace
+        if isinstance(entry, dict)
+    ]
+    assert actual == [(row[0], row[1]) for row in rows]
+
+
+@then("the library raises AnswersRefusedError with these problems:")
+def _raises_refused_with_problems(library: Library, datatable: list[list[str]]) -> None:
+    error = _raised(library, "AnswersRefusedError")
+    assert isinstance(error, api.AnswersRefusedError)
+    header, *rows = datatable
+    expected: list[tuple[int, str | None, str, str]] = []
+    for row in rows:
+        cells = dict(zip(header, row, strict=True))
+        expected.append((int(cells["task"]), cells["key"] or None, cells["gate"], cells["message"]))
+    actual = [(each.task, each.key, each.gate, each.message) for each in error.problems]
+    assert actual == expected
+
+
+@then(
+    parsers.re(
+        r'^the pause in the run file of "(?P<run_id>[^"]+)" has "(?P<key>[^"]+)" '
+        r'with "(?P<value>[^"]+)"$'
+    )
+)
+def _pause_in_run_file_has(library: Library, run_id: str, key: str, value: str) -> None:
+    pause = _run_file(library, run_id).get("pause")
+    assert isinstance(pause, dict), repr(pause)
+    assert pause.get(key) == value, pause
+
+
+def _entry_of_step(library: Library, run_id: str, step: str) -> dict[str, object]:
+    trace = _run_file(library, run_id).get("trace")
+    assert isinstance(trace, list), repr(trace)
+    found = [entry for entry in trace if isinstance(entry, dict) and entry.get("step") == step]
+    assert found, f"the run file of {run_id} has no entry for step {step}"
+    return found[0]
+
+
+@then(
+    parsers.re(
+        r'^the trace entry of step "(?P<step>[^"]+)" in "(?P<run_id>[^"]+)" '
+        rf'has "(?P<key>[^"]+)" with (?P<value>{_JSON_SCALAR})$'
+    )
+)
+def _entry_has(library: Library, step: str, run_id: str, key: str, value: str) -> None:
+    entry = _entry_of_step(library, run_id, step)
+    assert key in entry, entry
+    assert _same_json(entry[key], json.loads(value)), entry[key]
+
+
+@then(
+    parsers.re(
+        r'^the trace entry of step "(?P<step>[^"]+)" in "(?P<run_id>[^"]+)" '
+        r'has no "(?P<key>[^"]+)"$'
+    )
+)
+def _entry_lacks(library: Library, step: str, run_id: str, key: str) -> None:
+    assert key not in _entry_of_step(library, run_id, step)
 
 
 # ---------------------------------------------------------------- AIP record through the library

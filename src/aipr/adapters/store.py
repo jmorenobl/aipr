@@ -51,6 +51,9 @@ class FileRunStore:
     def save(self, run_id: str, record: JsonObject) -> None:
         write_json_atomically(self.directory / f"{run_id}.json", record)
 
+    def save_if_paused(self, run_id: str, record: JsonObject, pause_id: int) -> bool:
+        raise NotImplementedError
+
     def load(self, run_id: str) -> JsonObject:
         require_plain_run_id(run_id)
         path = self.directory / f"{run_id}.json"

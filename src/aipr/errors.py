@@ -78,6 +78,25 @@ class UsageError(AiprError):
     """The command line or the inputs are not valid (exit code 3)."""
 
 
+@dataclass(frozen=True)
+class AnswerProblem:
+    """One fault of the answers to a pause, as data."""
+
+    task: int
+    key: str | None
+    gate: Literal["type", "check", "judge"]
+    message: str
+
+
+class AnswersRefusedError(UsageError):
+    """The answers to a pause were refused whole; the pause stands."""
+
+    problems: tuple[AnswerProblem, ...]
+
+    def __init__(self, pause_id: int, problems: tuple[AnswerProblem, ...]) -> None:
+        raise NotImplementedError
+
+
 class RunFailedError(AiprError):
     """Base class of the errors that stop a run or a make that had started (exit code 2)."""
 

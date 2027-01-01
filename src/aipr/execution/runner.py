@@ -48,9 +48,10 @@ class RunResult:
     """How a run ended: only "done" means it has a result."""
 
     run_id: str
-    status: Literal["done", "failed", "cancelled"]
+    status: Literal["done", "failed", "cancelled", "paused"]
     result: JsonObject | None = None
     failure: RunFailure | None = None
+    pause: JsonObject | None = None
 
 
 @dataclass(frozen=True)

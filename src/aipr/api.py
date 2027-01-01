@@ -21,6 +21,8 @@ from aipr.authoring.make import (
 from aipr.errors import (
     AgentUnavailableError,
     AiprError,
+    AnswerProblem,
+    AnswersRefusedError,
     Diagnostic,
     ProcedureError,
     StoreError,
@@ -50,7 +52,7 @@ from aipr.execution.runner import (
 )
 from aipr.jsonio import is_json
 from aipr.loading.loader import LoadedFolder, read_folder, read_version
-from aipr.model import JsonObject, JsonValue, KindName, Procedure
+from aipr.model import JsonObject, JsonValue, KindName, PauseAnswers, Procedure
 from aipr.ports import (
     AgentPort,
     AgentReply,
@@ -83,6 +85,8 @@ __all__ = (
     "AgentRequest",
     "AgentUnavailableError",
     "AiprError",
+    "AnswerProblem",
+    "AnswersRefusedError",
     "AttemptAccepted",
     "AttemptRejected",
     "Cancellation",
@@ -102,6 +106,7 @@ __all__ = (
     "MakeOptions",
     "MakePorts",
     "MakeResult",
+    "PauseAnswers",
     "ProcedureError",
     "Reference",
     "RunEvent",
@@ -121,6 +126,7 @@ __all__ = (
     "Usage",
     "UsageError",
     "aip_record",
+    "cancel",
     "graph",
     "load",
     "make",
@@ -470,13 +476,24 @@ def _resumption(procedure: Procedure, run_file: JsonObject) -> Resumption:
     return found
 
 
+def cancel(run_file: JsonObject, store: RunStore) -> RunResult:
+    """Cancel a paused run from outside; a late answer to its pause is then refused."""
+    raise NotImplementedError
+
+
 def resume(
-    loaded: LoadedProcedure, run_file: JsonObject, ports: RunPorts, options: RunOptions
+    loaded: LoadedProcedure,
+    run_file: JsonObject,
+    ports: RunPorts,
+    options: RunOptions,
+    answers: PauseAnswers | None = None,
 ) -> RunResult:
     """Run again the step a failed or cancelled run stopped at, and go on to the end.
 
     Blocking, as run is. The run file is not changed: what the run needs from it is copied.
     """
+    if answers is not None:
+        raise NotImplementedError
     _require_startable(loaded, ports, options)
     _require_run_file_of(run_file, options)
     _require_same_bundle(loaded, run_file)
