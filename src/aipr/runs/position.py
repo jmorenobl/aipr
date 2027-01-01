@@ -47,6 +47,8 @@ class WaitingPass:
     exited: dict[str, int]
     loops: tuple[OpenLoop, ...]
     """The loops open inside the pass, around its step, outermost first."""
+    next: str | None = None
+    """As in a position: where the flow goes, if the step has ended."""
 
 
 type OtherPass = FinishedPass | WaitingPass
@@ -65,7 +67,10 @@ class GivenAnswer:
 
 @dataclass(frozen=True)
 class Position:
-    """The step to run next, the loops that exited before it and the loops open around it."""
+    """Where a run goes on: at a step, in the loops open around it, after those that exited.
+
+    With `next`, what is named has ended, and may be a loop: the flow goes on from there.
+    """
 
     step: str
     exited: dict[str, int] = field(default_factory=dict)
@@ -73,6 +78,8 @@ class Position:
     loops: tuple[OpenLoop, ...] = ()
     answers: tuple[GivenAnswer, ...] = ()
     """Answers accepted and not used yet, as when the run was cut after an answer."""
+    next: str | None = None
+    """Where the flow goes after the step or loop that ended; None if the step is to run."""
 
 
 def _exited_json(exited: dict[str, int]) -> list[JsonValue]:
@@ -83,13 +90,16 @@ def _exited_json(exited: dict[str, int]) -> list[JsonValue]:
 def _other_json(each: OtherPass) -> JsonObject:
     if isinstance(each, FinishedPass):
         return {"pass": each.number, "value": each.value}
-    return {
+    data: JsonObject = {
         "pass": each.number,
         "state": dict(each.state),
         "step": each.step,
         "exited": _exited_json(each.exited),
         "loops": [_loop_json(inner) for inner in each.loops],
     }
+    if each.next is not None:
+        data["next"] = each.next
+    return data
 
 
 def _loop_json(each: OpenLoop) -> JsonObject:
@@ -121,6 +131,8 @@ def position_json(position: Position) -> JsonObject:
     }
     if position.answers:
         data["answers"] = [_answer_json(each) for each in position.answers]
+    if position.next is not None:
+        data["next"] = position.next
     return data
 
 
@@ -138,13 +150,30 @@ def _read_exited(raw: JsonValue, procedure: Procedure) -> dict[str, int] | None:
     return dict(found)
 
 
+def _read_element(raw: JsonObject, procedure: Procedure) -> Step | Loop | None:
+    """The step a position names, or the loop if it has ended; None if it cannot be there."""
+    name, after = raw.get("step"), raw.get("next")
+    step = next((each for each in procedure.steps if each.name == name), None)
+    if after is None:
+        return step
+    if step is not None:
+        return step if after in (step.next_step, *step.targets) else None
+    loop = procedure.find_loop(name) if isinstance(name, str) else None
+    return loop if loop is not None and after == loop.exit else None
+
+
+def _read_next(raw: JsonObject) -> str | None:
+    after = raw.get("next")
+    return after if isinstance(after, str) else None
+
+
 def _read_waiting(
     held: JsonObject, number: int, loop: Loop, procedure: Procedure
 ) -> WaitingPass | None:
     """A waiting pass: its step is inside the loop, and its loops are those between them."""
-    state, name = held.get("state"), held.get("step")
+    state = held.get("state")
     exited = _read_exited(held.get("exited"), procedure)
-    step = next((each for each in procedure.steps if each.name == name), None)
+    step = _read_element(held, procedure)
     if not isinstance(state, dict) or exited is None or step is None:
         return None
     around = _enclosing(procedure, step)
@@ -153,7 +182,9 @@ def _read_waiting(
         return None
     inside = around[names.index(loop.name) + 1 :]
     loops = _read_open_loops(held.get("loops"), inside, procedure)
-    return None if loops is None else WaitingPass(number, state, step.name, exited, loops)
+    if loops is None:
+        return None
+    return WaitingPass(number, state, step.name, exited, loops, _read_next(held))
 
 
 def _read_other(held: JsonObject, loop: Loop, total: int, procedure: Procedure) -> OtherPass | None:
@@ -222,10 +253,13 @@ def _read_open_loop(raw: JsonValue, loop: Loop, procedure: Procedure) -> OpenLoo
     return _read_listing_loop(raw, loop, number, procedure)
 
 
-def _enclosing(procedure: Procedure, step: Step) -> list[Loop]:
-    """The loops around a step, outermost first."""
+def _enclosing(procedure: Procedure, element: Step | Loop) -> list[Loop]:
+    """The loops around a step or a loop, outermost first."""
     around: list[Loop] = []
-    loop = procedure.find_loop(step.loop) if step.loop else None
+    if isinstance(element, Loop):
+        loop = procedure.parent_loop(element)
+    else:
+        loop = procedure.find_loop(element.loop) if element.loop else None
     while loop is not None:
         around.append(loop)
         loop = procedure.parent_loop(loop)
@@ -275,8 +309,7 @@ def read_position(raw: JsonValue, procedure: Procedure) -> Position | None:
     """
     if not isinstance(raw, dict):
         return None
-    name = raw.get("step")
-    step = next((each for each in procedure.steps if each.name == name), None)
+    step = _read_element(raw, procedure)
     exited = _read_exited(raw.get("exited"), procedure)
     if step is None or exited is None:
         return None
@@ -284,4 +317,4 @@ def read_position(raw: JsonValue, procedure: Procedure) -> Position | None:
     answers = _read_answers(raw.get("answers"))
     if loops is None or answers is None:
         return None
-    return Position(step.name, exited, loops, answers)
+    return Position(step.name, exited, loops, answers, _read_next(raw))

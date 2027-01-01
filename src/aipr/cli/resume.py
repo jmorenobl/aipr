@@ -19,6 +19,7 @@ def _configure(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--pause", type=at_least_one("--pause"))
     parser.add_argument("--answers")
     parser.add_argument("--answered-by")
+    parser.add_argument("--interrupted", action="store_true")
     add_agent_options(parser)
 
 
@@ -41,7 +42,8 @@ def _execute(args: argparse.Namespace) -> int:
     run_file = store.load(args.run_id)
     options = run_options(args, record_times=False, run_id=args.run_id)
     try:
-        result = api.resume(loaded, run_file, run_ports(args, store), options, answers)
+        ports = run_ports(args, store)
+        result = api.resume(loaded, run_file, ports, options, answers, interrupted=args.interrupted)
     except AgentUnavailableError as error:  # the judge of the answers did not run: the pause stands
         print(error)
         return EXIT_USAGE
