@@ -135,8 +135,12 @@ class JudgeUnavailableError(AgentUnavailableError):
     """The judge of an attempt did not run; told apart from an error of the checks' port."""
 
 
+class CallCancelledError(AiprError):
+    """Raised by a port whose call the caller stopped: what asked is cancelled, it did not fail."""
+
+
 class StepCancelledError(AiprError):
-    """The caller asked to stop while a step was between two attempts; the step did not fail."""
+    """The caller asked to stop while a step was under way; the step did not fail."""
 
     def __init__(self, step: str, attempt_log: "list[JsonValue]") -> None:
         super().__init__(f"step {step} cancelled after {len(attempt_log)} attempts")

@@ -4,7 +4,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Literal
 
-from aipr.errors import StepCancelledError, StepFailedError, UsageError
+from aipr.errors import CallCancelledError, StepCancelledError, StepFailedError, UsageError
 from aipr.execution.aggregate import resolve_answer
 from aipr.execution.events import (
     AttemptAccepted,
@@ -308,11 +308,13 @@ class _Run:
         return self._failed(told)
 
     def _record_cancelled(
-        self, step: Step, stopped: StepCancelledError, marks: JsonObject
+        self, step: Step, cut: StepCancelledError | CallCancelledError, marks: JsonObject
     ) -> RunResult:
-        """Trace the step cut between two attempts, with what it did, and save the cancelled run."""
-        entry = _entry(step.name, step.kind, "cancelled", len(stopped.attempt_log)) | marks
-        entry["log"] = stopped.attempt_log
+        """Trace the step cut while it ran, with the attempts it made, and save the run."""
+        attempt_log = cut.attempt_log if isinstance(cut, StepCancelledError) else []
+        entry = _entry(step.name, step.kind, "cancelled", len(attempt_log)) | marks
+        if attempt_log:
+            entry["log"] = attempt_log
         add_entry(self.trace, entry)
         self._save("cancelled", stopped_at=step)
         self._finished(step, "cancelled")
@@ -490,7 +492,7 @@ class _Run:
             outcome = self.executors[step.kind](visible, state, context)
         except StepFailedError as failure:
             return self._record_failure(step, failure, marks)
-        except StepCancelledError as cut:
+        except (StepCancelledError, CallCancelledError) as cut:
             return self._record_cancelled(step, cut, marks)
         self.state.update(outcome.updates)
         # Start reads nothing from before it: its input is what it has just kept.

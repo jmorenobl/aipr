@@ -6,6 +6,7 @@ from dataclasses import dataclass, field, replace
 
 from aipr.errors import (
     AgentUnavailableError,
+    CallCancelledError,
     JudgeUnavailableError,
     StepCancelledError,
     StepFailedError,
@@ -127,18 +128,21 @@ def _measured(key: str, usage: Usage | None) -> JsonObject:
 
 def attempt_entry(
     answer: JsonValue,
-    refusal: Rejection | AgentUnavailableError | None,
+    refusal: Rejection | AgentUnavailableError | CallCancelledError | None,
     usage: Usage | None = None,
     judge: "AttemptJudge | None" = None,
 ) -> JsonObject:
     """One entry of the attempt log; a call that was not measured has no usage key.
 
-    Only a gate that rejected is named: an agent that did not answer rejected nothing.
+    Only a gate that rejected is named: an agent that did not answer, or a call that
+    the caller stopped, rejected nothing.
     """
     entry: JsonObject = {"answer": answer, "rejection": None}
     if isinstance(refusal, Rejection):
         entry["rejection"] = refusal.reason
         entry["gate"] = refusal.gate
+    elif isinstance(refusal, CallCancelledError):
+        entry["rejection"] = "the caller stopped the call"
     elif refusal is not None:
         entry["rejection"] = str(refusal)
     judge_usage = None if judge is None else judge.usage
@@ -267,13 +271,18 @@ class AgentExecutor:
     def _ask(
         self, step: Step, asked: AgentRequest, log: list[JsonValue]
     ) -> tuple[AgentReply, float]:
-        """The agent's reply and the seconds it took; an agent that is not there fails the step."""
+        """The agent's reply and the seconds it took; an agent that is not there fails the step.
+
+        A question the caller stopped is no attempt: nothing was answered.
+        """
         asked_at = self.monotonic()
         try:
             reply = self.agent.ask(asked)
         except AgentUnavailableError as error:
             log.append(attempt_entry(None, error))
             raise _unanswered(step, error, log) from error
+        except CallCancelledError as stopped:
+            raise StepCancelledError(step.name, log) from stopped
         return reply, self.monotonic() - asked_at
 
     def __call__(
@@ -303,6 +312,9 @@ class AgentExecutor:
             except JudgeUnavailableError as error:
                 log.append(attempt_entry(answer, error, reply.usage, attempt_judge))
                 raise _unanswered(step, error, log) from error
+            except CallCancelledError as stopped:
+                log.append(attempt_entry(answer, stopped, reply.usage, attempt_judge))
+                raise StepCancelledError(step.name, log) from stopped
             answered = reply.text if answer is None else answer
             log.append(attempt_entry(answered, rejection, reply.usage, attempt_judge))
             self._announce(asked, rejection)

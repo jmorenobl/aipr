@@ -134,3 +134,50 @@ Feature: Cancel a run
       """
     Then the library result has status "failed" and run id "case-1"
     And the library failure has code "invalid_output" and step "triage"
+
+  @CAN-008
+  Scenario: A call the caller stops cancels the step, and a resume asks it again
+    Given the caller stops the agent while it works at step "reply"
+    When I run "billing-support-agent" through the library as run "case-1" with inputs:
+      """
+      {"message": "I was charged twice"}
+      """
+    Then the library result has status "cancelled" and run id "case-1"
+    And the library result has no failure
+    And the run file of "case-1" has status "cancelled"
+    And the run file of "case-1" has no "failure"
+    And step "reply" in the run file of "case-1" has status "cancelled" and 0 attempts
+    And the library agent was asked 2 times
+    When I resume the run "case-1" of "billing-support-agent" through the library
+    Then the library result has status "done" and run id "case-1"
+    And the library result holds "reply" with "The duplicate charge is refunded."
+
+  @CAN-009
+  Scenario: A judge the caller stops cancels the step, which keeps the answer it was judging
+    Given the procedure "billing-support-agent" has aipr.toml:
+      """
+      [steps.reply]
+      judge = "judge-model"
+      criteria = "The reply is polite."
+      """
+    And a library judge that accepts every answer using 5 input tokens and an unknown cost
+    And the caller stops the judge while it works at step "reply"
+    When I run "billing-support-agent" through the library as run "case-1" with inputs:
+      """
+      {"message": "I was charged twice"}
+      """
+    Then the library result has status "cancelled" and run id "case-1"
+    And the library result has no failure
+    And step "reply" in the run file of "case-1" has status "cancelled" and 1 attempt
+    And the observer got these events, in order:
+      | event            | step    | detail    |
+      | step_started     | start   | start     |
+      | step_finished    | start   | ok        |
+      | step_started     | triage  | agent     |
+      | attempt_accepted | triage  | 1         |
+      | step_finished    | triage  | ok        |
+      | step_started     | by_tone | route     |
+      | step_finished    | by_tone | ok        |
+      | step_started     | reply   | agent     |
+      | step_finished    | reply   | cancelled |
+      | run_finished     |         | cancelled |

@@ -37,3 +37,13 @@ def test_can_006() -> None: ...
     "A step rejected at its last attempt failed, even when the run is already cancelled",
 )
 def test_can_007() -> None: ...
+
+
+@scenario(FEATURE, "A call the caller stops cancels the step, and a resume asks it again")
+def test_can_008() -> None: ...
+
+
+@scenario(
+    FEATURE, "A judge the caller stops cancels the step, which keeps the answer it was judging"
+)
+def test_can_009() -> None: ...

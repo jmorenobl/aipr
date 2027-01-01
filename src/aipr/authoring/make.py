@@ -7,7 +7,7 @@ from typing import Literal
 from aipr.authoring.answer import Rejection, Reviewer, plain_files, require_usable
 from aipr.authoring.folder import FolderReader
 from aipr.authoring.prompt import build_prompt
-from aipr.errors import AgentUnavailableError
+from aipr.errors import AgentUnavailableError, CallCancelledError
 from aipr.ports import (
     AgentPort,
     AgentReply,
@@ -144,6 +144,8 @@ def make_folder(
             cause = str(error)
             journal.record(number, Rejection((cause,), cause), answered=False)
             return journal.ended("failed")
+        except CallCancelledError:
+            return journal.ended("cancelled")
         verdict = _judged(reviewer, reply, number, journal)
         if not isinstance(verdict, Rejection):
             journal.record(number, None, reply.usage)

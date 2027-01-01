@@ -147,7 +147,8 @@ resumes of one run at the same time are not detected: not doing it is up to you.
 |---|---|
 | The run finished | `RunResult` with status `done` and its `result` |
 | The run failed | `RunResult` with status `failed` and a `RunFailure`: `code`, `message`, `step` or `loop`, `details` |
-| The run was cancelled | `RunResult` with status `cancelled`, with no result and no failure |
+| The run was cancelled, or you stopped the call of a port (`CallCancelledError`) | `RunResult` with status `cancelled`, with no result and no failure |
+| You stopped the call of a judge, or of a check, on the answers to a pause | `CallCancelledError`. The pause stands |
 | The run is waiting for answers | `RunResult` with status `paused` and its `pause` |
 | The answers to a pause are refused | `AnswersRefusedError`, a `UsageError`. The pause stands |
 | The pause was answered or cancelled meanwhile | `UsageError`. The run file is as the other left it |
@@ -161,7 +162,7 @@ resumes of one run at the same time are not detected: not doing it is up to you.
 | The run file could not be saved | `StoreError` from `FileRunStore`, or what your own store raises. The run stops there |
 | A port or the observer raised anything else | That same exception. The run file stays as it was last saved: with status `running`, unless the observer raised after the last save; if nothing was saved yet, there is none |
 
-`ProcedureError`, `UsageError`, `StoreError` and `AgentUnavailableError` are all `AiprError`. The
+`ProcedureError`, `UsageError`, `StoreError`, `AgentUnavailableError` and `CallCancelledError` are all `AiprError`. The
 codes of a failed run are the ones the AIP runtime names, such as `invalid_output`,
 `script_failed` or `loop_cap`.
 
@@ -227,11 +228,18 @@ The observer is called in the thread of the run, one event at a time:
 A step that waits has no events until it is answered. A resumed run tells only what happens from the resume on. A loop is not a step and has no events of
 its own. An exception of the observer stops the run.
 
-`cancellation.requested()` is asked before each step and before each new attempt of an agent step. A
-call under way is never cut, and one attempt is the agent, then its checks, then the judge. With the
+`cancellation.requested()` is asked before each step and before each new attempt of an agent step. aipr
+never cuts a call under way, and one attempt is the agent, then its checks, then the judge. With the
 adapters each call has its own limit (10 minutes for the agent and for the judge, 1 for each script
 or check, about 2 for a decision), so a cancelled run can take the sum of them to stop. A run whose
 `End` finished is `done`, even if you cancelled it meanwhile.
+
+To stop sooner, your own port can give up its call and raise `CallCancelledError`: the agent, the judge,
+the scripts (also as checks) and the decision model. The step and the run are then `cancelled`, whatever
+`cancellation` says, and nothing is tried again. A question with no answer is not an attempt. An answer
+whose check or judge was stopped stays in the `log` of the step, with what it used and the `rejection`
+"the caller stopped the call", and no `gate`. Resumed, the step runs again with all its attempts, so a
+script you stopped may have left its work half done.
 
 ## Pauses
 
@@ -338,7 +346,8 @@ The last three are optional.
   `MakeCandidate`: its `files` and its `graph`, the one `graph` gives. What it returns goes back to
   the agent and costs an attempt, as a diagnostic does. Nothing means that the folder is accepted. One
   string instead of a sequence of them is a `TypeError`, and an empty problem a `ValueError`.
-- **Cancellation.** Asked before each attempt. A call under way is never cut.
+- **Cancellation.** Asked before each attempt. aipr never cuts a call under way: to stop sooner, your
+  agent can raise `CallCancelledError`. The make is then cancelled, and that question is no attempt.
 - **Observer.** Told each `MakeAttempt` when it ends, so what it used is not lost if your program dies.
   When the answer could not be judged, because your check raised, it is told that attempt, with the
   error as its problem, before the error comes out. An error of the observer itself comes out too, and
