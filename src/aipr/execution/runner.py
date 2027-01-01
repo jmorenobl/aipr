@@ -132,6 +132,15 @@ def _loop_failure(
     return RunFailure(code=code, message=reason, loop=loop.name, details=details or {})
 
 
+def _reads_fit(step: Step, visible: Step, state: JsonObject) -> bool:
+    """Whether a step could run: nobody is asked at one whose reads fail it."""
+    try:
+        refuse_reads(step, visible, state)
+    except StepFailedError:
+        return False
+    return True
+
+
 def _collected_values(passes: Mapping[int, OtherPass]) -> list[JsonValue]:
     """The values the finished passes collected, in pass order."""
     return [each.value for _, each in sorted(passes.items()) if isinstance(each, FinishedPass)]
@@ -459,7 +468,7 @@ class _Run:
         if stopped is not None:
             return stopped
         visible, state = self._visible(step)
-        if step.name in self.identity.pausing:
+        if step.name in self.identity.pausing and _reads_fit(step, visible, state):
             return self._waits(step, visible, state)
         marks = self._marks()
         loop_pass = (

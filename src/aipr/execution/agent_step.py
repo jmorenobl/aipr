@@ -125,7 +125,7 @@ def _measured(key: str, usage: Usage | None) -> JsonObject:
     return {key: kept} if any(amount is not None for amount in kept.values()) else {}
 
 
-def _attempt_entry(
+def attempt_entry(
     answer: JsonValue,
     refusal: Rejection | AgentUnavailableError | None,
     usage: Usage | None = None,
@@ -272,7 +272,7 @@ class AgentExecutor:
         try:
             reply = self.agent.ask(asked)
         except AgentUnavailableError as error:
-            log.append(_attempt_entry(None, error))
+            log.append(attempt_entry(None, error))
             raise _unanswered(step, error, log) from error
         return reply, self.monotonic() - asked_at
 
@@ -301,10 +301,10 @@ class AgentExecutor:
             try:
                 kept, rejection = self._judged(step, reads, answer, gates)
             except JudgeUnavailableError as error:
-                log.append(_attempt_entry(answer, error, reply.usage, attempt_judge))
+                log.append(attempt_entry(answer, error, reply.usage, attempt_judge))
                 raise _unanswered(step, error, log) from error
             answered = reply.text if answer is None else answer
-            log.append(_attempt_entry(answered, rejection, reply.usage, attempt_judge))
+            log.append(attempt_entry(answered, rejection, reply.usage, attempt_judge))
             self._announce(asked, rejection)
             if rejection is None:
                 return self._accepted(step, state, kept, attempt, log, waited)

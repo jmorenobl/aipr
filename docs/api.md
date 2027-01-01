@@ -156,6 +156,7 @@ resumes of one run at the same time are not detected: not doing it is up to you.
 | The run cannot start: bad inputs (JSON, nested at most 200 deep), options or ports | `UsageError`. No port was called, so there is no run file |
 | The run cannot be resumed | `UsageError`. No port was called, and the run file is as it was |
 | `clock.now()` gave a time with no zone, with `record_times` on | `UsageError` when the first step ends, so there is no run file |
+| The same, in a run with a step that can pause, or given answers | `UsageError` before any step runs, whatever `record_times` says |
 | The run file could not be saved | `StoreError` from `FileRunStore`, or what your own store raises. The run stops there |
 | A port or the observer raised anything else | That same exception. The run file stays as it was last saved: with status `running`, unless the observer raised after the last save; if nothing was saved yet, there is none |
 

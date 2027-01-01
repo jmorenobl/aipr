@@ -317,6 +317,11 @@ def _require_pause_store(loaded: LoadedProcedure, ports: RunPorts) -> None:
     raise UsageError(f"step {first} can pause and the store has no save_if_paused")
 
 
+def _require_zone(clock: Clock) -> None:
+    """A pause says when it began: refuse a clock that cannot tell before any step runs."""
+    format_instant(clock.now())
+
+
 def _executors(
     loaded: LoadedProcedure,
     ports: RunPorts,
@@ -408,16 +413,16 @@ def _judges(loaded: LoadedProcedure, ports: RunPorts) -> Mapping[str, AgentPort]
     return built
 
 
-def _require_object(inputs: object) -> None:
-    if not isinstance(inputs, dict) or not all(isinstance(name, str) for name in inputs):
-        raise UsageError("inputs must be a JSON object")
+def _require_object(what: str, given: object) -> None:
+    if not isinstance(given, dict) or not all(isinstance(name, str) for name in given):
+        raise UsageError(f"{what} must be a JSON object")
 
 
-def _require_json(inputs: JsonObject) -> None:
-    """The run file is JSON: refuse an input it could not hold as it was given."""
-    for name, value in inputs.items():
+def _require_json(what: str, given: JsonObject) -> None:
+    """The run file is JSON: refuse a value it could not hold as it was given."""
+    for name, value in given.items():
         if not is_json(value):
-            raise UsageError(f"input {name} is not JSON")
+            raise UsageError(f"{what} {name} is not JSON")
 
 
 def _require_decisions(loaded: LoadedProcedure, ports: RunPorts) -> None:
@@ -436,6 +441,8 @@ def _require_startable(loaded: LoadedProcedure, ports: RunPorts, options: RunOpt
     _require_judge_for(loaded, ports)
     _require_decisions(loaded, ports)
     _require_pause_store(loaded, ports)
+    if _pausing(loaded, ports):
+        _require_zone(ports.clock)
 
 
 def run(
@@ -444,9 +451,9 @@ def run(
     """Run to the end, blocking. A run that fails is a RunResult."""
     _require_startable(loaded, ports, options)
     procedure = content_of(loaded).procedure
-    _require_object(inputs)
+    _require_object("inputs", inputs)
     refuse_bad_inputs(procedure.steps[0], inputs)
-    _require_json(inputs)
+    _require_json("input", inputs)
     return run_procedure(procedure, inputs, *_run_parts(loaded, ports, options))
 
 
@@ -549,6 +556,16 @@ def _require_open_pause(run_file: JsonObject, answers: PauseAnswers) -> PausedAt
     return pause
 
 
+def _require_answers(answers: PauseAnswers) -> None:
+    """Refuse answers the run file could not hold as they were given, as with inputs."""
+    if isinstance(answers.pause_id, bool) or not isinstance(answers.pause_id, int):
+        raise UsageError("pause_id must be a whole number")
+    if answers.answered_by is not None and not isinstance(answers.answered_by, str):
+        raise UsageError("answered_by must be text")
+    _require_object("answers", answers.answers)
+    _require_json("answer", answers.answers)
+
+
 def _resume_answered(
     loaded: LoadedProcedure,
     run_file: JsonObject,
@@ -557,6 +574,8 @@ def _resume_answered(
     answers: PauseAnswers,
 ) -> RunResult:
     """Check the answers to the pause of a run, save them and go on from there."""
+    _require_answers(answers)
+    _require_zone(ports.clock)
     pause = _require_open_pause(run_file, answers)
     if not isinstance(ports.store, PauseStore):
         raise UsageError(f"step {pause.step} is paused and the store has no save_if_paused")
@@ -570,12 +589,12 @@ def _resume_answered(
     gates = AnswerGates(ports.scripts, settings, options.run_id, judge)
     by_task = answers_by_task(pause, answers.answers)
     began = ports.clock.monotonic()
-    kept = check_answers(step, pause, by_task, gates)
+    checked = check_answers(step, pause, by_task, gates)
     seconds = round(ports.clock.monotonic() - began, 3)
     now = ports.clock.now()
     stamp = format_instant(now) if options.record_times else None
     arrival = Arrival(answers.answered_by, now, seconds, stamp)
-    accepted = accepted_answers(step, pause, by_task, kept, arrival)
+    accepted = accepted_answers(step, pause, by_task, checked, arrival)
     answering = Answering(pause.id, accepted.entries, accepted.given, ports.store)
     return resume_procedure(
         procedure, replace(resumption, answering=answering), *_run_parts(loaded, ports, options)
@@ -596,7 +615,11 @@ def cancel(run_file: JsonObject, store: RunStore) -> RunResult:
         raise UsageError(f"run {run_id} cannot be cancelled: its run file does not say its pause")
     if not isinstance(store, PauseStore):
         raise UsageError(f"step {pause.step} is paused and the store has no save_if_paused")
-    record = {key: value for key, value in deepcopy(run_file).items() if key != "pause"}
+    try:
+        copied = deepcopy(run_file)
+    except RecursionError as error:  # a damaged run file can nest deeper than a copy can go
+        raise UsageError(f"run {run_id} cannot be cancelled: its run file is too deep") from error
+    record = {key: value for key, value in copied.items() if key != "pause"}
     record |= {"status": "cancelled", "done": False}
     if not store.save_if_paused(str(run_id), record, pause.id):
         raise pause_is_over(str(run_id), pause.id)

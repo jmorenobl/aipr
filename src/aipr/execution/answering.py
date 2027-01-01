@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from aipr.errors import AnswerProblem, AnswersRefusedError
-from aipr.execution.agent_step import AttemptJudge
+from aipr.execution.agent_step import AttemptJudge, attempt_entry
 from aipr.execution.executors import kept_answers
 from aipr.execution.gates import Gate, GateName, checks_gate, judge_gate, type_gate, value_only_gate
 from aipr.jsonio import as_count
@@ -159,7 +159,17 @@ def _gate_problems(name: GateName, gate: Gate, outputs: Outputs) -> list[AnswerP
     return [AnswerProblem(task.index, None, name, reason) for task, reason in reasons if reason]
 
 
-def _judge_gate(gates: AnswerGates, judge: AgentPort, step: Step, task: PausedTask) -> Gate:
+@dataclass(frozen=True)
+class Checked:
+    """An answer that every gate let through: what the step keeps, and the judge it had."""
+
+    kept: JsonObject
+    judge: AttemptJudge | None = None
+
+
+def _attempt_judge(
+    gates: AnswerGates, judge: AgentPort, step: Step, task: PausedTask
+) -> AttemptJudge:
     """The judge of the step as it judges one task: it is told the loops the task is in."""
     asked = AgentRequest(
         prompt="",
@@ -168,21 +178,22 @@ def _judge_gate(gates: AnswerGates, judge: AgentPort, step: Step, task: PausedTa
         attempt=1,
         passes=tuple(LoopPosition(loop=name, number=number) for name, number in task.passes),
     )
-    return judge_gate(AttemptJudge(judge, asked), gates.settings.criteria)
+    return AttemptJudge(judge, asked)
 
 
 def _judge_problems(
-    gates: AnswerGates, judge: AgentPort, step: Step, outputs: Outputs
+    gates: AnswerGates, judges: Mapping[int, AttemptJudge], outputs: Outputs
 ) -> list[AnswerProblem]:
     found: list[AnswerProblem] = []
-    for each in outputs:
-        found.extend(_gate_problems("judge", _judge_gate(gates, judge, step, each[0]), [each]))
+    for task, output in outputs:
+        gate = judge_gate(judges[task.index], gates.settings.criteria)
+        found.extend(_gate_problems("judge", gate, [(task, output)]))
     return found
 
 
 def check_answers(
     step: Step, pause: PausedAt, answers: Mapping[int, JsonObject], gates: AnswerGates
-) -> dict[int, JsonObject]:
+) -> dict[int, Checked]:
     """The answer of every task as the step keeps it, or AnswersRefusedError with every fault.
 
     The checks of all the tasks run only if every answer has its shape, and the judge only if
@@ -194,20 +205,24 @@ def check_answers(
     kept = {task.index: kept_answers(step, answers[task.index]) for task in pause.tasks}
     outputs = [(task, {**answers[task.index], **kept[task.index]}) for task in pause.tasks]
     problems = _gate_problems("check", checks_gate(gates.scripts, gates.settings.checks), outputs)
+    judges: dict[int, AttemptJudge] = {}
     if not problems and gates.judge is not None:
-        problems = _judge_problems(gates, gates.judge, step, outputs)
+        judges = {
+            task.index: _attempt_judge(gates, gates.judge, step, task) for task in pause.tasks
+        }
+        problems = _judge_problems(gates, judges, outputs)
     if problems:
         raise AnswersRefusedError(pause.id, tuple(problems))
-    return kept
+    return {index: Checked(each, judges.get(index)) for index, each in kept.items()}
 
 
 def waited_seconds(since: str, now: datetime) -> float:
     """Seconds from the instant a pause began to `now`; 0 if the clock went back or is damaged."""
     try:
-        began = datetime.fromisoformat(since)
-    except ValueError:
+        waited = now - datetime.fromisoformat(since)
+    except (ValueError, TypeError):  # not a time, or one with no zone
         return 0.0
-    return max(0.0, round((now - began).total_seconds(), 3))
+    return max(0.0, round(waited.total_seconds(), 3))
 
 
 @dataclass(frozen=True)
@@ -238,7 +253,12 @@ def _marks(task: PausedTask) -> JsonObject:
 
 
 def _entry(
-    step: Step, pause: PausedAt, task: PausedTask, answer: JsonObject, arrival: Arrival
+    step: Step,
+    pause: PausedAt,
+    task: PausedTask,
+    answer: JsonObject,
+    checked: Checked,
+    arrival: Arrival,
 ) -> JsonObject:
     """The trace entry of one task: as the entry of an agent step that was asked and accepted."""
     entry: JsonObject = {
@@ -247,7 +267,7 @@ def _entry(
         "status": "ok",
         "attempts": 1,
         **_marks(task),
-        "log": [{"answer": answer, "rejection": None}],
+        "log": [attempt_entry(answer, None, judge=checked.judge)],
         "answered_by": {"agent": arrival.answered_by, "session": None},
         "prompt": task.prompt,
         "references": [
@@ -257,6 +277,7 @@ def _entry(
         "seconds": arrival.seconds,
         "waited_seconds": waited_seconds(pause.since, arrival.now),
         "pause": pause.id,
+        "result": checked.kept,
     }
     if arrival.stamp is not None:
         entry["at"] = arrival.stamp
@@ -267,15 +288,14 @@ def accepted_answers(
     step: Step,
     pause: PausedAt,
     answers: Mapping[int, JsonObject],
-    kept: Mapping[int, JsonObject],
+    checked: Mapping[int, Checked],
     arrival: Arrival,
 ) -> Accepted:
     """The trace entry and the given answer of each task; `answers` are as they arrived."""
     entries: list[JsonValue] = []
     given: list[GivenAnswer] = []
     for task in pause.tasks:
-        entries.append(
-            _entry(step, pause, task, answers[task.index], arrival) | {"result": kept[task.index]}
-        )
-        given.append(GivenAnswer(step.name, task.passes, kept[task.index]))
+        passed = checked[task.index]
+        entries.append(_entry(step, pause, task, answers[task.index], passed, arrival))
+        given.append(GivenAnswer(step.name, task.passes, passed.kept))
     return Accepted(entries, tuple(given))
