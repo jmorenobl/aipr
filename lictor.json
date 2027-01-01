@@ -456,9 +456,9 @@
         "features/make_api.feature"
       ],
       "text": "Llamadas que corta quien llama (CAN-008, CAN-009, MKA-028). aipr.api.CallCancelledError(AiprError) la lanza un puerto (agente, juez, script, check o modelo de decisión) cuya llamada paró quien llama: el paso y el run quedan cancelled, sin failure, sin otro intento y con position para reanudar. Una pregunta sin respuesta no cuenta como intento; una respuesta cuyo check o juez se paró queda en log con su usage, rejection \"the caller stopped the call\" y sin gate. En make, status cancelled sin MakeAttempt. Con las respuestas de una pausa, la excepción sale de resume y la pausa sigue."
-      },
-      {
-        "paths": [
+    },
+    {
+      "paths": [
         "features/interrupted.feature"
       ],
       "text": "Runs cuyo proceso murió (CUT-001..007). Cada guardado con status running lleva position: el paso o el bucle que acaba de terminar y, en next, adónde va el flujo; sin next, el paso está por ejecutar. Al reanudar, lo que tiene next no se ejecuta otra vez ni deja otra entrada en trace, pero el bucle que lo contiene comprueba su Until como siempre. api.resume gana interrupted: bool = False, y aipr resume, --interrupted: solo cambia que se acepte un run running; nunca se supone. Ningún guardado de más y sin candados. position no se escribe en un run done ni en uno parado en el tope de un bucle. Un next al que ese paso no puede ir hace la position ilegible."
