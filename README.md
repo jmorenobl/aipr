@@ -243,7 +243,7 @@ aipr trace <run_id>                              # what happened, step by step?
 aipr validate <folder> [--json]          # check a procedure; codes follow the AIP 0.9 spec
 aipr graph <folder> [--format mermaid|json]  # steps, their kind and their flow
 aipr run <folder> --inputs JSON [--agent-cmd CMD] [--runs-dir DIR] [--max-attempts N] [--aip-home DIR]
-aipr resume <folder> <run_id> --agent-cmd CMD [--runs-dir DIR] [--max-attempts N]
+aipr resume <folder> <run_id> [--agent-cmd CMD] [--runs-dir DIR] [--max-attempts N]
 aipr resume <folder> <run_id> --pause N --answers JSON [--answered-by NAME] [--agent-cmd CMD] ...
 aipr cancel <run_id> [--runs-dir DIR]    # a run that is paused
 aipr trace <run_id> [--runs-dir DIR] [--step NAME] [--json]
@@ -277,8 +277,11 @@ aipr resume refund 4f1c9a2e7b3d --pause 1 --answers '{"approved": true}' --agent
 
 Answers are as strict as inputs, and go through the checks and the judge of the step. In a `For` the
 passes that wait at one step are asked together, and answered by task: `{"0": {...}, "1": {...}}`. A
-run with no `--agent-cmd` pauses at every `Task_Agent`. The agent never answers a pause: to hand it the
+run or a resume with no `--agent-cmd` pauses at every `Task_Agent`. The agent never answers a pause: to hand it the
 step, cancel the run, take `pause` out of `aipr.toml` and resume it.
+
+If the process dies after an answer is accepted and before the run stops again, the run stays `running`
+and cannot be resumed yet. The answer is in `aipr trace`, but the run has to start again.
 
 ### 🐍 From Python
 
