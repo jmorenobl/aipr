@@ -243,7 +243,7 @@ aipr trace <run_id>                              # what happened, step by step?
 aipr validate <folder> [--json]          # check a procedure; codes follow the AIP 0.9 spec
 aipr graph <folder> [--format mermaid|json]  # steps, their kind and their flow
 aipr run <folder> --inputs JSON [--agent-cmd CMD] [--runs-dir DIR] [--max-attempts N] [--aip-home DIR]
-aipr resume <folder> <run_id> [--agent-cmd CMD] [--runs-dir DIR] [--max-attempts N]
+aipr resume <folder> <run_id> --agent-cmd CMD [--runs-dir DIR] [--max-attempts N]
 aipr resume <folder> <run_id> --pause N --answers JSON [--answered-by NAME] [--agent-cmd CMD] ...
 aipr cancel <run_id> [--runs-dir DIR]    # a run that is paused
 aipr trace <run_id> [--runs-dir DIR] [--step NAME] [--json]
@@ -272,7 +272,7 @@ The run stops there, prints what it asks and exits with `4`. Nothing stays runni
 in a week, from any process that has the run file.
 
 ```bash
-aipr resume refund 4f1c9a2e7b3d --pause 1 --answers '{"approved": "yes"}' --agent-cmd "claude -p"
+aipr resume refund 4f1c9a2e7b3d --pause 1 --answers '{"approved": true}' --agent-cmd "claude -p"
 ```
 
 Answers are as strict as inputs, and go through the checks and the judge of the step. In a `For` the

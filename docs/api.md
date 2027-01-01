@@ -245,7 +245,7 @@ whoever goes on needs only the run file. `RunResult.pause` is what the run file 
   with a cap, also `pass_of`, the cap, and `last_pass`.
 
 ```python
-answers = api.PauseAnswers(pause_id=1, answers={"approved": "yes"}, answered_by="ana")
+answers = api.PauseAnswers(pause_id=1, answers={"approved": True}, answered_by="ana")
 result = api.resume(loaded, run_file, ports, options, answers)
 ```
 
