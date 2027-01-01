@@ -8,6 +8,7 @@ from dataclasses import dataclass, field, replace
 
 from aipr.jsonio import as_count
 from aipr.model import JsonObject, JsonValue, Loop, Procedure, Step
+from aipr.runs.objectlist import read_objects
 
 
 @dataclass(frozen=True)
@@ -83,18 +84,18 @@ def position_json(position: Position) -> JsonObject:
     return data
 
 
-def _read_exited(raw: JsonValue, procedure: Procedure) -> dict[str, int] | None:
-    if not isinstance(raw, list):
+def _read_exit(held: JsonObject) -> tuple[str, int] | None:
+    name, count = held.get("loop"), as_count(held.get("iterations"))
+    if not isinstance(name, str) or count is None:
         return None
-    found: dict[str, int] = {}
-    for each in raw:
-        if not isinstance(each, dict):
-            return None
-        name, count = each.get("loop"), as_count(each.get("iterations"))
-        if not isinstance(name, str) or procedure.find_loop(name) is None or count is None:
-            return None
-        found[name] = count
-    return found
+    return name, count
+
+
+def _read_exited(raw: JsonValue, procedure: Procedure) -> dict[str, int] | None:
+    found = read_objects(raw, _read_exit)
+    if found is None or any(procedure.find_loop(name) is None for name, _ in found):
+        return None
+    return dict(found)
 
 
 def _read_for(raw: JsonObject, over: OpenLoop, procedure: Procedure) -> OpenLoop | None:
@@ -156,34 +157,24 @@ def _read_open_loops(
     return tuple(found)
 
 
-def _read_marks(raw: JsonValue) -> tuple[tuple[str, int], ...] | None:
-    if not isinstance(raw, list):
+def _read_mark(held: JsonObject) -> tuple[str, int] | None:
+    name, number = held.get("loop"), as_count(held.get("pass"))
+    if not isinstance(name, str) or not number:
         return None
-    marks: list[tuple[str, int]] = []
-    for each in raw:
-        name = each.get("loop") if isinstance(each, dict) else None
-        number = as_count(each.get("pass")) if isinstance(each, dict) else None
-        if not isinstance(name, str) or not number:
-            return None
-        marks.append((name, number))
-    return tuple(marks)
+    return name, number
+
+
+def _read_answer(held: JsonObject) -> GivenAnswer | None:
+    marks = read_objects(held.get("passes"), _read_mark)
+    step, updates = held.get("step"), held.get("updates")
+    if isinstance(step, str) and isinstance(updates, dict) and marks is not None:
+        return GivenAnswer(step, marks, updates)
+    return None
 
 
 def _read_answers(raw: JsonValue) -> tuple[GivenAnswer, ...] | None:
     """The answers a run file holds, none when it has no key for them; None if damaged."""
-    if raw is None:
-        return ()
-    if not isinstance(raw, list):
-        return None
-    found: list[GivenAnswer] = []
-    for each in raw:
-        held = each if isinstance(each, dict) else {}
-        step, updates = held.get("step"), held.get("updates")
-        marks = _read_marks(held.get("passes"))
-        if not isinstance(step, str) or marks is None or not isinstance(updates, dict):
-            return None
-        found.append(GivenAnswer(step, marks, updates))
-    return tuple(found)
+    return () if raw is None else read_objects(raw, _read_answer)
 
 
 def read_position(raw: JsonValue, procedure: Procedure) -> Position | None:

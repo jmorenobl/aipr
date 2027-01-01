@@ -25,6 +25,7 @@ from aipr.jsonio import as_cost, as_count, parse_agent_answer
 from aipr.model import Config, Field, JsonObject, JsonValue, LoopPass, Step, StepConfig, StepContext
 from aipr.ports import (
     AgentPort,
+    AgentReply,
     AgentRequest,
     Cancellation,
     Reference,
@@ -263,6 +264,18 @@ class AgentExecutor:
             },
         )
 
+    def _ask(
+        self, step: Step, asked: AgentRequest, log: list[JsonValue]
+    ) -> tuple[AgentReply, float]:
+        """The agent's reply and the seconds it took; an agent that is not there fails the step."""
+        asked_at = self.monotonic()
+        try:
+            reply = self.agent.ask(asked)
+        except AgentUnavailableError as error:
+            log.append(_attempt_entry(None, error))
+            raise _unanswered(step, error, log) from error
+        return reply, self.monotonic() - asked_at
+
     def __call__(
         self, step: Step, state: JsonObject, context: StepContext | None = None
     ) -> StepOutcome:
@@ -282,13 +295,8 @@ class AgentExecutor:
             asked = replace(request, prompt=prompt, attempt=attempt)
             attempt_judge = AttemptJudge(judge, asked) if judge is not None else None
             gates = self._answer_gates(settings, attempt_judge)
-            asked_at = self.monotonic()
-            try:
-                reply = self.agent.ask(asked)
-            except AgentUnavailableError as error:
-                log.append(_attempt_entry(None, error))
-                raise _unanswered(step, error, log) from error
-            waited += self.monotonic() - asked_at
+            reply, took = self._ask(step, asked, log)
+            waited += took
             answer = parse_agent_answer(reply.text)
             try:
                 kept, rejection = self._judged(step, reads, answer, gates)

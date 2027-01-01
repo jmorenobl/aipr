@@ -11,6 +11,7 @@ from aipr.execution.gates import Gate, GateName, checks_gate, judge_gate, type_g
 from aipr.jsonio import as_count
 from aipr.model import Field, JsonObject, JsonValue, Step, StepConfig
 from aipr.ports import AgentPort, AgentRequest, LoopPosition, Reference, ScriptPort
+from aipr.runs.objectlist import read_objects
 from aipr.runs.position import GivenAnswer
 
 type Passes = tuple[tuple[str, int], ...]
@@ -38,36 +39,24 @@ class PausedAt:
     tasks: tuple[PausedTask, ...]
 
 
-def _read_passes(raw: JsonValue) -> Passes | None:
-    if not isinstance(raw, list):
+def _read_pass(held: JsonObject) -> tuple[str, int] | None:
+    name, number = held.get("loop"), as_count(held.get("pass"))
+    if not isinstance(name, str) or number is None:
         return None
-    found: list[tuple[str, int]] = []
-    for each in raw:
-        held = each if isinstance(each, dict) else {}
-        name, number = held.get("loop"), as_count(held.get("pass"))
-        if not isinstance(name, str) or number is None:
-            return None
-        found.append((name, number + 1))  # a pause counts its passes from 0, a trace from 1
-    return tuple(found)
+    return name, number + 1  # a pause counts its passes from 0, a trace from 1
 
 
-def _read_references(raw: JsonValue) -> tuple[Reference, ...] | None:
-    if not isinstance(raw, list):
+def _read_reference(held: JsonObject) -> Reference | None:
+    path, description = held.get("path"), held.get("description")
+    if not isinstance(path, str) or not isinstance(description, str):
         return None
-    found: list[Reference] = []
-    for each in raw:
-        held = each if isinstance(each, dict) else {}
-        path, description = held.get("path"), held.get("description")
-        if not isinstance(path, str) or not isinstance(description, str):
-            return None
-        found.append(Reference(path=path, description=description))
-    return tuple(found)
+    return Reference(path=path, description=description)
 
 
-def _read_task(raw: JsonValue) -> PausedTask | None:
-    held = raw if isinstance(raw, dict) else {}
+def _read_task(held: JsonObject) -> PausedTask | None:
     index, state, prompt = as_count(held.get("index")), held.get("state"), held.get("prompt")
-    passes, references = _read_passes(held.get("passes")), _read_references(held.get("references"))
+    passes = read_objects(held.get("passes"), _read_pass)
+    references = read_objects(held.get("references"), _read_reference)
     if index is None or not isinstance(state, dict) or not isinstance(prompt, str):
         return None
     if passes is None or references is None:
@@ -76,11 +65,8 @@ def _read_task(raw: JsonValue) -> PausedTask | None:
 
 
 def _read_tasks(raw: JsonValue) -> tuple[PausedTask, ...] | None:
-    if not isinstance(raw, list):
-        return None
-    tasks = tuple(_read_task(each) for each in raw)
-    found = tuple(each for each in tasks if each is not None)
-    if len(found) != len(tasks) or [each.index for each in found] != list(range(len(found))):
+    found = read_objects(raw, _read_task)
+    if found is None or [each.index for each in found] != list(range(len(found))):
         return None
     return found
 
