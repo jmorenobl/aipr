@@ -1289,6 +1289,7 @@ class Library:
     decision_bodies: list[api.JsonObject] = field(default_factory=list)
     store_fails_at: str | None = None
     raises_at: tuple[str, str] | None = None
+    raises_once: bool = False
     barrier: threading.Barrier | None = None
     result: api.RunResult | None = None
     error: Exception | None = None
@@ -1362,7 +1363,10 @@ class LibraryAgent:
         if first and library.barrier is not None:
             library.barrier.wait()
         if library.raises_at is not None and library.raises_at[0] == request.step:
-            raise RuntimeError(library.raises_at[1])
+            text = library.raises_at[1]
+            if library.raises_once:
+                library.raises_at = None
+            raise RuntimeError(text)
         library.stop_if_asked(request)
         if library.unavailable_at == request.step:
             raise api.AgentUnavailableError("gone")
@@ -1724,6 +1728,17 @@ def _library_agent_raises(library: Library, text: str, step: str) -> None:
     library.raises_at = (step, text)
 
 
+@given(
+    parsers.re(
+        r'^the library agent raises RuntimeError "(?P<text>[^"]+)" the first time '
+        r'at step "(?P<step>[^"]+)"$'
+    )
+)
+def _library_agent_raises_once(library: Library, text: str, step: str) -> None:
+    library.raises_at = (step, text)
+    library.raises_once = True
+
+
 @given(parsers.re(r'^the library agent is unavailable at step "(?P<step>[^"]+)"$'))
 def _library_agent_unavailable(library: Library, step: str) -> None:
     library.unavailable_at = step
@@ -1902,6 +1917,7 @@ def _resume_through_library(
     max_attempts: int = 3,
     as_paused: bool = False,
     decision_model: api.DecisionModel | None = None,
+    interrupted: bool = False,
 ) -> None:
     """Resume with a copy of the last run file saved for `run_id`, whoever the options name.
 
@@ -1924,7 +1940,9 @@ def _resume_through_library(
     )
     with _error_kept(library):
         loaded = api.load(library.root / name)
-        library.result = api.resume(loaded, given_file, ports, options, answers)
+        library.result = api.resume(
+            loaded, given_file, ports, options, answers, interrupted=interrupted
+        )
 
 
 def _file_to_give(
@@ -2021,6 +2039,16 @@ def _cancel_run_through_library(library: Library, run_id: str) -> None:
 )
 def _cancel_run_from_paused_file(library: Library, run_id: str) -> None:
     _cancel_through_library(library, run_id, as_paused=True)
+
+
+@when(
+    parsers.re(
+        r'^I resume the interrupted run "(?P<run_id>[^"]+)" of "(?P<name>[^"]+)" '
+        r"through the library$"
+    )
+)
+def _resume_interrupted(library: Library, run_id: str, name: str) -> None:
+    _resume_through_library(library, name, run_id, interrupted=True)
 
 
 @when(

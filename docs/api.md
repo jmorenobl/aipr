@@ -94,7 +94,7 @@ Everything else is internal and may change in any version: every other module, a
 | `make(description, ports, options)` | Has an agent write a procedure folder until it is valid. Returns a `MakeResult`. See [Making a procedure](#making-a-procedure). |
 | `load(folder)` | Reads and checks a procedure folder, given as a `Path`. Returns a `LoadedProcedure`. |
 | `run(loaded, inputs, ports, options)` | Runs it to the end. Returns a `RunResult`. |
-| `resume(loaded, run_file, ports, options, answers=None)` | Goes on with a run that failed or was cancelled, or with one that is paused, given its answers. Returns a `RunResult`. |
+| `resume(loaded, run_file, ports, options, answers=None, *, interrupted=False)` | Goes on with a run that failed or was cancelled, with one that is paused, given its answers, or with one whose process died, if you say so. Returns a `RunResult`. |
 | `cancel(run_file, store)` | Cancels a paused run. Returns a `RunResult`. See [Pauses](#pauses). |
 | `graph(loaded)` | The flow as data: what `aipr graph --format json` prints. |
 | `aip_record(loaded, run_file, *, workdir, created, finished)` | Turns the run file of a finished run into the record of the AIP reference console: what `aipr run --aip-home` writes. |
@@ -123,12 +123,18 @@ refuses in the options and the ports and for a run that:
 
 - ran another version of the procedure (another `bundle_id`). Another `aipr.toml` is accepted;
 - is paused, and no `answers` are given; or is not, and they are;
-- is `done`, or `running`: a run whose process died stays `running` and cannot be told from a live one;
+- is `done`, or `running`, unless you say that it was `interrupted`;
 - failed at a loop and not at a step: at its cap (`loop_cap`), or because its list is not a list;
 - has a run file with no usable `position`, as one written before `resume` existed.
 
 Nothing is saved until the first resumed step ends, or until the resume is cancelled before it. Two
 resumes of one run at the same time are not detected: not doing it is up to you.
+
+A run whose process died, or that an exception of a port stopped, stays `running`, and its run file
+cannot tell it from a live one. When you know that nothing runs it, resume it with `interrupted=True`. It
+goes on from its last save: what had ended is not done again and no accepted answer is asked again. The
+step that was under way starts over, so its script or its agent may have run twice. Two processes that
+run it at once would overwrite each other's run file.
 
 ### RunOptions
 
@@ -272,8 +278,7 @@ An accepted answer is saved before any other step runs, and nobody is asked for 
 another pass of the `For` then fails. `cancel` leaves the run `cancelled`; resumed, it asks again. An
 answer and a cancel, or two answers, at the same time: the first counts and the other gets a `UsageError`.
 
-If your program dies after an answer and before the run stops again, the run stays `running`, as any
-other, and cannot be resumed: the answer is in its `trace`, but the run has to start again.
+If your program dies after an answer, resume the run with `interrupted=True`: the answer is kept.
 
 `aipr.toml` may change while a run waits, and the new one counts. Another version of the procedure is
 refused and the pause stands.
@@ -392,7 +397,7 @@ The store gets the whole run file after every step and every loop that ends: `fo
 `result`, `state`, `trace` and, when the run failed, `failure`; when it is paused, `pause`. Two more keys are there only when
 they have something to say:
 
-- `position`: where `resume` goes on, in a run that is paused, was cancelled or failed at a step. Keep it as it
+- `position`: where `resume` goes on, in a run that is running, is paused, was cancelled or failed at a step. Keep it as it
   is: what it has inside is for `resume` and may change in any version.
 - `resumes`: one item per resume, in order: `entries` (how many entries `trace` had), and the
   `status`, the `config_id` and the `failure` the run had, with no `failure` if it was cancelled.
