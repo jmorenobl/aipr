@@ -7,14 +7,9 @@ import pytest
 
 from aipr import api
 from aipr.errors import UsageError
-from tests.unit.registries import StoppedClock
-from tests.unit.test_pause_answering import PausingStore, Scripts, _folder
+from tests.unit.test_pause_answering import PausingStore, _folder, _ports
 
 OPTIONS = api.RunOptions(run_id="r1", record_times=False)
-
-
-def _ports(store: api.RunStore) -> api.RunPorts:
-    return api.RunPorts(agent=None, scripts=Scripts(), store=store, clock=StoppedClock())
 
 
 def _stopped_file(

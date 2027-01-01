@@ -629,22 +629,17 @@ class _Run:
         pending = self.pending
         if pending is not None and opened.others:
             inside = pending.loops[around + 1 :]
-            known[opened.number] = WaitingPass(
-                opened.number,
-                dict(self.state),
-                pending.step,
-                dict(pending.exited),
-                inside,
-                pending.next,
-            )
+            at = replace(pending, exited=dict(pending.exited), loops=inside, answers=())
+            known[opened.number] = WaitingPass(opened.number, dict(self.state), at)
             self.pending = None
         return known
 
     def _go_back_into(self, waiting: WaitingPass, opened: OpenLoop) -> None:
         """Set up the walk of a pass that was left waiting: its state and where it goes in."""
-        self.state, self.exited = dict(waiting.state), dict(waiting.exited)
-        loops = (*self.opened, opened, *waiting.loops)
-        self.pending = Position(waiting.step, dict(waiting.exited), loops, next=waiting.next)
+        at = waiting.at
+        self.state, self.exited = dict(waiting.state), dict(at.exited)
+        loops = (*self.opened, opened, *at.loops)
+        self.pending = replace(at, exited=dict(at.exited), loops=loops)
 
     def _for(self, loop: Loop, opened: OpenLoop) -> str | Halt:
         """Each pass starts from the state at the loop; only the collected values come out.

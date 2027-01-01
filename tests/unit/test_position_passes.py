@@ -59,7 +59,9 @@ def _for(number: int, others: tuple[FinishedPass | WaitingPass, ...]) -> OpenLoo
     return OpenLoop("each", number, items=ITEMS, state=STATE, exited={}, others=others)
 
 
-WAITING = WaitingPass(2, {"items": list(ITEMS), "x": 1}, "work", {}, (OpenLoop("inner", 2),))
+WAITING = WaitingPass(
+    2, {"items": list(ITEMS), "x": 1}, Position("work", {}, (OpenLoop("inner", 2),))
+)
 IN_FOR_WITH_WAITING = Position(
     "work",
     {},

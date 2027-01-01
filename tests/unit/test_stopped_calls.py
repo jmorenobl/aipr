@@ -1,7 +1,6 @@
 """A port that says the caller stopped its call: the step and the run are cancelled, not failed."""
 
 from collections.abc import Sequence
-from copy import deepcopy
 from dataclasses import replace
 from pathlib import Path
 
@@ -9,6 +8,8 @@ import pytest
 
 from aipr import api
 from tests.unit.registries import StoppedClock
+from tests.unit.resuming import as_list
+from tests.unit.test_pause_answering import PausingStore
 
 PROCEDURE = """\
 Procedure work "Measure, decide and write."
@@ -63,7 +64,7 @@ class Ports:
     def __init__(self, stops: str) -> None:
         self.stops = stops
         self.calls: list[str] = []
-        self.saved: list[api.JsonObject] = []
+        self.store = PausingStore()
 
     def _called(self, name: str) -> None:
         self.calls.append(name)
@@ -90,19 +91,16 @@ class Ports:
         text = '{"answers": {"urgent": {"type": "noul", "noul": 0.9}}}'
         return api.HttpReply(status=200, text=text)
 
-    def save(self, _run_id: str, record: api.JsonObject) -> None:
-        self.saved.append(deepcopy(record))
-
-    def save_if_paused(self, _run_id: str, record: api.JsonObject, _pause_id: int) -> bool:
-        self.saved.append(deepcopy(record))
-        return True
+    @property
+    def saved(self) -> list[api.JsonObject]:
+        return self.store.saves
 
     def all(self, observer: api.RunObserver | None = None) -> api.RunPorts:
         return api.RunPorts(
             observer=observer,
             agent=self,
             scripts=self,
-            store=self,
+            store=self.store,
             clock=StoppedClock(),
             decisions=self,
             judge_for=lambda _text: self,
@@ -119,9 +117,7 @@ def _folder(root: Path, config: str = CONFIG) -> api.LoadedProcedure:
 
 
 def _last_entry(record: api.JsonObject) -> api.JsonObject:
-    trace = record["trace"]
-    assert isinstance(trace, list)
-    entry = trace[-1]
+    entry = as_list(record["trace"])[-1]
     assert isinstance(entry, dict)
     return entry
 
@@ -158,8 +154,7 @@ def test_the_answer_whose_gates_were_stopped_is_logged_with_what_it_used(tmp_pat
 
     api.run(_folder(tmp_path), {"text": "Hi"}, ports.all(), OPTIONS)
 
-    log = _last_entry(ports.saved[-1])["log"]
-    assert isinstance(log, list)
+    log = as_list(_last_entry(ports.saved[-1])["log"])
     assert isinstance(log[0], dict)
     usage = log[0].pop("usage")
     assert isinstance(usage, dict)

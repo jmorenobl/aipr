@@ -674,6 +674,7 @@ def resume(
     procedure = content_of(loaded).procedure
     resumption = _resumption(procedure, run_file)
     start = procedure.steps[0]
-    if resumption.position.step == start.name:  # its inputs are still to be checked, as in run
+    at = resumption.position
+    if at.step == start.name and at.next is None:  # its inputs are still to be checked, as in run
         refuse_bad_inputs(start, resumption.state)
     return resume_procedure(procedure, resumption, *_run_parts(loaded, ports, options))
