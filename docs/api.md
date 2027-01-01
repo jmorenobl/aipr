@@ -139,6 +139,7 @@ resumes of one run at the same time are not detected: not doing it is up to you.
 | `agent_name` | The name the run file gives the agent. |
 | `record_times` | Whether the trace entry of a step that ended `ok` says when, in UTC. Yes by default. The other entries have no time. |
 | `reference_root` | What a prompt puts before the path of a reference. `None` is the procedure folder; `""` leaves the path as the procedure writes it, so the prompt shows no path of your server. |
+| `decision_model` | The `DecisionModel(url, model)` that every `Decide` asks, instead of the one in `aipr.toml`. `None` is the one in `aipr.toml`. Give it again to `resume`. The run file says which model answered each `Decide`, in the `answered_by` of its entry; `config_id` is still that of `aipr.toml`. |
 
 ## How a run ends
 

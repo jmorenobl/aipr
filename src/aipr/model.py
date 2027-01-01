@@ -370,7 +370,7 @@ class StepConfig:
 
 
 @dataclass(frozen=True)
-class DecisionModelConfig:
+class DecisionModel:
     """Where the decision model of a Decide listens and what it is called."""
 
     url: str
@@ -382,7 +382,7 @@ class Config:
     """The whole aipr.toml."""
 
     steps: tuple[tuple[str, StepConfig], ...] = ()
-    decision_model: DecisionModelConfig | None = None
+    decision_model: DecisionModel | None = None
 
     def for_step(self, name: str) -> StepConfig:
         return dict(self.steps).get(name, StepConfig())

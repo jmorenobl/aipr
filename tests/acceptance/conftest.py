@@ -1599,11 +1599,15 @@ def _run(
     decisions: bool = True,
     max_attempts: int = 3,
     reference_root: str | None = None,
+    decision_model: api.DecisionModel | None = None,
 ) -> None:
     given_inputs = json.loads(inputs)
     ports = _ports(library, judges=judges, decisions=decisions)
     options = api.RunOptions(
-        run_id=run_id, max_attempts=max_attempts, reference_root=reference_root
+        run_id=run_id,
+        max_attempts=max_attempts,
+        reference_root=reference_root,
+        decision_model=decision_model,
     )
     with _error_kept(library):
         library.result = api.run(api.load(library.root / name), given_inputs, ports, options)
@@ -1821,6 +1825,35 @@ def _run_without_decisions(library: Library, name: str, run_id: str, docstring: 
     _run(library, name, run_id, docstring, decisions=False)
 
 
+_DECISION_MODEL = r'with the decision model "(?P<model>[^"]+)" at "(?P<url>[^"]*)"'
+
+
+@when(
+    parsers.re(
+        rf'^I run "(?P<name>[^"]+)" through the library, {_DECISION_MODEL}, '
+        r'as run "(?P<run_id>[^"]+)" with inputs:$'
+    )
+)
+def _run_with_decision_model(
+    library: Library, name: str, model: str, url: str, run_id: str, docstring: str
+) -> None:
+    given = api.DecisionModel(url=url, model=model)
+    _run(library, name, run_id, docstring, decision_model=given)
+
+
+@when(
+    parsers.re(
+        r'^I resume the run "(?P<run_id>[^"]+)" of "(?P<name>[^"]+)" through the library, '
+        rf"{_DECISION_MODEL}$"
+    )
+)
+def _resume_with_decision_model(
+    library: Library, run_id: str, name: str, model: str, url: str
+) -> None:
+    given = api.DecisionModel(url=url, model=model)
+    _resume_through_library(library, name, run_id, decision_model=given)
+
+
 @when(
     parsers.re(
         r'^I run "(?P<name>[^"]+)" through the library, with an empty reference root, '
@@ -1844,6 +1877,7 @@ def _resume_through_library(
     answers: api.PauseAnswers | None = None,
     max_attempts: int = 3,
     as_paused: bool = False,
+    decision_model: api.DecisionModel | None = None,
 ) -> None:
     """Resume with a copy of the last run file saved for `run_id`, whoever the options name.
 
@@ -1861,7 +1895,9 @@ def _resume_through_library(
     library.resumed_with = given_file
     library.resumed_before = json.loads(json.dumps(saved))
     ports = _ports(library, judges=judges, answering=True)
-    options = api.RunOptions(run_id=options_run_id or run_id, max_attempts=max_attempts)
+    options = api.RunOptions(
+        run_id=options_run_id or run_id, max_attempts=max_attempts, decision_model=decision_model
+    )
     with _error_kept(library):
         loaded = api.load(library.root / name)
         library.result = api.resume(loaded, given_file, ports, options, answers)

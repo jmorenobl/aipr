@@ -7,7 +7,7 @@ from http import HTTPStatus
 from aipr.errors import StepFailedError
 from aipr.execution.executors import StepOutcome, no_clock, read_state
 from aipr.jsonio import as_number, as_probability, parse_object
-from aipr.model import DecisionModelConfig, JsonObject, JsonValue, Question, Step, StepContext
+from aipr.model import DecisionModel, JsonObject, JsonValue, Question, Step, StepContext
 from aipr.ports import DecisionPort
 from aipr.templates import as_text, fill_paths
 
@@ -144,7 +144,7 @@ class DecideExecutor:
     """Asks the decision model once and writes its answers as one key."""
 
     port: DecisionPort
-    model: DecisionModelConfig | None
+    model: DecisionModel | None
     monotonic: Callable[[], float] = no_clock
 
     def __call__(
@@ -184,7 +184,7 @@ class DecideExecutor:
         )
 
 
-def _failure(model: DecisionModelConfig, step: Step, cause: str) -> StepFailedError:
+def _failure(model: DecisionModel, step: Step, cause: str) -> StepFailedError:
     return StepFailedError(
         step.name,
         f"decision_model_failed: the decision model {model.model} at "
@@ -194,7 +194,7 @@ def _failure(model: DecisionModelConfig, step: Step, cause: str) -> StepFailedEr
 
 
 def _read_reply(
-    model: DecisionModelConfig, step: Step, status: int | None, text: str
+    model: DecisionModel, step: Step, status: int | None, text: str
 ) -> tuple[JsonObject, JsonValue]:
     """The answers of a successful reply and the model it names; a failure otherwise."""
     if status is None:

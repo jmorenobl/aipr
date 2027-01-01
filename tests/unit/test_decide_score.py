@@ -4,7 +4,7 @@ import pytest
 
 from aipr.errors import StepFailedError
 from aipr.execution.decide import DecideExecutor, build_request
-from aipr.model import DecisionModelConfig, Field, JsonObject, JsonValue, Question, Step
+from aipr.model import DecisionModel, Field, JsonObject, JsonValue, Question, Step
 from aipr.ports import HttpReply
 
 LEVELS = ("low", "medium", "high")
@@ -39,7 +39,7 @@ def answer(**changes: JsonValue) -> JsonObject:
 
 
 def ask(raw: JsonObject) -> JsonObject:
-    executor = DecideExecutor(FakeClient(raw), DecisionModelConfig("http://m", "d3"))
+    executor = DecideExecutor(FakeClient(raw), DecisionModel("http://m", "d3"))
     return executor(STEP, {"message": "hi"}).updates
 
 

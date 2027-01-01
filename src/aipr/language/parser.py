@@ -25,7 +25,7 @@ from aipr.language.loops import LoopDraft, read_loop_header
 from aipr.model import (
     CONTINUE_TARGET,
     Config,
-    DecisionModelConfig,
+    DecisionModel,
     KindName,
     Loop,
     Procedure,
@@ -392,7 +392,7 @@ def parse_config(text: str) -> Config:
     )
 
 
-def _decision_model(model: object) -> DecisionModelConfig | None:
+def _decision_model(model: object) -> DecisionModel | None:
     if model is None:
         return None
     if (
@@ -403,7 +403,7 @@ def _decision_model(model: object) -> DecisionModelConfig | None:
         and model["url"]
         and model["model"]
     ):
-        return DecisionModelConfig(model["url"], model["model"])
+        return DecisionModel(model["url"], model["model"])
     raise _invalid_config("decision_model must be a table with url and model strings")
 
 
