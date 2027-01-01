@@ -9,6 +9,7 @@ from aipr.adapters.aiphome import AipHomeStore
 from aipr.cli.options import Command, add_run_options, inputs_of
 from aipr.cli.report import report_run
 from aipr.cli.wiring import prepared_store, run_options, run_ports
+from aipr.errors import UsageError
 
 
 def _configure(parser: argparse.ArgumentParser) -> None:
@@ -23,6 +24,9 @@ def _run(args: argparse.Namespace) -> api.RunResult:
     ports = run_ports(args, store)
     if args.aip_home is None:
         return api.run(loaded, inputs, ports, run_options(args, record_times=False))
+    pausing = api.first_pausing_step(loaded, ports)
+    if pausing is not None:
+        raise UsageError(f"--aip-home records only runs that cannot pause: step {pausing} pauses")
     home = AipHomeStore(args.aip_home)
     home.prepare()
     created = clock.now()

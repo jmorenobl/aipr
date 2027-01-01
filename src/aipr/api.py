@@ -297,11 +297,22 @@ def _pausing(loaded: LoadedProcedure, ports: RunPorts) -> frozenset[str]:
     )
 
 
-def _require_pause_store(pausing: frozenset[str], loaded: LoadedProcedure, ports: RunPorts) -> None:
+def first_pausing_step(loaded: LoadedProcedure, ports: RunPorts) -> str | None:
+    """The first step, in the order of the procedure, at which a run with these ports pauses.
+
+    For aipr's own CLI: not public.
+    """
+    pausing = _pausing(loaded, ports)
+    return next(
+        (step.name for step in content_of(loaded).procedure.steps if step.name in pausing), None
+    )
+
+
+def _require_pause_store(loaded: LoadedProcedure, ports: RunPorts) -> None:
     """A step that can pause needs a store that saves only a run still paused."""
-    if not pausing or isinstance(ports.store, PauseStore):
+    first = first_pausing_step(loaded, ports)
+    if first is None or isinstance(ports.store, PauseStore):
         return
-    first = next(step.name for step in content_of(loaded).procedure.steps if step.name in pausing)
     raise UsageError(f"step {first} can pause and the store has no save_if_paused")
 
 
@@ -423,7 +434,7 @@ def _require_startable(loaded: LoadedProcedure, ports: RunPorts, options: RunOpt
     _require_attempts(options.max_attempts)
     _require_judge_for(loaded, ports)
     _require_decisions(loaded, ports)
-    _require_pause_store(_pausing(loaded, ports), loaded, ports)
+    _require_pause_store(loaded, ports)
 
 
 def run(
