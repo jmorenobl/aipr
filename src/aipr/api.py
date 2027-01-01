@@ -50,6 +50,7 @@ from aipr.execution.events import (
     StepStarted,
 )
 from aipr.execution.executors import Executor, ScriptExecutor, build_registry, refuse_bad_inputs
+from aipr.execution.pausing import pause_is_over
 from aipr.execution.runner import (
     Answering,
     Clocks,
@@ -582,8 +583,24 @@ def _resume_answered(
 
 
 def cancel(run_file: JsonObject, store: RunStore) -> RunResult:
-    """Cancel a paused run from outside; a late answer to its pause is then refused."""
-    raise NotImplementedError
+    """Cancel a paused run from outside; a late answer to its pause is then refused.
+
+    The run file keeps its position, so resuming the cancelled run asks again.
+    """
+    run_id, status = run_file.get("run_id"), run_file.get("status")
+    require_plain_run_id(run_id)
+    if status != "paused":
+        raise UsageError(f"run {run_id} is {status}: only a paused run can be cancelled")
+    pause = read_pause(run_file.get("pause"))
+    if pause is None:
+        raise UsageError(f"run {run_id} cannot be cancelled: its run file does not say its pause")
+    if not isinstance(store, PauseStore):
+        raise UsageError(f"step {pause.step} is paused and the store has no save_if_paused")
+    record = {key: value for key, value in deepcopy(run_file).items() if key != "pause"}
+    record |= {"status": "cancelled", "done": False}
+    if not store.save_if_paused(str(run_id), record, pause.id):
+        raise pause_is_over(str(run_id), pause.id)
+    return RunResult(run_id=str(run_id), status="cancelled")
 
 
 def resume(

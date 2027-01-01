@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 
+from aipr.errors import UsageError
 from aipr.execution.agent_step import render_instruction
 from aipr.execution.executors import read_state
 from aipr.model import JsonObject, JsonValue, Loop, LoopPass, Procedure, Step
@@ -52,6 +53,11 @@ def pause_task(
         "labels": labels,
         "descriptions": {item.name: item.description for item in step.produces},
     }
+
+
+def pause_is_over(run_id: str, pause_id: int) -> UsageError:
+    """What is told to whoever comes late: another answer or a cancel got to the pause first."""
+    return UsageError(f"pause {pause_id} of run {run_id} is over: it was answered or cancelled")
 
 
 def pause_object(pause_id: int, step: str, since: str, tasks: list[JsonValue]) -> JsonObject:

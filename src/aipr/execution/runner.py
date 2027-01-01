@@ -17,7 +17,7 @@ from aipr.execution.events import (
 from aipr.execution.executors import Executor, StepOutcome, no_clock, read_state, refuse_bad_inputs
 from aipr.execution.history import run_history
 from aipr.execution.loop_view import loop_view
-from aipr.execution.pausing import pause_object, pause_task
+from aipr.execution.pausing import pause_is_over, pause_object, pause_task
 from aipr.execution.reads import refuse_reads
 from aipr.jsonio import as_number
 from aipr.model import (
@@ -373,10 +373,7 @@ class _Run:
         record = self._record("running")
         record["position"] = position_json(replace(pending, answers=tuple(self.answers)))
         if not answering.store.save_if_paused(self.identity.run_id, record, answering.pause_id):
-            raise UsageError(
-                f"pause {answering.pause_id} of run {self.identity.run_id} is over: "
-                "it was answered or cancelled"
-            )
+            raise pause_is_over(self.identity.run_id, answering.pause_id)
 
     def _failed(self, failure: RunFailure) -> RunResult:
         return RunResult(run_id=self.identity.run_id, status="failed", failure=failure)
