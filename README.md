@@ -223,11 +223,12 @@ AIP is Zach Blumenfeld's and Jim Webber's work. If you want AIP itself, go there
 ## Quick start
 
 ```bash
-uv tool install git+https://github.com/jmorenobl/aipr   # or: pipx install git+https://…
+uv tool install aipr   # or: pipx install aipr
 aipr --help
 ```
 
-Python 3.12 or later. AIPR uses only the standard library at runtime.
+Python 3.12 or later, on Linux or macOS; Windows is not supported. AIPR uses only the standard
+library at runtime. What each version brings is in [`CHANGELOG.md`](CHANGELOG.md).
 
 ```bash
 aipr validate my-procedure                       # is it valid AIP?
