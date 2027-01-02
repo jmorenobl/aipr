@@ -82,3 +82,7 @@ def _library_graph_is_printed(world: "World", library_graph: LibraryGraph, comma
     except json.JSONDecodeError:
         printed = None
     assert printed == library_graph.graph, outcome.output
+
+
+@scenario(FEATURE, "An agent step says whether aipr.toml pauses it and which files it may open")
+def test_grj_007() -> None: ...

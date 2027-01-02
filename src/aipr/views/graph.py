@@ -199,6 +199,8 @@ def _json_node(config: Config, step: Step) -> JsonObject:
             "checks": list(settings.checks),
             "judge": settings.judge or None,
             "criteria": settings.criteria or None,
+            "pause": settings.pause,
+            "references": [path for path, _ in step.references],
         }
     return node
 
