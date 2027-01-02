@@ -431,10 +431,12 @@ def _max_attempts(table: dict[str, object]) -> int | None:
     return attempts
 
 
-def _criteria(table: dict[str, object]) -> str:
+def _criteria(name: str, table: dict[str, object], judge: str | None) -> str:
     criteria = table.get("criteria", "")
     if not isinstance(criteria, str):
         raise _invalid_config("criteria must be a text")
+    if criteria and judge is None:  # only a judge reads them: they would never be checked
+        raise _invalid_config(f"{name} has criteria and no judge")
     return criteria
 
 
@@ -459,10 +461,11 @@ def _step_config(name: str, table: dict[str, object]) -> StepConfig:
     checks = table.get("checks", [])
     if not isinstance(checks, list) or not all(isinstance(item, str) for item in checks):
         raise _invalid_config("checks must be a list of paths")
+    judge = _judge_command(table)
     return StepConfig(
         checks=tuple(str(item) for item in checks),
         max_attempts=_max_attempts(table),
-        judge=_judge_command(table),
-        criteria=_criteria(table),
+        judge=judge,
+        criteria=_criteria(name, table, judge),
         pause=_pause(table),
     )

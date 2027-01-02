@@ -306,6 +306,7 @@ max_attempts = 3
 
 A check that fails prints its reason, and that reason goes back to the agent like a type error.
 A key that a step of `aipr.toml` does not have is an error, so a misspelt gate is never skipped in silence.
+`criteria` with no `judge` are an error too: nobody would check them.
 
 ### ⚖️ The decision model
 

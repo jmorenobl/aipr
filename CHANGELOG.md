@@ -3,6 +3,12 @@
 What counts as a breaking change, and which version it raises, is in
 [`docs/api.md`](docs/api.md#versions).
 
+## Unreleased
+
+- **Breaking:** `criteria` with no `judge` in a `[steps.<name>]` table of `aipr.toml` is an
+  `invalid_config` error. They were accepted and never checked. Add a `judge`, or remove them: a run
+  that waits to be resumed can go on after either.
+
 ## 0.1.0
 
 The first published version. On PyPI it is `aip-runner`; the command and the package are `aipr`.
