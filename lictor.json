@@ -473,7 +473,7 @@
       "paths": [
         "features/examples.feature"
       ],
-      "text": "Ejemplos para quien usa aipr como biblioteca (EXA-001..015). aipr.examples es un paquete público que solo importa el núcleo compartido: datos (EXAMPLES, una tupla) y Example, sin escribir ficheros ni ejecutar nada. Los procedimientos son de aipr, nunca copias de los de AIP. Un ejemplo entra solo si ve un fallo de un puerto que los demás no ven, o si trae un tipo de paso que falta. problems(run_file) mira el fichero guardado, no el RunResult. El código de docs/api.md lo ejecuta tests/unit/test_api_docs.py."
+      "text": "Ejemplos para quien usa aipr como biblioteca (EXA-001..017). aipr.examples es un paquete público que solo importa el núcleo compartido: datos (EXAMPLES, una tupla) y Example, sin escribir ficheros ni ejecutar nada. Los procedimientos son de aipr, nunca copias de los de AIP. Un ejemplo entra solo si ve un fallo de un puerto que los demás no ven, o si trae un tipo de paso que falta. problems(run_file) mira el fichero guardado, no el RunResult. El código de docs/api.md lo ejecuta tests/unit/test_api_docs.py."
     }
   ]
 }

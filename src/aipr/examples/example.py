@@ -57,30 +57,30 @@ class Example:
     inputs: JsonObject
     result: JsonObject | None = None
     """What the run returns, or None when it has to fail."""
-    failure: str | None = None
+    failure_message: str | None = None
     """The message of the failure, when it has to fail."""
     pause_answers: JsonObject | None = None
     """The answers to its pause, or None when it does not pause."""
     replies: Answers = field(default_factory=dict)
     verdicts: Answers = field(default_factory=dict)
-    decisions: tuple[JsonObject, ...] = ()
+    decision_answers: tuple[JsonObject, ...] = ()
 
     def agent(self) -> AgentPort:
         """An agent, also for the judge, that gives the written answers. Use a new one per run."""
         return _WrittenAgent(self.name, self.replies, self.verdicts)
 
-    def decision_port(self) -> DecisionPort:
+    def decisions(self) -> DecisionPort:
         """A decision model that gives the written answers. Use a new one per run."""
-        return _WrittenDecisions(self.name, self.decisions)
+        return _WrittenDecisions(self.name, self.decision_answers)
 
     def problems(self, run_file: JsonObject) -> tuple[str, ...]:
         """What the run file, as you stored it, has that it should not; nothing if it is right."""
         failure = run_file.get("failure")
         message = failure.get("message") if isinstance(failure, dict) else None
-        status = "done" if self.failure is None else "failed"
+        status = "done" if self.failure_message is None else "failed"
         found = (
             ("run", run_file.get("status"), status),
             ("result", run_file.get("result"), self.result),
-            ("failure", message, self.failure),
+            ("failure", message, self.failure_message),
         )
         return tuple(f"the {what} is {got}, not {want}" for what, got, want in found if got != want)

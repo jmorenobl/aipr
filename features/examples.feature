@@ -85,3 +85,13 @@ Feature: Example procedures that come with aipr, to check a program that runs pr
   Scenario: A question the example has no answer for ends the run with its cause
     When I ask the agent of the example "notes" about the step "other"
     Then the agent is unavailable with the cause "the example notes has no answer left for other"
+
+  @EXA-016
+  Scenario: The examples end as they say whatever attempts the program gives a step
+    When I run every example through the library with at most 1 attempt
+    Then no example has problems
+
+  @EXA-017
+  Scenario: The examples end as they say where scripts do not use UTF-8 by themselves
+    When I run every example through the library with scripts whose own encoding is not UTF-8
+    Then no example has problems

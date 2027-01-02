@@ -1,6 +1,9 @@
 """Acceptance tests of features/examples.feature: every example through ports, right and wrong."""
 
 import json
+import os
+import subprocess
+import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -83,6 +86,14 @@ def test_exa_014() -> None: ...
 def test_exa_015() -> None: ...
 
 
+@scenario(FEATURE, "The examples end as they say whatever attempts the program gives a step")
+def test_exa_016() -> None: ...
+
+
+@scenario(FEATURE, "The examples end as they say where scripts do not use UTF-8 by themselves")
+def test_exa_017() -> None: ...
+
+
 type Scripts = Callable[[Path], api.ScriptPort]
 type Spoil = Callable[[api.ScriptResult], api.ScriptResult]
 
@@ -118,6 +129,34 @@ class WrongScripts:
         words = [each for word in arguments for each in spoil_word(word)]
         result = self.right.run(script, payload, words)
         return SPOILED.get(self.fault, lambda it: it)(result)
+
+
+@dataclass(frozen=True)
+class Utf8Scripts:
+    """A right port that sends text as UTF-8 to a Python whose own encoding is another."""
+
+    folder: Path
+
+    def interpreter_version(self) -> tuple[int, ...]:
+        return sys.version_info[:3]
+
+    def run(
+        self, script: str, payload: api.JsonObject, arguments: Sequence[str] = ()
+    ) -> api.ScriptResult:
+        done = subprocess.run(
+            [sys.executable, script, *arguments],
+            cwd=self.folder,
+            env={**os.environ, "PYTHONIOENCODING": "latin-1"},
+            input=json.dumps(payload, ensure_ascii=False).encode(),
+            capture_output=True,
+            check=False,
+        )
+        return api.ScriptResult(
+            ok=done.returncode == 0,
+            output=done.stdout.decode(),
+            exit_code=done.returncode,
+            stderr=done.stderr.decode(),
+        )
 
 
 @dataclass
@@ -182,18 +221,19 @@ def _ending(
     scripts: Scripts,
     store: api.RunStore,
     read: Callable[[str], api.JsonObject],
+    max_attempts: int,
 ) -> tuple[str, ...]:
     """What is wrong with the example once it ran: its problems, or the error that stopped it."""
     agent = example.agent()
     ports = api.RunPorts(
         agent=agent,
         judge_for=lambda _text: agent,
-        decisions=example.decision_port(),
+        decisions=example.decisions(),
         scripts=scripts(folder),
         store=store,
         clock=SystemClock(),
     )
-    options = api.RunOptions(run_id=example.name)
+    options = api.RunOptions(run_id=example.name, max_attempts=max_attempts)
     loaded = _load(example, folder)
     result = api.run(loaded, example.inputs, ports, options)
     if example.pause_answers is None or result.pause is None:
@@ -220,9 +260,10 @@ def _endings(
     scripts: Scripts,
     store: api.RunStore,
     read: Callable[[str], api.JsonObject],
+    max_attempts: int = 3,
 ) -> Endings:
     return {
-        each.name: _ending(each, tmp_path / each.name, scripts, store, read)
+        each.name: _ending(each, tmp_path / each.name, scripts, store, read, max_attempts)
         for each in examples.EXAMPLES
     }
 
@@ -233,6 +274,21 @@ def _run_right(tmp_path: Path) -> Endings:
     runs.mkdir()
     store = FileStore(runs)
     return _endings(tmp_path, SubprocessScripts, store.port, store.read)
+
+
+@when("I run every example through the library with at most 1 attempt", target_fixture="endings")
+def _run_one_attempt(tmp_path: Path) -> Endings:
+    store = MemoryStore()
+    return _endings(tmp_path, SubprocessScripts, store, store.read, max_attempts=1)
+
+
+@when(
+    "I run every example through the library with scripts whose own encoding is not UTF-8",
+    target_fixture="endings",
+)
+def _run_utf8(tmp_path: Path) -> Endings:
+    store = MemoryStore()
+    return _endings(tmp_path, Utf8Scripts, store, store.read)
 
 
 @when(
@@ -302,7 +358,7 @@ def _one_pauses(nodes: list[api.JsonObject]) -> None:
 
 @then('one of them ends as "failed"')
 def _one_fails() -> None:
-    assert any(each.failure is not None for each in examples.EXAMPLES)
+    assert any(each.failure_message is not None for each in examples.EXAMPLES)
 
 
 @when(

@@ -401,12 +401,14 @@ through your own ports and look at the run file you stored:
 
 ```python
 import json
+import tempfile
 from pathlib import Path
 
 from aipr import api, examples
 from aipr.adapters import FileRunStore, SubprocessScripts, SystemClock
 
-runs = Path("example-runs")
+home = Path(tempfile.mkdtemp())  # a new one each time: the run ids repeat
+runs = home / "runs"
 runs.mkdir()
 
 
@@ -415,7 +417,7 @@ def stored(run_id: str) -> api.JsonObject:
 
 
 def check(example: examples.Example) -> list[str]:
-    folder = Path("examples") / example.name
+    folder = home / example.name
     for path, text in example.files.items():
         (folder / path).parent.mkdir(parents=True, exist_ok=True)
         (folder / path).write_text(text, encoding="utf-8")
@@ -424,7 +426,7 @@ def check(example: examples.Example) -> list[str]:
     ports = api.RunPorts(
         agent=agent,
         judge_for=lambda _text: agent,
-        decisions=example.decision_port(),
+        decisions=example.decisions(),
         scripts=SubprocessScripts(folder),  # yours
         store=FileRunStore(runs),  # yours
         clock=SystemClock(),  # yours
@@ -455,9 +457,9 @@ An exception is a problem too: a store that loses the answer to a pause ends in 
 - **What it does not:** your agent, your judge and your decision model. The example answers for them.
 
 Each `Example` has a `name`, what it `shows`, its `files` and `inputs`, and how its run ends: its
-`result`, or the message of its `failure`. `pause_answers` is `None` when it does not pause. `agent()`
-and `decision_port()` give new objects each time, one for each run: they hold what is left to answer
-(`replies`, `verdicts` and `decisions`). `problems(run_file)` is empty when the run ended as it had to.
+`result`, or its `failure_message`. `pause_answers` is `None` when it does not pause. `agent()`
+and `decisions()` give new objects each time, one for each run: they hold what is left to answer
+(`replies`, `verdicts` and `decision_answers`). `problems(run_file)` is empty when the run ended as it had to.
 
 `EXAMPLES`, and the fields and methods of `Example`, are public. Which examples there are, their names
 and what they hold may change in any version, so go over all of them and name none.

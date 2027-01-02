@@ -43,7 +43,7 @@ import json
 import sys
 from pathlib import Path
 
-payload = json.load(sys.stdin)
+payload = json.loads(sys.stdin.buffer.read())
 state = payload["state"]
 rates = json.loads(payload["assets"]["rates"])
 same = json.loads(Path(sys.argv[3]).read_text(encoding="utf-8"))
@@ -86,6 +86,7 @@ if "refund" not in reply:
 
 REPLY_CONFIG = """\
 [steps.answer]
+max_attempts = 3
 checks = ["scripts/check.py"]
 judge = "example"
 criteria = "It promises no date."
@@ -259,7 +260,7 @@ EXAMPLES = (
         shows="a run that fails because its script does",
         files={"procedure.aip": BROKEN, "scripts/check.py": BROKEN_SCRIPT},
         inputs={"number": 1},
-        failure="scripts/check.py exited with code 1: out of order",
+        failure_message="scripts/check.py exited with code 1: out of order",
     ),
     Example(
         name="notes",
@@ -272,7 +273,7 @@ EXAMPLES = (
                 {"summary": "Two notes, one urgent.", "clear": True},
             )
         },
-        decisions=(
+        decision_answers=(
             {"urgent": {"type": "noul", "noul": 0.1}},
             {"urgent": {"type": "noul", "noul": 0.9}},
         ),
