@@ -499,9 +499,11 @@ The run file has the inputs, the prompts and every answer. Store it as you would
 `graph(loaded)` returns `format_version`, `name` and three lists:
 
 - `nodes`, one per step: `id`, `kind`, `loop` (the innermost loop around it, or `null`),
-  `instruction`, `reads` and `produces`. `reads` has the keys as the step writes them, with the whole
-  path (`verdict.angry`); in `end` they are what the procedure returns. The `instruction` has its
-  `{keys}` not filled in, and is the text of the file when the step has a `Prompt`. A script step adds
+  `description`, `instruction`, `reads` and `produces`. `reads` has the keys as the step writes them,
+  with the whole path (`verdict.angry`); in `end` they are what the procedure returns. The `description`
+  is the string in the header of the step, or the one a named string stands for; `""` when there is
+  none. The `instruction` is that same text, unless the step has a `Prompt`: then it is the text of the
+  file. Neither has its `{keys}` filled in. A script step adds
   `script` and `arguments`, what its `Command` gives the script. An agent step adds `gates`, in the order
   they run, `checks`, their paths, and the `judge` and `criteria` of `aipr.toml`, or `null`; `pause`,
   whether `aipr.toml` says that the step pauses, and `references`, the paths under `references/` that

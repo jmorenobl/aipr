@@ -124,7 +124,10 @@ class Step:
 
     name: str
     kind: KindName
+    description: str = ""
+    """The string of the step's header, a named string resolved; empty without one."""
     instruction: str = ""
+    """What the step is told to do: its description, or the text of its Prompt file once loaded."""
     reads: tuple[str, ...] = ()
     produces: tuple[Field, ...] = ()
     next_step: str = ""
