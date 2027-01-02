@@ -31,7 +31,6 @@ import re
 import sys
 import time
 from pathlib import Path
-from socketserver import ThreadingTCPServer
 
 base = Path(sys.argv[1])
 mode = sys.argv[2]
@@ -78,7 +77,6 @@ if len(payload["output"].get({key!r}, "")) > {limit}:
 
 SCRIPT_SOURCE = """import sys
 from pathlib import Path
-from socketserver import ThreadingTCPServer
 
 record = Path({record!r})
 record.parent.mkdir(parents=True, exist_ok=True)
