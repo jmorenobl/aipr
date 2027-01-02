@@ -5,6 +5,9 @@ What counts as a breaking change, and which version it raises, is in
 
 ## Unreleased
 
+- **Breaking:** `criteria` with no `judge` in a `[steps.<name>]` table of `aipr.toml` is an
+  `invalid_config` error. They were accepted and never checked. Add a `judge`, or remove them: a run
+  that waits to be resumed can go on after either.
 - Each node of `aipr.api.graph` and of `aipr graph --format json` has a `description`: the string the
   step has in `procedure.aip`, also when its `Prompt` is a file.
 

@@ -882,3 +882,18 @@ def test_config_with_max_attempts_that_is_not_a_positive_whole_number_is_refused
 def test_config_with_criteria_that_is_not_a_text_is_refused() -> None:
     with pytest.raises(ProcedureError, match="invalid_config: criteria must be a text"):
         parse_config("[steps.draft]\ncriteria = 3\n")
+
+
+def test_config_with_criteria_and_no_judge_is_refused() -> None:
+    with pytest.raises(ProcedureError, match="invalid_config: draft has criteria and no judge"):
+        parse_config('[steps.draft]\ncriteria = "Short."\n')
+
+
+def test_config_with_empty_criteria_needs_no_judge() -> None:
+    config = parse_config('[steps.draft]\ncriteria = ""\n')
+    assert config.for_step("draft").criteria == ""
+
+
+def test_config_with_a_judge_needs_no_criteria() -> None:
+    config = parse_config('[steps.draft]\njudge = "j"\n')
+    assert config.for_step("draft").judge == "j"

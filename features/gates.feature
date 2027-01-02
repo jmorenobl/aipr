@@ -287,3 +287,15 @@ Feature: Verification gates on agent steps
     And its "code" is "server"
     And the output contains "the judge command did not run"
     And the test agent was called 1 times for step "summarise"
+
+  @GAT-015
+  Scenario: Criteria with no judge to read them are not valid, so they are not skipped in silence
+    Given the procedure "summary" has aipr.toml:
+      """
+      [steps.summarise]
+      checks = ["scripts/short.py"]
+      criteria = "The summary mentions the cat."
+      """
+    When I run "aipr validate summary"
+    Then the exit code is 1
+    And the output contains the line "aipr.toml: error invalid_config: summarise has criteria and no judge"

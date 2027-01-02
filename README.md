@@ -299,13 +299,14 @@ portable: the AIP reference runtime ignores that file.
 ```toml
 [steps.reply]
 checks = ["scripts/check_reply.py"]        # stdin: {"state": ..., "output": ...}; exit 0 passes
-judge = "claude -p --output-format json"   # optional; answers {"pass": bool, "reason": str}
+judge = "claude -p --output-format json"   # optional without criteria; answers {"pass": bool, "reason": str}
 criteria = "The reply follows the refund policy and promises nothing it does not cover."
 max_attempts = 3
 ```
 
 A check that fails prints its reason, and that reason goes back to the agent like a type error.
 A key that a step of `aipr.toml` does not have is an error, so a misspelt gate is never skipped in silence.
+`criteria` with no `judge` are an error too: nobody would check them.
 
 ### ⚖️ The decision model
 

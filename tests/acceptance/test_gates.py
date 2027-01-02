@@ -59,3 +59,10 @@ def test_gat_013() -> None: ...
 
 @scenario(FEATURE, "A judge that cannot start fails the run with the code server")
 def test_gat_014() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "Criteria with no judge to read them are not valid, so they are not skipped in silence",
+)
+def test_gat_015() -> None: ...
