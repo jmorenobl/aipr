@@ -511,14 +511,14 @@ Nobody wrote AIPR's code by hand. A person wrote the contract, and
 accepting a change only when deterministic checks passed. It is the same philosophy as AIPR's
 gates: do not trust the agent to follow instructions; make the harness enforce them.
 
-- **The specification is [`features/`](features/):** 1100 Gherkin scenarios with IDs (`@RUN-005`,
+- **The specification is [`features/`](features/):** 1,342 Gherkin scenarios with IDs (`@RUN-005`,
   `@GAT-010`…).
 - **Every change passes the same gates:** ruff, mypy `--strict`, unit and acceptance tests,
   complexity and duplication limits, and protected architecture tests (the core never prints,
   never launches processes and has no mutable globals).
-- **The tests are checked too:** mutation testing kills 91 % of the mutants (8,346 of 9,124, run
-  weekly in CI), and line and branch coverage is 99 %.
-- **The suite is fast:** 2449 tests in about 20 seconds, with no model called.
+- **The tests are checked too:** mutation testing kills 94 % of the mutants (12,485 of 13,304, run
+  weekly in CI), and line and branch coverage is 97 %.
+- **The suite is fast:** 3,539 tests in about 30 seconds, with no model called.
 
 ### Map of the code
 
