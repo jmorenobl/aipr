@@ -1,8 +1,9 @@
 # Videos
 
-Three short videos and an image that present AIPR, in Spanish and without sound. The finished
-files are in `renders/`; each of the other folders is a [HyperFrames](https://hyperframes.heygen.com)
-project.
+Three short videos and an image that present AIPR, without sound. The videos are in Spanish and
+English. The Spanish files are in `renders/`. The English ones, compressed, are in `site/video/`
+(`run.mp4`, `taxi.mp4` and `graph.mp4`), where the website uses them. Each of the other folders is
+a [HyperFrames](https://hyperframes.heygen.com) project.
 
 | File | What it shows |
 |---|---|
@@ -26,4 +27,5 @@ The claims are the made-up ones of the benchmark. The results are real.
 
 ## Changing one
 
-Edit its `index.html`, then run `hyperframes check` and `hyperframes render` in its folder.
+Edit `index.html` (Spanish) or `en.html` (English), then run `hyperframes check` and
+`hyperframes render` in its folder; `hyperframes render -c en.html` renders the English one.

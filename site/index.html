@@ -119,6 +119,10 @@
     <div class="row"><span class="n">3</span><div><h3>Arithmetic by eye</h3><p>86.95 USD is 79.99 EUR, just under an 80 EUR cap. An agent reading prose gets that right almost every time.</p></div></div>
     <div class="row"><span class="n">4</span><div><h3>Every step costs a full agent</h3><p>Including the steps a ten-line script could do.</p></div></div>
   </div>
+  <figure class="video">
+    <video controls muted playsinline preload="none" poster="video/taxi.jpg" width="1920" height="1080" aria-label="Video without sound: an agent reviews the same valid claim five times and rejects it once, over a taxi of 79.99 euros under an 80 euro cap; with AIPR a script does the sum and the claim is approved five times"><source src="video/taxi.mp4" type="video/mp4"></video>
+    <figcaption><b>The same claim, five times:</b> benchmark case t04. Haiku, following the policy in prose, approved it four times and rejected it once, over a taxi that met the cap by a cent. AIPR approved it all five times. The prose SOP was consistent on 26 of the 30 claims; this is one of the other four. 29 s, no sound.</figcaption>
+  </figure>
 </section>
 
 <!-- COMPARE -->
@@ -204,6 +208,10 @@
     <div class="card"><p class="eyebrow small">3 · Audit</p><h3><code>aipr trace</code></h3><p>What every attempt answered, and why it was accepted or rejected. Runs can also be exported for the AIP console.</p></div>
   </div>
 
+  <figure class="video">
+    <video controls muted playsinline preload="none" poster="video/graph.jpg" width="1920" height="1080" aria-label="Video without sound: one expense claim walks the procedure graph, from a script with the hard rules to a decision model with the judgment rules, and is escalated to a person"><source src="video/graph.mp4" type="video/mp4"></video>
+    <figcaption><b>One claim, step by step:</b> benchmark case t26, a business-class flight with no reason given. A script checks the hard rules, a local decision model answers the judgment rules, and the graph sends the claim to a person. 30 s, no sound.</figcaption>
+  </figure>
   <div class="kinds">
     <div class="code-card">
       <div class="win"><i></i><i></i><i></i><span>expense-review/procedure.aip · excerpt, shortened</span></div>
@@ -295,6 +303,10 @@ triage agent <span class="ok">ok</span> attempts=2
 <span class="p">$</span> aipr trace &lt;run_id&gt;                    <span class="dim"># what happened?</span></pre>
     </div>
   </div>
+  <figure class="video">
+    <video controls muted playsinline preload="none" poster="video/run.jpg" width="1920" height="1080" aria-label="Video without sound: aipr run reviews an expense claim in the terminal and aipr trace lists every step"><source src="video/run.mp4" type="video/mp4"></video>
+    <figcaption><b>From the command line:</b> the same claim with <code>aipr run</code> and <code>aipr trace</code>. A real run of 7.6 s, its clock sped up and its output shortened. 28 s, no sound.</figcaption>
+  </figure>
   <div class="grid3 tight">
     <div class="card"><p class="eyebrow small">aipr make</p><h3>From a description to a procedure</h3><p>An agent writes the files, AIPR’s validator sends the diagnostics back, until the folder is valid AIP.</p></div>
     <div class="card"><p class="eyebrow small">aipr bench</p><h3>Your own comparison</h3><p>The same procedure, N times, against one agent following it as a plain skill. Successes, time, calls, tokens and cost.</p></div>

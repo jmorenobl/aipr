@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>AIPR: the path through the graph</title>
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <link rel="stylesheet" href="assets/base.css" />
+    <style>
+      #band { position: absolute; left: 0; top: 0; width: 1920px; height: 218px; background: var(--bg); z-index: 3; }
+      #band .title { top: 70px; }
+      #world { position: absolute; left: 0; top: 0; width: 3810px; height: 1000px; transform-origin: 0 0; }
+      #edges { position: absolute; left: 0; top: 0; }
+      #edges path { fill: none; stroke: #c9beaa; stroke-width: 5; } #edges .on { stroke: var(--accent); stroke-width: 10; stroke-dasharray: 100 120; stroke-dashoffset: 110; }
+      .node { position: absolute; width: 372px; height: 152px; border-radius: 18px; background: #fffdf9; border: 4px solid #cfc4b1; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 44px; line-height: 1.1; letter-spacing: -0.02em; font-weight: 900; }
+      .node small { font-size: 32px; letter-spacing: 0; font-weight: 700; } .node.route { border-radius: 76px; }
+      .script small { color: var(--script); } .decide small { color: var(--decide); } .route small { color: var(--route); } .agent small { color: var(--agent); } .start small { color: var(--muted); }
+      .hi { position: absolute; inset: -4px; border-radius: inherit; border: 9px solid var(--accent); opacity: 0; }
+      .script .hi { border-color: var(--script); } .decide .hi { border-color: var(--decide); } .route .hi { border-color: var(--route); }
+      .tag { position: absolute; font-size: 34px; font-weight: 800; color: var(--accent); }
+      #hard { position: absolute; left: 435px; top: 600px; width: 330px; font-size: 40px; line-height: 1.2; font-weight: 800; color: var(--script); text-align: center; }
+      #panel { position: absolute; left: 1700px; top: 596px; width: 600px; }
+      .q { display: flex; justify-content: space-between; height: 56px; align-items: center; font-size: 34px; font-weight: 700; border-bottom: 2px solid #ddd3c1; } .q.head { font-size: 30px; color: var(--muted); } .q b { font-weight: 900; color: var(--good); } .q.no, .q.no b { color: var(--bad); }
+      #note { position: absolute; left: 110px; top: 880px; width: 1700px; font-size: 46px; line-height: 1.3; font-weight: 700; color: var(--muted); }
+      .end-line { font-size: 108px; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="30" data-width="1920" data-height="1080">
+<section id="g" class="clip scene" data-start="0" data-duration="26.4" data-track-index="0" data-layout-allow-overflow><div id="world"><svg id="edges" width="3810" height="1000"><path d="M1035 438 C1035 300 1100 220 1305 220"/><path d="M1035 438 C1035 40 1600 60 2000 60 C2250 60 2340 90 2340 158"/><path d="M1635 220 C1800 220 1800 340 1950 340 L3000 340 C3160 340 3180 380 3180 438"/><path d="M2505 220 C3000 220 3240 260 3240 438"/><path d="M2505 500 L2610 500"/><path d="M2940 500 L3045 500"/><path d="M330 500 L435 500"/><path d="M765 500 L870 500"/><path d="M1200 500 L1305 500"/><path d="M1470 562 L1470 718"/><path d="M1635 500 L1740 500"/><path d="M2070 500 L2175 500"/><path d="M2340 562 C2340 720 2440 780 2610 780"/><path d="M2940 780 C3120 780 3210 700 3210 562"/><path d="M3375 500 L3480 500"/><path id="e1" class="on" pathLength="100" d="M330 500 L435 500"/><path id="e2" class="on" pathLength="100" d="M765 500 L870 500"/><path id="e3" class="on" pathLength="100" d="M1200 500 L1305 500"/><path id="e4" class="on" pathLength="100" d="M1470 562 L1470 718"/><path id="e5" class="on" pathLength="100" d="M1635 500 L1740 500"/><path id="e6" class="on" pathLength="100" d="M2070 500 L2175 500"/><path id="e7" class="on" pathLength="100" d="M2340 562 C2340 720 2440 780 2610 780"/><path id="e8" class="on" pathLength="100" d="M2940 780 C3120 780 3210 700 3210 562"/><path id="e9" class="on" pathLength="100" d="M3375 500 L3480 500"/></svg><div id="g-start" class="node start" style="left:-21px;top:424px">start<small>inputs</small><div id="h-start" class="hi"></div></div><div id="g-check_hard" class="node script" style="left:414px;top:424px">check_hard<small>script</small><div id="h-check_hard" class="hi"></div></div><div id="g-by_status" class="node route" style="left:849px;top:424px">by_status<small>route</small><div id="h-by_status" class="hi"></div></div><div id="g-judge_each" class="node route" style="left:1284px;top:424px">judge_each<small>loop</small><div id="h-judge_each" class="hi"></div></div><div id="g-judge_rule" class="node decide" style="left:1284px;top:704px">judge_rule<small>decision model</small><div id="h-judge_rule" class="hi"></div></div><div id="g-combine" class="node route" style="left:1719px;top:424px">combine<small>aggregate</small><div id="h-combine" class="hi"></div></div><div id="g-by_judgment" class="node route" style="left:2154px;top:424px">by_judgment<small>route</small><div id="h-by_judgment" class="hi"></div></div><div id="g-approve_claim" class="node script" style="left:2589px;top:424px">approve_claim<small>script</small><div id="h-approve_claim" class="hi"></div></div><div id="g-escalate_claim" class="node script" style="left:2589px;top:704px">escalate_claim<small>script</small><div id="h-escalate_claim" class="hi"></div></div><div id="g-write_messages" class="node agent" style="left:3024px;top:424px">write_messages<small>agent</small><div id="h-write_messages" class="hi"></div></div><div id="g-end" class="node start" style="left:3459px;top:424px">end<small>result</small><div id="h-end" class="hi"></div></div><div id="g-return_claim" class="node script" style="left:1284px;top:144px">return_claim<small>script</small><div id="h-return_claim" class="hi"></div></div><div id="g-reject_claim" class="node script" style="left:2154px;top:144px">reject_claim<small>script</small><div id="h-reject_claim" class="hi"></div></div><div id="hard">12 of 12<br>rules met</div><div id="tag-f" class="tag" style="left:2240px;top:620px">false</div><div id="panel"><div id="q0" class="q head">Probability that it holds</div><div id="q1" class="q "><span>J1 Concrete purpose</span><b>99.9%</b></div><div id="q2" class="q "><span>J2 Guests are named</span><b>99.9%</b></div><div id="q3" class="q no"><span>J3 Upgrade is justified</span><b>0.1%</b></div><div id="q4" class="q "><span>J4 Fits the trip</span><b>97.0%</b></div><div id="q5" class="q "><span>J5 Nothing personal</span><b>99.5%</b></div></div></div></section>
+<section id="band-c" class="clip scene" data-start="0" data-duration="26.4" data-track-index="1" ><div id="band" data-layout-allow-occlusion><h1 id="t0" class="title">The procedure <b>is a graph</b></h1><h1 id="t1" class="title"><b>A script</b> checks the hard rules</h1><h1 id="t2" class="title"><b>A local model</b> makes the judgment calls</h1><h1 id="t3" class="title">The graph decides <b>where to go next</b></h1><h1 id="t4" class="title">The agent <b>only writes the messages</b></h1><h1 id="t5" class="title">Same claim 5 times, <b>same path</b></h1></div><div id="note">Benchmark case t26: 5 repeats, the same path every time.</div></section>
+<section id="end" class="clip scene" data-start="26.4" data-duration="3.6" data-track-index="0" ><div id="end-line" class="end-line">Your agent does the thinking.<br><b>AIPR does the driving.</b></div><div id="end-mark" class="end-mark"><svg viewBox="0 0 32 32"><path d="M8 9 L16 16 L24 11 M16 16 L13 24" stroke="#c2410c" stroke-width="2.2" fill="none"/><circle cx="8" cy="9" r="3" fill="#fbf8f2" stroke="#c2410c" stroke-width="1.8"/><circle cx="16" cy="16" r="3" fill="#fbf8f2" stroke="#c2410c" stroke-width="1.8"/><circle cx="24" cy="11" r="3" fill="#fbf8f2" stroke="#1d4ed8" stroke-width="1.8"/><circle cx="13" cy="24" r="3" fill="#fbf8f2" stroke="#c2410c" stroke-width="1.8"/></svg>AIPR <span>github.com/jmorenobl/aipr</span></div></section>
+    </div>
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      const rise = (sel, t, o = {}) => tl.fromTo(sel, { opacity: 0, y: 36 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out", ...o }, t);
+      const show = (sel, t, d = 0.01) => tl.fromTo(sel, { opacity: 0 }, { opacity: 1, duration: d, ease: "none" }, t);
+      const hide = (sel, t, d = 0.25) => tl.to(sel, { opacity: 0, duration: d, ease: "power2.in" }, t);
+      const cam = (cx, cy, s) => ({ x: 960 - cx * s, y: 620 - cy * s, scale: s });
+      const go = (cx, cy, s, t, d = 1.1) => tl.to("#world", { ...cam(cx, cy, s), duration: d, ease: "power2.inOut" }, t);
+      const node = (k, t) => tl.fromTo("#h-" + k, { opacity: 0 }, { opacity: 1, duration: 0.2, ease: "none" }, t);
+      const edge = (k, t, d = 0.45) => tl.to("#" + k, { strokeDashoffset: 0, duration: d, ease: "power2.inOut", autoRound: false }, t);
+      const title = (i, t, out) => { if (i) rise("#t" + i, t); hide("#t" + i, out, 0.2); };
+      gsap.set(["#panel .q", "#hard", "#tag-f", "#note", "#t1", "#t2", "#t3", "#t4", "#t5"], { opacity: 0 });
+      tl.fromTo("#world", cam(1905, 500, 1.0), { ...cam(1905, 430, 0.47), duration: 1.5, ease: "power2.inOut" }, 0.25);
+      title(0, 0, 3.0); title(1, 3.2, 6.4); title(2, 6.6, 13.2); title(3, 13.4, 17.4); title(4, 17.6, 21.2);
+      rise("#t5", 21.4);
+      node("start", 1.7); go(560, 520, 1.5, 2.3, 1.1); edge("e1", 3.1); node("check_hard", 3.5); rise("#hard", 4.0);
+      go(1180, 520, 1.5, 5.2, 1.0); edge("e2", 5.4); node("by_status", 5.8); edge("e3", 6.3); node("judge_each", 6.7);
+      go(1800, 680, 1.4, 6.9, 1.1); edge("e4", 7.5); node("judge_rule", 7.9);
+      for (let i = 0; i <= 5; i++) tl.fromTo("#q" + i, { opacity: 0, x: -40 }, { opacity: 1, x: 0, duration: 0.35, ease: "power3.out" }, 8.1 + i * 0.5);
+      edge("e5", 12.6); node("combine", 13.0); go(2420, 640, 1.4, 12.9, 1.2); hide("#panel", 13.0, 0.4); edge("e6", 13.9); node("by_judgment", 14.3);
+      tl.set("#tag-f", { opacity: 1 }, 14.9); edge("e7", 14.9, 0.8); node("escalate_claim", 15.7);
+      go(3190, 620, 1.4, 16.8, 1.2); edge("e8", 17.3, 0.7); node("write_messages", 18.0); edge("e9", 19.6); node("end", 20.0);
+      go(1905, 430, 0.47, 20.9, 1.6); hide("#hard", 20.9); hide("#tag-f", 20.9); rise("#note", 22.6);
+      rise("#end-line", 26.4); rise("#end-mark", 26.4 + 0.5);
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>
