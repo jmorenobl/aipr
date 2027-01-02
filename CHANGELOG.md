@@ -5,7 +5,7 @@ What counts as a breaking change, and which version it raises, is in
 
 ## 0.1.0
 
-The first published version.
+The first published version. On PyPI it is `aip-runner`; the command and the package are `aipr`.
 
 - **The command:** `aipr validate`, `graph`, `run`, `resume`, `cancel`, `trace`, `make` and `bench`.
 - **The language:** AIP 0.9, pinned at commit `fc820df`. What is supported is in

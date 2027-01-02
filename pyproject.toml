@@ -1,5 +1,5 @@
 [project]
-name = "aipr"
+name = "aip-runner"
 version = "0.1.0"
 description = "An orchestrator-driven runner for Agent Instruction Protocol (AIP) procedures, with verification gates."
 readme = "docs/pypi.md"
@@ -35,6 +35,11 @@ aipr = "aipr.cli:main"
 [build-system]
 requires = ["uv_build>=0.12.18,<0.13.0"]
 build-backend = "uv_build"
+
+# PyPI refuses the name "aipr": it is too similar to another project. The package and the
+# command are still aipr.
+[tool.uv.build-backend]
+module-name = "aipr"
 
 [dependency-groups]
 dev = [

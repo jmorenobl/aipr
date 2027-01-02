@@ -223,7 +223,7 @@ AIP is Zach Blumenfeld's and Jim Webber's work. If you want AIP itself, go there
 ## Quick start
 
 ```bash
-uv tool install aipr   # or: pipx install aipr
+uv tool install aip-runner   # or: pipx install aip-runner
 aipr --help
 ```
 

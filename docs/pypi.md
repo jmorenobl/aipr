@@ -14,9 +14,11 @@ need one. Every answer is checked before the run moves on, and every step is wri
 ## Install
 
 ```bash
-uv tool install aipr   # the command; or: pipx install aipr
-uv add aipr            # the library; or: pip install aipr
+uv tool install aip-runner   # the command; or: pipx install aip-runner
+uv add aip-runner            # the library; or: pip install aip-runner
 ```
+
+The command is `aipr`, and the library is `import aipr`.
 
 Python 3.12 or later, on Linux or macOS. Windows is not supported. AIPR uses only the standard
 library at runtime.
