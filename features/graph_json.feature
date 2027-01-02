@@ -4,10 +4,11 @@ Feature: The flow graph as JSON
   same order. An edge ends at a step or at a loop, by its name. Its kind is "next",
   "branch" (the label is the answer), "confidence" (the Confidence_Below of a Route),
   "body" (from a loop to its first step) or "exit" (from a loop to what follows). An
-  agent step lists its gates in the order they run, with its checks and its judge. Every step
+  agent step lists its gates in the order they run, with its checks and its judge, and
+  says whether aipr.toml pauses it and which files it may open. Every step
   says what it reads, what it produces and its instruction, as they are written, a script step
   its script and its arguments, and a loop the keys it goes over, gives, collects and writes:
-  nobody has to read procedure.aip again to follow the data.
+  nobody has to read procedure.aip or aipr.toml again to follow the data or to audit it.
 
   @GRJ-001
   Scenario: Steps, branches and gates
@@ -33,7 +34,8 @@ Feature: The flow graph as JSON
           {"id": "triage", "kind": "agent", "loop": null,
            "instruction": "Read the customer's message and classify it.\n\nCustomer message:\n{message}\n\nAnswer `billing` with true when the message is about a charge, invoice, refund, or\nsubscription payment, and `tone` with `angry` for explicit frustration, threats to cancel,\nor demands, else `calm`.",
            "reads": ["message"], "produces": ["billing", "tone"],
-           "gates": ["type"], "checks": [], "judge": null, "criteria": null},
+           "gates": ["type"], "checks": [], "judge": null, "criteria": null,
+           "pause": false, "references": []},
           {"id": "by_tone", "kind": "route", "loop": null,
            "instruction": "Angry customers go to a human queue; calm ones get a drafted reply.",
            "reads": ["tone"], "produces": []},
@@ -45,7 +47,8 @@ Feature: The flow graph as JSON
            "instruction": "# Draft a reply\n\nWrite a short, calm reply to the customer below. Apply the policy exactly; do not\npromise anything the policy does not cover.\n\nCustomer message:\n{message}\n\nPolicy:\n{assets[policy]}\n\nReturn JSON with `reply` (your reply text).\n",
            "reads": ["message", "tone"], "produces": ["reply"],
            "gates": ["type", "check", "judge"], "checks": ["scripts/escalate.py"], "judge": "judge-model",
-           "criteria": "The reply is polite."},
+           "criteria": "The reply is polite.",
+           "pause": false, "references": ["references/help.md"]},
           {"id": "end", "kind": "end", "loop": null,
            "instruction": "The original message plus either a ticket or a drafted reply.",
            "reads": ["message", "ticket_id", "queue", "reply"], "produces": []}
@@ -99,7 +102,8 @@ Feature: The flow graph as JSON
            "instruction": "Input.", "reads": [], "produces": ["text"]},
           {"id": "improve", "kind": "agent", "loop": "rounds",
            "instruction": "Improve this text: {text}", "reads": ["text"], "produces": ["better"],
-           "gates": ["type"], "checks": [], "judge": null, "criteria": null},
+           "gates": ["type"], "checks": [], "judge": null, "criteria": null,
+           "pause": false, "references": []},
           {"id": "end", "kind": "end", "loop": null,
            "instruction": "The output.", "reads": ["text"], "produces": []}
         ],
@@ -173,7 +177,8 @@ Feature: The flow graph as JSON
            "instruction": "Calm messages need nothing else.", "reads": ["verdict.tone"], "produces": []},
           {"id": "review", "kind": "agent", "loop": "rounds",
            "instruction": "Review the message: {message}", "reads": ["message"], "produces": ["settled"],
-           "gates": ["type"], "checks": [], "judge": null, "criteria": null},
+           "gates": ["type"], "checks": [], "judge": null, "criteria": null,
+           "pause": false, "references": []},
           {"id": "end", "kind": "end", "loop": null,
            "instruction": "The output.", "reads": ["message"], "produces": []}
         ],
@@ -254,10 +259,12 @@ Feature: The flow graph as JSON
            "instruction": "Input.", "reads": [], "produces": ["tickets"]},
           {"id": "draft", "kind": "agent", "loop": "each",
            "instruction": "Reply to this ticket: {ticket}", "reads": ["ticket"], "produces": ["reply"],
-           "gates": ["type"], "checks": [], "judge": null, "criteria": null},
+           "gates": ["type"], "checks": [], "judge": null, "criteria": null,
+           "pause": false, "references": []},
           {"id": "improve", "kind": "agent", "loop": "revise",
            "instruction": "Improve this reply: {reply}", "reads": ["reply"], "produces": ["reply"],
-           "gates": ["type"], "checks": [], "judge": null, "criteria": null},
+           "gates": ["type"], "checks": [], "judge": null, "criteria": null,
+           "pause": false, "references": []},
           {"id": "end", "kind": "end", "loop": null,
            "instruction": "The replies.", "reads": ["replies"], "produces": []}
         ],
@@ -338,6 +345,81 @@ Feature: The flow graph as JSON
           {"from": "start", "to": "classify", "kind": "next", "label": null},
           {"from": "classify", "to": "file", "kind": "next", "label": null},
           {"from": "file", "to": "end", "kind": "next", "label": null}
+        ],
+        "loops": []
+      }
+      """
+
+  @GRJ-007
+  Scenario: An agent step says whether aipr.toml pauses it and which files it may open
+    Given a procedure folder "answer" with procedure.aip:
+      """
+      Procedure answer "Draft an answer, and let a person approve it."
+
+      Start "Input." {
+        question: string "A question."
+        Next_Step draft
+      }
+
+      Task_Agent draft "Answer in this tone: {assets[tone]} {question}" {
+        Read question
+        Use references/faq.md "Questions answered before.", assets/tone.md, references/rules/refunds.md "The refund rules."
+        Produce reply: string "The answer."
+        Next_Step approve
+      }
+
+      Task_Agent approve "May this be sent? {reply}" {
+        Read reply
+        Produce approved: true_or_false "Whether it may be sent."
+        Next_Step end
+      }
+
+      End "The output." {
+        Read reply, approved
+      }
+      """
+    And a file "answer/assets/tone.md" with:
+      """
+      Calm.
+      """
+    And a file "answer/references/faq.md" with:
+      """
+      Refunds take three days.
+      """
+    And a file "answer/references/rules/refunds.md" with:
+      """
+      A double charge is refunded.
+      """
+    And the procedure "answer" has aipr.toml:
+      """
+      [steps.approve]
+      pause = true
+      """
+    When I run "aipr graph answer --format json"
+    Then the exit code is 0
+    And the output is this JSON object:
+      """
+      {
+        "format_version": 1,
+        "name": "answer",
+        "nodes": [
+          {"id": "start", "kind": "start", "loop": null,
+           "instruction": "Input.", "reads": [], "produces": ["question"]},
+          {"id": "draft", "kind": "agent", "loop": null,
+           "instruction": "Answer in this tone: {assets[tone]} {question}", "reads": ["question"], "produces": ["reply"],
+           "gates": ["type"], "checks": [], "judge": null, "criteria": null,
+           "pause": false, "references": ["references/faq.md", "references/rules/refunds.md"]},
+          {"id": "approve", "kind": "agent", "loop": null,
+           "instruction": "May this be sent? {reply}", "reads": ["reply"], "produces": ["approved"],
+           "gates": ["type"], "checks": [], "judge": null, "criteria": null,
+           "pause": true, "references": []},
+          {"id": "end", "kind": "end", "loop": null,
+           "instruction": "The output.", "reads": ["reply", "approved"], "produces": []}
+        ],
+        "edges": [
+          {"from": "start", "to": "draft", "kind": "next", "label": null},
+          {"from": "draft", "to": "approve", "kind": "next", "label": null},
+          {"from": "approve", "to": "end", "kind": "next", "label": null}
         ],
         "loops": []
       }
