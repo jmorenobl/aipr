@@ -120,26 +120,26 @@ flowchart TD
 $ aipr run billing-support-agent \
     --inputs '{"message": "Third overcharge this year. Fix it or I cancel."}' \
     --agent-cmd "claude -p --output-format json"
-{"run_id": "ac4c16d6ce1e", "done": true, "result": {"message": "Third overcharge this year. Fix it or I cancel.", "ticket_id": 7404, "queue": "tier2"}}
+{"run_id": "2365da308eb3", "done": true, "result": {"message": "Third overcharge this year. Fix it or I cancel.", "ticket_id": 7404, "queue": "tier2"}}
 ```
 
-Every step is recorded. Here the agent first answered with a label the procedure does not
-declare; AIPR rejected it, sent the reason back, and the second answer went through:
+Every step is recorded. The agent was called once, to classify the message; the graph chose the
+branch and a script opened the ticket. An answer outside the declared labels would be rejected,
+and the trace would show it with the reason:
 
 ```console
-$ aipr trace ac4c16d6ce1e
+$ aipr trace 2365da308eb3
 bundle fcca9bba6ccd3255e27cebce21937c3f12231375e2c4d25ceacaeab3f56c2cdd
 start start ok attempts=1
-triage agent ok attempts=2
+triage agent ok attempts=1
 by_tone route ok attempts=1
 escalate script ok attempts=1
 end end ok attempts=1
 
-$ aipr trace ac4c16d6ce1e --step triage
+$ aipr trace 2365da308eb3 --step triage
 bundle fcca9bba6ccd3255e27cebce21937c3f12231375e2c4d25ceacaeab3f56c2cdd
-triage agent ok attempts=2
-  attempt 1: {"billing": true, "tone": "furious"} rejected: tone: 'furious' is not one of the labels ['angry', 'calm']
-  attempt 2: {"billing": true, "tone": "angry"} accepted
+triage agent ok attempts=1
+  attempt 1: {"billing": true, "tone": "angry"} accepted
 ```
 
 ## How it works

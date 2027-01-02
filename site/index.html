@@ -261,26 +261,25 @@
 <!-- SEE IT RUN -->
 <section class="section">
   <p class="eyebrow">See it run</p>
-  <h2>Every step recorded, every rejection explained</h2>
-  <p class="sub">The <code>billing-support-agent</code> example from the AIP repository, unchanged. The agent first answered with a label the procedure does not declare; AIPR rejected it, sent the reason back, and the second answer went through.</p>
+  <h2>Every step recorded, every answer on file</h2>
+  <p class="sub">The <code>billing-support-agent</code> example from the AIP repository, unchanged. The agent was called once, to classify the message; the graph chose the branch and a script opened the ticket. An answer outside the declared labels would be rejected, and the trace would show it with the reason.</p>
   <div class="term">
     <div class="win"><i></i><i></i><i></i><span>terminal</span></div>
 <pre><span class="p">$</span> aipr run billing-support-agent \
     --inputs '{"message": "Third overcharge this year. Fix it or I cancel."}' \
     --agent-cmd "claude -p --output-format json"
-<span class="dim">{"run_id": "ac4c16d6ce1e", "done": true, "result": {…, "ticket_id": 7404, "queue": "tier2"}}</span>
+<span class="dim">{"run_id": "2365da308eb3", "done": true, "result": {…, "ticket_id": 7404, "queue": "tier2"}}</span>
 
-<span class="p">$</span> aipr trace ac4c16d6ce1e
+<span class="p">$</span> aipr trace 2365da308eb3
 start start <span class="ok">ok</span> attempts=1
-triage agent <span class="ok">ok</span> attempts=2
+triage agent <span class="ok">ok</span> attempts=1
 by_tone route <span class="ok">ok</span> attempts=1
 escalate script <span class="ok">ok</span> attempts=1
 end end <span class="ok">ok</span> attempts=1
 
-<span class="p">$</span> aipr trace ac4c16d6ce1e --step triage
-triage agent <span class="ok">ok</span> attempts=2
-  attempt 1: {"billing": true, "tone": "furious"} <span class="bad">rejected: tone: 'furious' is not one of the labels ['angry', 'calm']</span>
-  attempt 2: {"billing": true, "tone": "angry"} <span class="ok">accepted</span></pre>
+<span class="p">$</span> aipr trace 2365da308eb3 --step triage
+triage agent <span class="ok">ok</span> attempts=1
+  attempt 1: {"billing": true, "tone": "angry"} <span class="ok">accepted</span></pre>
   </div>
 </section>
 
