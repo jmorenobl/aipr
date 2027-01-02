@@ -1,0 +1,49 @@
+Procedure refund_request "Pay, refuse or hand over a refund request."
+  Use_When "A customer asks for money back."
+
+Start "The request and the refund policy." {
+  request: string "The text of the request."
+  policy: string "The text of the refund policy."
+  Next_Step judge
+}
+
+Decide judge "Judge the request." {
+  Read request
+  Answer_Questions {
+    outcome: choice [pay, refuse] "What does this policy say of the request? {policy}"
+      pay: "The policy names this case as one that is refunded."
+      refuse: "The policy excludes it, or does not name it."
+    mood: score [calm, annoyed, furious] "How upset is the customer?"
+  }
+  Produce verdict
+  Next_Step by_outcome
+}
+
+Route by_outcome "A person sees what is not clear." {
+  Read verdict.outcome
+  Confidence_Below 0.6 -> brief
+  pay -> accept
+  refuse -> explain
+}
+
+Task_Agent brief "Write a note for the person who decides this refund: {request}" {
+  Read request, verdict
+  Produce note: string "What the person has to decide."
+  Next_Step end
+}
+
+Task_Agent accept "Tell the customer that the refund is paid: {request}" {
+  Read request
+  Produce answer: string "The answer to the customer."
+  Next_Step end
+}
+
+Task_Agent explain "Refuse this refund: {request} Say why. Customer mood: {verdict.mood.value}" {
+  Read request, policy, verdict.mood
+  Produce answer: string "The answer to the customer."
+  Next_Step end
+}
+
+End "The verdict, with the answer or the note." {
+  Read verdict, answer, note
+}

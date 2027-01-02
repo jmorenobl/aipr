@@ -45,7 +45,17 @@ def test_measure_reads_a_claude_envelope() -> None:
     assert measure(_envelope()) == RunUsage(10, 5, 3, 0, 0.5, 2)
 
 
-@pytest.mark.parametrize("output", [None, "plain", '{"type": "result"}', _envelope(cost=True)])
+@pytest.mark.parametrize(
+    "output",
+    [
+        None,
+        "plain",
+        '{"type": "result"}',
+        _envelope(cost=True),
+        _envelope(turns=True),
+        _envelope(turns=-1),
+    ],
+)
 def test_measure_refuses_what_is_not_a_measured_envelope(output: str | None) -> None:
     assert measure(output) is None
 

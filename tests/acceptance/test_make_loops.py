@@ -34,11 +34,3 @@ def test_mkl_004() -> None: ...
     "The third example at its cap: Else_Exit leaves by the exit line with a fix nothing checked",
 )
 def test_mkl_005() -> None: ...
-
-
-@scenario(
-    FEATURE,
-    "The loop section closes the reference: its paragraphs, one procedure and one script, "
-    "and nothing after it",
-)
-def test_mkl_006() -> None: ...

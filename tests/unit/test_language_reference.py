@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from aipr.authoring.folder import read_in_temp_dir
+from aipr.authoring.judging_reference import FOLD_BLOCK, REVIEWS_EXAMPLE
 from aipr.authoring.language_reference import (
     EXAMPLES,
     LANGUAGE_REFERENCE,
@@ -37,15 +38,33 @@ def test_example_validates(example: str) -> None:
 
 @pytest.mark.parametrize("example", EXAMPLES)
 def test_example_is_shown_as_it_is_between_blank_lines(example: str) -> None:
-    assert f"\n\n{example}\n\n" in LANGUAGE_REFERENCE
+    assert f"\n\n{example}\n\n" in f"{LANGUAGE_REFERENCE}\n\n"
 
 
 def test_reference_has_no_procedure_beyond_the_examples() -> None:
     assert len(re.findall(r'Procedure \w+ "', LANGUAGE_REFERENCE)) == len(EXAMPLES)
 
 
-def test_reference_ends_with_the_script_of_the_loop_example() -> None:
-    assert LANGUAGE_REFERENCE.endswith(TWEET_SCRIPT)
+def test_reference_ends_with_the_fifth_example() -> None:
+    assert LANGUAGE_REFERENCE.endswith(REVIEWS_EXAMPLE)
+
+
+def test_judging_follows_the_script_of_the_loop_example() -> None:
+    assert f"{TWEET_SCRIPT}\n\nJudging. Two more kinds" in LANGUAGE_REFERENCE
+
+
+def test_loop_over_a_list_validates_in_a_procedure() -> None:
+    start = """Procedure book "Summarise."
+
+Start "The book." {
+  chapters: list "The chapters."
+  summary: string "The first value."
+  Next_Step chapter_by_chapter
+}
+"""
+    end = 'End "The summary." { Read summary }'
+    found = read_in_temp_dir({"procedure.aip": f"{start}\n{FOLD_BLOCK}\n\n{end}"}, _load)
+    assert isinstance(found, dict)
 
 
 def test_loop_section_follows_the_script_of_the_second_example() -> None:
@@ -58,7 +77,7 @@ def test_reference_gives_the_order_of_a_step() -> None:
 
 def test_reference_says_what_each_of_its_kinds_takes() -> None:
     kinds = [kind for kind, _ in TAKES_LINE.findall(LANGUAGE_REFERENCE)]
-    assert kinds == ["Start", "Task_Agent", "Execute", "Route", "End"]
+    assert kinds == ["Start", "Task_Agent", "Execute", "Route", "End", "Decide", "Aggregate"]
 
 
 @pytest.mark.parametrize(("kind", "taken"), TAKES_LINE.findall(LANGUAGE_REFERENCE))

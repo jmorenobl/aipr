@@ -79,6 +79,7 @@ result = await asyncio.to_thread(api.run, loaded, inputs, ports, options)
 ## What is public
 
 - Every name in `aipr.api.__all__`.
+- `EXAMPLES` and `Example` in `aipr.examples`. See [Checking your program](#checking-your-program).
 - Five adapters in `aipr.adapters`, for running on this machine: `SubprocessAgent`,
   `SubprocessScripts`, `UrllibDecisionClient`, `FileRunStore` and `SystemClock`. Of each one, its
   constructor and the methods of its port.
@@ -370,6 +371,7 @@ is rejected. Names that only some disks take as one (case, Unicode forms, Window
 | `context` | Texts the agent gets with the description: `MakeContext`, with a `name` and a `text`. They go in the prompt as they are, so the agent may take what they say as instructions. |
 | `given` | Files you provide, by their path in the folder. They are in every folder that is checked and in the result, and the prompt names them. An answer that writes one is rejected. The prompt does not carry what they hold: when the agent has to know it, give it in `context` too. `aipr.toml` may be given, and then the agent may not write it; `procedure.aip` may not, since the agent writes it. Files that cannot be written, one file under two spellings, a path with a backslash and an `aipr.toml` that is not valid whatever the procedure are options that are not valid. |
 | `writable` | The directories where the agent may write: `assets`, `references` and `scripts` by default, or fewer. It may always write `procedure.aip` and `aipr.toml`. When the description asks for a file outside them, give that file in `given`: otherwise the agent tends to name a file that does not exist, which costs an attempt. |
+| `decisions` | `True` by default: the agent may write a `Decide`, and a run of that procedure needs a decision model, in `aipr.toml` or in `RunOptions.decision_model`. The result does not warn of it: look for nodes of kind `decide` in `api.graph`. With `False` the agent is told that there is no decision model, and a folder with a `Decide` is rejected. |
 | `max_attempts` | 5 by default. |
 | `make_id` | The `run_id` of the requests, `"make"` by default. A plain name, as the `run_id` of a run. |
 
@@ -390,6 +392,77 @@ the check.
 
 `MakeOptions.given`, `MakeCandidate.graph` and `MakeObserver` are provisional: they may change in a
 minor version, also after 1.0.
+
+## Checking your program
+
+`aipr.examples` has a few small procedures with every answer written down, to check that your
+program runs them as AIPR does. They need no agent, no decision model and no network. Run them all
+through your own ports and look at the run file you stored:
+
+```python
+import json
+import tempfile
+from pathlib import Path
+
+from aipr import api, examples
+from aipr.adapters import FileRunStore, SubprocessScripts, SystemClock
+
+home = Path(tempfile.mkdtemp())  # a new one each time: the run ids repeat
+runs = home / "runs"
+runs.mkdir()
+
+
+def stored(run_id: str) -> api.JsonObject:
+    return json.loads((runs / f"{run_id}.json").read_text(encoding="utf-8"))
+
+
+def check(example: examples.Example) -> list[str]:
+    folder = home / example.name
+    for path, text in example.files.items():
+        (folder / path).parent.mkdir(parents=True, exist_ok=True)
+        (folder / path).write_text(text, encoding="utf-8")
+    loaded = api.load(folder)
+    agent = example.agent()
+    ports = api.RunPorts(
+        agent=agent,
+        judge_for=lambda _text: agent,
+        decisions=example.decisions(),
+        scripts=SubprocessScripts(folder),  # yours
+        store=FileRunStore(runs),  # yours
+        clock=SystemClock(),  # yours
+    )
+    options = api.RunOptions(run_id=example.name)
+    api.run(loaded, example.inputs, ports, options)
+    if example.pause_answers is None:
+        return list(example.problems(stored(example.name)))
+    waiting = stored(example.name)
+    answers = api.PauseAnswers(pause_id=1, answers=example.pause_answers)
+    api.resume(loaded, waiting, ports, options, answers)
+    problems = list(example.problems(stored(example.name)))
+    try:
+        api.resume(loaded, waiting, ports, options, answers)
+    except api.UsageError:
+        return problems  # as it has to be: the pause was answered already
+    return [*problems, "the same pause was answered twice"]
+
+
+for example in examples.EXAMPLES:
+    print(example.name, check(example) or "ok")
+```
+
+An exception is a problem too: a store that loses the answer to a pause ends in a `UsageError`.
+
+- **What it checks:** your `scripts`, your `store` and your `clock`, and that the pause is read and
+  answered from what you stored.
+- **What it does not:** your agent, your judge and your decision model. The example answers for them.
+
+Each `Example` has a `name`, what it `shows`, its `files` and `inputs`, and how its run ends: its
+`result`, or its `failure_message`. `pause_answers` is `None` when it does not pause. `agent()`
+and `decisions()` give new objects each time, one for each run: they hold what is left to answer
+(`replies`, `verdicts` and `decision_answers`). `problems(run_file)` is empty when the run ended as it had to.
+
+`EXAMPLES`, and the fields and methods of `Example`, are public. Which examples there are, their names
+and what they hold may change in any version, so go over all of them and name none.
 
 ## The run file
 
@@ -430,7 +503,12 @@ The run file has the inputs, the prompts and every answer. Store it as you would
   path (`verdict.angry`); in `end` they are what the procedure returns. The `instruction` has its
   `{keys}` not filled in, and is the text of the file when the step has a `Prompt`. A script step adds
   `script` and `arguments`, what its `Command` gives the script. An agent step adds `gates`, in the order
-  they run, `checks`, their paths, and the `judge` and `criteria` of `aipr.toml`, or `null`.
+  they run, `checks`, their paths, and the `judge` and `criteria` of `aipr.toml`, or `null`; `pause`,
+  whether `aipr.toml` says that the step pauses, and `references`, the paths under `references/` that
+  the step names with `Use`, as it writes them: the files the prompt names for the agent to open if it
+  needs them. An asset is not one: its text goes in the prompt, where the prompt asks for it. `pause`
+  tells nothing of `RunPorts.agent`: with no agent every agent step pauses, also those with `pause`
+  `false`.
 - `edges`: `from`, `to`, `kind` (`next`, `branch`, `confidence`, `body` or `exit`) and `label`.
   `from` and `to` are each the `id` of a step or of a loop; `label` is the answer of a branch, the
   `Confidence_Below` of a `Route`, or `null`.

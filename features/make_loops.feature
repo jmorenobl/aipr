@@ -11,9 +11,8 @@ Feature: The language reference of aipr make teaches the loop a check and its fi
   Until: a condition on one answer"; features/until.feature), a key a pass
   writes again (section 2.3) and the way a check and its fix are written
   (section 2.6: the check inside the loop, and a cap reached after a fix
-  leaves that fix unchecked). For, Times, the fold, Collect, index and
-  iterations, Decide and Aggregate are valid AIP that aipr validates and runs;
-  the reference does not teach them.
+  leaves that fix unchecked). What
+  follows the loop example is in features/make_judging.feature.
 
   As in features/make_reference.feature, the scenarios fix the statements
   they quote and the example whole: the third example procedure is here as
@@ -310,31 +309,3 @@ Feature: The language reference of aipr make teaches the loop a check and its fi
       {"tweet": "Still here.", "passed": {"value": false}}
       """
     And the test agent was called 3 times for step "fix"
-
-  @MKL-006
-  Scenario: The loop section closes the reference: its paragraphs, one procedure and one script, and nothing after it
-    When I run make with the description "Greet a person by name" into "greet"
-    Then the exit code is 0
-    And prompt 1 the test agent received for step "make" contains:
-      """
-      so At_Most n+1 checks n fixes.
-
-      A third procedure that validates checks a tweet and fixes it in a loop:
-
-      Procedure launch_tweet "Announce a product in a tweet that passes a check."
-      """
-    And that prompt contains:
-      """
-        Read tweet, passed
-      }
-
-      The script of its check, scripts/check.py:
-
-      import json
-      """
-    And that prompt contains:
-      """
-      print(json.dumps({"passed": not problems, "problems": " ".join(problems)}))
-
-      Answer with one JSON object:
-      """

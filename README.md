@@ -223,11 +223,12 @@ AIP is Zach Blumenfeld's and Jim Webber's work. If you want AIP itself, go there
 ## Quick start
 
 ```bash
-uv tool install git+https://github.com/jmorenobl/aipr   # or: pipx install git+https://…
+uv tool install aip-runner   # or: pipx install aip-runner
 aipr --help
 ```
 
-Python 3.12 or later. AIPR uses only the standard library at runtime.
+Python 3.12 or later, on Linux or macOS; Windows is not supported. AIPR uses only the standard
+library at runtime. What each version brings is in [`CHANGELOG.md`](CHANGELOG.md).
 
 ```bash
 aipr validate my-procedure                       # is it valid AIP?
@@ -248,7 +249,7 @@ aipr resume <folder> <run_id> --pause N --answers JSON [--answered-by NAME] [--a
 aipr resume <folder> <run_id> --interrupted ...   # a run whose process died
 aipr cancel <run_id> [--runs-dir DIR]    # a run that is paused
 aipr trace <run_id> [--runs-dir DIR] [--step NAME] [--json]
-aipr make "<description>" --out <folder> --agent-cmd CMD [--context FILE]... [--max-attempts N]
+aipr make "<description>" --out <folder> --agent-cmd CMD [--context FILE]... [--no-decisions] [--max-attempts N]
 aipr bench <folder> --inputs JSON --agent-cmd CMD [--skill-cmd CMD] [--repeat N] [--check SCRIPT] [--json]
 ```
 
@@ -333,9 +334,15 @@ files and `aipr validate` judges them; the diagnostics go back to the agent unti
 validates. It is the same loop as AIP's own `make_procedure`, with AIPR's validator as the judge.
 With every attempt the agent gets a short reference of the language:
 
-- the five basic kinds of step and the order of a step's clauses;
-- one loop (`Loop … Until … At_Most`) for a check and its fix;
-- three example procedures that the scenarios keep valid, the third of which they also run.
+- the kinds of step, the order of a step's clauses, and when a judgement is a `Decide`, a
+  `Task_Agent` or an `Execute`;
+- a loop for a check and its fix, `For` with `Collect` to do the same for each item of a list, and
+  a `Loop … Over` to build one thing up;
+- five example procedures that the scenarios keep valid; they also run all but the first.
+
+A procedure with a `Decide` needs a [decision model](#️-the-decision-model): `make`
+says so when it writes one. With `--no-decisions` the agent is told that there is none, and a folder
+with a `Decide` is rejected.
 
 A procedure that validates is well formed; whether it does what you meant is still for a person
 to review. `make` writes only inside the procedure folder and never overwrites a folder that is
@@ -504,14 +511,14 @@ Nobody wrote AIPR's code by hand. A person wrote the contract, and
 accepting a change only when deterministic checks passed. It is the same philosophy as AIPR's
 gates: do not trust the agent to follow instructions; make the harness enforce them.
 
-- **The specification is [`features/`](features/):** 1100 Gherkin scenarios with IDs (`@RUN-005`,
+- **The specification is [`features/`](features/):** 1,342 Gherkin scenarios with IDs (`@RUN-005`,
   `@GAT-010`…).
 - **Every change passes the same gates:** ruff, mypy `--strict`, unit and acceptance tests,
   complexity and duplication limits, and protected architecture tests (the core never prints,
   never launches processes and has no mutable globals).
-- **The tests are checked too:** mutation testing kills 91 % of the mutants (8,346 of 9,124, run
-  weekly in CI), and line and branch coverage is 99 %.
-- **The suite is fast:** 2449 tests in about 20 seconds, with no model called.
+- **The tests are checked too:** mutation testing kills 94 % of the mutants (12,485 of 13,304, run
+  weekly in CI), and line and branch coverage is 97 %.
+- **The suite is fast:** 3,539 tests in about 30 seconds, with no model called.
 
 ### Map of the code
 
@@ -526,6 +533,7 @@ gates: do not trust the agent to follow instructions; make the harness enforce t
 | [`runs/`](src/aipr/runs/) | what a run leaves behind: its id, version, entries and AIP record |
 | [`views/`](src/aipr/views/) | what `aipr graph` and `aipr trace` show |
 | [`authoring/`](src/aipr/authoring/) | `aipr make` |
+| [`examples/`](src/aipr/examples/) | small procedures with their answers, to check a program that embeds AIPR |
 | [`benchmark/`](src/aipr/benchmark/) | `aipr bench` |
 | [`adapters/`](src/aipr/adapters/) | the only code that launches processes, speaks HTTP or touches the run files |
 

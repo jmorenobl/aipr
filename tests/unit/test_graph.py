@@ -216,6 +216,14 @@ def test_graph_data_lists_checks_and_judge_gates_in_the_order_they_run() -> None
     )
 
 
+def test_graph_data_says_that_an_agent_step_pauses_only_when_the_config_does() -> None:
+    paused = Config(steps=(("classify", StepConfig(pause=True)),))
+    assert (_node("classify", Config())["pause"], _node("classify", paused)["pause"]) == (
+        False,
+        True,
+    )
+
+
 def test_graph_data_gives_a_script_step_its_script_and_no_gates() -> None:
     node = _node("escalate", Config())
     assert (node["script"], node["arguments"]) == ("scripts/escalate.py", [])
