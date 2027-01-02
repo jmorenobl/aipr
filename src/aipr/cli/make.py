@@ -6,7 +6,7 @@ from pathlib import Path
 from aipr import api
 from aipr.adapters.processes import SubprocessAgent
 from aipr.adapters.workspace import require_free_folder
-from aipr.authoring.answer import Rejection, decide_steps
+from aipr.authoring.answer import Rejection
 from aipr.authoring.folder import write_files
 from aipr.cli.exits import EXIT_OK
 from aipr.cli.options import Command, at_least_one, command_line
@@ -52,10 +52,9 @@ def _log_line(attempt: MakeAttempt, rejection: Rejection | None) -> str:
 
 def _tell_missing_model(folder: Path) -> None:
     """Say that the procedure cannot run yet, when it has a Decide and no model for it."""
-    made = api.load(folder)
-    steps = decide_steps(api.graph(made))
-    if steps and api.content_of(made).config.decision_model is None:
-        names = ", ".join(steps)
+    made = api.content_of(api.load(folder))
+    names = ", ".join(step.name for step in made.procedure.steps if step.kind == "decide")
+    if names and made.config.decision_model is None:
         print(f"{folder} needs a decision model ({names}): set decision_model in aipr.toml")
 
 

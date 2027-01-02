@@ -337,7 +337,7 @@ With every attempt the agent gets a short reference of the language:
   `Task_Agent` or an `Execute`;
 - a loop for a check and its fix, `For` with `Collect` to do the same for each item of a list, and
   a `Loop … Over` to build one thing up;
-- five example procedures that the scenarios keep valid; they also run the last three.
+- five example procedures that the scenarios keep valid; they also run all but the first.
 
 A procedure with a `Decide` needs a [decision model](#️-the-decision-model): `make`
 says so when it writes one. With `--no-decisions` the agent is told that there is none, and a folder

@@ -93,3 +93,10 @@ def test_mkj_017() -> None: ...
 
 @scenario(FEATURE, "From the library, MakeOptions says that there is no decision model")
 def test_mkj_018() -> None: ...
+
+
+@scenario(
+    FEATURE,
+    "The reference says that a Loop Until inside another Loop may run no pass, and what to do",
+)
+def test_mkj_019() -> None: ...

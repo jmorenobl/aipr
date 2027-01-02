@@ -57,6 +57,14 @@ Feature: The language reference of aipr make teaches how to judge and how to go 
     And that prompt contains "a step before the loop writes the first value of the key"
     And that prompt contains "a list longer than At_Most fails the run"
 
+  @MKJ-019
+  Scenario: The reference says that a Loop Until inside another Loop may run no pass, and what to do
+    When I run make with the description "Greet a person by name" into "greet"
+    Then the exit code is 0
+    And the prompt the test agent received for step "make" contains "when that answer already meets the Until, the inner loop runs no pass and checks nothing"
+    And that prompt contains "a step before the inner loop makes the check too, and writes the answer that the Until reads"
+    And that prompt contains "Inside a For there is no need"
+
   @MKJ-006
   Scenario: The reference asks for no step that waits for a person, and for no aipr.toml
     When I run make with the description "Greet a person by name" into "greet"

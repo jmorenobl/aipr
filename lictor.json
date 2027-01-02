@@ -467,7 +467,7 @@
       "paths": [
         "features/make_judging.feature"
       ],
-      "text": "La referencia de aipr make enseña a juzgar y a recorrer listas (MKJ-001..018). Manda sobre las indicaciones de make_reference y make_loops en dónde acaba la referencia, cuántos ejemplos tiene y qué enseña. El texto nuevo vive en authoring/judging_reference.py. --no-decisions y MakeOptions.decisions=False añaden una línea al final del prompt y rechazan, antes del check de quien llama, una carpeta con un Decide. Con un Decide y sin decision_model en aipr.toml, la CLI lo avisa después de escribir; no cambia el código de salida."
+      "text": "La referencia de aipr make enseña a juzgar y a recorrer listas (MKJ-001..019). Manda sobre las indicaciones de make_reference y make_loops en dónde acaba la referencia, cuántos ejemplos tiene y qué enseña. El texto nuevo vive en authoring/judging_reference.py. --no-decisions y MakeOptions.decisions=False añaden una línea al final del prompt y rechazan, antes del check de quien llama, una carpeta con un Decide. Con un Decide y sin decision_model en aipr.toml, la CLI lo avisa después de escribir; no cambia el código de salida."
     }
   ]
 }

@@ -171,9 +171,9 @@ JUDGING_REFERENCE = "\n\n".join(
         "the end asks for a sure answer: one not above p counts against the aggregation. "
         "Produce <key> has no type, and each <key>.<name> is a true_or_false that a Route or an"
         " Until reads.",
-        "An Until may read <key>.<question> or <key>.<name> of an aggregation too. The check "
-        "goes first inside the loop, also when it is a Decide and an Aggregate: none is written"
-        " before the loop.",
+        "An Until may read <key>.<question> or <key>.<name> of an aggregation too. The check goes "
+        "first inside the loop, also when it is a Decide and an Aggregate: a loop that is not "
+        "inside another Loop needs none before it.",
         "The same for each thing of a list. For <name> Over <list> As <item>, At_Most <n>, "
         "Collect <key> Into <new list> { <steps> Next_Step <step> } runs its block once for "
         "each item. Each pass stands alone: it reads the item and what was there before the "
@@ -189,9 +189,13 @@ JUDGING_REFERENCE = "\n\n".join(
         "and after the loop it holds the last value:",
         FOLD_BLOCK,
         "In both, a list longer than At_Most fails the run: make it large enough.",
-        "A loop may be inside another, and its last line may then be Continue. <loop>.index, "
-        "read only inside the loop, is the number of the pass from 0; <loop>.iterations, read "
-        "only after it, is how many ran.",
+        "A loop may be inside another, and its last line may then be Continue. A Loop Until inside "
+        "another Loop still has its answer of the outer pass before: when that answer already "
+        "meets the Until, the inner loop runs no pass and checks nothing. So in the outer block a "
+        "step before the inner loop makes the check too, and writes the answer that the Until "
+        "reads. Inside a For there is no need: each of its passes starts without that answer.",
+        "<loop>.index, read only inside the loop, is the number of the pass from 0; "
+        "<loop>.iterations, read only after it, is how many ran.",
         "Also. score is a type wherever choice is, its labels from lowest to highest. Under the"
         ' Procedure line, Use_When "..." and Do_Not_Use_When "..." say when the procedure '
         "applies. Write no step that waits for a person or asks for approval: whoever runs the "
