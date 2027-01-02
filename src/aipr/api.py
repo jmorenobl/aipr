@@ -23,6 +23,7 @@ from aipr.errors import (
     AiprError,
     AnswerProblem,
     AnswersRefusedError,
+    CallCancelledError,
     Diagnostic,
     ProcedureError,
     StoreError,
@@ -101,6 +102,7 @@ __all__ = (
     "AnswersRefusedError",
     "AttemptAccepted",
     "AttemptRejected",
+    "CallCancelledError",
     "Cancellation",
     "CandidateCheck",
     "Clock",
@@ -509,15 +511,21 @@ def _require_run_file_of(run_file: JsonObject, options: RunOptions) -> None:
         raise UsageError(f"the run file is of run {run_file.get('run_id')}, not {options.run_id}")
 
 
-def _require_resumable_status(run_file: JsonObject) -> None:
-    """Only a run that stopped at a step has one to run again."""
+def _require_resumable_status(run_file: JsonObject, interrupted: bool) -> None:
+    """Only a run that stopped has somewhere to go on from, and only the caller knows whether
+    one that says it is running was cut."""
     run_id, status = run_file.get("run_id"), run_file.get("status")
     pause = run_file.get("pause")
     if status == "paused" and isinstance(pause, dict):
         where = pause.get("step")
         raise UsageError(f"run {run_id} is paused at {where}: give its answers, or cancel it")
+    if status == "running" and interrupted:
+        return
     if status not in ("failed", "cancelled"):
-        raise UsageError(f"run {run_id} is {status}: only a failed or cancelled run can be resumed")
+        cut = "; if its process died, resume it as interrupted" if status == "running" else ""
+        raise UsageError(
+            f"run {run_id} is {status}: only a failed or cancelled run can be resumed{cut}"
+        )
     failure = run_file.get("failure")
     if isinstance(failure, dict) and "loop" in failure:
         raise UsageError(
@@ -532,6 +540,8 @@ def _read_resumption(procedure: Procedure, run_file: JsonObject) -> Resumption |
     state, trace = run_file.get("state"), run_file.get("trace")
     if position is None or not isinstance(state, dict) or not isinstance(trace, list):
         return None
+    if position.next is not None and run_file.get("status") != "running":
+        return None  # a run that stopped names the step it is to run, never one that ended
     entry: JsonObject = {
         "entries": len(trace),
         "status": run_file.get("status"),
@@ -647,20 +657,24 @@ def resume(
     ports: RunPorts,
     options: RunOptions,
     answers: PauseAnswers | None = None,
+    *,
+    interrupted: bool = False,
 ) -> RunResult:
     """Run again the step a failed or cancelled run stopped at, and go on to the end.
 
-    Blocking, as run is. The run file is not changed: what the run needs from it is copied.
+    `interrupted` says that nothing runs a run whose file says `running`: it goes on from its
+    last save. Blocking, as run is. The run file is not changed: what the run needs is copied.
     """
     _require_startable(loaded, ports, options)
     _require_run_file_of(run_file, options)
     _require_same_bundle(loaded, run_file)
     if answers is not None:
         return _resume_answered(loaded, run_file, ports, options, answers)
-    _require_resumable_status(run_file)
+    _require_resumable_status(run_file, interrupted)
     procedure = content_of(loaded).procedure
     resumption = _resumption(procedure, run_file)
     start = procedure.steps[0]
-    if resumption.position.step == start.name:  # its inputs are still to be checked, as in run
+    at = resumption.position
+    if at.step == start.name and at.next is None:  # its inputs are still to be checked, as in run
         refuse_bad_inputs(start, resumption.state)
     return resume_procedure(procedure, resumption, *_run_parts(loaded, ports, options))

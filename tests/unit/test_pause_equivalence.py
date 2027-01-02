@@ -1,12 +1,13 @@
 """A run with pauses ends as the same run in which the agent gives those answers.
 
-Two nested For, a Loop Until and a Route, with any steps pausing, and failures and cancellations
-in between. Every stop is read again from the JSON of the run file, as another process would.
+Two nested For, a Loop Until and a Route, with any steps pausing, and failures, cancellations and
+cuts in between. Every stop is read again from the JSON of the run file, as another process would.
 """
 
 import json
 import random
 from collections.abc import Collection, Sequence
+from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -122,14 +123,23 @@ class CancelsAt:
         return self.asked in self.questions
 
 
+class Cut(BaseException):
+    """The process died just after a save."""
+
+
 @dataclass
 class JsonStore:
     """Keeps the run file as text, so nothing is shared with the run that saved it."""
 
+    cuts_at: Collection[int] = ()
     texts: dict[str, str] = field(default_factory=dict)
+    saves: int = 0
 
     def save(self, run_id: str, record: api.JsonObject) -> None:
         self.texts[run_id] = json.dumps(record)
+        self.saves += 1
+        if self.saves in self.cuts_at:
+            raise Cut
 
     def save_if_paused(self, run_id: str, record: api.JsonObject, pause_id: int) -> bool:
         if self.read()["status"] != "paused" or self.read()["pause"]["id"] != pause_id:
@@ -143,11 +153,11 @@ class JsonStore:
 
 @dataclass
 class Driven:
-    result: api.RunResult
-    run_file: dict
+    run_file: dict = field(default_factory=dict)
     asked: list[tuple[str, str]] = field(default_factory=list)
     """Each task answered from outside: its step and its passes."""
     largest_pause: int = 0
+    saves: int = 0
 
 
 def _loaded(folder: Path, pausing: Collection[str]) -> api.LoadedProcedure:
@@ -173,8 +183,9 @@ def drive(
     inputs: api.JsonObject,
     fails_at: Collection[int] = (),
     cancels_at: Collection[int] = (),
+    cuts_at: Collection[int] = (),
 ) -> Driven:
-    store = JsonStore()
+    store = JsonStore(cuts_at)
     ports = api.RunPorts(
         agent=Agent(fails_at),
         scripts=NoScripts(),
@@ -183,16 +194,20 @@ def drive(
         cancellation=CancelsAt(cancels_at),
     )
     options = api.RunOptions(run_id="r", record_times=False)
-    driven = Driven(api.run(loaded, inputs, ports, options), store.read())
-    while driven.result.status != "done":
+    driven = Driven()
+    with suppress(Cut):
+        api.run(loaded, inputs, ports, options)
+    while store.read()["status"] != "done":
+        driven.run_file = store.read()
         answers = None
-        if driven.result.status == "paused":
+        if driven.run_file["status"] == "paused":
             pause = driven.run_file["pause"]
             answers = _answers(pause)
             driven.asked += [(pause["step"], json.dumps(task["passes"])) for task in pause["tasks"]]
             driven.largest_pause = max(driven.largest_pause, len(pause["tasks"]))
-        driven.result = api.resume(loaded, driven.run_file, ports, options, answers)
-        driven.run_file = store.read()
+        with suppress(Cut):
+            api.resume(loaded, driven.run_file, ports, options, answers, interrupted=True)
+    driven.run_file, driven.saves = store.read(), store.saves
     return driven
 
 
@@ -223,9 +238,10 @@ def test_a_run_with_pauses_ends_as_one_whose_agent_gives_those_answers(
         inputs,
         fails_at={chance.randint(1, 40) for _ in range(3)},
         cancels_at={chance.randint(1, 80) for _ in range(3)},
+        cuts_at={chance.randint(1, 60) for _ in range(4)},
     )
 
-    assert paused.result.result == alone.result.result
+    assert paused.run_file["result"] == alone.run_file["result"]
     assert paused.run_file["state"] == alone.run_file["state"]
     assert _ran(paused.run_file) == _ran(alone.run_file)
     assert len(paused.asked) == len(set(paused.asked))
@@ -237,3 +253,18 @@ def test_the_passes_of_nested_fors_that_wait_at_one_step_are_asked_together(
     paused = drive(_loaded(tmp_path / "two", AGENT_STEPS), {"teams": ["red", "blue", "x", "y"]})
 
     assert paused.largest_pause > 4
+
+
+def test_a_run_cut_after_any_save_goes_on_to_the_same_end(tmp_path: Path) -> None:
+    loaded = _loaded(tmp_path / "two", ("other", "sign"))
+    inputs: api.JsonObject = {"teams": ["red", "blue", "x"]}
+    whole = drive(loaded, inputs)
+
+    for save in range(1, whole.saves + 1):
+        cut = drive(loaded, inputs, cuts_at={save})
+
+        assert cut.run_file["result"] == whole.run_file["result"], save
+        assert cut.run_file["state"] == whole.run_file["state"], save
+        assert _ran(cut.run_file) == _ran(whole.run_file), save
+        assert cut.asked == whole.asked, save
+        assert cut.saves == whole.saves, save

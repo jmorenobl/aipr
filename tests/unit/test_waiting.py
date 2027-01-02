@@ -2,7 +2,7 @@
 
 from aipr.execution.waiting import Waiting, as_waiting_pass, open_pass, pause_tasks, stop_for
 from aipr.model import JsonObject
-from aipr.runs.position import FinishedPass, OpenLoop, OtherPass, WaitingPass
+from aipr.runs.position import FinishedPass, OpenLoop, OtherPass, Position, WaitingPass
 
 FOR = OpenLoop("each", 1, items=("a", "b", "c"), state={}, exited={})
 
@@ -28,7 +28,7 @@ def test_a_pass_that_waits_keeps_what_is_inside_its_for() -> None:
     inner = OpenLoop("inner", 2)
     waiting = Waiting("work", {"x": 1}, {"early": 1}, (FOR, inner), ())
     assert as_waiting_pass(2, waiting, 0) == WaitingPass(
-        2, {"x": 1}, "work", {"early": 1}, (inner,)
+        2, {"x": 1}, Position("work", {"early": 1}, (inner,))
     )
 
 
@@ -40,7 +40,7 @@ def test_the_passes_of_a_for_are_collected_while_none_waits() -> None:
 
 
 def test_the_passes_of_a_for_are_kept_by_pass_when_one_waits() -> None:
-    waiting_pass = WaitingPass(3, {}, "approve", {}, ())
+    waiting_pass = WaitingPass(3, {}, Position("approve"))
     others: dict[int, OtherPass] = {3: waiting_pass, 1: FinishedPass(1, "a")}
     opened = open_pass(FOR, 2, others)
     assert opened.collected == ()

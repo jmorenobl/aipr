@@ -206,6 +206,8 @@ class _Run:
     resumes: list[JsonValue] = field(default_factory=list)
     pending: Position | None = None
     """Where a resumed run goes back in; None for a run that starts, or once it is back."""
+    ended: str | None = None
+    """Where the flow goes after what the run goes back into, if that had ended."""
     answers: list[GivenAnswer] = field(default_factory=list)
     """The accepted answers to pauses that their steps have not used yet."""
 
@@ -241,6 +243,7 @@ class _Run:
         if len(self.passes) < len(pending.loops):
             return pending.loops[len(self.passes)].loop
         self.pending = None
+        self.ended = pending.next
         return pending.step
 
     def _walk(self) -> RunResult:
@@ -303,18 +306,19 @@ class _Run:
         told = RunFailure(
             code=failure.code, message=failure.reason, step=step.name, details=failure.details
         )
-        self._save("failed", failure=told, stopped_at=step)
+        self._save("failed", failure=told, at=self._here(step.name))
         self._finished(step, "failed")
         return self._failed(told)
 
     def _record_cancelled(
-        self, step: Step, stopped: StepCancelledError, marks: JsonObject
+        self, step: Step, cut: StepCancelledError, marks: JsonObject
     ) -> RunResult:
-        """Trace the step cut between two attempts, with what it did, and save the cancelled run."""
-        entry = _entry(step.name, step.kind, "cancelled", len(stopped.attempt_log)) | marks
-        entry["log"] = stopped.attempt_log
+        """Trace the step cut while it ran, with the attempts it made, and save the run."""
+        entry = _entry(step.name, step.kind, "cancelled", len(cut.attempt_log)) | marks
+        if cut.attempt_log:
+            entry["log"] = cut.attempt_log
         add_entry(self.trace, entry)
-        self._save("cancelled", stopped_at=step)
+        self._save("cancelled", at=self._here(step.name))
         self._finished(step, "cancelled")
         return RunResult(run_id=self.identity.run_id, status="cancelled")
 
@@ -340,24 +344,31 @@ class _Run:
         if outcome.attempt_log:
             entry["log"] = outcome.attempt_log
         add_entry(self.trace, entry)
-        self._save("running" if outcome.result is None else "done", outcome.result)
+        if outcome.result is None:
+            self._save("running", at=self._here(step.name, outcome.next_step))
+        else:
+            self._save("done", outcome.result)
         self._finished(step, "ok")
 
-    def _position(self, step: Step) -> JsonObject:
-        """Where the run goes on if it is resumed: at `step`, in the loops it is in."""
-        return position_json(
-            Position(step.name, self.exited, tuple(self.opened), tuple(self.answers))
-        )
+    def _here(self, name: str, after: str | None = None) -> Position:
+        """Where the run goes on if it is resumed: at the step `name`, in the loops it is in, or
+        after the step or loop `name`, which ended and goes to `after`."""
+        return Position(name, self.exited, tuple(self.opened), tuple(self.answers), after)
+
+    def _take_ended(self) -> str | None:
+        """Where the flow goes after what had ended when the run was cut; told once."""
+        after, self.ended = self.ended, None
+        return after
 
     def _record(
         self,
         status: str,
         result: JsonObject | None = None,
         failure: RunFailure | None = None,
-        stopped_at: Step | None = None,
+        at: Position | None = None,
         pause: JsonObject | None = None,
     ) -> JsonObject:
-        """The run file as the run stands now; `stopped_at` is the step to run next."""
+        """The run file as the run stands now; `at` is where it goes on if it is resumed."""
         record: JsonObject = {
             "format_version": RUN_FILE_FORMAT_VERSION,
             "run_id": self.identity.run_id,
@@ -375,8 +386,8 @@ class _Run:
             record["pause"] = pause
         if self.resumes:
             record["resumes"] = self.resumes
-        if stopped_at is not None:
-            record["position"] = self._position(stopped_at)
+        if at is not None:
+            record["position"] = position_json(at)
         return record
 
     def _save(
@@ -384,11 +395,11 @@ class _Run:
         status: str,
         result: JsonObject | None = None,
         failure: RunFailure | None = None,
-        stopped_at: Step | None = None,
+        at: Position | None = None,
         pause: JsonObject | None = None,
     ) -> None:
         """Write the run file as the run stands now."""
-        record = self._record(status, result, failure, stopped_at, pause)
+        record = self._record(status, result, failure, at, pause)
         self.store.save(self.identity.run_id, record)
 
     def commit(self, answering: Answering) -> None:
@@ -404,8 +415,7 @@ class _Run:
             if isinstance(entry, dict):
                 add_entry(self.trace, entry)
         self.answers.extend(answering.given)
-        record = self._record("running")
-        record["position"] = position_json(replace(pending, answers=tuple(self.answers)))
+        record = self._record("running", at=replace(pending, answers=tuple(self.answers)))
         if not answering.store.save_if_paused(self.identity.run_id, record, answering.pause_id):
             raise pause_is_over(self.identity.run_id, answering.pause_id)
 
@@ -417,7 +427,7 @@ class _Run:
         cancellation = self.identity.cancellation
         if cancellation is None or not cancellation.requested():
             return None
-        self._save("cancelled", stopped_at=step)
+        self._save("cancelled", at=self._here(step.name))
         return RunResult(run_id=self.identity.run_id, status="cancelled")
 
     def _waits(self, step: Step, visible: Step, state: JsonObject) -> Waiting:
@@ -433,7 +443,7 @@ class _Run:
         self.opened = list(waiting.loops)
         tasks = pause_tasks(waiting)
         pause = pause_object(len(self.resumes) + 1, waiting.step, self.clocks.instant(), tasks)
-        self._save("paused", stopped_at=self.procedure.step(waiting.step), pause=pause)
+        self._save("paused", at=self._here(waiting.step), pause=pause)
         return RunResult(run_id=self.identity.run_id, status="paused", pause=pause)
 
     def _take_answer(self, step: Step) -> GivenAnswer | None:
@@ -456,14 +466,22 @@ class _Run:
             AttemptAccepted(run_id=run_id, step=step.name, attempt=1, passes=where)
         )
         self.state.update(given.updates)
-        self._save("running")
+        self._save("running", at=self._here(step.name, step.next_step))
         self._finished(step, "ok")
         return StepOutcome(given.updates, step.next_step)
 
-    def _step(self, step: Step) -> StepOutcome | Halt:
+    def _already(self, step: Step) -> StepOutcome | None:
+        """The outcome of a step that is not to run: it had ended, or its answer was given."""
+        after = self._take_ended()
+        if after is not None:
+            return StepOutcome(next_step=after)
         given = self._take_answer(step)
-        if given is not None:
-            return self._answered(step, given)
+        return None if given is None else self._answered(step, given)
+
+    def _step(self, step: Step) -> StepOutcome | Halt:
+        already = self._already(step)
+        if already is not None:
+            return already
         stopped = self._cancelled(step)
         if stopped is not None:
             return stopped
@@ -521,6 +539,9 @@ class _Run:
 
     def _loop(self, loop: Loop) -> str | Halt:
         """Run the passes of a loop; returns where the flow goes next or why the walk stopped."""
+        after = self._take_ended()
+        if after is not None:
+            return after
         opened = self._open(loop)
         if isinstance(opened, RunResult):
             return opened
@@ -608,17 +629,17 @@ class _Run:
         pending = self.pending
         if pending is not None and opened.others:
             inside = pending.loops[around + 1 :]
-            known[opened.number] = WaitingPass(
-                opened.number, dict(self.state), pending.step, dict(pending.exited), inside
-            )
+            at = replace(pending, exited=dict(pending.exited), loops=inside, answers=())
+            known[opened.number] = WaitingPass(opened.number, dict(self.state), at)
             self.pending = None
         return known
 
     def _go_back_into(self, waiting: WaitingPass, opened: OpenLoop) -> None:
         """Set up the walk of a pass that was left waiting: its state and where it goes in."""
-        self.state, self.exited = dict(waiting.state), dict(waiting.exited)
-        loops = (*self.opened, opened, *waiting.loops)
-        self.pending = Position(waiting.step, dict(waiting.exited), loops)
+        at = waiting.at
+        self.state, self.exited = dict(waiting.state), dict(at.exited)
+        loops = (*self.opened, opened, *at.loops)
+        self.pending = replace(at, exited=dict(at.exited), loops=loops)
 
     def _for(self, loop: Loop, opened: OpenLoop) -> str | Halt:
         """Each pass starts from the state at the loop; only the collected values come out.
@@ -719,7 +740,10 @@ class _Run:
         if loop.form == "until":
             closing["resolution"] = self.resolutions.get(loop.name)
         add_entry(self.trace, closing)
-        self._save("failed" if status == "failed" else "running", failure=failure)
+        if status == "failed":
+            self._save("failed", failure=failure)
+        else:
+            self._save("running", at=self._here(loop.name, loop.exit))
 
     def _leave(self, loop: Loop, passes: int, reason: str) -> str:
         self.exited[loop.name] = passes

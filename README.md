@@ -245,6 +245,7 @@ aipr graph <folder> [--format mermaid|json]  # steps, their kind and their flow
 aipr run <folder> --inputs JSON [--agent-cmd CMD] [--runs-dir DIR] [--max-attempts N] [--aip-home DIR]
 aipr resume <folder> <run_id> [--agent-cmd CMD] [--runs-dir DIR] [--max-attempts N]
 aipr resume <folder> <run_id> --pause N --answers JSON [--answered-by NAME] [--agent-cmd CMD] ...
+aipr resume <folder> <run_id> --interrupted ...   # a run whose process died
 aipr cancel <run_id> [--runs-dir DIR]    # a run that is paused
 aipr trace <run_id> [--runs-dir DIR] [--step NAME] [--json]
 aipr make "<description>" --out <folder> --agent-cmd CMD [--context FILE]... [--max-attempts N]
@@ -280,8 +281,8 @@ passes that wait at one step are asked together, and answered by task: `{"0": {.
 run or a resume with no `--agent-cmd` pauses at every `Task_Agent`. The agent never answers a pause: to hand it the
 step, cancel the run, take `pause` out of `aipr.toml` and resume it.
 
-If the process dies after an answer is accepted and before the run stops again, the run stays `running`
-and cannot be resumed yet. The answer is in `aipr trace`, but the run has to start again.
+If the process of a run dies, `aipr resume` with `--interrupted` goes on from its last save: no answer is
+asked again, and only the step that was under way starts over. Use it when nothing runs it any more.
 
 ### 🐍 From Python
 

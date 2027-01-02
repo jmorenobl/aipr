@@ -1289,6 +1289,7 @@ class Library:
     decision_bodies: list[api.JsonObject] = field(default_factory=list)
     store_fails_at: str | None = None
     raises_at: tuple[str, str] | None = None
+    raises_once: bool = False
     barrier: threading.Barrier | None = None
     result: api.RunResult | None = None
     error: Exception | None = None
@@ -1304,6 +1305,8 @@ class Library:
     cancel_from_start: bool = False
     cancel_at_step: str | None = None
     cancel_asked: bool = False
+    stopped_call: tuple[str, str] | None = None
+    """The role and the step of the call the caller stops, once."""
     resumed_with: api.JsonObject | None = None
     resumed_before: api.JsonObject | None = None
     make_result: api.MakeResult | None = None
@@ -1332,6 +1335,12 @@ class Library:
     def has_cancellation(self) -> bool:
         return self.cancel_from_start or self.cancel_at_step is not None
 
+    def stop_if_asked(self, request: api.AgentRequest) -> None:
+        """Raise as a port does when the caller stops the call it has under way."""
+        if self.stopped_call == (request.role, request.step):
+            self.stopped_call = None
+            raise api.CallCancelledError("stopped by the caller")
+
 
 class LibraryAgent:
     """Answers each step from the table, in order, and repeats the last answer."""
@@ -1354,7 +1363,11 @@ class LibraryAgent:
         if first and library.barrier is not None:
             library.barrier.wait()
         if library.raises_at is not None and library.raises_at[0] == request.step:
-            raise RuntimeError(library.raises_at[1])
+            text = library.raises_at[1]
+            if library.raises_once:
+                library.raises_at = None
+            raise RuntimeError(text)
+        library.stop_if_asked(request)
         if library.unavailable_at == request.step:
             raise api.AgentUnavailableError("gone")
         answers = library.answers.get(request.step)
@@ -1373,6 +1386,7 @@ class LibraryJudge:
         with self.library.lock:
             first = all(earlier.role != "judge" for earlier in self.library.asked)
             self.library.asked.append(request)
+        self.library.stop_if_asked(request)
         reason = self.library.judge_reason
         verdict = (
             {"pass": False, "reason": reason}
@@ -1714,6 +1728,17 @@ def _library_agent_raises(library: Library, text: str, step: str) -> None:
     library.raises_at = (step, text)
 
 
+@given(
+    parsers.re(
+        r'^the library agent raises RuntimeError "(?P<text>[^"]+)" the first time '
+        r'at step "(?P<step>[^"]+)"$'
+    )
+)
+def _library_agent_raises_once(library: Library, text: str, step: str) -> None:
+    library.raises_at = (step, text)
+    library.raises_once = True
+
+
 @given(parsers.re(r'^the library agent is unavailable at step "(?P<step>[^"]+)"$'))
 def _library_agent_unavailable(library: Library, step: str) -> None:
     library.unavailable_at = step
@@ -1722,6 +1747,20 @@ def _library_agent_unavailable(library: Library, step: str) -> None:
 @given(parsers.re(r'^the run is cancelled while step "(?P<step>[^"]+)" runs$'))
 def _cancelled_while_step_runs(library: Library, step: str) -> None:
     library.cancel_at_step = step
+
+
+@given(
+    parsers.re(
+        r'^the caller stops the (?P<role>agent|judge) while it works at step "(?P<step>[^"]+)"$'
+    )
+)
+def _caller_stops_call(library: Library, role: str, step: str) -> None:
+    library.stopped_call = (role, step)
+
+
+@given("the caller stops the agent while it makes")
+def _caller_stops_make(library: Library) -> None:
+    library.stopped_call = ("agent", "make")
 
 
 @given("the run is cancelled from the start")
@@ -1878,6 +1917,7 @@ def _resume_through_library(
     max_attempts: int = 3,
     as_paused: bool = False,
     decision_model: api.DecisionModel | None = None,
+    interrupted: bool = False,
 ) -> None:
     """Resume with a copy of the last run file saved for `run_id`, whoever the options name.
 
@@ -1900,7 +1940,9 @@ def _resume_through_library(
     )
     with _error_kept(library):
         loaded = api.load(library.root / name)
-        library.result = api.resume(loaded, given_file, ports, options, answers)
+        library.result = api.resume(
+            loaded, given_file, ports, options, answers, interrupted=interrupted
+        )
 
 
 def _file_to_give(
@@ -1997,6 +2039,16 @@ def _cancel_run_through_library(library: Library, run_id: str) -> None:
 )
 def _cancel_run_from_paused_file(library: Library, run_id: str) -> None:
     _cancel_through_library(library, run_id, as_paused=True)
+
+
+@when(
+    parsers.re(
+        r'^I resume the interrupted run "(?P<run_id>[^"]+)" of "(?P<name>[^"]+)" '
+        r"through the library$"
+    )
+)
+def _resume_interrupted(library: Library, run_id: str, name: str) -> None:
+    _resume_through_library(library, name, run_id, interrupted=True)
 
 
 @when(
@@ -2891,6 +2943,7 @@ class LibraryMakeAgent:
         library = self.library
         index = sum(1 for earlier in library.asked if earlier.role == "agent")
         library.asked.append(request)
+        library.stop_if_asked(request)
         library.make_events.append(("asked", request.attempt))
         if library.make_unavailable is not None:
             raise api.AgentUnavailableError(library.make_unavailable)

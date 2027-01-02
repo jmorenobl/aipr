@@ -6,12 +6,13 @@ from dataclasses import dataclass, field, replace
 
 from aipr.errors import (
     AgentUnavailableError,
+    CallCancelledError,
     JudgeUnavailableError,
     StepCancelledError,
     StepFailedError,
 )
 from aipr.execution.events import AttemptAccepted, AttemptRejected, NullObserver, RunObserver
-from aipr.execution.executors import StepOutcome, kept_answers, no_clock, read_state
+from aipr.execution.executors import StepOutcome, kept_answers, no_clock, port_call, read_state
 from aipr.execution.gates import (
     NamedGate,
     Rejection,
@@ -127,18 +128,21 @@ def _measured(key: str, usage: Usage | None) -> JsonObject:
 
 def attempt_entry(
     answer: JsonValue,
-    refusal: Rejection | AgentUnavailableError | None,
+    refusal: Rejection | AgentUnavailableError | CallCancelledError | None,
     usage: Usage | None = None,
     judge: "AttemptJudge | None" = None,
 ) -> JsonObject:
     """One entry of the attempt log; a call that was not measured has no usage key.
 
-    Only a gate that rejected is named: an agent that did not answer rejected nothing.
+    Only a gate that rejected is named: an agent that did not answer, or a call that
+    the caller stopped, rejected nothing.
     """
     entry: JsonObject = {"answer": answer, "rejection": None}
     if isinstance(refusal, Rejection):
         entry["rejection"] = refusal.reason
         entry["gate"] = refusal.gate
+    elif isinstance(refusal, CallCancelledError):
+        entry["rejection"] = "the caller stopped the call"
     elif refusal is not None:
         entry["rejection"] = str(refusal)
     judge_usage = None if judge is None else judge.usage
@@ -148,6 +152,15 @@ def attempt_entry(
 def _unanswered(step: Step, error: AgentUnavailableError, log: list[JsonValue]) -> StepFailedError:
     """The failure of a step whose agent or judge did not run."""
     return StepFailedError(step.name, str(error), log, code="server")
+
+
+def _undecided(
+    step: Step, error: JudgeUnavailableError | CallCancelledError, log: list[JsonValue]
+) -> StepFailedError | StepCancelledError:
+    """How a step ends whose gates could not decide: cancelled only if the caller stopped them."""
+    if isinstance(error, CallCancelledError):
+        return StepCancelledError(step.name, log)
+    return _unanswered(step, error, log)
 
 
 @dataclass
@@ -267,10 +280,14 @@ class AgentExecutor:
     def _ask(
         self, step: Step, asked: AgentRequest, log: list[JsonValue]
     ) -> tuple[AgentReply, float]:
-        """The agent's reply and the seconds it took; an agent that is not there fails the step."""
+        """The agent's reply and the seconds it took; an agent that is not there fails the step.
+
+        A question the caller stopped is no attempt: nothing was answered.
+        """
         asked_at = self.monotonic()
         try:
-            reply = self.agent.ask(asked)
+            with port_call(step, log):
+                reply = self.agent.ask(asked)
         except AgentUnavailableError as error:
             log.append(attempt_entry(None, error))
             raise _unanswered(step, error, log) from error
@@ -300,9 +317,9 @@ class AgentExecutor:
             answer = parse_agent_answer(reply.text)
             try:
                 kept, rejection = self._judged(step, reads, answer, gates)
-            except JudgeUnavailableError as error:
+            except (JudgeUnavailableError, CallCancelledError) as error:
                 log.append(attempt_entry(answer, error, reply.usage, attempt_judge))
-                raise _unanswered(step, error, log) from error
+                raise _undecided(step, error, log) from error
             answered = reply.text if answer is None else answer
             log.append(attempt_entry(answered, rejection, reply.usage, attempt_judge))
             self._announce(asked, rejection)

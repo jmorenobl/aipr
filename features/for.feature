@@ -513,3 +513,45 @@ Feature: Validate For loops
     When I run "aipr validate annotate"
     Then the exit code is 0
     And the output contains "ok annotate: 4 steps"
+
+  @FOR-028
+  Scenario: A step on another arm cannot produce the name of an Into list either
+    Given a procedure folder "gather" with procedure.aip:
+      """
+      Procedure gather "List moods one way or the other."
+
+      Start "Input." {
+        batches: list "The batches."
+        way: choice [plain, each] "How."
+        Next_Step fork
+      }
+
+      Route fork "Choose the way." {
+        Read way
+        plain -> once
+        each -> gather
+      }
+
+      Task_Agent once "List the moods." {
+        Read batches
+        Produce moods: list "The moods."
+        Next_Step end
+      }
+
+      For gather Over batches As batch, At_Most 3, Collect mood Into moods {
+        Task_Agent feel "Feel {batch}." {
+          Read batch
+          Produce mood: string "The mood."
+          Continue
+        }
+
+        Next_Step end
+      }
+
+      End "The moods." {
+        Read moods
+      }
+      """
+    When I run "aipr validate gather"
+    Then the exit code is 1
+    And the output contains the line "procedure.aip:21: error duplicate_producer: moods is produced in once and is the Into list of For gather"

@@ -4,7 +4,7 @@ Each problem is "<code>: <message>", or empty when there is none.
 """
 
 from aipr.model import ANSWER_TYPES, LIST_TYPES, Loop, Procedure
-from aipr.validation.declarations import no_such_field, standing_for
+from aipr.validation.declarations import no_such_field, outer_items, standing_for
 from aipr.validation.loop_keys import is_loop_path
 from aipr.validation.routes import answer_values
 
@@ -15,16 +15,6 @@ def answer_field_base(name: str) -> str:
     """The key an answer's `<key>.value` or `<key>.confidence` belongs to, else empty."""
     base, _, field = name.rpartition(".")
     return base if field in ANSWER_FIELDS else ""
-
-
-def outer_items(procedure: Procedure, loop: Loop) -> set[str]:
-    """The items of the loops around `loop`: the pass that reaches it holds them."""
-    items: set[str] = set()
-    outer = procedure.parent_loop(loop)
-    while outer is not None:
-        items.add(outer.item)
-        outer = procedure.parent_loop(outer)
-    return items - {""}
 
 
 def _list_type_problem(procedure: Procedure, key: str) -> str:

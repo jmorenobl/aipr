@@ -304,3 +304,14 @@ Feature: Make a procedure from Python through aipr.api
     When I make "Greet a person by name" through the library with given "aipr.toml"
     Then the library raises UsageError containing "aipr.toml: error syntax_error"
     And the library agent was not called
+
+  @MKA-028
+  Scenario: A call the caller stops cancels the make, and is no attempt
+    Given a library agent that makes these fixtures:
+      | fixture     |
+      | greet-valid |
+    And the caller stops the agent while it makes
+    When I make "Greet a person by name" through the library
+    Then the make has status "cancelled" after 0 attempts
+    And there are no made files
+    And the library agent was asked 1 time

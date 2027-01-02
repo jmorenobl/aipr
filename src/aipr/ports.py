@@ -1,4 +1,8 @@
-"""Interfaces the core needs from the outside world; adapters implement them."""
+"""Interfaces the core needs from the outside world; adapters implement them.
+
+The agent, the judge, the scripts and the decision model may raise CallCancelledError, when the
+caller stopped the call under way.
+"""
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass

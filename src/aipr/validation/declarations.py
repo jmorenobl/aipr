@@ -31,18 +31,30 @@ def _folded(kind: str) -> str:
     return _FOLDED.get(kind, kind)
 
 
+def outer_items(procedure: Procedure, loop: Loop) -> set[str]:
+    """The items of the loops around `loop`: the pass that reaches it holds them."""
+    items: set[str] = set()
+    outer = procedure.parent_loop(loop)
+    while outer is not None:
+        items.add(outer.item)
+        outer = procedure.parent_loop(outer)
+    return items - {""}
+
+
 def standing_for(procedure: Procedure, loop: Loop | None, path: str) -> str | None:
     """`path` with the item it starts with replaced by the key that item holds.
 
     The item is the one of `loop` or of a loop around it, and any other path is returned as it
     is. An item holds a known key only when For loops collect one key into its list: None for
-    the item of any other list.
+    the item of any other list, as one that is itself the item of a loop around.
     """
     word, dot, rest = path.partition(".")
     while loop is not None and loop.item != word:
         loop = procedure.parent_loop(loop)
     if loop is None:
         return path
+    if loop.items in outer_items(procedure, loop):
+        return None
     collected = {each.collect for each in procedure.loops if each.into == loop.items}
     return f"{collected.pop()}{dot}{rest}" if len(collected) == 1 else None
 

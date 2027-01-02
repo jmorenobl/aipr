@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
 from aipr.model import JsonObject, JsonValue
-from aipr.runs.position import FinishedPass, OpenLoop, OtherPass, WaitingPass
+from aipr.runs.position import FinishedPass, OpenLoop, OtherPass, Position, WaitingPass
 
 type Task = tuple[str, JsonObject]
 """A task of a pause with the step it waits at."""
@@ -30,9 +30,8 @@ def pause_tasks(waiting: Waiting) -> list[JsonValue]:
 
 def as_waiting_pass(number: int, waiting: Waiting, depth: int) -> WaitingPass:
     """The pass of a For at `depth` that stopped as `waiting` says."""
-    return WaitingPass(
-        number, waiting.state, waiting.step, waiting.exited, waiting.loops[depth + 1 :]
-    )
+    at = Position(waiting.step, waiting.exited, waiting.loops[depth + 1 :])
+    return WaitingPass(number, waiting.state, at)
 
 
 def open_pass(opened: OpenLoop, number: int, others: Mapping[int, OtherPass]) -> OpenLoop:

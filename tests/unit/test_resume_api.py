@@ -167,7 +167,9 @@ def test_a_run_that_is_not_failed_or_cancelled_is_refused(
     loaded: api.LoadedProcedure, status: str
 ) -> None:
     refused = _refusal(loaded, {**_failed(loaded), "status": status})
-    assert refused == f"run case-1 is {status}: only a failed or cancelled run can be resumed"
+    assert refused.startswith(
+        f"run case-1 is {status}: only a failed or cancelled run can be resumed"
+    )
 
 
 def test_a_run_that_failed_at_a_loop_is_refused(loaded: api.LoadedProcedure) -> None:
