@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <title>AIPR: benchmark</title>
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <link rel="stylesheet" href="assets/base.css" />
+    <style>
+      .row { position: absolute; left: 110px; width: 1700px; height: 150px; display: grid; grid-template-columns: 860px 420px 420px; align-items: center; border-bottom: 3px solid #ddd3c1; font-size: 50px; font-weight: 700; }
+      .row b { font-size: 78px; font-weight: 900; letter-spacing: -0.02em; } .row .a { color: var(--accent); } .head { height: 90px; font-size: 42px; color: var(--muted); font-weight: 800; }
+      #foot { position: absolute; left: 110px; top: 950px; width: 1700px; font-size: 32px; font-weight: 600; color: var(--muted); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="1" data-width="1920" data-height="1080">
+<h1 class="title">30 gastos, 5 veces cada uno</h1><div class="row head" style="top:210px"><span></span><span>AIPR</span><span>Prosa</span></div><div class="row" style="top:300px"><span>Mismo resultado las 5 veces</span><b class="a">30 / 30</b><b>26 / 30</b></div><div class="row" style="top:450px"><span>Coste por revisión</span><b class="a">0,0045 $</b><b>0,0084 $</b></div><div class="row" style="top:600px"><span>Tiempo por revisión</span><b class="a">5,5 s</b><b>24,7 s</b></div><div class="row" style="top:750px"><span>Acierto total</span><b class="a">90,0 %</b><b>95,3 %</b></div><div id="foot">Claude Haiku en los dos casos. «Prosa»: sigue un procedimiento escrito, con Bash. Aciertos dentro del margen de error.</div>
+    </div>
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      const rise = (sel, t, o = {}) => tl.fromTo(sel, { opacity: 0, y: 36 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out", ...o }, t);
+      const show = (sel, t, d = 0.01) => tl.fromTo(sel, { opacity: 0 }, { opacity: 1, duration: d, ease: "none" }, t);
+      const hide = (sel, t, d = 0.25) => tl.to(sel, { opacity: 0, duration: d, ease: "power2.in" }, t);
+      tl.to("#foot", { opacity: 1, duration: 0.9 }, 0);
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>

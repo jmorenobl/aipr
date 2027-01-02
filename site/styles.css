@@ -167,6 +167,12 @@ main { max-width: var(--max); margin: 0 auto; padding: 0 24px; }
 .node.end .k { fill: var(--k-end); }
 .node.end.on rect { stroke: var(--k-end); stroke-width: 2.4; }
 
+/* videos */
+.video { margin: 40px 0 0; }
+.video video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
+.video figcaption { color: var(--dim); font-size: 15px; margin-top: 14px; max-width: 90ch; }
+.video figcaption b { color: var(--accent); font-weight: 800; }
+
 /* cards */
 .card {
   background: var(--surface);

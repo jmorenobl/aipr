@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>AIPR: a full run</title>
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <link rel="stylesheet" href="assets/base.css" />
+    <style>
+      #claim { position: absolute; left: 110px; top: 262px; width: 1700px; background: var(--surface); border: 3px solid var(--border); border-radius: 20px; padding: 30px 56px; }
+      .item { display: flex; justify-content: space-between; align-items: center; height: 92px; font-size: 46px; font-weight: 600; border-bottom: 2px solid #e6dece; } .item:last-child { border: 0; }
+      .item.sum { font-weight: 900; } #biz { border-radius: 12px; margin: 0 -24px; padding: 0 24px; background: #fbe0d0; }
+      #t-run { left: 110px; top: 250px; width: 1700px; height: 690px; padding: 50px 54px; font-size: 41px; line-height: 1.62; }
+      #clock { position: relative; display: inline-block; width: 7ch; height: 1.62em; vertical-align: bottom; } #clock i { position: absolute; left: 0; top: 0; font-style: normal; opacity: 0; }
+      #t-trace { left: 110px; top: 214px; width: 1080px; height: 806px; padding: 30px 44px; font-size: 34px; line-height: 49.5px; }
+      .note { position: absolute; left: 1240px; width: 590px; padding-left: 30px; border-left: 10px solid; display: flex; flex-direction: column; justify-content: center; font-size: 50px; line-height: 1.12; font-weight: 900; }
+      .note small { font-size: 38px; font-weight: 600; color: var(--muted); margin-top: 6px; line-height: 1.2; }
+      #n1 { top: 262px; height: 124px; border-color: var(--script); } #n2 { top: 442px; height: 248px; border-color: var(--decide); } #n3 { top: 826px; height: 124px; border-color: var(--agent); }
+      #why { position: absolute; left: 110px; top: 250px; width: 1640px; font-size: 104px; line-height: 1.14; font-weight: 900; letter-spacing: -0.02em; } #why b { color: var(--accent); }
+      #rule { position: absolute; left: 110px; top: 740px; width: 1640px; font-size: 50px; line-height: 1.35; font-weight: 600; color: var(--muted); }
+      .end-line { font-size: 108px; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="28" data-width="1920" data-height="1080">
+<section id="s1" class="clip scene" data-start="0" data-duration="4.6" data-track-index="0" ><h1 id="t1" class="title">A trip to Zurich. Approve the claim?</h1><div id="claim"><div class="item" id="biz"><span>Outbound flight, business class</span><span>€486.00</span></div><div class="item"><span>Hotel, 3 nights</span><span>€614.25</span></div><div class="item"><span>Working dinner, 3 people</span><span>€127.30</span></div><div class="item"><span>Return flight, economy</span><span>€189.40</span></div><div class="item"><span>And 13 more items</span><span>€345.99</span></div><div class="item sum"><span>Total</span><span>€1,762.94</span></div></div></section>
+<section id="s2" class="clip scene" data-start="4.6" data-duration="6.2" data-track-index="0" ><h1 id="t2" class="title">AIPR checks it against 17 rules</h1><div id="t-run" class="term"><span class="p">$</span> aipr run expense-review \
+    --inputs "$(cat t26.json)" \
+    --agent-cmd "claude -p --model haiku \
+                 --output-format json"
+<span id="wait"><span id="clock"><i id="c0">0.0 s</i><i id="c1">0.3 s</i><i id="c2">0.6 s</i><i id="c3">0.9 s</i><i id="c4">1.2 s</i><i id="c5">1.5 s</i><i id="c6">1.8 s</i><i id="c7">2.1 s</i><i id="c8">2.4 s</i><i id="c9">2.7 s</i><i id="c10">3.0 s</i><i id="c11">3.3 s</i><i id="c12">3.6 s</i><i id="c13">3.9 s</i><i id="c14">4.2 s</i><i id="c15">4.5 s</i><i id="c16">4.8 s</i><i id="c17">5.1 s</i><i id="c18">5.4 s</i><i id="c19">5.7 s</i><i id="c20">6.0 s</i><i id="c21">6.3 s</i><i id="c22">6.6 s</i><i id="c23">6.9 s</i><i id="c24">7.2 s</i><i id="c25">7.5 s</i><i id="c26">7.6 s</i></span></span>
+<span id="o1">{"run_id": "0379fd4c8bc1", "done": true,</span>
+<span id="o2"> "result": {"outcome": <span class="ag">"escalate"</span>,</span>
+<span id="o3">            "failed_rules": [<span class="ag">"J3"</span>], …}}</span></div></section>
+<section id="s3" class="clip scene" data-start="10.8" data-duration="8.8" data-track-index="0" ><h1 id="t3" class="title">Every step, on record</h1><div id="t-trace" class="term"><span class="p">$</span> aipr trace 0379fd4c8bc1
+<span id="r0">start start <span class="ok">ok</span> <span class="dim">attempts=1</span></span>
+<span id="r1">check_hard script <span class="ok">ok</span> <span class="dim">attempts=1</span></span>
+<span id="r2">by_status route <span class="ok">ok</span> <span class="dim">attempts=1</span></span>
+<span id="r3">judge_rule <span class="dec">decide</span> <span class="ok">ok</span> <span class="dim">attempts=1 pass=1</span></span>
+<span id="r4">judge_rule <span class="dec">decide</span> <span class="ok">ok</span> <span class="dim">attempts=1 pass=2</span></span>
+<span id="r5">judge_rule <span class="dec">decide</span> <span class="ok">ok</span> <span class="dim">attempts=1 pass=3</span></span>
+<span id="r6">judge_rule <span class="dec">decide</span> <span class="ok">ok</span> <span class="dim">attempts=1 pass=4</span></span>
+<span id="r7">judge_rule <span class="dec">decide</span> <span class="ok">ok</span> <span class="dim">attempts=1 pass=5</span></span>
+<span id="r8">judge_each loop <span class="ok">ok</span> <span class="dim">iterations=5 reason=items</span></span>
+<span id="r9">combine aggregate <span class="ok">ok</span> <span class="dim">attempts=1</span></span>
+<span id="r10">by_judgment route <span class="ok">ok</span> <span class="dim">attempts=1</span></span>
+<span id="r11">escalate_claim script <span class="ok">ok</span> <span class="dim">attempts=1</span></span>
+<span id="r12">write_messages <span class="ag">agent</span> <span class="ok">ok</span> <span class="dim">attempts=1</span></span>
+<span id="r13">end end <span class="ok">ok</span> <span class="dim">attempts=1</span></span></div><div id="n1" class="note">12 hard rules<small>checked by a script</small></div><div id="n2" class="note">5 judgment rules<small>answered by a local decision model</small></div><div id="n3" class="note">1 agent call<small>only to write the messages</small></div></section>
+<section id="s4" class="clip scene" data-start="19.6" data-duration="4.8" data-track-index="0" ><div id="why">Business class,<br>and no reason given.<br><b>A person should look at it.</b></div><div id="rule">Rule J3: every upgrade explains why it was needed.</div></section>
+<section id="end" class="clip scene" data-start="24.4" data-duration="3.6" data-track-index="0" ><div id="end-line" class="end-line">Your agent does the thinking.<br><b>AIPR does the driving.</b></div><div id="end-mark" class="end-mark"><svg viewBox="0 0 32 32"><path d="M8 9 L16 16 L24 11 M16 16 L13 24" stroke="#c2410c" stroke-width="2.2" fill="none"/><circle cx="8" cy="9" r="3" fill="#fbf8f2" stroke="#c2410c" stroke-width="1.8"/><circle cx="16" cy="16" r="3" fill="#fbf8f2" stroke="#c2410c" stroke-width="1.8"/><circle cx="24" cy="11" r="3" fill="#fbf8f2" stroke="#1d4ed8" stroke-width="1.8"/><circle cx="13" cy="24" r="3" fill="#fbf8f2" stroke="#c2410c" stroke-width="1.8"/></svg>AIPR <span>github.com/jmorenobl/aipr</span></div></section>
+    </div>
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      const rise = (sel, t, o = {}) => tl.fromTo(sel, { opacity: 0, y: 36 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out", ...o }, t);
+      const show = (sel, t, d = 0.01) => tl.fromTo(sel, { opacity: 0 }, { opacity: 1, duration: d, ease: "none" }, t);
+      const hide = (sel, t, d = 0.25) => tl.to(sel, { opacity: 0, duration: d, ease: "power2.in" }, t);
+      tl.fromTo("#claim .item", { x: 50, opacity: 0.25 }, { x: 0, opacity: 1, duration: 0.5, stagger: 0.09, ease: "power3.out" }, 0);
+      tl.to("#s1 > *", { y: -60, opacity: 0, duration: 0.3, ease: "power2.in" }, 4.28);
+      rise("#t2", 4.6); rise("#t-run", 4.6);
+      const N = 27, T0 = 5.6, DT = 0.085;
+      for (let i = 0; i < N; i++) { tl.set("#c" + i, { opacity: 1 }, T0 + i * DT); if (i < N - 1) tl.set("#c" + i, { opacity: 0 }, T0 + (i + 1) * DT); }
+      const T1 = T0 + N * DT; show("#o1", T1); show("#o2", T1 + 0.12); show("#o3", T1 + 0.24);
+      tl.to("#s2 > *", { y: -60, opacity: 0, duration: 0.3, ease: "power2.in" }, 10.48);
+      rise("#t3", 10.8); rise("#t-trace", 10.8);
+      const at = [11.5, 11.7, 12.5, 12.8, 13.05, 13.3, 13.55, 13.8, 14.7, 14.85, 15, 15.15, 15.3, 16.1];
+      at.forEach((t, i) => show("#r" + i, t));
+      rise("#n1", 11.8); rise("#n2", 13.1); rise("#n3", 15.4);
+      tl.to("#s3 > *", { y: -60, opacity: 0, duration: 0.3, ease: "power2.in" }, 19.28);
+      rise("#why", 19.6); rise("#rule", 20.3);
+      rise("#end-line", 24.4); rise("#end-mark", 24.4 + 0.5);
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>

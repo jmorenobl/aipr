@@ -1,0 +1,22 @@
+@font-face { font-family: "Nunito Sans"; font-weight: 400 900; src: url("fonts/nunito-sans-latin.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 400 700; src: url("fonts/jetbrains-mono-latin.woff2") format("woff2"); }
+:root {
+  --bg: #f3eee4; --surface: #fbf8f2; --border: #d6ccba; --text: #1d1b18; --muted: #57524a;
+  --accent: #c2410c; --good: #15803d; --bad: #b42318; --ink: #1c1a17;
+  --script: #15803d; --decide: #1d4ed8; --route: #a14a06; --agent: #c2410c;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); }
+#root { position: absolute; inset: 0; overflow: hidden; background: var(--bg); color: var(--text); font-family: "Nunito Sans"; }
+.scene { position: absolute; inset: 0; }
+.title { position: absolute; left: 110px; top: 84px; width: 1700px; font-size: 78px; line-height: 1.1; font-weight: 900; letter-spacing: -0.02em; }
+.title b { color: var(--accent); font-weight: 900; }
+.mono { font-family: "JetBrains Mono"; }
+.term { position: absolute; background: var(--ink); color: #efe9dd; border-radius: 20px; font-family: "JetBrains Mono"; white-space: pre; box-shadow: 0 24px 50px rgba(60, 45, 20, 0.22); }
+.term .p { color: #fb923c; } .term .ok { color: #86d993; } .term .no { color: #ff9d8f; } .term .dim { color: #b3aa9b; }
+.term .dec { color: #9db8ff; } .term .ag { color: #ffab73; }
+.end-line { position: absolute; left: 110px; top: 300px; font-size: 124px; line-height: 1.08; font-weight: 900; letter-spacing: -0.025em; }
+.end-line b { color: var(--accent); }
+.end-mark { position: absolute; left: 110px; top: 740px; display: flex; align-items: center; gap: 30px; font-size: 64px; font-weight: 900; }
+.end-mark svg { width: 92px; height: 92px; }
+.end-mark span { font-weight: 600; font-size: 46px; color: var(--muted); }
