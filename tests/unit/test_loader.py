@@ -48,6 +48,11 @@ def test_prompt_file_replaces_the_instruction(folder: Path) -> None:
     assert procedure.step("ask").instruction == "From file"
 
 
+def test_prompt_file_leaves_the_description_as_written(folder: Path) -> None:
+    procedure, _ = load_folder(folder)
+    assert procedure.step("ask").description == "Inline."
+
+
 def test_two_steps_producing_the_same_key_on_one_path_are_duplicate_producers(
     folder: Path,
 ) -> None:

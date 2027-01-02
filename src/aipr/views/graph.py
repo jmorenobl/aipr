@@ -186,6 +186,7 @@ def _json_node(config: Config, step: Step) -> JsonObject:
         "id": step.name,
         "kind": step.kind,
         "loop": step.loop or None,
+        "description": step.description,
         "instruction": step.instruction,
         "reads": list(step.reads),
         "produces": [item.name for item in step.produces],

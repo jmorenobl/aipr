@@ -86,3 +86,7 @@ def _library_graph_is_printed(world: "World", library_graph: LibraryGraph, comma
 
 @scenario(FEATURE, "An agent step says whether aipr.toml pauses it and which files it may open")
 def test_grj_007() -> None: ...
+
+
+@scenario(FEATURE, "A step says its own words, also when its prompt is a file")
+def test_grj_008() -> None: ...

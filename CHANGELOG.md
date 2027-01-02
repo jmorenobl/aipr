@@ -3,6 +3,11 @@
 What counts as a breaking change, and which version it raises, is in
 [`docs/api.md`](docs/api.md#versions).
 
+## Unreleased
+
+- Each node of `aipr.api.graph` and of `aipr graph --format json` has a `description`: the string the
+  step has in `procedure.aip`, also when its `Prompt` is a file.
+
 ## 0.1.0
 
 The first published version. On PyPI it is `aip-runner`; the command and the package are `aipr`.

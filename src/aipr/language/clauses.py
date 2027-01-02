@@ -79,7 +79,8 @@ class StepDraft:
         """The step as parsed: each field Step also has, lists made tuples."""
         kept = {name.name for name in fields(Step)}
         values = {name.name: getattr(self, name.name) for name in fields(self) if name.name in kept}
-        return Step(**{key: _frozen(value) for key, value in values.items()})
+        written = {key: _frozen(value) for key, value in values.items()}
+        return Step(**written, description=self.instruction)
 
 
 def _frozen(value: Any) -> Any:
