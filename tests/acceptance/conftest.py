@@ -3106,6 +3106,7 @@ def _make(
     context: tuple[api.MakeContext, ...] = (),
     given: dict[str, str] | None = None,
     writable: frozenset[str] | None = None,
+    decisions: bool = True,
 ) -> None:
     library.make_result = None
     library.error = None
@@ -3123,6 +3124,7 @@ def _make(
         context=context,
         given=library.make_given if given is None else given,
         writable=api.MakeOptions().writable if chosen_writable is None else chosen_writable,
+        decisions=decisions,
         max_attempts=max_attempts,
         make_id=make_id,
     )
@@ -3133,6 +3135,13 @@ def _make(
 @when(parsers.re(r'^I make "(?P<description>[^"]+)" through the library$'))
 def _make_plain(library: Library, monkeypatch: pytest.MonkeyPatch, description: str) -> None:
     _make(library, monkeypatch, description)
+
+
+@when(parsers.re(r'^I make "(?P<description>[^"]+)" through the library without decisions$'))
+def _make_without_decisions(
+    library: Library, monkeypatch: pytest.MonkeyPatch, description: str
+) -> None:
+    _make(library, monkeypatch, description, decisions=False)
 
 
 @when(parsers.re(r'^I make "(?P<description>[^"]+)" through the library as "(?P<make_id>[^"]+)"$'))

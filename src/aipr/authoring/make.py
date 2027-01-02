@@ -53,6 +53,8 @@ class MakeOptions:
     """Files the caller provides, by their path in the folder: the agent may not write them."""
     writable: frozenset[str] = frozenset(RESOURCE_DIRECTORIES)
     """The directories where the agent may write, besides procedure.aip and aipr.toml."""
+    decisions: bool = True
+    """False when no decision model will run the procedure: one with a Decide is rejected."""
     max_attempts: int = 5
     make_id: str = "make"
     """The run id of the requests the agent gets."""
@@ -127,7 +129,7 @@ def make_folder(
     """Ask the agent up to `max_attempts` times; `read` checks each folder it answers with."""
     require_usable(options.given, options.writable)
     given = plain_files(options.given)
-    reviewer = Reviewer(given, options.writable, read, ports.check)
+    reviewer = Reviewer(given, options.writable, read, ports.check, options.decisions)
     context = [f"Context {each.name}:\n{each.text}" for each in options.context]
     journal = _Journal(ports.observer)
     feedback: str | None = None
@@ -135,7 +137,12 @@ def make_folder(
         if _stopped(ports.cancellation):
             return journal.ended("cancelled")
         prompt = build_prompt(
-            description, context, feedback, given=list(given), writable=options.writable
+            description,
+            context,
+            feedback,
+            given=list(given),
+            writable=options.writable,
+            decisions=options.decisions,
         )
         request = AgentRequest(prompt=prompt, run_id=options.make_id, step="make", attempt=number)
         try:

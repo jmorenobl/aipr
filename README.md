@@ -248,7 +248,7 @@ aipr resume <folder> <run_id> --pause N --answers JSON [--answered-by NAME] [--a
 aipr resume <folder> <run_id> --interrupted ...   # a run whose process died
 aipr cancel <run_id> [--runs-dir DIR]    # a run that is paused
 aipr trace <run_id> [--runs-dir DIR] [--step NAME] [--json]
-aipr make "<description>" --out <folder> --agent-cmd CMD [--context FILE]... [--max-attempts N]
+aipr make "<description>" --out <folder> --agent-cmd CMD [--context FILE]... [--no-decisions] [--max-attempts N]
 aipr bench <folder> --inputs JSON --agent-cmd CMD [--skill-cmd CMD] [--repeat N] [--check SCRIPT] [--json]
 ```
 
@@ -333,9 +333,15 @@ files and `aipr validate` judges them; the diagnostics go back to the agent unti
 validates. It is the same loop as AIP's own `make_procedure`, with AIPR's validator as the judge.
 With every attempt the agent gets a short reference of the language:
 
-- the five basic kinds of step and the order of a step's clauses;
-- one loop (`Loop … Until … At_Most`) for a check and its fix;
-- three example procedures that the scenarios keep valid, the third of which they also run.
+- the kinds of step, the order of a step's clauses, and when a judgement is a `Decide`, a
+  `Task_Agent` or an `Execute`;
+- a loop for a check and its fix, `For` with `Collect` to do the same for each item of a list, and
+  a `Loop … Over` to build one thing up;
+- five example procedures that the scenarios keep valid; they also run the last three.
+
+A procedure with a `Decide` needs a [decision model](#️-the-decision-model): `make`
+says so when it writes one. With `--no-decisions` the agent is told that there is none, and a folder
+with a `Decide` is rejected.
 
 A procedure that validates is well formed; whether it does what you meant is still for a person
 to review. `make` writes only inside the procedure folder and never overwrites a folder that is

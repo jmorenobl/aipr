@@ -108,7 +108,7 @@ Feature: The language reference of aipr make teaches how to judge and how to go 
         Next_Step end
       }
 
-      Task_Agent explain "Refuse this refund: {request} Say why. Mood of the customer: {verdict.mood.value}" {
+      Task_Agent explain "Refuse this refund: {request} Say why. Customer mood: {verdict.mood.value}" {
         Read request, policy, verdict.mood
         Produce answer: string "The answer to the customer."
         Next_Step end
@@ -165,7 +165,7 @@ Feature: The language reference of aipr make teaches how to judge and how to go 
         Next_Step end
       }
 
-      Task_Agent explain "Refuse this refund: {request} Say why. Mood of the customer: {verdict.mood.value}" {
+      Task_Agent explain "Refuse this refund: {request} Say why. Customer mood: {verdict.mood.value}" {
         Read request, policy, verdict.mood
         Produce answer: string "The answer to the customer."
         Next_Step end
@@ -180,7 +180,7 @@ Feature: The language reference of aipr make teaches how to judge and how to go 
   Scenario: The fifth example of the reference is in the prompt whole, and validates
     Given a procedure folder "reviews" with procedure.aip:
       """
-      Procedure review_answers "Judge each answer, then write a summary and fix it until every check on it holds."
+      Procedure review_answers "Judge each answer, then fix a summary until every check on it holds."
 
       Start "The answers to review." {
         answers: list "The text of each answer."
@@ -257,7 +257,7 @@ Feature: The language reference of aipr make teaches how to judge and how to go 
     And the prompt the test agent received for step "make" contains "Greet a person by name"
     And that prompt contains:
       """
-      Procedure review_answers "Judge each answer, then write a summary and fix it until every check on it holds."
+      Procedure review_answers "Judge each answer, then fix a summary until every check on it holds."
 
       Start "The answers to review." {
         answers: list "The text of each answer."
@@ -372,7 +372,7 @@ Feature: The language reference of aipr make teaches how to judge and how to go 
         Next_Step end
       }
 
-      Task_Agent explain "Refuse this refund: {request} Say why. Mood of the customer: {verdict.mood.value}" {
+      Task_Agent explain "Refuse this refund: {request} Say why. Customer mood: {verdict.mood.value}" {
         Read request, policy, verdict.mood
         Produce answer: string "The answer to the customer."
         Next_Step end
@@ -401,7 +401,7 @@ Feature: The language reference of aipr make teaches how to judge and how to go 
     Then the exit code is 0
     And the test agent was called 1 times for step "explain"
     And the output contains "Done."
-    And the prompt the test agent received for step "explain" contains "Mood of the customer: annoyed"
+    And the prompt the test agent received for step "explain" contains "Customer mood: annoyed"
 
   @MKJ-010
   Scenario: The fourth example runs: an answer that is not sure goes to the note for a person
@@ -447,7 +447,7 @@ Feature: The language reference of aipr make teaches how to judge and how to go 
         Next_Step end
       }
 
-      Task_Agent explain "Refuse this refund: {request} Say why. Mood of the customer: {verdict.mood.value}" {
+      Task_Agent explain "Refuse this refund: {request} Say why. Customer mood: {verdict.mood.value}" {
         Read request, policy, verdict.mood
         Produce answer: string "The answer to the customer."
         Next_Step end
@@ -481,7 +481,7 @@ Feature: The language reference of aipr make teaches how to judge and how to go 
   Scenario: The fifth example runs: each item is judged, the answers are combined and the loop ends at the check that holds
     Given a procedure folder "reviews" with procedure.aip:
       """
-      Procedure review_answers "Judge each answer, then write a summary and fix it until every check on it holds."
+      Procedure review_answers "Judge each answer, then fix a summary until every check on it holds."
 
       Start "The answers to review." {
         answers: list "The text of each answer."
@@ -587,7 +587,7 @@ Feature: The language reference of aipr make teaches how to judge and how to go 
   Scenario: The fifth example at its cap leaves by the exit line, and the result says that its checks did not hold
     Given a procedure folder "reviews" with procedure.aip:
       """
-      Procedure review_answers "Judge each answer, then write a summary and fix it until every check on it holds."
+      Procedure review_answers "Judge each answer, then fix a summary until every check on it holds."
 
       Start "The answers to review." {
         answers: list "The text of each answer."
@@ -689,8 +689,6 @@ Feature: The language reference of aipr make teaches how to judge and how to go 
       {"review": {"all_polite": {"value": false}, "any_cold": {"value": true}}, "summary": "Fixed.", "checks": {"all_hold": {"value": false}}}
       """
     And the test agent was called 3 times for step "fix"
-
-  # The reference closes with its fifth example (it replaces MKL-006, which closed it with the third).
 
   @MKJ-013
   Scenario: Judging follows the loop example, and nothing follows the fifth example

@@ -6,7 +6,7 @@ from pathlib import Path
 from aipr import api
 from aipr.adapters.processes import SubprocessAgent
 from aipr.adapters.workspace import require_free_folder
-from aipr.authoring.answer import Rejection
+from aipr.authoring.answer import Rejection, decide_steps
 from aipr.authoring.folder import write_files
 from aipr.cli.exits import EXIT_OK
 from aipr.cli.options import Command, at_least_one, command_line
@@ -22,6 +22,7 @@ def _configure(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--agent-cmd", type=command_line, required=True)
     parser.add_argument("--context", type=Path, action="append", default=[])
+    parser.add_argument("--no-decisions", action="store_true")
     parser.add_argument(
         "--max-attempts", type=at_least_one("--max-attempts"), default=DEFAULT_MAKE_ATTEMPTS
     )
@@ -49,6 +50,15 @@ def _log_line(attempt: MakeAttempt, rejection: Rejection | None) -> str:
     return f"attempt {attempt.number}: {rejection.count} {noun}: {rejection.text}"
 
 
+def _tell_missing_model(folder: Path) -> None:
+    """Say that the procedure cannot run yet, when it has a Decide and no model for it."""
+    made = api.load(folder)
+    steps = decide_steps(api.graph(made))
+    if steps and api.content_of(made).config.decision_model is None:
+        names = ", ".join(steps)
+        print(f"{folder} needs a decision model ({names}): set decision_model in aipr.toml")
+
+
 def _execute(args: argparse.Namespace) -> int:
     out: Path = args.out
     require_free_folder(out)
@@ -56,7 +66,11 @@ def _execute(args: argparse.Namespace) -> int:
     outcome = api.make_outcome(
         args.description,
         api.MakePorts(agent=SubprocessAgent(args.agent_cmd)),
-        api.MakeOptions(context=context, max_attempts=args.max_attempts),
+        api.MakeOptions(
+            context=context,
+            decisions=not args.no_decisions,
+            max_attempts=args.max_attempts,
+        ),
     )
     result = outcome.result
     log = [
@@ -73,6 +87,7 @@ def _execute(args: argparse.Namespace) -> int:
         print(line)
     for relative in result.files:
         print(f"wrote {out / relative}")
+    _tell_missing_model(out)
     return EXIT_OK
 
 
