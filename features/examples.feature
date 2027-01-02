@@ -1,13 +1,12 @@
 Feature: Example procedures that come with aipr, to check a program that runs procedures
-  A program that runs procedures through aipr.api gives it its own ports: how a script is
-  started, where the run file is kept, how the decision model is reached. The walk of the
-  procedure is aipr's, so what can go wrong is in the ports. aipr.examples has a few small
-  procedures with their inputs, every answer written down and how the run has to end, so that
-  the program runs them through its own ports and compares. They need no agent, no decision
-  model and no network. Which language they cover is part of what they promise.
+  A program that runs procedures through aipr.api gives it its own ports. The walk of the
+  procedure is aipr's, so what can go wrong is in them: how a script is started and where the
+  run file is kept. aipr.examples has a few small procedures as data, with their inputs, every
+  answer written down and how the run has to end. The program runs them through its own ports
+  and compares the result and the run file it stored. They need no agent, no decision model and
+  no network: the examples answer for them, so those ports of the program are not checked.
 
-  They are aipr's own procedures, not copies of the AIP examples. Three of them are those the
-  reference of aipr make shows its agent (features/make_loops.feature, features/make_judging.feature).
+  They are aipr's own procedures, not copies of the AIP examples.
 
   Rule: They end as they say
 
@@ -17,24 +16,16 @@ Feature: Example procedures that come with aipr, to check a program that runs pr
       Then no example has problems
 
     @EXA-002
-    Scenario: The example that pauses ends as it says once its answers are given
-      When I run the example "approval" through the library with the adapters of aipr
-      Then the run has status "paused"
-      When I resume it with the answers of the example
-      Then the example has no problems
-
-    @EXA-003
-    Scenario: Together the examples have every kind of step, every form of loop, every gate and the endings of a run
+    Scenario: Together the examples have every kind of step, every gate, a pause and a run that fails
       When I load every example
       Then their steps are of the kinds "start, agent, script, route, decide, aggregate, end"
-      And their loops are of the forms "until, times, over, for"
       And their agent steps have the gates "type, check, judge"
-      And they end as "done, failed"
       And one of them pauses
+      And one of them ends as "failed"
 
   Rule: A port that is wrong is seen
 
-    @EXA-004
+    @EXA-003
     Scenario Outline: A script port made wrong is seen in an example
       When I run every example through the library with a script port that <fault>
       Then the example "<example>" has problems
@@ -46,31 +37,29 @@ Feature: Example procedures that come with aipr, to check a program that runs pr
         | reads the output as ASCII             | order   |
         | mixes stderr with the output          | order   |
         | says that every script went well      | broken  |
+        | leaves out the exit code              | broken  |
+        | leaves out what stderr says           | broken  |
 
-    @EXA-005
-    Scenario Outline: A store made wrong is seen in the example that pauses
+    @EXA-004
+    Scenario Outline: A store made wrong is seen in the run file or in the resume of the example that pauses
       When I run every example through the library with a store that <fault>
-      Then the example "approval" has problems
+      Then the example "approval" ends with "<problem>"
 
       Examples:
-        | fault                            |
-        | keeps only the first save        |
-        | never saves the answer to a pause |
+        | fault                                  | problem                                         |
+        | keeps only the first save              | only a paused run takes answers                 |
+        | never saves the answer to a pause      | it was answered or cancelled                    |
+        | saves the second answer to a pause too | the same pause was answered twice               |
+        | stops saving after the pause           | the stored run is paused, not done              |
+
+  Rule: What they say
+
+    @EXA-005
+    Scenario: The problem says how the run ended and how it had to
+      When I run every example through the library with a script port that says that every script went well
+      Then the example "broken" ends with "the run is done, not failed"
 
     @EXA-006
-    Scenario: The problem says what came out and what was expected
-      When I run every example through the library with a script port that says that every script went well
-      Then the problem of the example "broken" is "the run ended as done, not failed"
-
-  Rule: Their files
-
-    @EXA-007
-    Scenario: An example is written only in an empty folder
-      Given a folder "mine" that has a file
-      When I write the example "order" in "mine"
-      Then it is refused as a usage error that says "mine is not empty"
-
-    @EXA-008
     Scenario: A question the example has no answer for ends the run with its cause
-      When I ask the agent of the example "book" about a step it does not have
-      Then the agent is unavailable with the cause "the example book has no more answers for other"
+      When I ask the agent of the example "notes" about the step "other"
+      Then the agent is unavailable with the cause "the example notes has no answer left for other"
