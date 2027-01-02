@@ -433,9 +433,10 @@ The run file has the inputs, the prompts and every answer. Store it as you would
   `script` and `arguments`, what its `Command` gives the script. An agent step adds `gates`, in the order
   they run, `checks`, their paths, and the `judge` and `criteria` of `aipr.toml`, or `null`; `pause`,
   whether `aipr.toml` says that the step pauses, and `references`, the paths under `references/` that
-  the step names with `Use`, as it writes them: the files the agent may open. An asset is not one,
-  since its text goes in the prompt. `pause` tells nothing of `RunPorts.agent`: with no agent every
-  agent step pauses, also those with `pause` `false`.
+  the step names with `Use`, as it writes them: the files the prompt names for the agent to open if it
+  needs them. An asset is not one: its text goes in the prompt, where the prompt asks for it. `pause`
+  tells nothing of `RunPorts.agent`: with no agent every agent step pauses, also those with `pause`
+  `false`.
 - `edges`: `from`, `to`, `kind` (`next`, `branch`, `confidence`, `body` or `exit`) and `label`.
   `from` and `to` are each the `id` of a step or of a loop; `label` is the answer of a branch, the
   `Confidence_Below` of a `Route`, or `null`.

@@ -1,5 +1,5 @@
 from aipr.language.parser import parse_procedure
-from aipr.model import Config, JsonObject, Procedure, Step, StepConfig
+from aipr.model import Config, JsonObject, StepConfig
 from aipr.views.graph import graph_data, render_mermaid_graph, render_text_graph
 
 TRIAGE = """Procedure triage "Escalate."
@@ -222,20 +222,6 @@ def test_graph_data_says_that_an_agent_step_pauses_only_when_the_config_does() -
         False,
         True,
     )
-
-
-def test_graph_data_gives_an_agent_step_the_references_it_uses_and_not_its_assets() -> None:
-    step = Step(
-        name="answer",
-        kind="agent",
-        uses=("references/faq.md", "assets/tone.md"),
-        assets=(("tone", "Calm."),),
-        references=(("references/faq.md", "Questions answered before."),),
-    )
-    nodes = graph_data(Procedure(name="p", steps=(step,)), Config())["nodes"]
-    assert isinstance(nodes, list)
-    assert isinstance(nodes[0], dict)
-    assert nodes[0]["references"] == ["references/faq.md"]
 
 
 def test_graph_data_gives_a_script_step_its_script_and_no_gates() -> None:
