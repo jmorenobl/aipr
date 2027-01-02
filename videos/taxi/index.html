@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <title>AIPR: el taxi de 79,99 euros</title>
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <link rel="stylesheet" href="assets/base.css" />
+    <style>
+      .big { position: absolute; left: 110px; font-weight: 900; letter-spacing: -0.035em; line-height: 1; }
+      .lab { position: absolute; left: 110px; font-size: 54px; font-weight: 700; color: var(--muted); }
+      #usd { top: 300px; font-size: 270px; } #usd-l { top: 590px; } #cap { top: 730px; font-size: 150px; color: var(--accent); } #cap-l { top: 896px; }
+      .try { position: absolute; width: 316px; height: 330px; border-radius: 20px; border: 4px solid var(--border); background: var(--surface); padding: 34px 30px; }
+      .try i { font-style: normal; font-size: 44px; font-weight: 800; color: var(--muted); display: block; }
+      .try b { display: block; margin-top: 96px; font-size: 60px; font-weight: 900; letter-spacing: -0.02em; color: var(--good); }
+      .try.no { border-color: var(--bad); background: #fbe3dd; } .try.no b { color: var(--bad); }
+      #why { position: absolute; left: 110px; top: 690px; width: 1700px; font-size: 76px; line-height: 1.2; font-weight: 900; letter-spacing: -0.02em; color: var(--bad); } 
+      .src { position: absolute; left: 110px; top: 960px; font-size: 36px; font-weight: 600; color: var(--muted); }
+      #calc { position: absolute; left: 110px; top: 250px; width: 1700px; height: 300px; border-radius: 20px; background: var(--ink); color: #efe9dd; padding: 46px 56px; font-size: 62px; line-height: 1.65; white-space: pre; }
+      #calc .g { color: #86d993; font-weight: 700; }
+      #s3 .try { top: 610px; height: 270px; } #s3 .try b { margin-top: 60px; }
+      #moral { position: absolute; left: 110px; top: 250px; width: 1700px; font-size: 116px; line-height: 1.12; font-weight: 900; letter-spacing: -0.025em; } #moral2 { position: absolute; left: 110px; top: 640px; width: 1700px; font-size: 84px; line-height: 1.15; font-weight: 900; letter-spacing: -0.02em; color: var(--accent); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="28.6" data-width="1920" data-height="1080">
+<section id="s1" class="clip scene" data-start="0" data-duration="4.4" data-track-index="0" ><h1 id="t1" class="title">Un taxi de trabajo. ¿Se paga?</h1><div id="usd" class="big">86,95 $</div><div id="usd-l" class="lab">lo que costó</div><div id="cap" class="big">80 €</div><div id="cap-l" class="lab">lo máximo que permite la empresa</div></section>
+<section id="s2" class="clip scene" data-start="4.4" data-duration="9.0" data-track-index="0" ><h1 id="t2" class="title">Un agente revisa el mismo gasto 5 veces</h1><div id="a1" class="try " style="left:110px;top:270px"><i>1.ª vez</i><b id="av1">Aprueba</b></div><div id="a2" class="try " style="left:456px;top:270px"><i>2.ª vez</i><b id="av2">Aprueba</b></div><div id="a3" class="try no" style="left:802px;top:270px"><i>3.ª vez</i><b id="av3">Rechaza</b></div><div id="a4" class="try " style="left:1148px;top:270px"><i>4.ª vez</i><b id="av4">Aprueba</b></div><div id="a5" class="try " style="left:1494px;top:270px"><i>5.ª vez</i><b id="av5">Aprueba</b></div><div id="why">La tercera vez dice que pasa de 80 €.<br>Son 79,99 €.</div><div id="src" class="src">Resultado real del benchmark, con Claude Haiku. El gasto es de ejemplo.</div></section>
+<section id="s3" class="clip scene" data-start="13.4" data-duration="7.0" data-track-index="0" ><h1 id="t3" class="title">Con AIPR, esa cuenta la hace <b>un script</b></h1><div id="calc" class="mono"><span id="k1">86,95 $ × 0,92 = 79,99 €</span>
+<span id="k2">79,99 € ≤ 80 €   <span class="g">cumple</span></span></div><div id="b1" class="try " style="left:110px;top:610px"><i>1.ª vez</i><b id="bv1">Aprueba</b></div><div id="b2" class="try " style="left:456px;top:610px"><i>2.ª vez</i><b id="bv2">Aprueba</b></div><div id="b3" class="try " style="left:802px;top:610px"><i>3.ª vez</i><b id="bv3">Aprueba</b></div><div id="b4" class="try " style="left:1148px;top:610px"><i>4.ª vez</i><b id="bv4">Aprueba</b></div><div id="b5" class="try " style="left:1494px;top:610px"><i>5.ª vez</i><b id="bv5">Aprueba</b></div></section>
+<section id="s4" class="clip scene" data-start="20.4" data-duration="5.0" data-track-index="0" ><div id="moral">Si te toca la tercera,<br>te quedas sin cobrar.</div><div id="moral2">Lo exacto no se le pregunta<br>a un agente.</div></section>
+<section id="end" class="clip scene" data-start="25.4" data-duration="3.2" data-track-index="0" ><div id="end-line" class="end-line">El agente piensa.<br><b>AIPR conduce.</b></div><div id="end-mark" class="end-mark"><svg viewBox="0 0 32 32"><path d="M8 9 L16 16 L24 11 M16 16 L13 24" stroke="#c2410c" stroke-width="2.2" fill="none"/><circle cx="8" cy="9" r="3" fill="#fbf8f2" stroke="#c2410c" stroke-width="1.8"/><circle cx="16" cy="16" r="3" fill="#fbf8f2" stroke="#c2410c" stroke-width="1.8"/><circle cx="24" cy="11" r="3" fill="#fbf8f2" stroke="#1d4ed8" stroke-width="1.8"/><circle cx="13" cy="24" r="3" fill="#fbf8f2" stroke="#c2410c" stroke-width="1.8"/></svg>AIPR <span>github.com/jmorenobl/aipr</span></div></section>
+    </div>
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      const rise = (sel, t, o = {}) => tl.fromTo(sel, { opacity: 0, y: 36 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out", ...o }, t);
+      const show = (sel, t, d = 0.01) => tl.fromTo(sel, { opacity: 0 }, { opacity: 1, duration: d, ease: "none" }, t);
+      const hide = (sel, t, d = 0.25) => tl.to(sel, { opacity: 0, duration: d, ease: "power2.in" }, t);
+      const out = (s, t) => tl.to(s + " > *", { y: -60, opacity: 0, duration: 0.3, ease: "power2.in" }, t);
+      const stamp = (s, t) => tl.fromTo(s, { opacity: 0, scale: 1.35 }, { opacity: 1, scale: 1, duration: 0.3, ease: "back.out(1.6)", transformOrigin: "0% 50%" }, t);
+      tl.fromTo("#usd", { x: 70 }, { x: 0, duration: 0.8, ease: "power3.out" }, 0);
+      rise("#cap", 1.3); rise("#cap-l", 1.45); out("#s1", 4.08);
+      rise("#t2", 4.4);
+      [1, 2, 3, 4, 5].forEach((i) => { rise("#a" + i, 4.5 + i * 0.08); stamp("#av" + i, 5.1 + i * 0.6 + (i > 3 ? 0.5 : 0)); });
+      tl.fromTo("#a3", { backgroundColor: "#fbf8f2", borderColor: "#d6ccba" }, { backgroundColor: "#fbe3dd", borderColor: "#b42318", duration: 0.2 }, 6.9);
+      rise("#why", 9.3); rise("#src", 9.3); out("#s2", 13.08);
+      rise("#t3", 13.4); rise("#calc", 13.5); show("#k1", 14.2); show("#k2", 15.3);
+      [1, 2, 3, 4, 5].forEach((i) => { rise("#b" + i, 16.2 + i * 0.08); stamp("#bv" + i, 16.6 + i * 0.22); });
+      out("#s3", 20.08); rise("#moral", 20.4); rise("#moral2", 21.9);
+      rise("#end-line", 25.4); rise("#end-mark", 25.4 + 0.5);
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>

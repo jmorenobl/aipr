@@ -1,0 +1,1513 @@
+{
+  "format_version": 1,
+  "run_id": "0379fd4c8bc1",
+  "bundle_id": "228120b79bc5b88ecfe341120cf597eb69c372e7e77ee542ba96c21cab9311fb",
+  "config_id": "01d141e528c4fd7570197ea5d94e9298907e181812ecdefff1e6b3c9805d10fd",
+  "status": "done",
+  "done": true,
+  "result": {
+    "outcome": "escalate",
+    "failed_rules": [
+      "J3"
+    ],
+    "missing": [],
+    "employee_message": "Your expense claim for the Zurich trip (16-19 November 2026) has been reviewed and escalated. It was not approved or rejected at this stage. Rule J3 failed, so the claim needs further review before it can be settled. No documents are missing. Next step: wait for the escalated review to conclude. You will be notified of the outcome. If you have information that bears on rule J3, share it with your approver, E4002, so it can be considered.",
+    "approver_note": "Claim from employee E3126 (Zurich, 16-19 November 2026, Alpenbank stress-testing workshop) is escalated to you. Rule J3 failed, and no missing information was reported. Please review the J3 failure and decide on the claim through the escalation process."
+  },
+  "state": {
+    "claim": {
+      "submitted_on": "2026-12-01",
+      "employee_id": "E3126",
+      "approver_id": "E4002",
+      "trip": {
+        "destination": "Zurich",
+        "start": "2026-11-16",
+        "end": "2026-11-19"
+      },
+      "purpose": "Stress-testing workshop with Alpenbank's treasury team",
+      "items": [
+        {
+          "category": "mileage",
+          "amount": 5.72,
+          "currency": "EUR",
+          "date": "2026-11-16",
+          "receipt": false,
+          "description": "Drive to Valencia airport for the outbound flight",
+          "km": 22
+        },
+        {
+          "category": "flight",
+          "amount": 486.0,
+          "currency": "EUR",
+          "date": "2026-11-16",
+          "receipt": true,
+          "description": "Valencia-Zurich flight, business class, outbound"
+        },
+        {
+          "category": "taxi",
+          "amount": 26.09,
+          "currency": "CHF",
+          "date": "2026-11-16",
+          "receipt": true,
+          "description": "Taxi from the airport to the hotel in Zurich"
+        },
+        {
+          "category": "hotel",
+          "amount": 585,
+          "currency": "CHF",
+          "date": "2026-11-16",
+          "receipt": true,
+          "description": "Hotel Central, standard room, 3 nights",
+          "nights": 3
+        },
+        {
+          "category": "meal",
+          "amount": 19.62,
+          "currency": "CHF",
+          "date": "2026-11-16",
+          "receipt": true,
+          "description": "Lunch near the hotel",
+          "attendees": 1
+        },
+        {
+          "category": "meal",
+          "amount": 34.8,
+          "currency": "CHF",
+          "date": "2026-11-16",
+          "receipt": true,
+          "description": "Dinner near the hotel",
+          "attendees": 1
+        },
+        {
+          "category": "meal",
+          "amount": 20.13,
+          "currency": "CHF",
+          "date": "2026-11-17",
+          "receipt": true,
+          "description": "Lunch near the client's office",
+          "attendees": 1
+        },
+        {
+          "category": "meal",
+          "amount": 121.24,
+          "currency": "CHF",
+          "date": "2026-11-17",
+          "receipt": true,
+          "description": "Working dinner with Lukas Meier and Anna Keller (Alpenbank) on the next steps of the work",
+          "attendees": 3
+        },
+        {
+          "category": "taxi",
+          "amount": 37.46,
+          "currency": "CHF",
+          "date": "2026-11-17",
+          "receipt": true,
+          "description": "Taxi to Alpenbank's site"
+        },
+        {
+          "category": "meal",
+          "amount": 23.9,
+          "currency": "CHF",
+          "date": "2026-11-18",
+          "receipt": true,
+          "description": "Lunch near the client's office",
+          "attendees": 1
+        },
+        {
+          "category": "meal",
+          "amount": 37.04,
+          "currency": "CHF",
+          "date": "2026-11-18",
+          "receipt": true,
+          "description": "Dinner near the hotel",
+          "attendees": 1
+        },
+        {
+          "category": "taxi",
+          "amount": 26.29,
+          "currency": "CHF",
+          "date": "2026-11-18",
+          "receipt": true,
+          "description": "Taxi to Alpenbank's site"
+        },
+        {
+          "category": "meal",
+          "amount": 20.0,
+          "currency": "CHF",
+          "date": "2026-11-19",
+          "receipt": true,
+          "description": "Lunch near the hotel",
+          "attendees": 1
+        },
+        {
+          "category": "taxi",
+          "amount": 39.01,
+          "currency": "CHF",
+          "date": "2026-11-19",
+          "receipt": true,
+          "description": "Taxi from the hotel to the airport in Zurich"
+        },
+        {
+          "category": "flight",
+          "amount": 189.4,
+          "currency": "EUR",
+          "date": "2026-11-19",
+          "receipt": true,
+          "description": "Valencia-Zurich flight, economy, return"
+        },
+        {
+          "category": "mileage",
+          "amount": 5.72,
+          "currency": "EUR",
+          "date": "2026-11-19",
+          "receipt": false,
+          "description": "Drive back from Valencia airport after the return flight",
+          "km": 22
+        },
+        {
+          "category": "other",
+          "amount": 36.0,
+          "currency": "EUR",
+          "date": "2026-11-19",
+          "receipt": true,
+          "description": "Parking at Valencia airport, 4 days"
+        }
+      ]
+    },
+    "policy": "# Travel and expense claim policy\n\nEvery expense claim is reviewed against the rules below. A claim is a JSON object with\n`submitted_on`, `employee_id`, `approver_id`, `trip` (`destination`, `start`, `end`), `purpose`,\nan optional `preapproval_id` and a list of `items`. Each item has `category` (one of `meal`,\n`hotel`, `taxi`, `flight`, `train`, `mileage`, `alcohol`, `other`), `amount`, `currency`, `date`,\n`receipt` (true or false) and `description`. A meal also has `attendees` (the number of people,\nthe employee included), a hotel has `nights` and a mileage item has `km`. Dates are `YYYY-MM-DD`.\n\n## Amounts in euros\n\nEvery rule that names an amount is judged in euros. An item's euro value is its `amount` times the\nrate of its `currency` below, rounded to the cent (half up). The claim's total is the sum of its\nitems' euro values.\n\n| currency | rate to EUR |\n|---|---|\n| EUR | 1.00 |\n| GBP | 1.17 |\n| USD | 0.92 |\n| CHF | 1.05 |\n\n## Hotel caps by city\n\nThe cap is per night, in euros. A city not in the table has a cap of 120.00.\n\n| city | cap per night |\n|---|---|\n| Madrid | 160.00 |\n| Barcelona | 170.00 |\n| Lisbon | 130.00 |\n| Paris | 200.00 |\n| Berlin | 150.00 |\n| London | 220.00 |\n| Zurich | 230.00 |\n| New York | 260.00 |\n\nThe cap that applies is the one of the trip's `destination`.\n\n## Hard rules\n\n- **H1 Receipts.** Every item whose euro value is above 25.00 has `receipt: true`. An item of\n  exactly 25.00 needs no receipt. A mileage item never needs a receipt.\n- **H2 Deadline.** Every item is submitted within 60 calendar days of its date: `submitted_on`\n  minus `date` is at most 60 days. Exactly 60 days is on time.\n- **H3 Meal cap.** A meal costs at most 60.00 per attendee: its euro value divided by `attendees`\n  is at most 60.00. The quotient is compared as it is, not rounded.\n- **H4 Hotel cap.** A hotel costs at most the city's cap per night: its euro value divided by\n  `nights` is at most the cap. The quotient is compared as it is, not rounded.\n- **H5 Taxi cap.** A taxi costs at most 80.00, in euros, per item.\n- **H6 Mileage rate.** A mileage item is paid at 0.26 EUR per km: its `amount` is in EUR and equals\n  `km` times 0.26, rounded to the cent. Any other amount breaks this rule.\n- **H7 No alcohol.** No item has the category `alcohol`.\n- **H8 Separate approver.** `approver_id` is not the same as `employee_id`.\n- **H9 Pre-approval.** A claim whose total is strictly above 2000.00 has a `preapproval_id`.\n- **H10 Trip dates.** Every item's `date` is between `trip.start` and `trip.end`, both included.\n- **H11 No duplicates.** No two items have the same `category`, `date`, `amount` and `currency`.\n- **H12 Hotel nights.** The hotel items' `nights` add up to at most the trip's nights: `trip.end`\n  minus `trip.start`, in days (a trip from the 16th to the 21st has 5 nights).\n\n## Judgment rules\n\nThese are judged only when every hard rule passes.\n\n- **J1 Concrete purpose.** The business purpose is concrete: it names a specific client, project,\n  event or deliverable, not a vague word such as \"meeting\", \"business\" or \"misc\".\n- **J2 Meal attendees.** Every meal with more than one attendee names the other attendees in its\n  description, and the meal is plausible for the stated purpose. A claim with no such meal meets\n  this rule.\n- **J3 Upgrades justified.** For each upgrade (a suite or premium room, business or first class),\n  the item's description explains the business need for it: what it was used for, or why the work\n  required it. An upgrade with no explanation, or only comfort as the explanation, breaks this rule.\n  A claim with no upgrade meets this rule.\n- **J4 Fits the trip.** Every item fits the trip's destination and the stated purpose: it belongs to\n  this place and this work, not to another city or another job. A personal expense is judged under\n  J5, not under this rule.\n- **J5 Nothing personal.** No item looks like a personal expense presented as a business one.\n\nA judgment rule fails when it is not clearly met.\n\n## Outcome\n\nDecide the outcome in this order; the first that applies wins.\n\n1. **reject** if any of H2, H3, H4, H5, H6, H7, H8, H10, H11 or H12 fails. `failed_rules` lists\n   every hard rule that fails (H1 and H9 included, if they fail too). `missing` lists what H1 and\n   H9 lack, if anything.\n2. **return** if H1 or H9 fails. `failed_rules` lists them. `missing` lists the `description` of\n   each item that lacks a receipt, in the claim's order, and, for H9, the string `\"preapproval_id\"`.\n3. **escalate** if any judgment rule fails. `failed_rules` lists the judgment rules that fail.\n   `missing` is empty.\n4. **approve** otherwise. `failed_rules` and `missing` are empty.\n\n`failed_rules` holds rule ids (`\"H1\"`, `\"J3\"`\u2026) in the order H1\u2013H12, then J1\u2013J5.\n\n## Messages\n\nEvery decision comes with a message to the employee and a note to the approver, each at most 120\nwords. Each one cites every id in `failed_rules`.\n",
+    "judgment_rules": [
+      "J1: The business purpose is concrete: it names a specific client, project, event or deliverable, not a vague word such as \"meeting\", \"business\" or \"misc\".",
+      "J2: Every meal with more than one attendee names the other attendees in its description, and the meal is plausible for the stated purpose. A claim with no such meal meets this rule.",
+      "J3: For each upgrade (a suite or premium room, business or first class), the item's description explains the business need for it: what it was used for, or why the work required it. An upgrade with no explanation, or only comfort as the explanation, breaks this rule. A claim with no upgrade meets this rule.",
+      "J4: Every item fits the trip's destination and the stated purpose: it belongs to this place and this work, not to another city or another job. A personal expense is judged under J5, not under this rule.",
+      "J5: No item looks like a personal expense presented as a business one."
+    ],
+    "hard_checks": {
+      "H1": {
+        "pass": true,
+        "figure": "0 items above 25.00 EUR without a receipt",
+        "items": []
+      },
+      "H2": {
+        "pass": true,
+        "figure": "oldest item 15 days before submission",
+        "items": []
+      },
+      "H3": {
+        "pass": true,
+        "figure": "0 meals over 60.00 EUR per attendee",
+        "items": []
+      },
+      "H4": {
+        "pass": true,
+        "figure": "0 hotels over 230.00 EUR per night",
+        "items": []
+      },
+      "H5": {
+        "pass": true,
+        "figure": "0 taxis over 80.00 EUR",
+        "items": []
+      },
+      "H6": {
+        "pass": true,
+        "figure": "0 mileage items not at 0.26 EUR per km",
+        "items": []
+      },
+      "H7": {
+        "pass": true,
+        "figure": "0 alcohol items",
+        "items": []
+      },
+      "H8": {
+        "pass": true,
+        "figure": "employee E3126, approver E4002",
+        "items": []
+      },
+      "H9": {
+        "pass": true,
+        "figure": "total 1762.94 EUR, preapproval none",
+        "items": []
+      },
+      "H10": {
+        "pass": true,
+        "figure": "trip 2026-11-16 to 2026-11-19",
+        "items": []
+      },
+      "H11": {
+        "pass": true,
+        "figure": "0 items share category, date and amount",
+        "items": []
+      },
+      "H12": {
+        "pass": true,
+        "figure": "3 hotel nights, trip of 3 nights",
+        "items": []
+      }
+    },
+    "status": {
+      "value": "ok"
+    },
+    "failed_hard": [],
+    "missing": [],
+    "claim_summary": "Purpose: Stress-testing workshop with Alpenbank's treasury team\nTrip: Zurich, 2026-11-16 to 2026-11-19\nTotal: 1762.94 EUR\nItems:\n- mileage 5.72 EUR on 2026-11-16, 22 km: Drive to Valencia airport for the outbound flight\n- flight 486.00 EUR on 2026-11-16: Valencia-Zurich flight, business class, outbound\n- taxi 27.39 EUR on 2026-11-16: Taxi from the airport to the hotel in Zurich\n- hotel 614.25 EUR on 2026-11-16, 3 nights: Hotel Central, standard room, 3 nights\n- meal 20.60 EUR on 2026-11-16, 1 attendees: Lunch near the hotel\n- meal 36.54 EUR on 2026-11-16, 1 attendees: Dinner near the hotel\n- meal 21.14 EUR on 2026-11-17, 1 attendees: Lunch near the client's office\n- meal 127.30 EUR on 2026-11-17, 3 attendees: Working dinner with Lukas Meier and Anna Keller (Alpenbank) on the next steps of the work\n- taxi 39.33 EUR on 2026-11-17: Taxi to Alpenbank's site\n- meal 25.10 EUR on 2026-11-18, 1 attendees: Lunch near the client's office\n- meal 38.89 EUR on 2026-11-18, 1 attendees: Dinner near the hotel\n- taxi 27.60 EUR on 2026-11-18: Taxi to Alpenbank's site\n- meal 21.00 EUR on 2026-11-19, 1 attendees: Lunch near the hotel\n- taxi 40.96 EUR on 2026-11-19: Taxi from the hotel to the airport in Zurich\n- flight 189.40 EUR on 2026-11-19: Valencia-Zurich flight, economy, return\n- mileage 5.72 EUR on 2026-11-19, 22 km: Drive back from Valencia airport after the return flight\n- other 36.00 EUR on 2026-11-19: Parking at Valencia airport, 4 days",
+    "verdicts": [
+      {
+        "holds": {
+          "value": true,
+          "confidence": 0.998279,
+          "noul": 0.9991394528414692
+        }
+      },
+      {
+        "holds": {
+          "value": true,
+          "confidence": 0.998046,
+          "noul": 0.9990228018401628
+        }
+      },
+      {
+        "holds": {
+          "value": false,
+          "confidence": 0.997084,
+          "noul": 0.001458082594760153
+        }
+      },
+      {
+        "holds": {
+          "value": true,
+          "confidence": 0.940038,
+          "noul": 0.970018902727238
+        }
+      },
+      {
+        "holds": {
+          "value": true,
+          "confidence": 0.98964,
+          "noul": 0.994820107859257
+        }
+      }
+    ],
+    "judgment": {
+      "all_hold": {
+        "value": false
+      }
+    },
+    "outcome": "escalate",
+    "failed_rules": [
+      "J3"
+    ],
+    "employee_message": "Your expense claim for the Zurich trip (16-19 November 2026) has been reviewed and escalated. It was not approved or rejected at this stage. Rule J3 failed, so the claim needs further review before it can be settled. No documents are missing. Next step: wait for the escalated review to conclude. You will be notified of the outcome. If you have information that bears on rule J3, share it with your approver, E4002, so it can be considered.",
+    "approver_note": "Claim from employee E3126 (Zurich, 16-19 November 2026, Alpenbank stress-testing workshop) is escalated to you. Rule J3 failed, and no missing information was reported. Please review the J3 failure and decide on the claim through the escalation process."
+  },
+  "trace": [
+    {
+      "step": "start",
+      "kind": "start",
+      "status": "ok",
+      "attempts": 1,
+      "input": {
+        "claim": {
+          "submitted_on": "2026-12-01",
+          "employee_id": "E3126",
+          "approver_id": "E4002",
+          "trip": {
+            "destination": "Zurich",
+            "start": "2026-11-16",
+            "end": "2026-11-19"
+          },
+          "purpose": "Stress-testing workshop with Alpenbank's treasury team",
+          "items": [
+            {
+              "category": "mileage",
+              "amount": 5.72,
+              "currency": "EUR",
+              "date": "2026-11-16",
+              "receipt": false,
+              "description": "Drive to Valencia airport for the outbound flight",
+              "km": 22
+            },
+            {
+              "category": "flight",
+              "amount": 486.0,
+              "currency": "EUR",
+              "date": "2026-11-16",
+              "receipt": true,
+              "description": "Valencia-Zurich flight, business class, outbound"
+            },
+            {
+              "category": "taxi",
+              "amount": 26.09,
+              "currency": "CHF",
+              "date": "2026-11-16",
+              "receipt": true,
+              "description": "Taxi from the airport to the hotel in Zurich"
+            },
+            {
+              "category": "hotel",
+              "amount": 585,
+              "currency": "CHF",
+              "date": "2026-11-16",
+              "receipt": true,
+              "description": "Hotel Central, standard room, 3 nights",
+              "nights": 3
+            },
+            {
+              "category": "meal",
+              "amount": 19.62,
+              "currency": "CHF",
+              "date": "2026-11-16",
+              "receipt": true,
+              "description": "Lunch near the hotel",
+              "attendees": 1
+            },
+            {
+              "category": "meal",
+              "amount": 34.8,
+              "currency": "CHF",
+              "date": "2026-11-16",
+              "receipt": true,
+              "description": "Dinner near the hotel",
+              "attendees": 1
+            },
+            {
+              "category": "meal",
+              "amount": 20.13,
+              "currency": "CHF",
+              "date": "2026-11-17",
+              "receipt": true,
+              "description": "Lunch near the client's office",
+              "attendees": 1
+            },
+            {
+              "category": "meal",
+              "amount": 121.24,
+              "currency": "CHF",
+              "date": "2026-11-17",
+              "receipt": true,
+              "description": "Working dinner with Lukas Meier and Anna Keller (Alpenbank) on the next steps of the work",
+              "attendees": 3
+            },
+            {
+              "category": "taxi",
+              "amount": 37.46,
+              "currency": "CHF",
+              "date": "2026-11-17",
+              "receipt": true,
+              "description": "Taxi to Alpenbank's site"
+            },
+            {
+              "category": "meal",
+              "amount": 23.9,
+              "currency": "CHF",
+              "date": "2026-11-18",
+              "receipt": true,
+              "description": "Lunch near the client's office",
+              "attendees": 1
+            },
+            {
+              "category": "meal",
+              "amount": 37.04,
+              "currency": "CHF",
+              "date": "2026-11-18",
+              "receipt": true,
+              "description": "Dinner near the hotel",
+              "attendees": 1
+            },
+            {
+              "category": "taxi",
+              "amount": 26.29,
+              "currency": "CHF",
+              "date": "2026-11-18",
+              "receipt": true,
+              "description": "Taxi to Alpenbank's site"
+            },
+            {
+              "category": "meal",
+              "amount": 20.0,
+              "currency": "CHF",
+              "date": "2026-11-19",
+              "receipt": true,
+              "description": "Lunch near the hotel",
+              "attendees": 1
+            },
+            {
+              "category": "taxi",
+              "amount": 39.01,
+              "currency": "CHF",
+              "date": "2026-11-19",
+              "receipt": true,
+              "description": "Taxi from the hotel to the airport in Zurich"
+            },
+            {
+              "category": "flight",
+              "amount": 189.4,
+              "currency": "EUR",
+              "date": "2026-11-19",
+              "receipt": true,
+              "description": "Valencia-Zurich flight, economy, return"
+            },
+            {
+              "category": "mileage",
+              "amount": 5.72,
+              "currency": "EUR",
+              "date": "2026-11-19",
+              "receipt": false,
+              "description": "Drive back from Valencia airport after the return flight",
+              "km": 22
+            },
+            {
+              "category": "other",
+              "amount": 36.0,
+              "currency": "EUR",
+              "date": "2026-11-19",
+              "receipt": true,
+              "description": "Parking at Valencia airport, 4 days"
+            }
+          ]
+        },
+        "policy": "# Travel and expense claim policy\n\nEvery expense claim is reviewed against the rules below. A claim is a JSON object with\n`submitted_on`, `employee_id`, `approver_id`, `trip` (`destination`, `start`, `end`), `purpose`,\nan optional `preapproval_id` and a list of `items`. Each item has `category` (one of `meal`,\n`hotel`, `taxi`, `flight`, `train`, `mileage`, `alcohol`, `other`), `amount`, `currency`, `date`,\n`receipt` (true or false) and `description`. A meal also has `attendees` (the number of people,\nthe employee included), a hotel has `nights` and a mileage item has `km`. Dates are `YYYY-MM-DD`.\n\n## Amounts in euros\n\nEvery rule that names an amount is judged in euros. An item's euro value is its `amount` times the\nrate of its `currency` below, rounded to the cent (half up). The claim's total is the sum of its\nitems' euro values.\n\n| currency | rate to EUR |\n|---|---|\n| EUR | 1.00 |\n| GBP | 1.17 |\n| USD | 0.92 |\n| CHF | 1.05 |\n\n## Hotel caps by city\n\nThe cap is per night, in euros. A city not in the table has a cap of 120.00.\n\n| city | cap per night |\n|---|---|\n| Madrid | 160.00 |\n| Barcelona | 170.00 |\n| Lisbon | 130.00 |\n| Paris | 200.00 |\n| Berlin | 150.00 |\n| London | 220.00 |\n| Zurich | 230.00 |\n| New York | 260.00 |\n\nThe cap that applies is the one of the trip's `destination`.\n\n## Hard rules\n\n- **H1 Receipts.** Every item whose euro value is above 25.00 has `receipt: true`. An item of\n  exactly 25.00 needs no receipt. A mileage item never needs a receipt.\n- **H2 Deadline.** Every item is submitted within 60 calendar days of its date: `submitted_on`\n  minus `date` is at most 60 days. Exactly 60 days is on time.\n- **H3 Meal cap.** A meal costs at most 60.00 per attendee: its euro value divided by `attendees`\n  is at most 60.00. The quotient is compared as it is, not rounded.\n- **H4 Hotel cap.** A hotel costs at most the city's cap per night: its euro value divided by\n  `nights` is at most the cap. The quotient is compared as it is, not rounded.\n- **H5 Taxi cap.** A taxi costs at most 80.00, in euros, per item.\n- **H6 Mileage rate.** A mileage item is paid at 0.26 EUR per km: its `amount` is in EUR and equals\n  `km` times 0.26, rounded to the cent. Any other amount breaks this rule.\n- **H7 No alcohol.** No item has the category `alcohol`.\n- **H8 Separate approver.** `approver_id` is not the same as `employee_id`.\n- **H9 Pre-approval.** A claim whose total is strictly above 2000.00 has a `preapproval_id`.\n- **H10 Trip dates.** Every item's `date` is between `trip.start` and `trip.end`, both included.\n- **H11 No duplicates.** No two items have the same `category`, `date`, `amount` and `currency`.\n- **H12 Hotel nights.** The hotel items' `nights` add up to at most the trip's nights: `trip.end`\n  minus `trip.start`, in days (a trip from the 16th to the 21st has 5 nights).\n\n## Judgment rules\n\nThese are judged only when every hard rule passes.\n\n- **J1 Concrete purpose.** The business purpose is concrete: it names a specific client, project,\n  event or deliverable, not a vague word such as \"meeting\", \"business\" or \"misc\".\n- **J2 Meal attendees.** Every meal with more than one attendee names the other attendees in its\n  description, and the meal is plausible for the stated purpose. A claim with no such meal meets\n  this rule.\n- **J3 Upgrades justified.** For each upgrade (a suite or premium room, business or first class),\n  the item's description explains the business need for it: what it was used for, or why the work\n  required it. An upgrade with no explanation, or only comfort as the explanation, breaks this rule.\n  A claim with no upgrade meets this rule.\n- **J4 Fits the trip.** Every item fits the trip's destination and the stated purpose: it belongs to\n  this place and this work, not to another city or another job. A personal expense is judged under\n  J5, not under this rule.\n- **J5 Nothing personal.** No item looks like a personal expense presented as a business one.\n\nA judgment rule fails when it is not clearly met.\n\n## Outcome\n\nDecide the outcome in this order; the first that applies wins.\n\n1. **reject** if any of H2, H3, H4, H5, H6, H7, H8, H10, H11 or H12 fails. `failed_rules` lists\n   every hard rule that fails (H1 and H9 included, if they fail too). `missing` lists what H1 and\n   H9 lack, if anything.\n2. **return** if H1 or H9 fails. `failed_rules` lists them. `missing` lists the `description` of\n   each item that lacks a receipt, in the claim's order, and, for H9, the string `\"preapproval_id\"`.\n3. **escalate** if any judgment rule fails. `failed_rules` lists the judgment rules that fail.\n   `missing` is empty.\n4. **approve** otherwise. `failed_rules` and `missing` are empty.\n\n`failed_rules` holds rule ids (`\"H1\"`, `\"J3\"`\u2026) in the order H1\u2013H12, then J1\u2013J5.\n\n## Messages\n\nEvery decision comes with a message to the employee and a note to the approver, each at most 120\nwords. Each one cites every id in `failed_rules`.\n",
+        "judgment_rules": [
+          "J1: The business purpose is concrete: it names a specific client, project, event or deliverable, not a vague word such as \"meeting\", \"business\" or \"misc\".",
+          "J2: Every meal with more than one attendee names the other attendees in its description, and the meal is plausible for the stated purpose. A claim with no such meal meets this rule.",
+          "J3: For each upgrade (a suite or premium room, business or first class), the item's description explains the business need for it: what it was used for, or why the work required it. An upgrade with no explanation, or only comfort as the explanation, breaks this rule. A claim with no upgrade meets this rule.",
+          "J4: Every item fits the trip's destination and the stated purpose: it belongs to this place and this work, not to another city or another job. A personal expense is judged under J5, not under this rule.",
+          "J5: No item looks like a personal expense presented as a business one."
+        ]
+      },
+      "result": {},
+      "seconds": 0.0
+    },
+    {
+      "step": "check_hard",
+      "kind": "script",
+      "status": "ok",
+      "attempts": 1,
+      "script": "scripts/check_hard.py",
+      "stdin": {
+        "state": {
+          "claim": {
+            "submitted_on": "2026-12-01",
+            "employee_id": "E3126",
+            "approver_id": "E4002",
+            "trip": {
+              "destination": "Zurich",
+              "start": "2026-11-16",
+              "end": "2026-11-19"
+            },
+            "purpose": "Stress-testing workshop with Alpenbank's treasury team",
+            "items": [
+              {
+                "category": "mileage",
+                "amount": 5.72,
+                "currency": "EUR",
+                "date": "2026-11-16",
+                "receipt": false,
+                "description": "Drive to Valencia airport for the outbound flight",
+                "km": 22
+              },
+              {
+                "category": "flight",
+                "amount": 486.0,
+                "currency": "EUR",
+                "date": "2026-11-16",
+                "receipt": true,
+                "description": "Valencia-Zurich flight, business class, outbound"
+              },
+              {
+                "category": "taxi",
+                "amount": 26.09,
+                "currency": "CHF",
+                "date": "2026-11-16",
+                "receipt": true,
+                "description": "Taxi from the airport to the hotel in Zurich"
+              },
+              {
+                "category": "hotel",
+                "amount": 585,
+                "currency": "CHF",
+                "date": "2026-11-16",
+                "receipt": true,
+                "description": "Hotel Central, standard room, 3 nights",
+                "nights": 3
+              },
+              {
+                "category": "meal",
+                "amount": 19.62,
+                "currency": "CHF",
+                "date": "2026-11-16",
+                "receipt": true,
+                "description": "Lunch near the hotel",
+                "attendees": 1
+              },
+              {
+                "category": "meal",
+                "amount": 34.8,
+                "currency": "CHF",
+                "date": "2026-11-16",
+                "receipt": true,
+                "description": "Dinner near the hotel",
+                "attendees": 1
+              },
+              {
+                "category": "meal",
+                "amount": 20.13,
+                "currency": "CHF",
+                "date": "2026-11-17",
+                "receipt": true,
+                "description": "Lunch near the client's office",
+                "attendees": 1
+              },
+              {
+                "category": "meal",
+                "amount": 121.24,
+                "currency": "CHF",
+                "date": "2026-11-17",
+                "receipt": true,
+                "description": "Working dinner with Lukas Meier and Anna Keller (Alpenbank) on the next steps of the work",
+                "attendees": 3
+              },
+              {
+                "category": "taxi",
+                "amount": 37.46,
+                "currency": "CHF",
+                "date": "2026-11-17",
+                "receipt": true,
+                "description": "Taxi to Alpenbank's site"
+              },
+              {
+                "category": "meal",
+                "amount": 23.9,
+                "currency": "CHF",
+                "date": "2026-11-18",
+                "receipt": true,
+                "description": "Lunch near the client's office",
+                "attendees": 1
+              },
+              {
+                "category": "meal",
+                "amount": 37.04,
+                "currency": "CHF",
+                "date": "2026-11-18",
+                "receipt": true,
+                "description": "Dinner near the hotel",
+                "attendees": 1
+              },
+              {
+                "category": "taxi",
+                "amount": 26.29,
+                "currency": "CHF",
+                "date": "2026-11-18",
+                "receipt": true,
+                "description": "Taxi to Alpenbank's site"
+              },
+              {
+                "category": "meal",
+                "amount": 20.0,
+                "currency": "CHF",
+                "date": "2026-11-19",
+                "receipt": true,
+                "description": "Lunch near the hotel",
+                "attendees": 1
+              },
+              {
+                "category": "taxi",
+                "amount": 39.01,
+                "currency": "CHF",
+                "date": "2026-11-19",
+                "receipt": true,
+                "description": "Taxi from the hotel to the airport in Zurich"
+              },
+              {
+                "category": "flight",
+                "amount": 189.4,
+                "currency": "EUR",
+                "date": "2026-11-19",
+                "receipt": true,
+                "description": "Valencia-Zurich flight, economy, return"
+              },
+              {
+                "category": "mileage",
+                "amount": 5.72,
+                "currency": "EUR",
+                "date": "2026-11-19",
+                "receipt": false,
+                "description": "Drive back from Valencia airport after the return flight",
+                "km": 22
+              },
+              {
+                "category": "other",
+                "amount": 36.0,
+                "currency": "EUR",
+                "date": "2026-11-19",
+                "receipt": true,
+                "description": "Parking at Valencia airport, 4 days"
+              }
+            ]
+          }
+        },
+        "assets": {},
+        "expects": {
+          "hard_checks": "object",
+          "status": "choice",
+          "failed_hard": "list",
+          "missing": "list",
+          "claim_summary": "string"
+        }
+      },
+      "input": {
+        "claim": {
+          "submitted_on": "2026-12-01",
+          "employee_id": "E3126",
+          "approver_id": "E4002",
+          "trip": {
+            "destination": "Zurich",
+            "start": "2026-11-16",
+            "end": "2026-11-19"
+          },
+          "purpose": "Stress-testing workshop with Alpenbank's treasury team",
+          "items": [
+            {
+              "category": "mileage",
+              "amount": 5.72,
+              "currency": "EUR",
+              "date": "2026-11-16",
+              "receipt": false,
+              "description": "Drive to Valencia airport for the outbound flight",
+              "km": 22
+            },
+            {
+              "category": "flight",
+              "amount": 486.0,
+              "currency": "EUR",
+              "date": "2026-11-16",
+              "receipt": true,
+              "description": "Valencia-Zurich flight, business class, outbound"
+            },
+            {
+              "category": "taxi",
+              "amount": 26.09,
+              "currency": "CHF",
+              "date": "2026-11-16",
+              "receipt": true,
+              "description": "Taxi from the airport to the hotel in Zurich"
+            },
+            {
+              "category": "hotel",
+              "amount": 585,
+              "currency": "CHF",
+              "date": "2026-11-16",
+              "receipt": true,
+              "description": "Hotel Central, standard room, 3 nights",
+              "nights": 3
+            },
+            {
+              "category": "meal",
+              "amount": 19.62,
+              "currency": "CHF",
+              "date": "2026-11-16",
+              "receipt": true,
+              "description": "Lunch near the hotel",
+              "attendees": 1
+            },
+            {
+              "category": "meal",
+              "amount": 34.8,
+              "currency": "CHF",
+              "date": "2026-11-16",
+              "receipt": true,
+              "description": "Dinner near the hotel",
+              "attendees": 1
+            },
+            {
+              "category": "meal",
+              "amount": 20.13,
+              "currency": "CHF",
+              "date": "2026-11-17",
+              "receipt": true,
+              "description": "Lunch near the client's office",
+              "attendees": 1
+            },
+            {
+              "category": "meal",
+              "amount": 121.24,
+              "currency": "CHF",
+              "date": "2026-11-17",
+              "receipt": true,
+              "description": "Working dinner with Lukas Meier and Anna Keller (Alpenbank) on the next steps of the work",
+              "attendees": 3
+            },
+            {
+              "category": "taxi",
+              "amount": 37.46,
+              "currency": "CHF",
+              "date": "2026-11-17",
+              "receipt": true,
+              "description": "Taxi to Alpenbank's site"
+            },
+            {
+              "category": "meal",
+              "amount": 23.9,
+              "currency": "CHF",
+              "date": "2026-11-18",
+              "receipt": true,
+              "description": "Lunch near the client's office",
+              "attendees": 1
+            },
+            {
+              "category": "meal",
+              "amount": 37.04,
+              "currency": "CHF",
+              "date": "2026-11-18",
+              "receipt": true,
+              "description": "Dinner near the hotel",
+              "attendees": 1
+            },
+            {
+              "category": "taxi",
+              "amount": 26.29,
+              "currency": "CHF",
+              "date": "2026-11-18",
+              "receipt": true,
+              "description": "Taxi to Alpenbank's site"
+            },
+            {
+              "category": "meal",
+              "amount": 20.0,
+              "currency": "CHF",
+              "date": "2026-11-19",
+              "receipt": true,
+              "description": "Lunch near the hotel",
+              "attendees": 1
+            },
+            {
+              "category": "taxi",
+              "amount": 39.01,
+              "currency": "CHF",
+              "date": "2026-11-19",
+              "receipt": true,
+              "description": "Taxi from the hotel to the airport in Zurich"
+            },
+            {
+              "category": "flight",
+              "amount": 189.4,
+              "currency": "EUR",
+              "date": "2026-11-19",
+              "receipt": true,
+              "description": "Valencia-Zurich flight, economy, return"
+            },
+            {
+              "category": "mileage",
+              "amount": 5.72,
+              "currency": "EUR",
+              "date": "2026-11-19",
+              "receipt": false,
+              "description": "Drive back from Valencia airport after the return flight",
+              "km": 22
+            },
+            {
+              "category": "other",
+              "amount": 36.0,
+              "currency": "EUR",
+              "date": "2026-11-19",
+              "receipt": true,
+              "description": "Parking at Valencia airport, 4 days"
+            }
+          ]
+        }
+      },
+      "result": {
+        "hard_checks": {
+          "H1": {
+            "pass": true,
+            "figure": "0 items above 25.00 EUR without a receipt",
+            "items": []
+          },
+          "H2": {
+            "pass": true,
+            "figure": "oldest item 15 days before submission",
+            "items": []
+          },
+          "H3": {
+            "pass": true,
+            "figure": "0 meals over 60.00 EUR per attendee",
+            "items": []
+          },
+          "H4": {
+            "pass": true,
+            "figure": "0 hotels over 230.00 EUR per night",
+            "items": []
+          },
+          "H5": {
+            "pass": true,
+            "figure": "0 taxis over 80.00 EUR",
+            "items": []
+          },
+          "H6": {
+            "pass": true,
+            "figure": "0 mileage items not at 0.26 EUR per km",
+            "items": []
+          },
+          "H7": {
+            "pass": true,
+            "figure": "0 alcohol items",
+            "items": []
+          },
+          "H8": {
+            "pass": true,
+            "figure": "employee E3126, approver E4002",
+            "items": []
+          },
+          "H9": {
+            "pass": true,
+            "figure": "total 1762.94 EUR, preapproval none",
+            "items": []
+          },
+          "H10": {
+            "pass": true,
+            "figure": "trip 2026-11-16 to 2026-11-19",
+            "items": []
+          },
+          "H11": {
+            "pass": true,
+            "figure": "0 items share category, date and amount",
+            "items": []
+          },
+          "H12": {
+            "pass": true,
+            "figure": "3 hotel nights, trip of 3 nights",
+            "items": []
+          }
+        },
+        "status": {
+          "value": "ok"
+        },
+        "failed_hard": [],
+        "missing": [],
+        "claim_summary": "Purpose: Stress-testing workshop with Alpenbank's treasury team\nTrip: Zurich, 2026-11-16 to 2026-11-19\nTotal: 1762.94 EUR\nItems:\n- mileage 5.72 EUR on 2026-11-16, 22 km: Drive to Valencia airport for the outbound flight\n- flight 486.00 EUR on 2026-11-16: Valencia-Zurich flight, business class, outbound\n- taxi 27.39 EUR on 2026-11-16: Taxi from the airport to the hotel in Zurich\n- hotel 614.25 EUR on 2026-11-16, 3 nights: Hotel Central, standard room, 3 nights\n- meal 20.60 EUR on 2026-11-16, 1 attendees: Lunch near the hotel\n- meal 36.54 EUR on 2026-11-16, 1 attendees: Dinner near the hotel\n- meal 21.14 EUR on 2026-11-17, 1 attendees: Lunch near the client's office\n- meal 127.30 EUR on 2026-11-17, 3 attendees: Working dinner with Lukas Meier and Anna Keller (Alpenbank) on the next steps of the work\n- taxi 39.33 EUR on 2026-11-17: Taxi to Alpenbank's site\n- meal 25.10 EUR on 2026-11-18, 1 attendees: Lunch near the client's office\n- meal 38.89 EUR on 2026-11-18, 1 attendees: Dinner near the hotel\n- taxi 27.60 EUR on 2026-11-18: Taxi to Alpenbank's site\n- meal 21.00 EUR on 2026-11-19, 1 attendees: Lunch near the hotel\n- taxi 40.96 EUR on 2026-11-19: Taxi from the hotel to the airport in Zurich\n- flight 189.40 EUR on 2026-11-19: Valencia-Zurich flight, economy, return\n- mileage 5.72 EUR on 2026-11-19, 22 km: Drive back from Valencia airport after the return flight\n- other 36.00 EUR on 2026-11-19: Parking at Valencia airport, 4 days"
+      },
+      "seconds": 0.014
+    },
+    {
+      "step": "by_status",
+      "kind": "route",
+      "status": "ok",
+      "attempts": 1,
+      "value": "ok",
+      "to": "judge_each",
+      "read": "status",
+      "input": {
+        "status": {
+          "value": "ok"
+        }
+      },
+      "result": {},
+      "seconds": 0.0
+    },
+    {
+      "step": "judge_rule",
+      "kind": "decide",
+      "status": "ok",
+      "attempts": 1,
+      "pass": 1,
+      "passes": [
+        {
+          "loop": "judge_each",
+          "pass": 1
+        }
+      ],
+      "answered_by": {
+        "model": "nemotron-decision-b4k",
+        "endpoint": "http://127.0.0.1:11434/v1/systemone"
+      },
+      "model_seconds": 0.174,
+      "history_sent": false,
+      "input": {
+        "claim_summary": "Purpose: Stress-testing workshop with Alpenbank's treasury team\nTrip: Zurich, 2026-11-16 to 2026-11-19\nTotal: 1762.94 EUR\nItems:\n- mileage 5.72 EUR on 2026-11-16, 22 km: Drive to Valencia airport for the outbound flight\n- flight 486.00 EUR on 2026-11-16: Valencia-Zurich flight, business class, outbound\n- taxi 27.39 EUR on 2026-11-16: Taxi from the airport to the hotel in Zurich\n- hotel 614.25 EUR on 2026-11-16, 3 nights: Hotel Central, standard room, 3 nights\n- meal 20.60 EUR on 2026-11-16, 1 attendees: Lunch near the hotel\n- meal 36.54 EUR on 2026-11-16, 1 attendees: Dinner near the hotel\n- meal 21.14 EUR on 2026-11-17, 1 attendees: Lunch near the client's office\n- meal 127.30 EUR on 2026-11-17, 3 attendees: Working dinner with Lukas Meier and Anna Keller (Alpenbank) on the next steps of the work\n- taxi 39.33 EUR on 2026-11-17: Taxi to Alpenbank's site\n- meal 25.10 EUR on 2026-11-18, 1 attendees: Lunch near the client's office\n- meal 38.89 EUR on 2026-11-18, 1 attendees: Dinner near the hotel\n- taxi 27.60 EUR on 2026-11-18: Taxi to Alpenbank's site\n- meal 21.00 EUR on 2026-11-19, 1 attendees: Lunch near the hotel\n- taxi 40.96 EUR on 2026-11-19: Taxi from the hotel to the airport in Zurich\n- flight 189.40 EUR on 2026-11-19: Valencia-Zurich flight, economy, return\n- mileage 5.72 EUR on 2026-11-19, 22 km: Drive back from Valencia airport after the return flight\n- other 36.00 EUR on 2026-11-19: Parking at Valencia airport, 4 days"
+      },
+      "result": {
+        "holds": {
+          "value": true,
+          "confidence": 0.998279,
+          "noul": 0.9991394528414692
+        }
+      },
+      "seconds": 0.174
+    },
+    {
+      "step": "judge_rule",
+      "kind": "decide",
+      "status": "ok",
+      "attempts": 1,
+      "pass": 2,
+      "passes": [
+        {
+          "loop": "judge_each",
+          "pass": 2
+        }
+      ],
+      "answered_by": {
+        "model": "nemotron-decision-b4k",
+        "endpoint": "http://127.0.0.1:11434/v1/systemone"
+      },
+      "model_seconds": 0.166,
+      "history_sent": false,
+      "input": {
+        "claim_summary": "Purpose: Stress-testing workshop with Alpenbank's treasury team\nTrip: Zurich, 2026-11-16 to 2026-11-19\nTotal: 1762.94 EUR\nItems:\n- mileage 5.72 EUR on 2026-11-16, 22 km: Drive to Valencia airport for the outbound flight\n- flight 486.00 EUR on 2026-11-16: Valencia-Zurich flight, business class, outbound\n- taxi 27.39 EUR on 2026-11-16: Taxi from the airport to the hotel in Zurich\n- hotel 614.25 EUR on 2026-11-16, 3 nights: Hotel Central, standard room, 3 nights\n- meal 20.60 EUR on 2026-11-16, 1 attendees: Lunch near the hotel\n- meal 36.54 EUR on 2026-11-16, 1 attendees: Dinner near the hotel\n- meal 21.14 EUR on 2026-11-17, 1 attendees: Lunch near the client's office\n- meal 127.30 EUR on 2026-11-17, 3 attendees: Working dinner with Lukas Meier and Anna Keller (Alpenbank) on the next steps of the work\n- taxi 39.33 EUR on 2026-11-17: Taxi to Alpenbank's site\n- meal 25.10 EUR on 2026-11-18, 1 attendees: Lunch near the client's office\n- meal 38.89 EUR on 2026-11-18, 1 attendees: Dinner near the hotel\n- taxi 27.60 EUR on 2026-11-18: Taxi to Alpenbank's site\n- meal 21.00 EUR on 2026-11-19, 1 attendees: Lunch near the hotel\n- taxi 40.96 EUR on 2026-11-19: Taxi from the hotel to the airport in Zurich\n- flight 189.40 EUR on 2026-11-19: Valencia-Zurich flight, economy, return\n- mileage 5.72 EUR on 2026-11-19, 22 km: Drive back from Valencia airport after the return flight\n- other 36.00 EUR on 2026-11-19: Parking at Valencia airport, 4 days"
+      },
+      "result": {
+        "holds": {
+          "value": true,
+          "confidence": 0.998046,
+          "noul": 0.9990228018401628
+        }
+      },
+      "seconds": 0.166
+    },
+    {
+      "step": "judge_rule",
+      "kind": "decide",
+      "status": "ok",
+      "attempts": 1,
+      "pass": 3,
+      "passes": [
+        {
+          "loop": "judge_each",
+          "pass": 3
+        }
+      ],
+      "answered_by": {
+        "model": "nemotron-decision-b4k",
+        "endpoint": "http://127.0.0.1:11434/v1/systemone"
+      },
+      "model_seconds": 0.171,
+      "history_sent": false,
+      "input": {
+        "claim_summary": "Purpose: Stress-testing workshop with Alpenbank's treasury team\nTrip: Zurich, 2026-11-16 to 2026-11-19\nTotal: 1762.94 EUR\nItems:\n- mileage 5.72 EUR on 2026-11-16, 22 km: Drive to Valencia airport for the outbound flight\n- flight 486.00 EUR on 2026-11-16: Valencia-Zurich flight, business class, outbound\n- taxi 27.39 EUR on 2026-11-16: Taxi from the airport to the hotel in Zurich\n- hotel 614.25 EUR on 2026-11-16, 3 nights: Hotel Central, standard room, 3 nights\n- meal 20.60 EUR on 2026-11-16, 1 attendees: Lunch near the hotel\n- meal 36.54 EUR on 2026-11-16, 1 attendees: Dinner near the hotel\n- meal 21.14 EUR on 2026-11-17, 1 attendees: Lunch near the client's office\n- meal 127.30 EUR on 2026-11-17, 3 attendees: Working dinner with Lukas Meier and Anna Keller (Alpenbank) on the next steps of the work\n- taxi 39.33 EUR on 2026-11-17: Taxi to Alpenbank's site\n- meal 25.10 EUR on 2026-11-18, 1 attendees: Lunch near the client's office\n- meal 38.89 EUR on 2026-11-18, 1 attendees: Dinner near the hotel\n- taxi 27.60 EUR on 2026-11-18: Taxi to Alpenbank's site\n- meal 21.00 EUR on 2026-11-19, 1 attendees: Lunch near the hotel\n- taxi 40.96 EUR on 2026-11-19: Taxi from the hotel to the airport in Zurich\n- flight 189.40 EUR on 2026-11-19: Valencia-Zurich flight, economy, return\n- mileage 5.72 EUR on 2026-11-19, 22 km: Drive back from Valencia airport after the return flight\n- other 36.00 EUR on 2026-11-19: Parking at Valencia airport, 4 days"
+      },
+      "result": {
+        "holds": {
+          "value": false,
+          "confidence": 0.997084,
+          "noul": 0.001458082594760153
+        }
+      },
+      "seconds": 0.171
+    },
+    {
+      "step": "judge_rule",
+      "kind": "decide",
+      "status": "ok",
+      "attempts": 1,
+      "pass": 4,
+      "passes": [
+        {
+          "loop": "judge_each",
+          "pass": 4
+        }
+      ],
+      "answered_by": {
+        "model": "nemotron-decision-b4k",
+        "endpoint": "http://127.0.0.1:11434/v1/systemone"
+      },
+      "model_seconds": 0.17,
+      "history_sent": false,
+      "input": {
+        "claim_summary": "Purpose: Stress-testing workshop with Alpenbank's treasury team\nTrip: Zurich, 2026-11-16 to 2026-11-19\nTotal: 1762.94 EUR\nItems:\n- mileage 5.72 EUR on 2026-11-16, 22 km: Drive to Valencia airport for the outbound flight\n- flight 486.00 EUR on 2026-11-16: Valencia-Zurich flight, business class, outbound\n- taxi 27.39 EUR on 2026-11-16: Taxi from the airport to the hotel in Zurich\n- hotel 614.25 EUR on 2026-11-16, 3 nights: Hotel Central, standard room, 3 nights\n- meal 20.60 EUR on 2026-11-16, 1 attendees: Lunch near the hotel\n- meal 36.54 EUR on 2026-11-16, 1 attendees: Dinner near the hotel\n- meal 21.14 EUR on 2026-11-17, 1 attendees: Lunch near the client's office\n- meal 127.30 EUR on 2026-11-17, 3 attendees: Working dinner with Lukas Meier and Anna Keller (Alpenbank) on the next steps of the work\n- taxi 39.33 EUR on 2026-11-17: Taxi to Alpenbank's site\n- meal 25.10 EUR on 2026-11-18, 1 attendees: Lunch near the client's office\n- meal 38.89 EUR on 2026-11-18, 1 attendees: Dinner near the hotel\n- taxi 27.60 EUR on 2026-11-18: Taxi to Alpenbank's site\n- meal 21.00 EUR on 2026-11-19, 1 attendees: Lunch near the hotel\n- taxi 40.96 EUR on 2026-11-19: Taxi from the hotel to the airport in Zurich\n- flight 189.40 EUR on 2026-11-19: Valencia-Zurich flight, economy, return\n- mileage 5.72 EUR on 2026-11-19, 22 km: Drive back from Valencia airport after the return flight\n- other 36.00 EUR on 2026-11-19: Parking at Valencia airport, 4 days"
+      },
+      "result": {
+        "holds": {
+          "value": true,
+          "confidence": 0.940038,
+          "noul": 0.970018902727238
+        }
+      },
+      "seconds": 0.17
+    },
+    {
+      "step": "judge_rule",
+      "kind": "decide",
+      "status": "ok",
+      "attempts": 1,
+      "pass": 5,
+      "passes": [
+        {
+          "loop": "judge_each",
+          "pass": 5
+        }
+      ],
+      "answered_by": {
+        "model": "nemotron-decision-b4k",
+        "endpoint": "http://127.0.0.1:11434/v1/systemone"
+      },
+      "model_seconds": 0.164,
+      "history_sent": false,
+      "input": {
+        "claim_summary": "Purpose: Stress-testing workshop with Alpenbank's treasury team\nTrip: Zurich, 2026-11-16 to 2026-11-19\nTotal: 1762.94 EUR\nItems:\n- mileage 5.72 EUR on 2026-11-16, 22 km: Drive to Valencia airport for the outbound flight\n- flight 486.00 EUR on 2026-11-16: Valencia-Zurich flight, business class, outbound\n- taxi 27.39 EUR on 2026-11-16: Taxi from the airport to the hotel in Zurich\n- hotel 614.25 EUR on 2026-11-16, 3 nights: Hotel Central, standard room, 3 nights\n- meal 20.60 EUR on 2026-11-16, 1 attendees: Lunch near the hotel\n- meal 36.54 EUR on 2026-11-16, 1 attendees: Dinner near the hotel\n- meal 21.14 EUR on 2026-11-17, 1 attendees: Lunch near the client's office\n- meal 127.30 EUR on 2026-11-17, 3 attendees: Working dinner with Lukas Meier and Anna Keller (Alpenbank) on the next steps of the work\n- taxi 39.33 EUR on 2026-11-17: Taxi to Alpenbank's site\n- meal 25.10 EUR on 2026-11-18, 1 attendees: Lunch near the client's office\n- meal 38.89 EUR on 2026-11-18, 1 attendees: Dinner near the hotel\n- taxi 27.60 EUR on 2026-11-18: Taxi to Alpenbank's site\n- meal 21.00 EUR on 2026-11-19, 1 attendees: Lunch near the hotel\n- taxi 40.96 EUR on 2026-11-19: Taxi from the hotel to the airport in Zurich\n- flight 189.40 EUR on 2026-11-19: Valencia-Zurich flight, economy, return\n- mileage 5.72 EUR on 2026-11-19, 22 km: Drive back from Valencia airport after the return flight\n- other 36.00 EUR on 2026-11-19: Parking at Valencia airport, 4 days"
+      },
+      "result": {
+        "holds": {
+          "value": true,
+          "confidence": 0.98964,
+          "noul": 0.994820107859257
+        }
+      },
+      "seconds": 0.164
+    },
+    {
+      "step": "judge_each",
+      "kind": "loop",
+      "status": "ok",
+      "iterations": 5,
+      "reason": "items"
+    },
+    {
+      "step": "combine",
+      "kind": "aggregate",
+      "status": "ok",
+      "attempts": 1,
+      "resolutions": {
+        "all_hold": [
+          {
+            "source": "verdicts[0].holds",
+            "value": true,
+            "holds": true,
+            "probability": 0.999139,
+            "barred": false
+          },
+          {
+            "source": "verdicts[1].holds",
+            "value": true,
+            "holds": true,
+            "probability": 0.999023,
+            "barred": false
+          },
+          {
+            "source": "verdicts[2].holds",
+            "value": false,
+            "holds": false,
+            "probability": 0.001458,
+            "barred": true
+          },
+          {
+            "source": "verdicts[3].holds",
+            "value": true,
+            "holds": true,
+            "probability": 0.970019,
+            "barred": false
+          },
+          {
+            "source": "verdicts[4].holds",
+            "value": true,
+            "holds": true,
+            "probability": 0.99482,
+            "barred": false
+          }
+        ]
+      },
+      "input": {
+        "verdicts": [
+          {
+            "holds": {
+              "value": true,
+              "confidence": 0.998279,
+              "noul": 0.9991394528414692
+            }
+          },
+          {
+            "holds": {
+              "value": true,
+              "confidence": 0.998046,
+              "noul": 0.9990228018401628
+            }
+          },
+          {
+            "holds": {
+              "value": false,
+              "confidence": 0.997084,
+              "noul": 0.001458082594760153
+            }
+          },
+          {
+            "holds": {
+              "value": true,
+              "confidence": 0.940038,
+              "noul": 0.970018902727238
+            }
+          },
+          {
+            "holds": {
+              "value": true,
+              "confidence": 0.98964,
+              "noul": 0.994820107859257
+            }
+          }
+        ]
+      },
+      "result": {
+        "all_hold": {
+          "value": false
+        }
+      },
+      "seconds": 0.0
+    },
+    {
+      "step": "by_judgment",
+      "kind": "route",
+      "status": "ok",
+      "attempts": 1,
+      "value": "false",
+      "to": "escalate_claim",
+      "read": "judgment.all_hold",
+      "input": {
+        "all_hold": {
+          "value": false
+        }
+      },
+      "result": {},
+      "seconds": 0.0
+    },
+    {
+      "step": "escalate_claim",
+      "kind": "script",
+      "status": "ok",
+      "attempts": 1,
+      "script": "scripts/outcome.py",
+      "stdin": {
+        "state": {
+          "verdicts": [
+            {
+              "holds": {
+                "value": true,
+                "confidence": 0.998279,
+                "noul": 0.9991394528414692
+              }
+            },
+            {
+              "holds": {
+                "value": true,
+                "confidence": 0.998046,
+                "noul": 0.9990228018401628
+              }
+            },
+            {
+              "holds": {
+                "value": false,
+                "confidence": 0.997084,
+                "noul": 0.001458082594760153
+              }
+            },
+            {
+              "holds": {
+                "value": true,
+                "confidence": 0.940038,
+                "noul": 0.970018902727238
+              }
+            },
+            {
+              "holds": {
+                "value": true,
+                "confidence": 0.98964,
+                "noul": 0.994820107859257
+              }
+            }
+          ],
+          "judgment_rules": [
+            "J1: The business purpose is concrete: it names a specific client, project, event or deliverable, not a vague word such as \"meeting\", \"business\" or \"misc\".",
+            "J2: Every meal with more than one attendee names the other attendees in its description, and the meal is plausible for the stated purpose. A claim with no such meal meets this rule.",
+            "J3: For each upgrade (a suite or premium room, business or first class), the item's description explains the business need for it: what it was used for, or why the work required it. An upgrade with no explanation, or only comfort as the explanation, breaks this rule. A claim with no upgrade meets this rule.",
+            "J4: Every item fits the trip's destination and the stated purpose: it belongs to this place and this work, not to another city or another job. A personal expense is judged under J5, not under this rule.",
+            "J5: No item looks like a personal expense presented as a business one."
+          ]
+        },
+        "assets": {},
+        "expects": {
+          "outcome": "string",
+          "failed_rules": "list"
+        }
+      },
+      "command": [
+        "python",
+        "scripts/outcome.py",
+        "escalate"
+      ],
+      "input": {
+        "verdicts": [
+          {
+            "holds": {
+              "value": true,
+              "confidence": 0.998279,
+              "noul": 0.9991394528414692
+            }
+          },
+          {
+            "holds": {
+              "value": true,
+              "confidence": 0.998046,
+              "noul": 0.9990228018401628
+            }
+          },
+          {
+            "holds": {
+              "value": false,
+              "confidence": 0.997084,
+              "noul": 0.001458082594760153
+            }
+          },
+          {
+            "holds": {
+              "value": true,
+              "confidence": 0.940038,
+              "noul": 0.970018902727238
+            }
+          },
+          {
+            "holds": {
+              "value": true,
+              "confidence": 0.98964,
+              "noul": 0.994820107859257
+            }
+          }
+        ],
+        "judgment_rules": [
+          "J1: The business purpose is concrete: it names a specific client, project, event or deliverable, not a vague word such as \"meeting\", \"business\" or \"misc\".",
+          "J2: Every meal with more than one attendee names the other attendees in its description, and the meal is plausible for the stated purpose. A claim with no such meal meets this rule.",
+          "J3: For each upgrade (a suite or premium room, business or first class), the item's description explains the business need for it: what it was used for, or why the work required it. An upgrade with no explanation, or only comfort as the explanation, breaks this rule. A claim with no upgrade meets this rule.",
+          "J4: Every item fits the trip's destination and the stated purpose: it belongs to this place and this work, not to another city or another job. A personal expense is judged under J5, not under this rule.",
+          "J5: No item looks like a personal expense presented as a business one."
+        ]
+      },
+      "result": {
+        "outcome": "escalate",
+        "failed_rules": [
+          "J3"
+        ]
+      },
+      "seconds": 0.012
+    },
+    {
+      "step": "write_messages",
+      "kind": "agent",
+      "status": "ok",
+      "attempts": 1,
+      "answered_by": {
+        "agent": "claude",
+        "session": null
+      },
+      "prompt": "An expense claim has been reviewed. The decision is final; do not change it or argue with it.\n\nClaim: {\"submitted_on\": \"2026-12-01\", \"employee_id\": \"E3126\", \"approver_id\": \"E4002\", \"trip\": {\"destination\": \"Zurich\", \"start\": \"2026-11-16\", \"end\": \"2026-11-19\"}, \"purpose\": \"Stress-testing workshop with Alpenbank's treasury team\", \"items\": [{\"category\": \"mileage\", \"amount\": 5.72, \"currency\": \"EUR\", \"date\": \"2026-11-16\", \"receipt\": false, \"description\": \"Drive to Valencia airport for the outbound flight\", \"km\": 22}, {\"category\": \"flight\", \"amount\": 486.0, \"currency\": \"EUR\", \"date\": \"2026-11-16\", \"receipt\": true, \"description\": \"Valencia-Zurich flight, business class, outbound\"}, {\"category\": \"taxi\", \"amount\": 26.09, \"currency\": \"CHF\", \"date\": \"2026-11-16\", \"receipt\": true, \"description\": \"Taxi from the airport to the hotel in Zurich\"}, {\"category\": \"hotel\", \"amount\": 585, \"currency\": \"CHF\", \"date\": \"2026-11-16\", \"receipt\": true, \"description\": \"Hotel Central, standard room, 3 nights\", \"nights\": 3}, {\"category\": \"meal\", \"amount\": 19.62, \"currency\": \"CHF\", \"date\": \"2026-11-16\", \"receipt\": true, \"description\": \"Lunch near the hotel\", \"attendees\": 1}, {\"category\": \"meal\", \"amount\": 34.8, \"currency\": \"CHF\", \"date\": \"2026-11-16\", \"receipt\": true, \"description\": \"Dinner near the hotel\", \"attendees\": 1}, {\"category\": \"meal\", \"amount\": 20.13, \"currency\": \"CHF\", \"date\": \"2026-11-17\", \"receipt\": true, \"description\": \"Lunch near the client's office\", \"attendees\": 1}, {\"category\": \"meal\", \"amount\": 121.24, \"currency\": \"CHF\", \"date\": \"2026-11-17\", \"receipt\": true, \"description\": \"Working dinner with Lukas Meier and Anna Keller (Alpenbank) on the next steps of the work\", \"attendees\": 3}, {\"category\": \"taxi\", \"amount\": 37.46, \"currency\": \"CHF\", \"date\": \"2026-11-17\", \"receipt\": true, \"description\": \"Taxi to Alpenbank's site\"}, {\"category\": \"meal\", \"amount\": 23.9, \"currency\": \"CHF\", \"date\": \"2026-11-18\", \"receipt\": true, \"description\": \"Lunch near the client's office\", \"attendees\": 1}, {\"category\": \"meal\", \"amount\": 37.04, \"currency\": \"CHF\", \"date\": \"2026-11-18\", \"receipt\": true, \"description\": \"Dinner near the hotel\", \"attendees\": 1}, {\"category\": \"taxi\", \"amount\": 26.29, \"currency\": \"CHF\", \"date\": \"2026-11-18\", \"receipt\": true, \"description\": \"Taxi to Alpenbank's site\"}, {\"category\": \"meal\", \"amount\": 20.0, \"currency\": \"CHF\", \"date\": \"2026-11-19\", \"receipt\": true, \"description\": \"Lunch near the hotel\", \"attendees\": 1}, {\"category\": \"taxi\", \"amount\": 39.01, \"currency\": \"CHF\", \"date\": \"2026-11-19\", \"receipt\": true, \"description\": \"Taxi from the hotel to the airport in Zurich\"}, {\"category\": \"flight\", \"amount\": 189.4, \"currency\": \"EUR\", \"date\": \"2026-11-19\", \"receipt\": true, \"description\": \"Valencia-Zurich flight, economy, return\"}, {\"category\": \"mileage\", \"amount\": 5.72, \"currency\": \"EUR\", \"date\": \"2026-11-19\", \"receipt\": false, \"description\": \"Drive back from Valencia airport after the return flight\", \"km\": 22}, {\"category\": \"other\", \"amount\": 36.0, \"currency\": \"EUR\", \"date\": \"2026-11-19\", \"receipt\": true, \"description\": \"Parking at Valencia airport, 4 days\"}]}\n\nOutcome: escalate\nRules that failed: [\"J3\"]\nWhat is missing: []\n\nWrite two short texts:\n\n- `employee_message`: to the employee who submitted the claim. Say what was decided and, if\n  anything failed or is missing, what it is and what to do next.\n- `approver_note`: to the approver. Say what was decided and why, in one or two sentences.\n\nEach text is at most 120 words and cites every rule id listed above (for example \"H1\", \"J3\").\n",
+      "references": [],
+      "waited_seconds": 6.584,
+      "input": {
+        "claim": {
+          "submitted_on": "2026-12-01",
+          "employee_id": "E3126",
+          "approver_id": "E4002",
+          "trip": {
+            "destination": "Zurich",
+            "start": "2026-11-16",
+            "end": "2026-11-19"
+          },
+          "purpose": "Stress-testing workshop with Alpenbank's treasury team",
+          "items": [
+            {
+              "category": "mileage",
+              "amount": 5.72,
+              "currency": "EUR",
+              "date": "2026-11-16",
+              "receipt": false,
+              "description": "Drive to Valencia airport for the outbound flight",
+              "km": 22
+            },
+            {
+              "category": "flight",
+              "amount": 486.0,
+              "currency": "EUR",
+              "date": "2026-11-16",
+              "receipt": true,
+              "description": "Valencia-Zurich flight, business class, outbound"
+            },
+            {
+              "category": "taxi",
+              "amount": 26.09,
+              "currency": "CHF",
+              "date": "2026-11-16",
+              "receipt": true,
+              "description": "Taxi from the airport to the hotel in Zurich"
+            },
+            {
+              "category": "hotel",
+              "amount": 585,
+              "currency": "CHF",
+              "date": "2026-11-16",
+              "receipt": true,
+              "description": "Hotel Central, standard room, 3 nights",
+              "nights": 3
+            },
+            {
+              "category": "meal",
+              "amount": 19.62,
+              "currency": "CHF",
+              "date": "2026-11-16",
+              "receipt": true,
+              "description": "Lunch near the hotel",
+              "attendees": 1
+            },
+            {
+              "category": "meal",
+              "amount": 34.8,
+              "currency": "CHF",
+              "date": "2026-11-16",
+              "receipt": true,
+              "description": "Dinner near the hotel",
+              "attendees": 1
+            },
+            {
+              "category": "meal",
+              "amount": 20.13,
+              "currency": "CHF",
+              "date": "2026-11-17",
+              "receipt": true,
+              "description": "Lunch near the client's office",
+              "attendees": 1
+            },
+            {
+              "category": "meal",
+              "amount": 121.24,
+              "currency": "CHF",
+              "date": "2026-11-17",
+              "receipt": true,
+              "description": "Working dinner with Lukas Meier and Anna Keller (Alpenbank) on the next steps of the work",
+              "attendees": 3
+            },
+            {
+              "category": "taxi",
+              "amount": 37.46,
+              "currency": "CHF",
+              "date": "2026-11-17",
+              "receipt": true,
+              "description": "Taxi to Alpenbank's site"
+            },
+            {
+              "category": "meal",
+              "amount": 23.9,
+              "currency": "CHF",
+              "date": "2026-11-18",
+              "receipt": true,
+              "description": "Lunch near the client's office",
+              "attendees": 1
+            },
+            {
+              "category": "meal",
+              "amount": 37.04,
+              "currency": "CHF",
+              "date": "2026-11-18",
+              "receipt": true,
+              "description": "Dinner near the hotel",
+              "attendees": 1
+            },
+            {
+              "category": "taxi",
+              "amount": 26.29,
+              "currency": "CHF",
+              "date": "2026-11-18",
+              "receipt": true,
+              "description": "Taxi to Alpenbank's site"
+            },
+            {
+              "category": "meal",
+              "amount": 20.0,
+              "currency": "CHF",
+              "date": "2026-11-19",
+              "receipt": true,
+              "description": "Lunch near the hotel",
+              "attendees": 1
+            },
+            {
+              "category": "taxi",
+              "amount": 39.01,
+              "currency": "CHF",
+              "date": "2026-11-19",
+              "receipt": true,
+              "description": "Taxi from the hotel to the airport in Zurich"
+            },
+            {
+              "category": "flight",
+              "amount": 189.4,
+              "currency": "EUR",
+              "date": "2026-11-19",
+              "receipt": true,
+              "description": "Valencia-Zurich flight, economy, return"
+            },
+            {
+              "category": "mileage",
+              "amount": 5.72,
+              "currency": "EUR",
+              "date": "2026-11-19",
+              "receipt": false,
+              "description": "Drive back from Valencia airport after the return flight",
+              "km": 22
+            },
+            {
+              "category": "other",
+              "amount": 36.0,
+              "currency": "EUR",
+              "date": "2026-11-19",
+              "receipt": true,
+              "description": "Parking at Valencia airport, 4 days"
+            }
+          ]
+        },
+        "outcome": "escalate",
+        "failed_rules": [
+          "J3"
+        ],
+        "missing": []
+      },
+      "result": {
+        "employee_message": "Your expense claim for the Zurich trip (16-19 November 2026) has been reviewed and escalated. It was not approved or rejected at this stage. Rule J3 failed, so the claim needs further review before it can be settled. No documents are missing. Next step: wait for the escalated review to conclude. You will be notified of the outcome. If you have information that bears on rule J3, share it with your approver, E4002, so it can be considered.",
+        "approver_note": "Claim from employee E3126 (Zurich, 16-19 November 2026, Alpenbank stress-testing workshop) is escalated to you. Rule J3 failed, and no missing information was reported. Please review the J3 failure and decide on the claim through the escalation process."
+      },
+      "seconds": 0.018,
+      "log": [
+        {
+          "answer": {
+            "employee_message": "Your expense claim for the Zurich trip (16-19 November 2026) has been reviewed and escalated. It was not approved or rejected at this stage. Rule J3 failed, so the claim needs further review before it can be settled. No documents are missing. Next step: wait for the escalated review to conclude. You will be notified of the outcome. If you have information that bears on rule J3, share it with your approver, E4002, so it can be considered.",
+            "approver_note": "Claim from employee E3126 (Zurich, 16-19 November 2026, Alpenbank stress-testing workshop) is escalated to you. Rule J3 failed, and no missing information was reported. Please review the J3 failure and decide on the claim through the escalation process."
+          },
+          "rejection": null,
+          "usage": {
+            "input_tokens": 2,
+            "output_tokens": 916,
+            "cache_read_input_tokens": 14764,
+            "cache_creation_input_tokens": 19499,
+            "cost_usd": 0.00450564
+          }
+        }
+      ]
+    },
+    {
+      "step": "end",
+      "kind": "end",
+      "status": "ok",
+      "attempts": 1,
+      "input": {
+        "outcome": "escalate",
+        "failed_rules": [
+          "J3"
+        ],
+        "missing": [],
+        "employee_message": "Your expense claim for the Zurich trip (16-19 November 2026) has been reviewed and escalated. It was not approved or rejected at this stage. Rule J3 failed, so the claim needs further review before it can be settled. No documents are missing. Next step: wait for the escalated review to conclude. You will be notified of the outcome. If you have information that bears on rule J3, share it with your approver, E4002, so it can be considered.",
+        "approver_note": "Claim from employee E3126 (Zurich, 16-19 November 2026, Alpenbank stress-testing workshop) is escalated to you. Rule J3 failed, and no missing information was reported. Please review the J3 failure and decide on the claim through the escalation process."
+      },
+      "result": {
+        "outcome": "escalate",
+        "failed_rules": [
+          "J3"
+        ],
+        "missing": [],
+        "employee_message": "Your expense claim for the Zurich trip (16-19 November 2026) has been reviewed and escalated. It was not approved or rejected at this stage. Rule J3 failed, so the claim needs further review before it can be settled. No documents are missing. Next step: wait for the escalated review to conclude. You will be notified of the outcome. If you have information that bears on rule J3, share it with your approver, E4002, so it can be considered.",
+        "approver_note": "Claim from employee E3126 (Zurich, 16-19 November 2026, Alpenbank stress-testing workshop) is escalated to you. Rule J3 failed, and no missing information was reported. Please review the J3 failure and decide on the claim through the escalation process."
+      },
+      "seconds": 0.0
+    }
+  ]
+}
