@@ -283,7 +283,7 @@ triage agent <span class="ok">ok</span> attempts=2
   <div class="grid2">
     <div class="term small">
       <div class="win"><i></i><i></i><i></i><span>install</span></div>
-<pre><span class="p">$</span> uv tool install git+https://github.com/jmorenobl/aipr
+<pre><span class="p">$</span> uv tool install aip-runner
 <span class="p">$</span> aipr --help</pre>
     </div>
     <div class="term small">
@@ -308,9 +308,9 @@ triage agent <span class="ok">ok</span> attempts=2
   <h2>Nobody wrote AIPR’s code by hand</h2>
   <p class="sub">A person owns the contract. <a href="https://github.com/jmorenobl/lictor">Lictor</a> had agents implement it scenario by scenario, accepting a change only when deterministic checks passed. The same philosophy as AIPR’s gates: don’t trust the agent to follow instructions; make the harness enforce them.</p>
   <div class="stats four">
-    <div class="stat slim"><span class="big">1,011</span><h3>Gherkin scenarios</h3><p>The specification, in <code>features/</code>.</p></div>
-    <div class="stat slim"><span class="big">2,426</span><h3>tests in ~20 s</h3><p>Unit, acceptance and architecture. No model called.</p></div>
-    <div class="stat slim"><span class="big">91%</span><h3>mutants killed</h3><p>8,346 of 9,124: the tests are tested too.</p></div>
+    <div class="stat slim"><span class="big">1,342</span><h3>Gherkin scenarios</h3><p>The specification, in <code>features/</code>.</p></div>
+    <div class="stat slim"><span class="big">3,539</span><h3>tests in ~30 s</h3><p>Unit, acceptance and architecture. No model called.</p></div>
+    <div class="stat slim"><span class="big">94%</span><h3>mutants killed</h3><p>12,485 of 13,304: the tests are tested too.</p></div>
     <div class="stat slim"><span class="big">0</span><h3>runtime dependencies</h3><p>Only the Python standard library.</p></div>
   </div>
 </section>

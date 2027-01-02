@@ -5,8 +5,9 @@ from dataclasses import dataclass
 
 from aipr.benchmark.benchreport import ArmReport, BenchReport, RunReport, RunUsage
 from aipr.envelope import envelope_usage, read_envelope
+from aipr.jsonio import as_count
 from aipr.model import JsonObject
-from aipr.ports import ScriptResult
+from aipr.ports import ScriptResult, Usage
 
 
 @dataclass(frozen=True)
@@ -33,20 +34,20 @@ def measure(output: str | None) -> RunUsage | None:
     if envelope is None:
         return None
     usage = envelope_usage(envelope)
-    turns = envelope.get("num_turns")
-    if (
-        usage is None
-        or usage.cost_usd is None
-        or isinstance(turns, bool)
-        or not isinstance(turns, int)
-    ):
+    turns = as_count(envelope.get("num_turns"))
+    if usage is None or usage.cost_usd is None or turns is None:
         return None
+    return _measured(usage, usage.cost_usd, turns)
+
+
+def _measured(usage: Usage, cost_usd: float, turns: int) -> RunUsage:
+    """The usage with a 0 for each token count the envelope leaves out."""
     return RunUsage(
         usage.input_tokens or 0,
         usage.output_tokens or 0,
         usage.cache_read_input_tokens or 0,
         usage.cache_creation_input_tokens or 0,
-        usage.cost_usd,
+        cost_usd,
         turns,
     )
 
