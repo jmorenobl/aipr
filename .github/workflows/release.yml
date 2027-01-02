@@ -1,7 +1,8 @@
 name: Release
 
-# A tag vX.Y.Z publishes that version on PyPI, once the checks pass. PyPI trusts this workflow
-# and the environment "pypi" (trusted publishing): there is no token to keep.
+# A tag vX.Y.Z publishes that version on TestPyPI, once the checks pass, and then on PyPI. The
+# environment "pypi" has to ask for a reviewer: that is the pause to try the package from TestPyPI.
+# Both sites trust this workflow and its environment (trusted publishing): there is no token to keep.
 on:
   push:
     tags: ["v*"]
@@ -30,8 +31,28 @@ jobs:
           name: dist
           path: dist/
 
-  publish:
+  publish-test:
     needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/project/aip-runner/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: astral-sh/setup-uv@v6
+      - run: >
+          uv publish --trusted-publishing always
+          --publish-url https://test.pypi.org/legacy/
+          --check-url https://test.pypi.org/simple/
+
+  publish:
+    needs: publish-test
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment:
