@@ -1,6 +1,7 @@
 import threading
 from collections.abc import Callable, Iterator
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
+from socketserver import ThreadingTCPServer
 
 import pytest
 
@@ -25,10 +26,11 @@ def serve(
     """Start a test server on 127.0.0.1 with the given handler and return its base URL."""
     monkeypatch.setenv("NO_PROXY", "127.0.0.1")
     monkeypatch.setenv("no_proxy", "127.0.0.1")
-    servers: list[ThreadingHTTPServer] = []
+    servers: list[ThreadingTCPServer] = []
 
     def start(handler: type[BaseHTTPRequestHandler]) -> str:
-        server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        # Not an HTTPServer: that one asks the network for its own name, which can hang on macOS.
+        server = ThreadingTCPServer(("127.0.0.1", 0), handler)
         servers.append(server)
         threading.Thread(
             target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True

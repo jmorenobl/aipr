@@ -11,8 +11,9 @@ from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
+from socketserver import ThreadingTCPServer
 from typing import override
 
 import pytest
@@ -30,6 +31,7 @@ import re
 import sys
 import time
 from pathlib import Path
+from socketserver import ThreadingTCPServer
 
 base = Path(sys.argv[1])
 mode = sys.argv[2]
@@ -76,6 +78,7 @@ if len(payload["output"].get({key!r}, "")) > {limit}:
 
 SCRIPT_SOURCE = """import sys
 from pathlib import Path
+from socketserver import ThreadingTCPServer
 
 record = Path({record!r})
 record.parent.mkdir(parents=True, exist_ok=True)
@@ -185,7 +188,8 @@ class DecisionModel:
                 self.end_headers()
                 self.wfile.write(payload)
 
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        # Not an HTTPServer: that one asks the network for its own name, which can hang on macOS.
+        self.server = ThreadingTCPServer(("127.0.0.1", 0), Handler)
         self.thread = threading.Thread(
             target=self.server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True
         )
