@@ -137,15 +137,18 @@ def _read_exited(raw: JsonValue, procedure: Procedure) -> dict[str, int] | None:
     return dict(found)
 
 
+def _can_be_at(element: Step | Loop, after: JsonValue) -> bool:
+    """Whether the flow can go from there to `after`; a step may also be still to run."""
+    if isinstance(element, Loop):
+        return after == element.exit
+    return after is None or after in element.targets or (after == "" and element.continues)
+
+
 def _read_element(name: JsonValue, after: JsonValue, procedure: Procedure) -> Step | Loop | None:
     """The step a position names, or the loop if it has ended; None if it cannot be there."""
-    step = next((each for each in procedure.steps if each.name == name), None)
-    if after is None:
-        return step
-    if step is not None:
-        return step if after in step.targets or (after == "" and step.continues) else None
-    loop = procedure.find_loop(name) if isinstance(name, str) else None
-    return loop if loop is not None and after == loop.exit else None
+    elements: tuple[Step | Loop, ...] = (*procedure.steps, *procedure.loops)
+    named = next((each for each in elements if each.name == name), None)
+    return named if named is not None and _can_be_at(named, after) else None
 
 
 def _read_place(

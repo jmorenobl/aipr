@@ -154,6 +154,15 @@ def _unanswered(step: Step, error: AgentUnavailableError, log: list[JsonValue]) 
     return StepFailedError(step.name, str(error), log, code="server")
 
 
+def _undecided(
+    step: Step, error: JudgeUnavailableError | CallCancelledError, log: list[JsonValue]
+) -> StepFailedError | StepCancelledError:
+    """How a step ends whose gates could not decide: cancelled only if the caller stopped them."""
+    if isinstance(error, CallCancelledError):
+        return StepCancelledError(step.name, log)
+    return _unanswered(step, error, log)
+
+
 @dataclass
 class AttemptJudge:
     """The judge of one attempt: its prompts go out as questions about that attempt, and
@@ -308,12 +317,9 @@ class AgentExecutor:
             answer = parse_agent_answer(reply.text)
             try:
                 kept, rejection = self._judged(step, reads, answer, gates)
-            except JudgeUnavailableError as error:
+            except (JudgeUnavailableError, CallCancelledError) as error:
                 log.append(attempt_entry(answer, error, reply.usage, attempt_judge))
-                raise _unanswered(step, error, log) from error
-            except CallCancelledError as stopped:
-                log.append(attempt_entry(answer, stopped, reply.usage, attempt_judge))
-                raise StepCancelledError(step.name, log) from stopped
+                raise _undecided(step, error, log) from error
             answered = reply.text if answer is None else answer
             log.append(attempt_entry(answered, rejection, reply.usage, attempt_judge))
             self._announce(asked, rejection)
