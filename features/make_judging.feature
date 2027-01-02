@@ -329,7 +329,7 @@ Feature: The language reference of aipr make teaches how to judge and how to go 
       """
 
   @MKJ-009
-  Scenario: The fourth example runs: a sure answer takes its own branch
+  Scenario: The fourth example runs: a sure answer takes its own branch, and its prompt says the mood
     Given a procedure folder "refund" with procedure.aip:
       """
       Procedure refund_request "Pay, refuse or hand over a refund request."
@@ -388,9 +388,9 @@ Feature: The language reference of aipr make teaches how to judge and how to go 
       """
     And a test decision model that answers:
       """
-      {"model": "d3", "answers": {"outcome": {"type": "choice", "choice": "pay", "confidence": 0.9, "probabilities": {"pay": 0.95, "refuse": 0.04999999999999999}}, "mood": {"type": "score", "score": 1, "confidence": 0.9, "probabilities": {"0": 0.05, "1": 0.9, "2": 0.05}}}}
+      {"model": "d3", "answers": {"outcome": {"type": "choice", "choice": "refuse", "confidence": 0.9, "probabilities": {"refuse": 0.95, "pay": 0.04999999999999999}}, "mood": {"type": "score", "score": 1, "confidence": 0.9, "probabilities": {"0": 0.05, "1": 0.9, "2": 0.05}}}}
       """
-    And the test agent answers step "accept" with:
+    And the test agent answers step "explain" with:
       """
       {"answer": "Done."}
       """
@@ -399,8 +399,9 @@ Feature: The language reference of aipr make teaches how to judge and how to go 
       {"request": "Charged twice", "policy": "A double charge is refunded."}
       """
     Then the exit code is 0
-    And the test agent was called 1 times for step "accept"
+    And the test agent was called 1 times for step "explain"
     And the output contains "Done."
+    And the prompt the test agent received for step "explain" contains "Mood of the customer: annoyed"
 
   @MKJ-010
   Scenario: The fourth example runs: an answer that is not sure goes to the note for a person
@@ -728,7 +729,11 @@ Feature: The language reference of aipr make teaches how to judge and how to go 
   Scenario: Told that there is no decision model, the prompt asks for no Decide
     When I run make with "--no-decisions", the description "Greet a person by name" into "greet"
     Then the exit code is 0
-    And the prompt the test agent received for step "make" contains "There is no decision model: write no Decide, whatever is said above. Judge in a Task_Agent that produces a choice, a score or a true_or_false."
+    And prompt 1 the test agent received for step "make" contains:
+      """
+      Answer with one JSON object: {"files": {"<relative path>": "<content>"}}.
+      There is no decision model: write no Decide, whatever is said above. Judge in a Task_Agent that produces a choice, a score or a true_or_false.
+      """
 
   @MKJ-017
   Scenario: Told that there is no decision model, a procedure with a Decide is rejected
@@ -747,3 +752,66 @@ Feature: The language reference of aipr make teaches how to judge and how to go 
     When I make "Greet a person by name" through the library without decisions
     Then the make has status "made" after 2 attempts
     And attempt 1 of the make has 1 problem, containing "judge is a Decide and there is no decision model"
+
+  # What a rejected attempt tells the agent: the same mistake came back three times in a row.
+
+  @MKJ-019
+  Scenario: A target that is no step says which steps and loops there are
+    Given a procedure folder "each" with procedure.aip:
+      """
+      Procedure each "Note each thing."
+
+      Start "Things." {
+        things: list "The things."
+        Next_Step process_things
+      }
+
+      For each_thing Over things As thing, At_Most 5, Collect note Into notes {
+        Task_Agent write "Note {thing}." {
+          Read thing
+          Produce note: string "The note."
+          Continue
+        }
+
+        Next_Step end
+      }
+
+      End "The notes." {
+        Read notes
+      }
+      """
+    When I run "aipr validate each"
+    Then the exit code is 1
+    And the output contains "error unknown_step: process_things"
+    And the output contains "the steps and loops are each_thing, write"
+
+  @MKJ-020
+  Scenario: A comma between two aggregations says that there is one per line
+    Given a procedure folder "commas" with procedure.aip:
+      """
+      Procedure commas "Combine two checks."
+
+      Start "Checks." {
+        named: true_or_false "Whether it names the place."
+        paid: true_or_false "Whether it names the salary."
+        Next_Step combine
+      }
+
+      Aggregate combine "Combine." {
+        Read named, paid
+        Aggregations {
+          place: All named,
+          salary: All paid
+        }
+        Produce checks
+        Next_Step end
+      }
+
+      End "The checks." {
+        Read checks
+      }
+      """
+    When I run "aipr validate commas"
+    Then the exit code is 1
+    And the output contains "procedure.aip:12: error syntax_error"
+    And the output contains "one per line, with no comma"
