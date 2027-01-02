@@ -501,7 +501,7 @@ The run file has the inputs, the prompts and every answer. Store it as you would
 - `nodes`, one per step: `id`, `kind`, `loop` (the innermost loop around it, or `null`),
   `description`, `instruction`, `reads` and `produces`. `reads` has the keys as the step writes them,
   with the whole path (`verdict.angry`); in `end` they are what the procedure returns. The `description`
-  is the string after the name of the step, or the one a named string stands for; `""` when there is
+  is the string in the header of the step, or the one a named string stands for; `""` when there is
   none. The `instruction` is that same text, unless the step has a `Prompt`: then it is the text of the
   file. Neither has its `{keys}` filled in. A script step adds
   `script` and `arguments`, what its `Command` gives the script. An agent step adds `gates`, in the order
