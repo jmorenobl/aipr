@@ -468,6 +468,12 @@
         "features/make_judging.feature"
       ],
       "text": "La referencia de aipr make enseña a juzgar y a recorrer listas (MKJ-001..019). Manda sobre las indicaciones de make_reference y make_loops en dónde acaba la referencia, cuántos ejemplos tiene y qué enseña. El texto nuevo vive en authoring/judging_reference.py. --no-decisions y MakeOptions.decisions=False añaden una línea al final del prompt y rechazan, antes del check de quien llama, una carpeta con un Decide. Con un Decide y sin decision_model en aipr.toml, la CLI lo avisa después de escribir; no cambia el código de salida."
+    },
+    {
+      "paths": [
+        "features/examples.feature"
+      ],
+      "text": "Ejemplos para quien usa aipr como biblioteca (EXA-001..017). aipr.examples es un paquete público que solo importa el núcleo compartido: datos (EXAMPLES, una tupla) y Example, sin escribir ficheros ni ejecutar nada. Los procedimientos son de aipr, nunca copias de los de AIP. Un ejemplo entra solo si ve un fallo de un puerto que los demás no ven, o si trae un tipo de paso que falta. problems(run_file) mira el fichero guardado, no el RunResult. El código de docs/api.md lo ejecuta tests/unit/test_api_docs.py."
     }
   ]
 }

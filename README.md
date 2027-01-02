@@ -532,6 +532,7 @@ gates: do not trust the agent to follow instructions; make the harness enforce t
 | [`runs/`](src/aipr/runs/) | what a run leaves behind: its id, version, entries and AIP record |
 | [`views/`](src/aipr/views/) | what `aipr graph` and `aipr trace` show |
 | [`authoring/`](src/aipr/authoring/) | `aipr make` |
+| [`examples/`](src/aipr/examples/) | small procedures with their answers, to check a program that embeds AIPR |
 | [`benchmark/`](src/aipr/benchmark/) | `aipr bench` |
 | [`adapters/`](src/aipr/adapters/) | the only code that launches processes, speaks HTTP or touches the run files |
 

@@ -79,6 +79,7 @@ result = await asyncio.to_thread(api.run, loaded, inputs, ports, options)
 ## What is public
 
 - Every name in `aipr.api.__all__`.
+- `EXAMPLES` and `Example` in `aipr.examples`. See [Checking your program](#checking-your-program).
 - Five adapters in `aipr.adapters`, for running on this machine: `SubprocessAgent`,
   `SubprocessScripts`, `UrllibDecisionClient`, `FileRunStore` and `SystemClock`. Of each one, its
   constructor and the methods of its port.
@@ -391,6 +392,77 @@ the check.
 
 `MakeOptions.given`, `MakeCandidate.graph` and `MakeObserver` are provisional: they may change in a
 minor version, also after 1.0.
+
+## Checking your program
+
+`aipr.examples` has a few small procedures with every answer written down, to check that your
+program runs them as AIPR does. They need no agent, no decision model and no network. Run them all
+through your own ports and look at the run file you stored:
+
+```python
+import json
+import tempfile
+from pathlib import Path
+
+from aipr import api, examples
+from aipr.adapters import FileRunStore, SubprocessScripts, SystemClock
+
+home = Path(tempfile.mkdtemp())  # a new one each time: the run ids repeat
+runs = home / "runs"
+runs.mkdir()
+
+
+def stored(run_id: str) -> api.JsonObject:
+    return json.loads((runs / f"{run_id}.json").read_text(encoding="utf-8"))
+
+
+def check(example: examples.Example) -> list[str]:
+    folder = home / example.name
+    for path, text in example.files.items():
+        (folder / path).parent.mkdir(parents=True, exist_ok=True)
+        (folder / path).write_text(text, encoding="utf-8")
+    loaded = api.load(folder)
+    agent = example.agent()
+    ports = api.RunPorts(
+        agent=agent,
+        judge_for=lambda _text: agent,
+        decisions=example.decisions(),
+        scripts=SubprocessScripts(folder),  # yours
+        store=FileRunStore(runs),  # yours
+        clock=SystemClock(),  # yours
+    )
+    options = api.RunOptions(run_id=example.name)
+    api.run(loaded, example.inputs, ports, options)
+    if example.pause_answers is None:
+        return list(example.problems(stored(example.name)))
+    waiting = stored(example.name)
+    answers = api.PauseAnswers(pause_id=1, answers=example.pause_answers)
+    api.resume(loaded, waiting, ports, options, answers)
+    problems = list(example.problems(stored(example.name)))
+    try:
+        api.resume(loaded, waiting, ports, options, answers)
+    except api.UsageError:
+        return problems  # as it has to be: the pause was answered already
+    return [*problems, "the same pause was answered twice"]
+
+
+for example in examples.EXAMPLES:
+    print(example.name, check(example) or "ok")
+```
+
+An exception is a problem too: a store that loses the answer to a pause ends in a `UsageError`.
+
+- **What it checks:** your `scripts`, your `store` and your `clock`, and that the pause is read and
+  answered from what you stored.
+- **What it does not:** your agent, your judge and your decision model. The example answers for them.
+
+Each `Example` has a `name`, what it `shows`, its `files` and `inputs`, and how its run ends: its
+`result`, or its `failure_message`. `pause_answers` is `None` when it does not pause. `agent()`
+and `decisions()` give new objects each time, one for each run: they hold what is left to answer
+(`replies`, `verdicts` and `decision_answers`). `problems(run_file)` is empty when the run ended as it had to.
+
+`EXAMPLES`, and the fields and methods of `Example`, are public. Which examples there are, their names
+and what they hold may change in any version, so go over all of them and name none.
 
 ## The run file
 
