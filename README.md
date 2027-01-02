@@ -299,7 +299,7 @@ portable: the AIP reference runtime ignores that file.
 ```toml
 [steps.reply]
 checks = ["scripts/check_reply.py"]        # stdin: {"state": ..., "output": ...}; exit 0 passes
-judge = "claude -p --output-format json"   # optional; answers {"pass": bool, "reason": str}
+judge = "claude -p --output-format json"   # optional without criteria; answers {"pass": bool, "reason": str}
 criteria = "The reply follows the refund policy and promises nothing it does not cover."
 max_attempts = 3
 ```
