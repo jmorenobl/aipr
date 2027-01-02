@@ -90,6 +90,16 @@ def require_usable(given: Mapping[str, str], writable: Collection[str]) -> None:
         _require_readable_config(given["aipr.toml"])
 
 
+def decide_steps(graph: JsonObject) -> list[str]:
+    """The names of the steps that a decision model answers."""
+    nodes = graph.get("nodes")
+    if not isinstance(nodes, list):
+        return []
+    return [
+        str(node["id"]) for node in nodes if isinstance(node, dict) and node["kind"] == "decide"
+    ]
+
+
 def _files_of(text: str) -> Mapping[str, str] | None:
     answer = parse_agent_answer(text)
     files = answer.get("files") if answer else None
@@ -98,14 +108,19 @@ def _files_of(text: str) -> Mapping[str, str] | None:
     return {path: content for path, content in files.items() if isinstance(content, str)}
 
 
+def _undecidable(step: str) -> str:
+    return f"{step} is a Decide and there is no decision model: judge in a Task_Agent"
+
+
 @dataclass(frozen=True)
 class Reviewer:
-    """Judges an answer: its paths first, then the folder it makes, then the caller's check."""
+    """Judges an answer: its paths, the folder it makes, its Decide steps, the caller's check."""
 
     given: Mapping[str, str]
     writable: frozenset[str]
     read: FolderReader
     check: CandidateCheck | None
+    decisions: bool = True
 
     def review(self, text: str) -> Mapping[str, str] | Rejection:
         """The whole folder when the answer is accepted, else why it is not."""
@@ -120,6 +135,9 @@ class Reviewer:
         found = read_in_temp_dir(folder, self.read)
         if isinstance(found, str):
             return Rejection(tuple(found.splitlines()), found)
+        undecidable = () if self.decisions else tuple(map(_undecidable, decide_steps(found)))
+        if undecidable:
+            return Rejection(undecidable, "\n".join(undecidable))
         return self._checked(folder, found)
 
     def _checked(

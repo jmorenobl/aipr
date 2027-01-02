@@ -1,5 +1,10 @@
 """The reference of the AIP language that aipr make hands its agent with every prompt."""
 
+from aipr.authoring.judging_reference import (
+    JUDGING_REFERENCE,
+    REFUND_EXAMPLE,
+    REVIEWS_EXAMPLE,
+)
 from aipr.language.clauses import STEP_ORDER
 
 SUMMARISE_EXAMPLE = """\
@@ -122,11 +127,12 @@ if len(tweet) > 280:
     problems.append("It is longer than 280 characters.")
 print(json.dumps({"passed": not problems, "problems": " ".join(problems)}))"""
 
-EXAMPLES = (SUMMARISE_EXAMPLE, SORT_EXAMPLE, TWEET_EXAMPLE)
+EXAMPLES = (SUMMARISE_EXAMPLE, SORT_EXAMPLE, TWEET_EXAMPLE, REFUND_EXAMPLE, REVIEWS_EXAMPLE)
 
 LANGUAGE_REFERENCE = "\n\n".join(
     (
-        "How to write an AIP procedure with the steps Start, Task_Agent, Execute, Route and End.",
+        "How to write an AIP procedure with the steps Start, Task_Agent, Execute, Route, Decide, "
+        "Aggregate and End.",
         "The folder. procedure.aip holds the procedure. Scripts go under scripts/, assets under "
         "assets/, references under references/. Every file a step names must be among the files "
         "of your answer.",
@@ -218,5 +224,6 @@ LANGUAGE_REFERENCE = "\n\n".join(
         TWEET_EXAMPLE,
         "The script of its check, scripts/check.py:",
         TWEET_SCRIPT,
+        JUDGING_REFERENCE,
     )
 )

@@ -25,6 +25,15 @@ def _writable_line(writable: Collection[str]) -> list[str]:
     return [f"Write only here, whatever is said above: {', '.join(places)}"]
 
 
+def _decisions_line(decisions: bool) -> list[str]:
+    if decisions:
+        return []
+    return [
+        "There is no decision model: write no Decide, whatever is said above. "
+        "Judge in a Task_Agent that produces a choice, a score or a true_or_false."
+    ]
+
+
 def build_prompt(
     description: str,
     context: Sequence[str],
@@ -32,6 +41,7 @@ def build_prompt(
     *,
     given: Collection[str] = (),
     writable: Collection[str] = RESOURCE_DIRECTORIES,
+    decisions: bool = True,
 ) -> str:
     """The prompt of one attempt; `feedback` carries the previous rejection."""
     lines = [
@@ -42,6 +52,7 @@ def build_prompt(
         'Answer with one JSON object: {"files": {"<relative path>": "<content>"}}.',
         *_given_line(given),
         *_writable_line(writable),
+        *_decisions_line(decisions),
         *context,
     ]
     if feedback:
